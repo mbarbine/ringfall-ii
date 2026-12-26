@@ -1803,3 +1803,62 @@ test("activation refuses a download whose only outstanding work is registry fina
   assert((await h.send("FRWF_PWA_ACTIVATE")).ok);
   assert.equal(h.skipCount,1);
 });
+
+// The current generation may have all its bytes but no durable inventory
+// after a registry write failure. It must not evict the only trusted offline
+// generation at activation; a subsequent incomplete update needs that pack.
+test('registry failure in a complete successor does not evict the only trusted offline generation',async()=>{
+  const old=generationFixture('a'),next=generationFixture('b'),third=generationFixture('c');
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();
+  assert((await previous.send('FRWF_PWA_DOWNLOAD')).status.ready);
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();
+  current.cacheOpenHook=async name=>{if(name==='frwf2-generation-registry-v1')throw Error('registry unavailable');};
+  const failed=await current.send('FRWF_PWA_DOWNLOAD');
+  assert.equal(failed.ok,false);assert.match(failed.error,/registry unavailable/);
+  assert((await current.send('FRWF_PWA_STATUS')).status.ready,'current bytes remain available');
+  current.cacheOpenHook=null;
+  current.clients.splice(0);await current.activateEvent();
+  const latest=harness({active:true,cacheMaps:current.cacheMaps,manifest:third.manifest,bodies:third.bodies});
+  latest.first.safe=false;await latest.install();
+  latest.clients.splice(0);latest.networkHook=()=>{throw TypeError('offline');};
+  await latest.activateEvent();
+  const newcomer=latest.client('offline-after-registry-failure');
+  const page=await latest.route('/',{navigation:true,from:newcomer});
+  assert.equal(page.response.status,200,'the previously trusted A pack must remain usable');
+  assert.equal(await page.response.text(),old.bodies['/index.html']);
+  for(const url of [old.main,old.lazy,'/characters/chad.glb']){
+    const asset=await latest.route(url,{from:newcomer});
+    assert.equal(asset.response.status,200,url);assert.equal(await asset.response.text(),old.bodies[url],url);
+  }
+});
+
+// Model a real update/rollback sequence: B becomes active before preparation,
+// then C activates, then B is reinstalled with its earlier complete bytes.
+for(const registryMode of ['missing','corrupt','valid'])test(`rollback activation only replaces older trusted storage with ${registryMode==='valid'?'registered':'durably unregistered'} current bytes (${registryMode})`,async()=>{
+  const a=generationFixture('a'),b=generationFixture('b'),c=generationFixture('c');
+  const old=harness({manifest:a.manifest,bodies:a.bodies});await old.install();await old.activateEvent();
+  assert((await old.send('FRWF_PWA_DOWNLOAD')).status.ready);
+  const mid=harness({active:true,cacheMaps:old.cacheMaps,manifest:b.manifest,bodies:b.bodies});await mid.install();await mid.activateEvent();
+  const registry='frwf2-generation-registry-v1',oldPack='frwf2-assets-'+a.manifest.build;
+  if(registryMode==='missing')mid.cacheOpenHook=async name=>{if(name===registry)throw Error('registry unavailable');};
+  const download=await mid.send('FRWF_PWA_DOWNLOAD');assert.equal(download.ok,registryMode!=='missing');
+  mid.cacheOpenHook=null;
+  if(registryMode==='corrupt'){
+    const key=origin+'/.frwf2-internal/generation/'+b.manifest.build;
+    const cache=await mid.caches.open(registry),response=await cache.match(key);
+    assert(response);await cache.put(key,new Response('damaged record',{headers:response.headers}));
+  }
+  assert((await mid.send('FRWF_PWA_STATUS')).status.ready);
+  const incomplete=harness({active:true,cacheMaps:mid.cacheMaps,manifest:c.manifest,bodies:c.bodies});incomplete.first.safe=false;await incomplete.install();await incomplete.activateEvent();
+  const rollback=harness({active:true,cacheMaps:incomplete.cacheMaps,manifest:b.manifest,bodies:b.bodies});await rollback.install();await rollback.activateEvent();
+  assert.equal(rollback.cacheMaps.has(oldPack),registryMode!=='valid','only a durable matching inventory permits eviction');
+  const successor=harness({active:true,cacheMaps:rollback.cacheMaps,manifest:c.manifest,bodies:c.bodies});successor.first.safe=false;await successor.install();successor.clients.splice(0);successor.networkHook=()=>{throw TypeError('offline');};await successor.activateEvent();
+  const client=successor.client('after-rollback'),expected=registryMode==='valid'?b:a;
+  const page=await successor.route('/',{navigation:true,from:client});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),expected.bodies['/index.html']);
+  for(const url of [expected.main,expected.lazy,'/characters/chad.glb']){
+    const {response}=await successor.route(url,{from:client});assert.equal(response.status,200,url);assert.equal(await response.text(),expected.bodies[url],url);
+  }
+});

@@ -161,10 +161,10 @@
     await (await caches.open(generationCache)).put(generationKey(manifest.build),new Response(bytes,{headers:{
       "Content-Type":"application/json",[integrityHeader]:integrity,[sizeHeader]:String(bytes.byteLength)}}));
   }
-  async function readGeneration(build) {
-    if(build===manifest.build)return currentGeneration;
+  async function readGeneration(build,registeredOnly=false) {
+    if(build===manifest.build&&!registeredOnly)return currentGeneration;
     if(!buildId(build))return null;
-    if(retainedRecords.has(build))return retainedRecords.get(build);
+    if(!registeredOnly&&retainedRecords.has(build))return retainedRecords.get(build);
     try {
       const response=await (await caches.open(generationCache)).match(generationKey(build));
       if(!response||response.status!==200)return null;
@@ -462,7 +462,18 @@
           protectedNames.add(name);
           protectedNames.add(name.replace("frwf2-assets-","frwf2-shell-"));
         }
-        if(protectedNames.size&&(await status()).ready)protectedNames.clear();
+        // Byte-complete current caches can still lack a durable generation
+        // inventory after registry storage failure. Do not discard a trusted
+        // older pack until the current generation can itself survive an update.
+        if(protectedNames.size&&(await status()).ready) {
+          const record=await readGeneration(manifest.build,true);
+          if(record&&record.assets.length===manifest.assets.length&&record.shell.size===shell.size&&
+            manifest.assets.every(entry=>{
+              const saved=record.entries.get(entry.url);
+              return saved?.integrity===entry.integrity&&saved.bytes===entry.bytes&&record.shell.has(entry.url)===shell.has(entry.url);
+            })&&Object.keys(record.documents).length===Object.keys(manifest.documents).length&&
+            Object.entries(manifest.documents).every(([route,url])=>record.documents[route]===url))protectedNames.clear();
+        }
         for(const name of names)if(!protectedNames.has(name))await caches.delete(name);
         await pruneGenerations();
       }catch {
