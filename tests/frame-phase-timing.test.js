@@ -139,3 +139,59 @@ test('timed work preserves results and nested runtime fault attribution without 
   assert.deepEqual(samples.summary().phases.arena,{calls:1,meanMs:2,p95Ms:2});
   assert.throws(()=>measureFramePhase(false,samples,'hud',()=>{throw fault;},clock),error=>error===fault);
 });
+
+// Optional statistics must never execute a combat operation twice, suppress
+// it, or replace its error. Missing timing evidence remains explicitly incomplete.
+test('a failing start clock cannot suppress a simulation step',()=>{
+  const samples=new FramePhaseSamples(),result={tick:1};let calls=0;
+  assert.equal(measureFramePhase(true,samples,'simulation',()=>{calls++;return result;},()=>{throw Error('clock unavailable');}),result);
+  assert.equal(calls,1);
+  samples.frame();
+  assert.equal(samples.summary().unavailable,1);
+  assert.equal(samples.summary().phases.simulation.calls,0);
+});
+
+test('an unavailable closing clock preserves the original runtime error and its stage',()=>{
+  const samples=new FramePhaseSamples();let reads=0,calls=0;
+  const clock=()=>{if(++reads===2)throw Error('closing clock unavailable');return 10;};
+  const boundary=createRuntimeBoundary(()=>{});
+  assert.equal(boundary.run('input-timer',()=>({tick:15,version:39}),()=>
+    measureFramePhase(true,samples,'simulation',()=>boundary.stage('simulation',()=>{calls++;throw Error('original contact fault');}),clock)),false);
+  assert.equal(calls,1);
+  assert.equal(boundary.failure.stage,'simulation');
+  assert.equal(boundary.failure.message,'original contact fault');
+  samples.frame();
+  assert.equal(samples.summary().unavailable,1);
+});
+
+test('a failed recorder cannot turn a completed operation into a runtime fault',()=>{
+  const samples=new FramePhaseSamples();let calls=0,reads=0;
+  samples.record=()=>{throw Error('recorder unavailable');};
+  const boundary=createRuntimeBoundary(()=>{});
+  assert.equal(boundary.run('animation-frame',()=>({tick:15}),()=>
+    measureFramePhase(true,samples,'hud',()=>boundary.stage('hud',()=>++calls),()=>++reads)),true);
+  assert.equal(calls,1);
+  assert.equal(boundary.failure,null);
+  samples.frame();
+  assert.equal(samples.summary().unavailable,1);
+  assert.match(framePhaseCaption(samples.summary()),/incomplete.*1 unavailable/);
+});
+
+test('invalid measurements remain incomplete until the next capture reset',()=>{
+  const samples=new FramePhaseSamples();let calls=0;
+  for(const [start,end] of [[NaN,1],[0,Infinity],[10,9]]){
+    const times=[start,end];
+    assert.equal(measureFramePhase(true,samples,'arena',()=>++calls,()=>times.shift()),calls);
+  }
+  samples.frame();
+  assert.equal(samples.summary().unavailable,3);
+  assert.equal(samples.summary().phases.arena.calls,0);
+  const times=[10,14];
+  measureFramePhase(true,samples,'arena',()=>++calls,()=>times.shift());
+  samples.frame();
+  assert.equal(samples.summary().unavailable,3);
+  assert.equal(samples.summary().phases.arena.calls,1);
+  samples.reset();samples.frame();
+  assert.equal(samples.summary().unavailable,undefined);
+  assert.doesNotMatch(framePhaseCaption(samples.summary()),/incomplete/);
+});

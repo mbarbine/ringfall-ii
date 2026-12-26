@@ -7,11 +7,13 @@ export class FramePhaseSamples {
   #limit;
   #frames=[];
   #pending=empty();
+  #unavailable=0;
   constructor(limit=180){
     if(!Number.isSafeInteger(limit)||limit<1||limit>180)throw new RangeError('invalid frame phase limit');
     this.#limit=limit;
   }
-  reset(){this.#frames=[];this.#pending=empty();}
+  reset(){this.#frames=[];this.#pending=empty();this.#unavailable=0;}
+  noteUnavailable(){this.#unavailable=Math.min(Number.MAX_SAFE_INTEGER,this.#unavailable+1);}
   record(phase,ms){
     if(!phases.includes(phase)||!Number.isFinite(ms)||ms<0)return false;
     const total=this.#pending[phase].ms+ms;
@@ -29,7 +31,7 @@ export class FramePhaseSamples {
   summary(){
     const frames=this.#frames.length;
     if(!frames)return null;
-    return {frames,phases:Object.fromEntries(phases.map(name=>{
+    return {frames,...(this.#unavailable?{unavailable:this.#unavailable}:{}),phases:Object.fromEntries(phases.map(name=>{
       const values=this.#frames.map(frame=>frame[name].ms).sort((a,b)=>a-b);
       return [name,{calls:this.#frames.reduce((sum,frame)=>sum+frame[name].calls,0),
         meanMs:values.reduce((sum,ms)=>sum+ms,0)/frames,p95Ms:values[Math.ceil(frames*.95)-1]}];
@@ -47,11 +49,24 @@ export function createFrameCaptureLifecycle(reset){
   };
 }
 
+// Missing optional diagnostics are not a simulation or presentation failure.
+function unavailable(samples){
+  try{samples.noteUnavailable?.();}catch{/* Never replace the operation result. */}
+}
+
 export function measureFramePhase(enabled,samples,phase,operation,clock){
   if(!enabled)return operation();
-  const start=clock();
+  let start;
+  try{start=clock();}catch{unavailable(samples);return operation();}
+  if(!Number.isFinite(start)){unavailable(samples);return operation();}
   try{return operation();}
-  finally{samples.record(phase,clock()-start);}
+  finally{
+    try{
+      const end=clock(),elapsed=end-start;
+      if(!Number.isFinite(end)||!Number.isFinite(elapsed)||elapsed<0||samples.record(phase,elapsed)===false)
+        unavailable(samples);
+    }catch{unavailable(samples);}
+  }
 }
 
 export function framePhaseCaption(summary){
@@ -61,7 +76,8 @@ export function framePhaseCaption(summary){
     return phase.calls?phase.meanMs.toFixed(1)+'/'+phase.p95Ms.toFixed(1):'none';
   };
   return 'CPU/submission wall ms/frame (mean/p95) · local sim '+value('simulation')+
-    ' · arena '+value('arena')+' · HUD '+value('hud');
+    ' · arena '+value('arena')+' · HUD '+value('hud')+
+    (summary.unavailable?' · incomplete ('+summary.unavailable+' unavailable measurements)':'');
 }
 
 // Keep diagnostics opt-in across input, simulation and rendering. The page
