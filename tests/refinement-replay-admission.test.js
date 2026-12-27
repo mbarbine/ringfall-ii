@@ -48,7 +48,7 @@ test('real refinement CLI requires the producer key and emits only aggregate evi
   const dir=mkdtempSync(join(tmpdir(),'frwf-replay-admission-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const input=join(dir,'input.json'),output=join(dir,'receipt.json'),key=join(dir,'producer.pem');
   const now=Date.now(),signed=Array.from({length:20},(_,i)=>{const r=row(i);r.replayEvidence.expiresAt=now+TTL;return sealReplayObservation(r,{...options,issuedAt:now});});
-  writeFileSync(input,JSON.stringify(dataset(signed)));writeFileSync(key,publicKey.export({format:'pem',type:'spki'}));
+  writeFileSync(input,JSON.stringify(dataset(signed)),{mode:0o600});writeFileSync(key,publicKey.export({format:'pem',type:'spki'}));
   const run=(...extra)=>spawnSync(process.execPath,['tools/refinement-cycle.mjs','--input',input,'--output',output,'--slot',new Date(Math.floor(now/21600000)*21600000).toISOString(),...extra],{encoding:'utf8'});
   assert.notEqual(run().status,0);assert.equal(existsSync(output),false);
   const result=run('--replay-public-key',key);assert.equal(result.status,0,result.stderr);
@@ -61,4 +61,60 @@ test('verified online and group cohorts include every human seat without inventi
   const group=Array.from({length:20},(_,i)=>{const r=row(100+i);r.record.mode='tag';r.record.fighters=[0,1,2,3].map(slot=>({slot,control:'human',stats:{attempts:{jab:1}}}));r.replayEvidence.origin='reconstructed-authority';return seal(r);});
   const {report}=analyzeAdmittedRefinement(dataset([...signed,...group]),{publicKey,now:()=>createdAt+2});
   assert.equal(report.player.development.groups['mode/online'].seats,40);assert.equal(report.player.development.groups['mode/tag'].seats,80);assert.equal(report.player.development.groups['mode/tag'].wins,0);assert.equal(report.player.development.groups['mode/tag'].losses,0);
+});
+
+test('alternate base64url encodings of the same Ed25519 signature are rejected',()=>{
+  const e=seal(row(1)),original=e.signature,alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const index=alphabet.indexOf(original.at(-1));assert.equal(index%16,0);
+  e.signature=original.slice(0,-1)+alphabet[index+1];
+  assert(Buffer.from(e.signature,'base64url').equals(Buffer.from(original,'base64url')));
+  assert.throws(()=>check(e),/signature/);
+  assert.throws(()=>analyzeAdmittedRefinement(dataset([e]),{publicKey,now:()=>expiresAt}),/signature/);
+});
+test('a regressed or invalid final clock cannot release analysis evidence',()=>{
+  for(const bad of [createdAt+1,NaN,Infinity,-1,createdAt+2.5]){
+    let calls=0;assert.throws(()=>analyzeAdmittedRefinement(dataset([seal(row(1))]),{publicKey,now:()=>calls++===0?createdAt+2:bad}),/clock/);
+  }
+  let calls=0;assert.throws(()=>analyzeAdmittedRefinement(dataset([]),{now:()=>calls++===0?1000:999}),/clock/);
+});
+async function cliBoundaryFixture(t){
+  const fs=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{spawnSync}=await import('node:child_process');
+  const dir=fs.mkdtempSync(join(tmpdir(),'frwf-analysis-boundary-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const input=join(dir,'input.json'),output=join(dir,'receipt.json'),key=join(dir,'producer.pem'),at=Date.now();
+  const rows=Array.from({length:20},(_,i)=>{const r=row(i);r.replayEvidence.expiresAt=at+TTL;return sealReplayObservation(r,{...options,issuedAt:at});});
+  fs.writeFileSync(input,JSON.stringify(dataset(rows)),{mode:0o600});fs.writeFileSync(key,publicKey.export({format:'pem',type:'spki'}));
+  const slot=new Date(Math.floor(at/21600000)*21600000).toISOString();
+  const run=(source=input,destination=output,publicKeyPath=key)=>spawnSync(process.execPath,['tools/refinement-cycle.mjs','--input',source,'--output',destination,'--slot',slot,'--replay-public-key',publicKeyPath],{encoding:'utf8',timeout:2000});
+  return {fs,join,dir,input,output,key,at,slot,run};
+}
+test('analysis CLI rejects group-readable datasets and exposed output directories',async t=>{
+  const f=await cliBoundaryFixture(t),{fs}=f;
+  fs.chmodSync(f.input,0o644);const exposed=f.run();assert.notEqual(exposed.status,0);assert.match(exposed.stderr,/Private bounded input/);assert(!fs.existsSync(f.output));fs.chmodSync(f.input,0o600);
+  const publicDir=f.join(f.dir,'public');fs.mkdirSync(publicDir,{mode:0o755});const badOutput=f.join(publicDir,'receipt.json'),bad=f.run(f.input,badOutput);
+  assert.notEqual(bad.status,0);assert.match(bad.stderr,/Private external/);assert(!fs.existsSync(badOutput));
+});
+test('analysis CLI rejects symlinked datasets, multiply linked data, and special files promptly',async t=>{
+  const f=await cliBoundaryFixture(t),{fs}=f,{execFileSync}=await import('node:child_process');
+  const sym=f.join(f.dir,'redirect.json');fs.symlinkSync(f.input,sym);const symlink=f.run(sym);assert.notEqual(symlink.status,0);assert(!fs.existsSync(f.output));
+  const hard=f.join(f.dir,'alias.json');fs.linkSync(f.input,hard);assert.notEqual(f.run().status,0);assert(!fs.existsSync(f.output));fs.unlinkSync(hard);
+  const fifo=f.join(f.dir,'fifo');execFileSync('mkfifo',['-m','600',fifo]);const blocked=f.run(fifo);assert.equal(blocked.error,undefined);assert.notEqual(blocked.status,0);assert.match(blocked.stderr,/Private bounded input/);assert(!fs.existsSync(f.output));
+  const keyFifo=f.run(f.input,f.output,fifo);assert.equal(keyFifo.error,undefined);assert.notEqual(keyFifo.status,0);assert(!fs.existsSync(f.output));
+});
+test('analysis output cannot enter the checkout and preserves an existing receipt',async t=>{
+  const f=await cliBoundaryFixture(t),{fs}=f;
+  const inRepo=fs.mkdtempSync(f.join(process.cwd(),'.refinement-test-'));t.after(()=>fs.rmSync(inRepo,{recursive:true,force:true}));
+  const target=f.join(inRepo,'receipt.json'),denied=f.run(f.input,target);assert.notEqual(denied.status,0);assert.match(denied.stderr,/Private external/);assert(!fs.existsSync(target));
+  fs.writeFileSync(f.output,'existing',{mode:0o600});assert.notEqual(f.run().status,0);assert.equal(fs.readFileSync(f.output,'utf8'),'existing');
+  assert.deepEqual(fs.readdirSync(f.dir).filter(n=>n.startsWith('.refinement-')),[]);
+});
+test('late expiry or rollback during receipt publication leaves no output or staging data',async t=>{
+  const f=await cliBoundaryFixture(t),{runRefinementCycle}=await import('../tools/refinement-cycle.mjs');
+  // Calls 1–4 cover start, admission start/end and receipt time. The fifth checks
+  // before linking the durable staged receipt, and the sixth checks publication.
+  for(const [cut,bad] of [[5,f.at+TTL],[6,f.at+TTL],[6,f.at-1]]){
+    let calls=0;assert.throws(()=>runRefinementCycle({input:f.input,output:f.output,slot:f.slot,replayPublicKey:f.key,now:()=>++calls<cut?f.at:bad}),/expired|clock/);
+    assert(!f.fs.existsSync(f.output));assert.deepEqual(f.fs.readdirSync(f.dir).filter(n=>n.startsWith('.refinement-')),[]);
+  }
+  const receipt=runRefinementCycle({input:f.input,output:f.output,slot:f.slot,replayPublicKey:f.key,now:()=>f.at});
+  assert.equal(receipt.promotionAuthorized,false);assert.equal(f.fs.statSync(f.output).mode&0o777,0o600);assert.equal(f.fs.statSync(f.output).nlink,1);assert.equal(JSON.parse(f.fs.readFileSync(f.output)).report.replayAdmission.verified,20);
 });

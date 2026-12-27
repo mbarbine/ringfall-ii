@@ -65,7 +65,8 @@ export function verifyReplayObservation(envelope,{publicKey,revision,rules,table
   const p=envelope.payload, observation=project(p.observation);
   if (p.schema!==1||p.scope!=='replay-refinement'||p.allHumanSeats!==true||!hex(p.consentReceiptSha256)||!windowValid(observation,p.issuedAt,now)) throw Error('Replay consent or retention invalid');
   const expected={source:'signed-replay-player',payload:{schema:1,scope:p.scope,allHumanSeats:true,consentReceiptSha256:p.consentReceiptSha256,issuedAt:p.issuedAt,observation},signature:envelope.signature};
-  if (json(expected)!==json(envelope)||!verify(null,message(expected.payload),keyOf(publicKey,'public'),Buffer.from(envelope.signature,'base64url'))) throw Error('Replay producer signature invalid');
+  const signature=Buffer.from(envelope.signature,'base64url');
+  if (signature.toString('base64url')!==envelope.signature||json(expected)!==json(envelope)||!verify(null,message(expected.payload),keyOf(publicKey,'public'),signature)) throw Error('Replay producer signature invalid');
   if (observation.replayEvidence.revision!==revision||observation.record.rules!==rules||observation.record.difficultyTable!==tableVersion) throw Error('Replay dataset identity mismatch');
   return observation;
 }
@@ -89,7 +90,9 @@ export function analyzeAdmittedRefinement(dataset,{publicKey=null,now=Date.now}=
     const {replayEvidence,...projected}=observed;rows.push(projected);
   }
   const report=analyzeRefinement({...dataset,rows});
-  if (now()>=deadline) throw Error('Replay evidence expired during analysis');
+  const finishedAt=now();
+  if (!time(finishedAt)||finishedAt<startedAt) throw Error('Analysis clock invalid or regressed');
+  if (finishedAt>=deadline) throw Error('Replay evidence expired during analysis');
   report.excluded+=counts.unsigned+counts.expired;
   return {report:{...report,replayAdmission:counts,sourceBoundary:'Player rows require a trusted Ed25519 producer assertion of replay reconstruction and all-seat consent. A signature does not independently establish consent, original match authenticity, or independent participant splits. Scheduled proxy provenance remains producer-attested. No player identity is emitted.'},deadline:Number.isFinite(deadline)?deadline:null};
 }
