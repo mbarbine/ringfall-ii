@@ -43,12 +43,19 @@ export function arenaControls(root,active){
  on(window,"keydown",e=>{
   // Keep browser shortcuts, text composition and native widget activation outside combat.
   if(!accepting()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
-  const interactive="input,select,textarea,button";
-  if(e.target?.isContentEditable||e.target?.matches?.(interactive)||e.target?.closest?.(interactive)||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
+  const editable="input,select,textarea,[role='textbox'],[role='combobox'],[role='spinbutton'],[role='listbox'],[role='slider']";
+  if(e.target?.isContentEditable||e.target?.matches?.(editable)||e.target?.closest?.(editable))return;
+  // Focus on an arena control does not transfer ordinary combat letters to the UI.
+  // Native button activation and unrelated widgets retain their keyboard ownership.
+  const button=e.target?.closest?.("button");
+  const arenaButton=e.target?.closest?.("button[data-control]");
+  if((button||e.target?.matches?.("button"))&&(!arenaButton||!root.contains(arenaButton)||e.code==="Space"||e.code==="Enter"))return;
+  if(!movement.has(e.code)&&!Object.hasOwn(actions,e.code))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
- on(window,"keyup",e=>{if(accepting())held.delete(e.code);});
+ // Release owned holds before a descendant can consume keyup; never claim the event.
+ on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
@@ -79,8 +86,8 @@ export function arenaControls(root,active){
  });
  const releasePointer=e=>{if(accepting())touch.delete(e.pointerId);};
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
- // Uncaptured pointers can end outside the controls; release before other handlers consume the event.
- for(const event of ["pointerup","pointercancel"])on(window,event,releasePointer,{capture:true});
+ // Release before descendants consume the event, including capture loss retargeted after removal.
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])on(window,event,releasePointer,{capture:true});
  function poll(){
   const pad=readPad();
   if(!pad){resetPad();return;}
