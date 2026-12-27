@@ -1,0 +1,90 @@
+// tests/refinement-runner-isolation.test.js — Exercise native baseline runner private path boundaries with real Git and SQLite.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { RefinementLedger } from '../tools/refinement-ledger.mjs';
+import { createCycle, claimJobs, settleJob } from '../tools/refinement-schedule.mjs';
+import { runNext } from '../tools/refinement-runner.mjs';
+
+const hash = value => createHash('sha256').update(value).digest('hex');
+function fixture(t) {
+  const base = mkdtempSync(join(tmpdir(), 'frwf-runner-isolation-'));
+  t.after(() => rmSync(base, {recursive:true, force:true}));
+  const root = join(base, 'repo'), db = join(base, 'ledger.sqlite'), outputDir = join(base, 'evidence');
+  mkdirSync(join(root, 'tools'), {recursive:true});
+  mkdirSync(join(root, 'ignored'), {mode:0o700});
+  writeFileSync(join(root, '.gitignore'), 'ignored/\n.frwf-checkout.lock/\n');
+  writeFileSync(join(root, 'tools/balance-harness.mjs'), "console.log('controlled baseline fixture');\n");
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], {encoding:'utf8', stdio:['ignore','pipe','pipe']}).trim();
+  git('init', '-q'); git('add', '.'); git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
+  const revision = git('rev-parse','HEAD');
+  const report = {schema:1,revision,holdoutUsedForTuning:false,promotionAuthorized:false};
+  const schedule = createCycle({revision,datasetSha256:hash('synthetic fixture'),scheduledAt:0});
+  const [job] = claimJobs(schedule,0,['fixture-analysis']);
+  assert.equal(settleJob(schedule,{id:job.id,token:job.token,now:0,outcome:'pass',receiptSha256:hash(JSON.stringify(report))}),true);
+  const ledger = new RefinementLedger(db);
+  ledger.register({schema:1,datasetSha256:schedule.datasetSha256,report,schedule,startedAt:0,finishedAt:0,promotionAuthorized:false});
+  ledger.close();
+  const options = {root,db,outputDir,cycle:schedule.id,timeoutMs:5000};
+  const attempts = () => {const l=new RefinementLedger(db);try{return l.get(schedule.id).jobs['baseline-balance'].attempts;}finally{l.close();}};
+  return {base,root,db,outputDir,options,attempts};
+}
+
+test('private external output works with an initially missing nested directory', async t => {
+  const f=fixture(t), outputDir=join(f.outputDir,'nested');
+  const result=await runNext({...f.options,outputDir});
+  assert.equal(result.status,'pass');
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(receipt.stdout.sha256,hash('controlled baseline fixture\n'));
+  assert.equal(receipt.promotionAuthorized,false);
+  assert.equal(f.attempts(),1);
+});
+
+test('symlinked output ancestor into ignored checkout files is rejected before claiming a job', async t => {
+  const f=fixture(t), alias=join(f.base,'alias');
+  symlinkSync(join(f.root,'ignored'),alias,'dir');
+  await assert.rejects(runNext({...f.options,outputDir:join(alias,'nested')}),/outside checkout|private/i);
+  assert.equal(f.attempts(),0);
+  assert.equal(existsSync(join(f.root,'ignored','nested')),false);
+});
+
+test('pre-existing cycle directory symlink cannot redirect logs into checkout', async t => {
+  const f=fixture(t);mkdirSync(f.outputDir,{mode:0o700});
+  symlinkSync(join(f.root,'ignored'),join(f.outputDir,hash(f.options.cycle)),'dir');
+  await assert.rejects(runNext(f.options),/outside checkout|private/i);
+  assert.equal(f.attempts(),0);
+});
+
+test('symlinked database leaf is rejected without claiming work', async t => {
+  const f=fixture(t), alias=join(f.base,'alias.sqlite');
+  symlinkSync(f.db,alias);
+  await assert.rejects(runNext({...f.options,db:alias}),/private/i);
+  assert.equal(f.attempts(),0);
+});
+
+test('hardlinked database is rejected without claiming work', async t => {
+  const f=fixture(t), alias=join(f.base,'alias.sqlite');
+  linkSync(f.db,alias);
+  await assert.rejects(runNext({...f.options,db:alias}),/private/i);
+  // Remove only the test-created alias before reopening the protected ledger.
+  rmSync(alias);
+  assert.equal(f.attempts(),0);
+});
+
+test('existing publicly readable output root is rejected before claiming a job', async t => {
+  const f=fixture(t);mkdirSync(f.outputDir,{mode:0o700});chmodSync(f.outputDir,0o755);
+  await assert.rejects(runNext(f.options),/private/i);
+  assert.equal(f.attempts(),0);
+});
+
+
+test('database reached through a directory alias into the checkout is rejected before opening', async t => {
+  const f=fixture(t), alias=join(f.base,'alias'), moved=join(f.root,'ignored','ledger.sqlite');
+  renameSync(f.db,moved);symlinkSync(join(f.root,'ignored'),alias,'dir');
+  await assert.rejects(runNext({...f.options,db:join(alias,'ledger.sqlite')}),/outside checkout|private/i);
+  const ledger=new RefinementLedger(moved);try{assert.equal(ledger.get(f.options.cycle).jobs['baseline-balance'].attempts,0);}finally{ledger.close();}
+});
