@@ -52,6 +52,8 @@ export function arenaControls(root,active){
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
+ // A connection into the selected slot establishes a new ownership epoch.
+ on(window,"gamepadconnected",e=>{if(!accepting())return;if(lastPad&&lastPad.index===e.gamepad?.index)resetPad();});
  on(window,"gamepaddisconnected",e=>{if(!accepting())return;if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id)resetPad();});
  on(root,"pointerdown",e=>{
   if(!accepting())return;
