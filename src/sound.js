@@ -1,6 +1,8 @@
 // src/sound.js
 import {impactProfile} from "./combat-expression.js";
 import {groundEventFeedback} from "./ground-move-catalog.js";
+import {offerCrowdReaction,selectCrowdReactions,crowdReactionBudget,playCrowdReaction} from "./crowd-life.js";
+import {cueOutcome} from "./phase-maturity.js";
 // All clients use the same cue clock. No timers or looping sources survive a mute.
 const mixes = new WeakMap();
 const impactLevels = new WeakMap();
@@ -44,7 +46,7 @@ function mix(ctx) {
       .72 * Math.tanh((i / 512 - 1) * 1.55));
   }
   output.connect(destinations.get(ctx)??ctx.destination);
-  bus = {output, lastReaction:-Infinity, lastCheer:-Infinity, active:new Set()};
+  bus = {output, crowdBudget:crowdReactionBudget(), lastCheer:-Infinity, active:new Set()};
   mixes.set(ctx, bus);
   // Decode the existing house recording once for short, off-centre sections.
   // Never queue an old reaction if the download finishes after its cue.
@@ -283,27 +285,6 @@ function missedLandingAt(ctx, event, at, venue) {
   resonance(ctx, out, at + .014, fundamental * (142 / 137), 62, .18, .19, "triangle");
 }
 
-function sectionReaction(ctx, event, at, intensity, venue) {
-  const bus = mix(ctx);
-  if (!bus.crowd || (at >= bus.lastReaction && at - bus.lastReaction < .27)) return;
-  const seed = event.n ?? 0;
-  const [delay, sustain, gain, cutoff] = profileFor(venue).crowd;
-  const clip = ctx.createBufferSource();
-  clip.buffer = bus.crowd;
-  clip.playbackRate.value = .92 + (seed % 6) * .03;
-  const cue = at + delay + (seed % 5) * .014;
-  const offset = .17 + (seed * 7 % 13) * .084;
-  const length = Math.min(.39 + sustain * intensity, (bus.crowd.duration - offset) / clip.playbackRate.value);
-  if (!(length > .13)) return;
-  bus.lastReaction = at;
-  const out = position(ctx, seed % 2 ? -.65 : .65);
-  const room = ctx.createBiquadFilter();
-  room.type = "lowpass";
-  room.frequency.setValueAtTime(cutoff, cue);
-  clip.connect(room).connect(envelope(ctx, out, cue, .57 * gain * intensity, length, .102));
-  playSource(ctx, clip, cue, cue + length, offset);
-}
-
 function ropeAt(ctx, event, at) {
   const out = position(ctx, locationPan(event));
   burst(ctx, out, at, 1430, 440, .23, .113, event.n ?? 0);
@@ -313,7 +294,7 @@ function ropeAt(ctx, event, at) {
 
 export function soundEvents(context, fresh, at = context.currentTime, venue) {
   let cheer = false;
-  let reaction, reactionAt=at, intensity = 0;
+  const reactions=[];
   let firstTick=Infinity;
   for(const event of fresh)if(Number.isSafeInteger(event.t))firstTick=Math.min(firstTick,event.t);
   for (const event of fresh) {
@@ -332,15 +313,12 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
     if (event.move && event.outcome === "hit" && fresh.some(e =>
       e !== event && e.type === "dive-hit" && e.t === event.t &&
       e.slot === event.slot && e.target === event.target)) continue;
-    const response = event.outcome==="block" && type!=="parry" ? 0 : ["signature", "dive-hit", "near-fall", "submission", "team-finish"].includes(type)
+    const outcome=cueOutcome(event)??cueOutcome(event.contact??{});
+    const response = outcome==="miss" || outcome==="block" && type!=="parry" ? 0 : ["signature", "dive-hit", "near-fall", "submission", "team-finish"].includes(type)
       ? 1 : type === "throw" || type === "break" ? .84 : event.riposte || event.flurry ||
         type === "reversal" || type === "rope-save" ? .68 : type === "count" ? .38 :
           event.outcome === "hit" ? clamp((event.impulse ?? .6) * .52, .17, .63) : 0;
-    if (response > intensity) {
-      reaction = event;
-      reactionAt=cueAt;
-      intensity = response;
-    }
+    offerCrowdReaction(reactions,event,cueAt,response);
     if(type==="release" || type==="slip") {
       airAt(context,cueAt,event);
       if(type==="release") {
@@ -448,7 +426,8 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
       ropeAt(context, event, cueAt);
     } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission","rope-save","pin-save"].includes(type)) cheer = true;
   }
-  if (reaction) sectionReaction(context, reaction, reactionAt, intensity, venue);
+  for(const row of selectCrowdReactions(reactions))
+    playCrowdReaction(context,mix(context),row,profileFor(venue).crowd,{position,envelope,playSource});
   // A pair of contacts can arrive in consecutive updates. Let the house
   // recording breathe instead of seeking back to its fade-in on every hit.
   if (!cheer) return false;

@@ -2,6 +2,7 @@
 import {directLights} from "./arena-light.js";
 import * as T from "three";
 import {crowdHeat} from "./crowd.js";
+import {sustainedAtmosphere} from "./crowd-life.js";
 import {selectImpactWash} from "./impact-presentation.js";
 
 // Two tapered haze volumes and a single shared field of moving dust.
@@ -65,10 +66,18 @@ export function houseLight(scene){
     const lift=wash?.surface?wash.amount*.67:beat?Math.exp(-Math.max(0,m.tick-beat.t)/25):0;
     if(!tabletop)directLights(arena,m,venue,fill,heat,lift,wash);
     if(!group.visible)return;
+    const tension=sustainedAtmosphere(m,arena.minimizeMotion.matches);
+    // The existing practicals carry quiet tension without pulsing the key.
+    // A resolved impact takes priority over this small sustained fill bias.
+    const sustained=(tension?.amount??0)*(1-Math.min(1,Math.max(0,wash?.amount??0)));
+    if(tension && sustained>0){
+      fill.position.lerp(delta.set(tension.x,fill.position.y,tension.z+1.2),.22*sustained);
+      fill.intensity+=1.2*sustained;
+    }
     for(const [i,bank] of banks.entries()){
       const side=i?1:-1;
       bank.position.set(side*(venue.x+3.65),3.4,4.6*Math.sin(time*.39+side));
-      bank.intensity=11+5*Math.sin(time*.77+side)+heat*8+lift*6;
+      bank.intensity=11+5*Math.sin(time*.77+side)+heat*8+lift*6+2.1*sustained;
     }
     for(const {cone,side} of cones){
       cone.position.set(side*3.96,4.05,-venue.z-5.92);
@@ -77,7 +86,7 @@ export function houseLight(scene){
       cone.quaternion.setFromUnitVectors(down,delta.normalize());
       const u=cone.material.uniforms;
       u.tint.value.copy(side<0?arena.key.color:arena.rim.color);
-      u.glow.value=.085+.045*heat+.025*lift;
+      u.glow.value=.085+.045*heat+.025*lift+.012*sustained;
     }
     haze.position.set(.24*Math.sin(time*.35),.19*Math.sin(time*.6),.4*Math.cos(time*.18));
 

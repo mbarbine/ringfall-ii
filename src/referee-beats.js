@@ -1,5 +1,7 @@
 // src/referee-beats.js
 import {smooth} from "./motion.js";
+import {observedEventEnd} from "./crowd.js";
+import {officialConcern,concernStrength} from "./crowd-life.js";
 
 // Prioritize an official count over selling the last exchange. An official
 // watches the receiving wrestler for a moment before returning to the pair.
@@ -69,9 +71,10 @@ export function refereeCall(m) {
   }
   let selected=null,best=-Infinity;
   const events=m.events??[];
-  for(let i=events.length-1;i>=Math.max(0,events.length-64);i--) {
+  const end=observedEventEnd(events,m.tick);
+  for(let i=end-1;i>=Math.max(0,end-64);i--) {
     const event=events[i],spec=calls[event.type],age=m.tick-event.t;
-    if(!spec || age<0 || age>=spec.hold || missed.has(event.outcome))continue;
+    if(!spec || age<0 || age>=spec.hold || (event.pairRecovery || missed.has(event.outcome) || missed.has(event.contact?.outcome)))continue;
     // A run-in event names the beneficiary, not the person entering. Follow
     // that visitor only while its matching native appearance is still live.
     const visitor=event.type==="fan-in";
@@ -101,14 +104,13 @@ export function refereeBeat(m,reduced,pin) {
   if(pin)return;
   const call=refereeCall(m),events=m.events??[];
   let contact;
-  for(let i=events.length-1;i>=Math.max(0,events.length-64);i--) {
+  const end=observedEventEnd(events,m.tick);
+  for(let i=end-1;i>=Math.max(0,end-64);i--) {
     const event=events[i],age=m.tick-event.t;
-    if(age<0 || age>45 || missed.has(event.outcome))continue;
+    if(age<0 || age>45 || (event.pairRecovery || missed.has(event.outcome) || missed.has(event.contact?.outcome)))continue;
     if(event.outcome==="hit" || impacts.has(event.type)){contact=event;break;}
   }
-  const down=m.players.find(p=>!p.eliminated && !p.outside && ["down","grounded","caught"].includes(p.mode));
-  const contest=m.players.find(p=>!p.eliminated && ["trapped","held"].includes(p.mode));
-  const concern=down??contest;
+  const observed=officialConcern(m),concern=observed?.fighter;
   const watch=call?call.watch:concern??m.players[contact?.target];
   // Reduced motion removes ornament and recoil, retaining useful held calls
   // and a still welfare check rather than suppressing officiating entirely.
@@ -116,8 +118,7 @@ export function refereeBeat(m,reduced,pin) {
   const age=contact?m.tick-contact.t:Infinity;
   const recoil=reduced?0:smooth((age-1)/7)*(1-smooth((age-8)/22))*
     (impacts.has(contact?.type)?1.05:Math.min(1,finite(contact?.impulse,.5)*.59));
-  const check=concern && call?.type!=="result"?(reduced?.48:smooth(finite(concern.age)/24)*
-    (down?smooth(Math.max(0,finite(down.duration,180)-finite(down.age))/21):.62)):0;
+  const check=call?.type!=="result"?concernStrength(observed,reduced):0;
   const phase=finite(m.options?.seed)*.21;
   const drift=reduced?0:.32*Math.sin(phase)+.10*Math.sin(.009*m.tick+phase);
   const strength=call?.strength??0;

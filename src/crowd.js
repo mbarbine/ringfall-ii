@@ -141,7 +141,7 @@ function exchangeStory(m,out,end) {
 
 // Sustained, visible tension fills the space between resolved events. Never
 // manufacture an impact/count or use health, pending input or outcome RNG.
-function visibleTension(m) {
+export function visibleTension(m) {
   if((m.phase && m.phase!=="live") || m.intermission || m.result?.tick<=m.tick)return null;
   const players=m.players,tag=m.options?.mode==="tag";
   const visible=f=>f && !f.eliminated && Number.isFinite(f.x) && Number.isFinite(f.z);

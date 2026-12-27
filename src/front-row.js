@@ -2,6 +2,7 @@
 import {crowdAttention,fanResponse,crowdCueLimit,crowdHistoryLimit,observedEventEnd} from './crowd.js';
 import {crowdIdentity} from './crowd-personality.js';
 import {studio} from './ultra.js';
+import {ringsideLanes,approachResponse} from './crowd-life.js';
 
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 const concern=new Set(['worry','disbelief','frustration','gasp']);
@@ -77,7 +78,8 @@ export function drawFrontRow(set,m,heat,reduced) {
   const frame=crowdAttention(m,set.frontAttention??={});
   const settled=reduced||studio.crowd===0;
   const impacts=set.frontImpacts??=[];
-  if(settled)impacts.length=0;else ringsideImpacts(m,impacts);
+  const lanes=set.frontLanes??=[];
+  if(settled){impacts.length=0;lanes.length=0;}else{ringsideImpacts(m,impacts);ringsideLanes(m,lanes);}
   for(const [index,f] of set.fans.entries()) {
     const seed=m.options.seed,count=m.players.length;
     if(f.bookingSeed!==seed || f.bookingCount!==count) {
@@ -123,6 +125,8 @@ export function drawFrontRow(set,m,heat,reduced) {
       const amount=recoilFromSeat(f.seat,impact,m.tick);
       if(amount>step){step=amount;location=impact;}
     }
+    const approach=approachResponse(f.seat,lanes,f.frontApproach??={});
+    if(approach.strength>step){step=approach.strength;location=approach;}
     const away=step?Math.atan2(f.seat.x-location.x,f.seat.z-location.z):0;
     f.group.position.x=f.seat.x+.64*step*Math.sin(away);
     f.group.position.z=f.seat.z+.64*step*Math.cos(away);
