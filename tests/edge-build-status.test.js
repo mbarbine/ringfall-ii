@@ -1,0 +1,24 @@
+// tests/edge-build-status.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {summarizeBuildChecks} from '../tools/capture-cloudflare-build-status.mjs';
+const head='2330240de378df3fb636b395a4ed9650dd781626';
+const prod='9bf17a3c-7686-4a63-9907-9ab0e4081245',preview='ef3e7617-6776-4c7f-a447-c1a825d98344',version='affad1a4-1f7b-4dbf-8bd8-db1a1ab09e9a';
+const check=(id,build,conclusion)=>({id,external_id:build,head_sha:head,status:'completed',conclusion,app:{slug:'cloudflare-workers-and-pages'}});
+const rows=[check(161015537373,preview,'failure'),check(161014763717,prod,'success')];
+const providerBuilds=[{buildId:prod,commitSha:head,environment:'production',versionId:version,status:'stopped',buildOutcome:'success'},{buildId:preview,commitSha:head,environment:'preview',status:'stopped',buildOutcome:'fail'}];
+const run=(overrides={})=>summarizeBuildChecks({head,checkFilter:'all',checkPages:[{total_count:2,check_runs:rows}],providerBuilds,...overrides});
+test('incident receipt: failed preview does not override successful production',()=>{const r=run();assert.equal(r.production[0].outcome,'passed');assert.equal(r.preview[0].outcome,'failed');assert.equal(r.serving,'unverified');});
+test('latest-only or truncated pages cannot establish complete evidence',()=>assert.equal(run({checkPages:[{total_count:2,check_runs:[rows[0]]}]}).reason,'incomplete-check-pages'));
+test('missing branch metadata is unknown, never inferred from link or version',()=>{const r=run({providerBuilds:[]});assert.equal(r.unclassified.length,2);assert.equal(r.production.length,0);});
+test('wrong head metadata is unclassified',()=>assert.equal(run({providerBuilds:[{...providerBuilds[0],commitSha:'0'.repeat(40)}]}).unclassified.length,2));
+test('duplicate IDs fail closed',()=>assert.equal(run({checkPages:[{total_count:2,check_runs:[rows[0],rows[0]]}]}).reason,'duplicate-check-id'));
+test('ambiguous provider metadata fails closed',()=>assert.equal(run({providerBuilds:[providerBuilds[0],{...providerBuilds[0],environment:'preview'}]}).reason,'ambiguous-provider-metadata'));
+test('all active versions must match, including gradual deployments',()=>{assert.equal(run({activeVersions:[{versionId:version,percentage:100}]}).activeDeployment,'active-version-matched');assert.equal(run({activeVersions:[{versionId:version,percentage:90},{versionId:preview,percentage:10}]}).activeDeployment,'active-version-unmatched');});
+test('partial or malformed traffic allocation is unverified',()=>assert.equal(run({activeVersions:[{versionId:version,percentage:99}]}).activeDeployment,'unverified'));
+test('default latest-only filter must never be accepted even when totals match',()=>assert.equal(run({checkFilter:'latest',checkPages:[{total_count:1,check_runs:[rows[0]]}]}).reason,'all-checks-required'));
+test('provider failure cannot be overridden by a stale successful GitHub check',()=>{const r=run({providerBuilds:[{...providerBuilds[0],buildOutcome:'fail'},providerBuilds[1]],activeVersions:[{versionId:version,percentage:100}]});assert.equal(r.production[0].outcome,'unverified');assert.equal(r.production[0].githubOutcome,'passed');assert.equal(r.production[0].providerOutcome,'failed');assert.notEqual(r.activeDeployment,'active-version-matched');});
+test('missing provider outcome does not establish success',()=>{const r=run({providerBuilds:[{...providerBuilds[0],buildOutcome:undefined},providerBuilds[1]]});assert.equal(r.production[0].outcome,'unverified');assert.equal(r.production[0].versionId,null);});
+test('provider still running with GitHub success is not terminal',()=>{const r=run({providerBuilds:[{...providerBuilds[0],status:'running',buildOutcome:null},providerBuilds[1]]});assert.equal(r.production[0].outcome,'unverified');assert.equal(r.production[0].providerOutcome,'pending');});
+test('agreement on pending does not establish a version',()=>{const r=run({checkPages:[{total_count:2,check_runs:[rows[0],{...rows[1],status:'in_progress',conclusion:null}]}],providerBuilds:[{...providerBuilds[0],status:'running',buildOutcome:null},providerBuilds[1]]});assert.equal(r.production[0].outcome,'pending');assert.equal(r.production[0].versionId,null);});
+test('cancelled provider build and cancelled check are not successes',()=>{const r=run({checkPages:[{total_count:2,check_runs:[rows[0],{...rows[1],conclusion:'cancelled'}]}],providerBuilds:[{...providerBuilds[0],buildOutcome:'cancelled'},providerBuilds[1]]});assert.equal(r.production[0].outcome,'other');assert.equal(r.production[0].providerOutcome,'other');assert.equal(r.production[0].versionId,null);});
