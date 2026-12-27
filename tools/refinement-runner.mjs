@@ -106,8 +106,12 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
     if(limit<=0)throw Error('Insufficient remaining lease');
     const out=openSync(stdout,'wx',0o600),err=openSync(stderr,'wx',0o600);
     let result;try{result=spawnSync(process.execPath,args,{cwd:root,stdio:['ignore',out,err],timeout:limit,killSignal:'SIGKILL',env:{...nativeEvaluationEnv(),FRWF_DEPLOY_LOCK:'held'}});}finally{closeSync(out);closeSync(err);}
-    const finishedAt=Date.now(),identityPreserved=isExactSyntheticCheckout(root,state.revision),pass=result.status===0&&!result.error&&identityPreserved&&finishedAt<job.leaseUntil;
-    const receipt={schema:1,kind:'native-refinement-baseline',cycle,revision:state.revision,job:job.id,attempt:job.attempt,args,node:process.version,startedAt,finishedAt,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,identityPreserved,outcome:pass?'pass':'fail',stdout:await digest(stdout),stderr:await digest(stderr),promotionAuthorized:false};
+    const finishedAt=Date.now();
+    // Preserve the subprocess receipt even when postflight Git/source inspection throws.
+    let identityPreserved=false,identityInspectionFailed=false;
+    try{identityPreserved=isExactSyntheticCheckout(root,state.revision);}catch{identityInspectionFailed=true;}
+    const pass=result.status===0&&!result.error&&identityPreserved&&finishedAt<job.leaseUntil;
+    const receipt={schema:1,kind:'native-refinement-baseline',cycle,revision:state.revision,job:job.id,attempt:job.attempt,args,node:process.version,startedAt,finishedAt,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,identityPreserved,identityInspectionFailed,outcome:pass?'pass':'fail',stdout:await digest(stdout),stderr:await digest(stderr),promotionAuthorized:false};
     await writeFile(receiptPath,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});
     const recorded=ledger.settle(cycle,{id:job.id,token:job.token,now:Date.now(),outcome:receipt.outcome,receiptSha256:(await digest(receiptPath)).sha256});
     return {status:recorded?receipt.outcome:'stale-receipt',cycle,job:job.id,receipt:receiptPath,promotionAuthorized:false};
