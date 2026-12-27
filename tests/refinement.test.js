@@ -94,7 +94,7 @@ test('SQLite ledger survives reopening, refuses conflicting registrations and sh
 });
 test('cycle CLI preserves receipt identity, excludes raw rows and refuses overwrite',t=>{
   const dir=mkdtempSync(join(tmpdir(),'frwf-cycle-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const input=join(dir,'input.json'),output=join(dir,'output.json');
-  writeFileSync(input,JSON.stringify(dataset(cohort(20))));
+  writeFileSync(input,JSON.stringify(dataset(cohort(20))),{mode:0o600});
   const run=()=>spawnSync(process.execPath,['tools/refinement-cycle.mjs','--input',input,'--output',output,'--slot','2026-12-26T18:00:00Z'],{encoding:'utf8'});
   const result=run();assert.equal(result.status,0,result.stderr);const bytes=readFileSync(output,'utf8'),r=JSON.parse(bytes);
   assert.deepEqual(r.report.player.development.total,{suppressed:true});assert.equal(r.report.replayAdmission.unsigned,20);assert.equal(r.report.uniqueRecords,0);assert.equal(r.schedule.jobs.analysis.status,'passed');assert(!bytes.includes('omit-me'));

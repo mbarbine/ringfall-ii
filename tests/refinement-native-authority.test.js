@@ -1,0 +1,51 @@
+// tests/refinement-native-authority.test.js — Controlled authority integrity at reciprocal evaluation boundaries.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createProxyPlan, nativeExecutor, runProxyShard } from '../tools/refinement-proxy-export.mjs';
+
+const plan=createProxyPlan({revision:'a'.repeat(40),rules:39,tableVersion:'cpu-diff-v1',slot:0,rosterIds:['chad','dale'],venueIds:['dome']});
+const pair=plan.pairs[0];
+const finish=m=>{m.result={winner:0,tick:m.tick,method:'fixture'};};
+function fixture(){
+  const authority={
+    createMatch(options){return {version:options.rules,options,tick:0,limit:2,result:null,players:options.ids.map((id,slot)=>({id,slot,x:slot,z:0,hp:100,stamina:50,mode:'ready'}))};},
+    bot(){return {act:'punch'};},
+    step(m){m.tick++;if(m.tick===2)finish(m);},
+  };
+  const telemetry={createMatchTelemetry:()=>({}),observeMatch(){},finishMatchRecord(_o,m,controls){const p=m.options;return {schema:'frwf2.match-telemetry',v:1,rules:m.version,seed:p.seed,venue:p.venue,difficulty:p.difficulty,mode:p.mode,format:p.format,cpuPolicy:p.cpuPolicy,difficultyTable:p.difficultyTable,lengthTicks:m.result.tick,result:{winner:m.result.winner},fighters:m.players.map(f=>({id:f.id,slot:f.slot,control:controls[f.slot],stats:{attempts:{jab:1}}}))};}};
+  return {authority,telemetry};
+}
+function reject(mutate,pattern){
+  const {authority,telemetry}=fixture();mutate(authority,telemetry);
+  const execute=nativeExecutor(authority,telemetry);
+  assert.throws(()=>execute(plan,pair,0),pattern);
+  const shard=runProxyShard(plan,{start:0,count:1,execute});
+  assert.equal(shard.status,'failed');assert.equal(shard.rows.length,0);assert.equal(shard.promotionAuthorized,false);
+}
+function initial(a,change){const create=a.createMatch;a.createMatch=options=>{const m=create(options);change(m);return m;};}
+
+test('valid native fixture retains reciprocal row identity and terminal telemetry',()=>{
+  const {authority,telemetry}=fixture();const shard=runProxyShard(plan,{start:0,count:1,execute:nativeExecutor(authority,telemetry)});
+  assert.equal(shard.status,'passed');assert.deepEqual(shard.rows.map(r=>r.record.lengthTicks),[2,2]);
+  assert.deepEqual(shard.rows.map((r,i)=>r.record.fighters[i].control),['proxy','proxy']);
+});
+test('prefinished match cannot masquerade as executed bout',()=>reject(a=>initial(a,m=>{m.result={winner:0,tick:1,method:'fixture'};}),/silently changed fixture/));
+test('requested rules and actual player slot ordering must match',()=>{
+  reject(a=>initial(a,m=>{m.options={...m.options,rules:38};}),/silently changed fixture/);
+  reject(a=>initial(a,m=>{m.players[0].slot=1;}),/silently changed fixture/);
+});
+test('native step cannot skip a tick or complete without advancing',()=>{
+  reject(a=>{a.step=m=>{m.tick+=2;finish(m);};},/did not advance exactly once/);
+  reject(a=>{a.step=m=>{m.result={winner:0,tick:1,method:'fixture'};};},/did not advance exactly once/);
+});
+test('transient nonfinite state fails even if a subsequent tick would recover',()=>{
+  reject(a=>{a.step=m=>{m.tick++;m.players[0].hp=m.tick===1?NaN:100;if(m.tick===2)finish(m);};},/Nonfinite native state/);
+  reject(a=>initial(a,m=>{m.players[0].x=Infinity;}),/Nonfinite native state/);
+});
+test('terminal result must match the final tick and include a legal outcome and method',()=>{
+  for(const patch of [{tick:1},{winner:2},{method:''}])reject(a=>{a.step=m=>{m.tick++;if(m.tick===2){finish(m);Object.assign(m.result,patch);}};},/Invalid native terminal result/);
+});
+test('telemetry must describe the actual terminal result and duration',()=>{
+  for(const patch of [{lengthTicks:1},{result:{winner:1}}])reject((_a,t)=>{const finish=t.finishMatchRecord;t.finishMatchRecord=(...args)=>({...finish(...args),...patch});},/Native telemetry terminal mismatch/);
+});
+test('fighter identity cannot drift during a native bout',()=>reject(a=>{a.step=m=>{m.tick++;if(m.tick===1)m.players[0].id='other';else{m.players[0].id=m.options.ids[0];finish(m);}};},/Native fighter identity changed/));
