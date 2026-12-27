@@ -14,6 +14,8 @@
     "qualify": "node tools/qualify-release.mjs",
     "repo:snapshot": "node tools/repo-snapshot.mjs",
     "test:repo-snapshot": "node --test tools/tests/repo-snapshot.test.mjs",
+    "repo:capsule": "node tools/repo-capsule.mjs",
+    "test:repo-capsule": "node --test tools/tests/repo-capsule.test.mjs",
     "test:rematches": "node tools/rematches.mjs",
     "test:card": "node tools/fight-card.mjs 36",
     "test:timing": "node tools/hand-speed.mjs",
