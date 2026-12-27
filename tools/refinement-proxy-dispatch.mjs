@@ -1,0 +1,116 @@
+// tools/refinement-proxy-dispatch.mjs — Transactional, resumable proxy-shard dispatch.
+import { DatabaseSync } from 'node:sqlite';
+import { createHash, randomUUID } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { openSync, closeSync, chmodSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync } from 'node:fs';
+import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { createProxyPlan, runProxyShard, assembleProxyDataset, maxShardPairs } from './refinement-proxy-export.mjs';
+
+const MAX_PLAN=16*1024*1024, MAX_SHARD=1024*1024, LEASE=30*60*1000, ATTEMPTS=3;
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+const time=x=>int(x,0,Number.MAX_SAFE_INTEGER-LEASE);
+const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
+const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
+const canonical=file=>join(realpathSync(dirname(resolve(file))),basename(file));
+function readBounded(file,limit){const s=statSync(file);if(!s.isFile()||s.size>limit)throw Error('Oversized or invalid file');const b=readFileSync(file);if(b.length>limit)throw Error('File exceeds budget');return b;}
+function planOf(value){const plan=createProxyPlan(value);if(JSON.stringify(plan)!==JSON.stringify(value))throw Error('Plan identity mismatch');return plan;}
+const retryAt=(start,attempt,now)=>now+60000*2**(attempt-1)+start%15000;
+export function verifiedShard(plan,job,bytes){
+  if(bytes.length>MAX_SHARD)throw Error('Shard exceeds budget');
+  const shard=JSON.parse(bytes.toString('utf8'));
+  if(shard?.status!=='passed'||shard.start!==job.start||shard.count!==job.count||!Array.isArray(shard.rows)||shard.rows.length!==job.count*2)throw Error('Shard is not complete');
+  let i=0;const expected=runProxyShard(plan,{start:job.start,count:job.count,execute:()=>shard.rows[i++]?.record});
+  if(expected.status!=='passed'||JSON.stringify(expected)!==JSON.stringify(shard))throw Error('Shard identity or checksum mismatch');
+  return shard;
+}
+export class ProxyDispatch {
+  constructor(file,capacity){
+    if(capacity!==undefined&&!int(capacity,1,8))throw Error('Capacity must be 1–8');
+    if(file!==':memory:'){const fd=openSync(file,'a',0o600);closeSync(fd);chmodSync(file,0o600);}
+    this.db=new DatabaseSync(file);
+    try{
+      this.db.exec(`PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;
+        CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY CHECK(id=1),capacity INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS plans(id TEXT PRIMARY KEY,body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS jobs(plan TEXT NOT NULL,start INTEGER NOT NULL,count INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',attempt INTEGER NOT NULL DEFAULT 0,nextAt INTEGER NOT NULL,token TEXT,leaseUntil INTEGER,artifact TEXT,digest TEXT,PRIMARY KEY(plan,start),FOREIGN KEY(plan) REFERENCES plans(id));
+        CREATE TABLE IF NOT EXISTS attempts(plan TEXT NOT NULL,start INTEGER NOT NULL,attempt INTEGER NOT NULL,token TEXT NOT NULL UNIQUE,claimedAt INTEGER NOT NULL,leaseUntil INTEGER NOT NULL,outcome TEXT,endedAt INTEGER,receipt TEXT,PRIMARY KEY(plan,start,attempt));`);
+      this.capacity=this.tx(()=>{this.db.prepare('INSERT OR IGNORE INTO config VALUES(1,?)').run(capacity??1);return this.db.prepare('SELECT capacity FROM config WHERE id=1').get().capacity;});
+      if(capacity!==undefined&&capacity!==this.capacity)throw Error('Shared dispatch capacity differs');
+    }catch(error){this.db.close();throw error;}
+  }
+  close(){this.db.close();}
+  tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
+  getPlan(id){if(!hex(id))throw Error('Invalid plan ID');const row=this.db.prepare('SELECT body FROM plans WHERE id=?').get(id);if(!row)throw Error('Unknown plan');return planOf(JSON.parse(row.body));}
+  register(input){const p=planOf(input);return this.tx(()=>{
+    this.db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(p.planSha256,JSON.stringify(p));
+    const saved=this.getPlan(p.planSha256);if(JSON.stringify(saved)!==JSON.stringify(p))throw Error('Conflicting plan');
+    const insert=this.db.prepare('INSERT OR IGNORE INTO jobs(plan,start,count,nextAt) VALUES(?,?,?,?)');
+    for(let start=0;start<p.pairs.length;start+=maxShardPairs)insert.run(p.planSha256,start,Math.min(maxShardPairs,p.pairs.length-start),p.slot);
+    return p.planSha256;
+  });}
+  fail(row,now,outcome,receipt=null){
+    this.db.prepare('UPDATE attempts SET outcome=?,endedAt=?,receipt=? WHERE token=?').run(outcome,now,receipt,row.token);
+    this.db.prepare('UPDATE jobs SET status=?,nextAt=?,token=NULL,leaseUntil=NULL WHERE plan=? AND start=?').run(row.attempt>=ATTEMPTS?'dead-letter':'pending',retryAt(row.start,row.attempt,now),row.plan,row.start);
+  }
+  claim(id,now=Date.now()){
+    if(!time(now))throw Error('Invalid time');this.getPlan(id);
+    return this.tx(()=>{
+      for(const row of this.db.prepare("SELECT * FROM jobs WHERE status='running' AND leaseUntil<=?").all(now))this.fail(row,now,'expired');
+      if(this.db.prepare("SELECT count(*) AS n FROM jobs WHERE status='running'").get().n>=this.capacity)return null;
+      const row=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='pending' AND nextAt<=? ORDER BY start LIMIT 1").get(id,now);if(!row)return null;
+      const token=randomUUID(),attempt=row.attempt+1,leaseUntil=now+LEASE;
+      this.db.prepare("UPDATE jobs SET status='running',attempt=?,token=?,leaseUntil=? WHERE plan=? AND start=?").run(attempt,token,leaseUntil,id,row.start);
+      this.db.prepare('INSERT INTO attempts(plan,start,attempt,token,claimedAt,leaseUntil) VALUES(?,?,?,?,?,?)').run(id,row.start,attempt,token,now,leaseUntil);
+      return {plan:id,start:row.start,count:row.count,attempt,token,leaseUntil};
+    });
+  }
+  settle(job,{now=Date.now(),artifact=null,receipt}){
+    if(!time(now)||!hex(receipt))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
+    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readBounded(artifact,MAX_SHARD);verifiedShard(p,job,bytes);digest=sha(bytes);}
+    return this.tx(()=>{
+      const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(job.plan,job.start);
+      if(!row||row.status!=='running'||row.token!==job.token||row.count!==job.count||row.attempt!==job.attempt||row.leaseUntil<=now)return false;
+      const a=this.db.prepare('SELECT claimedAt FROM attempts WHERE token=?').get(job.token);if(!a||now<a.claimedAt)return false;
+      if(artifact===null){this.fail(row,now,'failed',receipt);return true;}
+      this.db.prepare("UPDATE attempts SET outcome='passed',endedAt=?,receipt=? WHERE token=?").run(now,receipt,job.token);
+      this.db.prepare("UPDATE jobs SET status='passed',token=NULL,leaseUntil=NULL,artifact=?,digest=? WHERE plan=? AND start=?").run(artifact,digest,job.plan,job.start);return true;
+    });
+  }
+  status(id){const p=this.getPlan(id);const counts={pending:0,running:0,passed:0,'dead-letter':0};for(const row of this.db.prepare('SELECT status,count(*) AS n FROM jobs WHERE plan=? GROUP BY status').all(id))counts[row.status]=row.n;return {plan:id,revision:p.revision,capacity:this.capacity,counts,plannedBouts:p.pairs.length*2,complete:counts.passed===Math.ceil(p.pairs.length/maxShardPairs),promotionAuthorized:false};}
+  assemble(id){const p=this.getPlan(id);if(!this.status(id).complete)throw Error('Incomplete shard dispatch');let total=0;
+    const shards=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id).map(row=>{const bytes=readBounded(row.artifact,MAX_SHARD);total+=bytes.length;if(total>2*MAX_PLAN||sha(bytes)!==row.digest)throw Error('Stored artifact changed or exceeds budget');return verifiedShard(p,row,bytes);});
+    return assembleProxyDataset(p,shards);
+  }
+}
+export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
+  const p=ledger.getPlan(id);root=realpathSync(root);outputDir=realpathSync(outputDir);
+  if(!int(timeoutMs,1,25*60*1000)||!outside(root,outputDir)||git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==p.revision||git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')!=='')throw Error('Exact clean checkout and external evidence directory required');
+  const job=ledger.claim(id);if(!job)return {status:'idle',...ledger.status(id)};
+  const dir=join(outputDir,id,String(job.start),String(job.attempt)+'-'+job.token);mkdirSync(dirname(dir),{recursive:true,mode:0o700});mkdirSync(dir,{mode:0o700});
+  const planFile=join(dir,'plan.json'),shardFile=join(dir,'shard.json'),logFile=join(dir,'runner.log'),receiptFile=join(dir,'receipt.json');
+  writeFileSync(planFile,JSON.stringify(p)+'\n',{flag:'wx',mode:0o600});const fd=openSync(logFile,'wx',0o600);
+  const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r;
+  try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});}finally{closeSync(fd);}
+  let artifact=null,problem=null;
+  try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(git(root,'rev-parse','HEAD')!==p.revision||git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')!=='')throw Error('Source identity changed');verifiedShard(p,job,readBounded(shardFile,MAX_SHARD));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
+  const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,artifact:artifact!==null,problem,promotionAuthorized:false};
+  const bytes=JSON.stringify(receipt,null,2)+'\n';writeFileSync(receiptFile,bytes,{flag:'wx',mode:0o600});
+  const recorded=ledger.settle(job,{artifact,receipt:sha(bytes)});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},db:{type:'string'},capacity:{type:'string'},plan:{type:'string'},id:{type:'string'},root:{type:'string'},output:{type:'string'},'max-jobs':{type:'string'}}});
+  if(!v.db||!['register','run','status','assemble'].includes(v.action))throw Error('Usage: --action register|run|status|assemble --db FILE');
+  const db=canonical(v.db);if(v.action==='run'&&(!v.root||!outside(realpathSync(v.root),db)))throw Error('External ledger required');
+  const ledger=new ProxyDispatch(db,v.capacity===undefined?undefined:Number(v.capacity));
+  try{let result;
+    if(v.action==='register'){if(!v.plan)throw Error('Plan required');const id=ledger.register(JSON.parse(readBounded(v.plan,MAX_PLAN)));result=ledger.status(id);}
+    else if(v.action==='status')result=ledger.status(v.id);
+    else if(v.action==='assemble'){if(!v.output)throw Error('Output required');const dataset=ledger.assemble(v.id);writeFileSync(canonical(v.output),JSON.stringify(dataset,null,2)+'\n',{flag:'wx',mode:0o600});result={...ledger.status(v.id),output:v.output};}
+    else{if(!v.root||!v.output)throw Error('Checkout and external output directory required');const max=Number(v['max-jobs']??1);if(!int(max,1,32))throw Error('Max jobs must be 1–32');const results=[];for(let i=0;i<max;i++){const r=dispatchNext({ledger,id:v.id,root:v.root,outputDir:v.output});results.push(r);if(r.status!=='passed')break;}result={results,...ledger.status(v.id)};if(results.some(r=>!['passed','idle'].includes(r.status)))process.exitCode=1;}
+    console.log(JSON.stringify(result,null,2));
+  }finally{ledger.close();}
+}

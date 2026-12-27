@@ -1,0 +1,55 @@
+// tests/refinement-proxy-dispatch.test.js — Exercise persistence, leases and receipt integrity.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createProxyPlan, runProxyShard } from '../tools/refinement-proxy-export.mjs';
+import { ProxyDispatch, dispatchNext, verifiedShard } from '../tools/refinement-proxy-dispatch.mjs';
+const hash=v=>createHash('sha256').update(v).digest('hex');
+const config={revision:'a'.repeat(40),rules:39,tableVersion:'cpu-diff-v1',slot:0,rosterIds:['chad','dale'],venueIds:['dome']};
+const record=(p,f,seat)=>({schema:'frwf2.match-telemetry',v:1,rules:p.rules,seed:f.seed,venue:f.venue,difficulty:f.tier,mode:'singles',format:'standard',cpuPolicy:'brain-v1',difficultyTable:p.tableVersion,lengthTicks:120,result:{winner:1-seat},fighters:[0,1].map(slot=>({slot,id:slot===seat?f.proxy:f.cpu,control:slot===seat?'proxy':'cpu',stats:{attempts:{jab:3}}}))});
+function fixture(t){const dir=mkdtempSync(join(tmpdir(),'frwf-dispatch-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;}
+function artifact(dir,p,job){const file=join(dir,job.token+'.json');writeFileSync(file,JSON.stringify(runProxyShard(p,{start:job.start,count:job.count,execute:record})));return file;}
+test('transactional claims enforce shared global capacity, exact plan identity and reopen persistence',t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite'),a=new ProxyDispatch(db,2),b=new ProxyDispatch(db);t.after(()=>{a.close();b.close();});
+  const p=createProxyPlan(config),q=createProxyPlan({...config,revision:'b'.repeat(40)}),id=a.register(p),other=a.register(q);
+  assert.equal(b.register(p),id);assert.equal(a.status(id).counts.pending,3);assert.throws(()=>new ProxyDispatch(db,1),/capacity differs/);
+  const first=a.claim(id,1),second=b.claim(other,1);assert.notEqual(first.token,second.token);assert.equal(a.claim(id,1),null);
+  assert(a.settle(first,{now:2,artifact:artifact(dir,p,first),receipt:hash('first')}));assert.equal(b.status(id).counts.passed,1);
+  const next=b.claim(id,3);assert.equal(next.start,8);assert.equal(a.settle(first,{now:4,artifact:null,receipt:hash('stale')}),false);
+  assert.throws(()=>a.register({...p,slot:1}),/seed slot|identity/);
+});
+test('expired and failed attempts retain history, back off and dead-letter; stale tokens cannot settle',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());const id=l.register(createProxyPlan(config));
+  const a=l.claim(id,0),b=l.claim(id,a.leaseUntil);assert.equal(b.start,8);assert(!l.settle(a,{now:a.leaseUntil,receipt:hash('late')}));
+  assert(l.settle(b,{now:a.leaseUntil+1,receipt:hash('fail')}));
+  const c=l.claim(id,a.leaseUntil+100000);assert.equal(c.start,0);assert.equal(c.attempt,2);assert(!l.settle(a,{now:a.leaseUntil+100001,receipt:hash('stale')}));
+  assert(l.settle(c,{now:a.leaseUntil+100001,receipt:hash('fail2')}));
+  const d=l.claim(id,a.leaseUntil+300000);assert.equal(d.start,0);assert.equal(d.attempt,3);assert(l.settle(d,{now:a.leaseUntil+300001,receipt:hash('fail3')}));
+  assert.equal(l.status(id).counts['dead-letter'],1);assert.throws(()=>l.assemble(id),/Incomplete/);
+  assert.deepEqual(l.db.prepare('SELECT outcome FROM attempts WHERE plan=? AND start=0 ORDER BY attempt').all(id).map(x=>x.outcome),['expired','failed','failed']);
+});
+test('complete assembly requires every verified immutable shard, refuses mutation and unsealed outcomes',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());const p=createProxyPlan(config),id=l.register(p);let first;
+  for(let n=0;n<3;n++){const job=l.claim(id,n*2+1),file=artifact(dir,p,job);if(n===0){first=file;const altered=JSON.parse(readFileSync(file));altered.rows[0].record.seed++;assert.throws(()=>verifiedShard(p,job,Buffer.from(JSON.stringify(altered))),/identity|checksum/);}
+    assert(l.settle(job,{now:n*2+2,artifact:file,receipt:hash('receipt'+n)}));}
+  assert(l.status(id).complete);assert.equal(l.assemble(id).rows.length,48);writeFileSync(first,'{}');assert.throws(()=>l.assemble(id),/Stored artifact changed/);
+});
+test('dispatcher executes allowlisted exporter on exact clean checkout and retains success and failure',t=>{
+  const dir=fixture(t),root=join(dir,'repo'),out=join(dir,'evidence');mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(out);
+  for(const f of ['refinement-proxy-export.mjs','refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync('tools/'+f,join(root,'tools',f));
+  for(const f of ['cpu-difficulty-table.js','match-telemetry.js','cpu-personalities.js','proxy-evidence.js'])if(existsSync('src/'+f))copyFileSync('src/'+f,join(root,'src',f));
+  writeFileSync(join(root,'package.json'),'{"type":"module"}');writeFileSync(join(root,'.gitignore'),'.frwf-checkout.lock/\n');
+  writeFileSync(join(root,'src/league.js'),'export const currentRules=39,fighters={chad:{},dale:{}},venues={dome:{}};\n');
+  const sim=`export function createMatch(options){return {version:options.rules,options,tick:0,limit:2,result:null,events:[],players:options.ids.map((id,slot)=>({id,slot,x:slot,z:0,hp:100,stamina:50,mode:'ready'}))};}export function bot(){return {act:'kick'};}export function step(m){if(m.options.seed%2===1)throw Error('native fixture fault');m.tick++;if(m.tick===2)m.result={winner:0,tick:2,method:'fixture'};}`;
+  writeFileSync(join(root,'src/simulation.js'),sim.replace("if(m.options.seed%2===1)throw Error('native fixture fault');",''));
+  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'}).trim();git('init','-q');git('config','user.name','test');git('config','user.email','test@example.invalid');git('add','.');git('commit','-qm','fixture');
+  const l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());const p=createProxyPlan({...config,revision:git('rev-parse','HEAD')}),id=l.register(p),options={ledger:l,id,root,outputDir:out,timeoutMs:10000};
+  writeFileSync(join(root,'dirty.txt'),'dirty');assert.throws(()=>dispatchNext(options),/Exact clean/);rmSync(join(root,'dirty.txt'));assert.equal(l.status(id).counts.pending,3);
+  const pass=dispatchNext(options);assert.equal(pass.status,'passed');assert.equal(l.status(id).counts.passed,1);assert.equal(JSON.parse(readFileSync(pass.receipt)).exitCode,0);
+  writeFileSync(join(root,'src/simulation.js'),sim);git('add','.');git('commit','-qm','failure fixture');const q=createProxyPlan({...config,revision:git('rev-parse','HEAD')}),qid=l.register(q);
+  const fail=dispatchNext({...options,id:qid});assert.equal(fail.status,'failed');assert.equal(JSON.parse(readFileSync(fail.receipt)).artifact,false);assert.equal(l.status(qid).counts.passed,0);assert.equal(git('status','--porcelain=v1'),'');
+});

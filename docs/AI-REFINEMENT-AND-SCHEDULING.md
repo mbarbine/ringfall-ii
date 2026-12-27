@@ -93,3 +93,20 @@ npm run refine:cycle -- --input /private/proxy-dataset.json --output /private/an
 ~~~
 
 The exporter suite plus existing refinement suite passed 15/15 on Node 24.11.1, against both the main and integrated dependency sets. The full-plan assembly test uses controlled records; the adapter and CLI tests use a fixture authority and the actual telemetry collector. Neither the 2,760 real bouts, a live player dataset, candidate holdout evaluation, hosted scheduling nor training/promotion has been executed by these tests. The old balance harness still needs its invalid venue alias corrected and requalified; the new exporter validates the actual catalog on the pinned checkout. Preserve holdout independence across cycles, compare exact native candidate outcomes, and use only consenting player-derived observations for the separate cohort analysis.
+
+
+## Resumable reciprocal shard dispatch
+
+The transactional SQLite dispatcher in [tools/refinement-proxy-dispatch.mjs](../tools/refinement-proxy-dispatch.mjs) replaces the manual 173-command orchestration burden. Create private directories outside the checkout; use a local, trusted SQLite filesystem and a shared ledger for cooperating processes. Default global capacity is one; deliberately configure up to eight only when independent clean checkouts and measured CPU/memory/storage permit it. Each checkout still uses the existing exporter lock.
+
+~~~sh
+npm run test:refinement
+npm run refine:dispatch -- --action register --db /private/proxy.sqlite --plan /private/plan.json --capacity 1
+npm run refine:dispatch -- --action status --db /private/proxy.sqlite --id "$PLAN_ID"
+npm run refine:dispatch -- --action run --db /private/proxy.sqlite --id "$PLAN_ID" --root "$FRWF_CHECKOUT" --output /private/evidence --max-jobs 32
+npm run refine:dispatch -- --action assemble --db /private/proxy.sqlite --id "$PLAN_ID" --output /private/proxy-dataset.json
+~~~
+
+Registration returns the exact plan hash. Claims enforce a shared capacity and 30-minute leases, expire abandoned work, back off on failure and dead-letter after three attempts. Stale tokens cannot settle. Each run processes at most 32 jobs; it stops on idle or failure. The ledger retains attempt history and validates exact shard identity and bytes before recording and assembling success. Do not place SQLite on unsupported network storage; a future distributed provider adapter needs a transactional coordinator and immutable remote artifacts. No scheduler service or actual worker allocation is implied.
+
+The expanded suite passed 19/19 on Node 24.11.1 against both exact main and integrated source dependency sets. Tests exercise real SQLite, subprocesses and temporary clean Git checkouts with a fixture simulation. The 2,760 native bouts, physical/browser qualification, production player collection, live training, and model promotion remain unverified.
