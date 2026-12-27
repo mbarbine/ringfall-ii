@@ -69,6 +69,11 @@ export function migrateLegacyReplay(tape,now=Date.now()){
   return validateReplayTape({schema:1,kind:'legacy-replay',id:'legacy-last',v:tape.v,options:clone(tape.options),
     changes:clone(tape.changes),createdAt:now,expiresAt:now+REPLAY_RETENTION_MS,highlights:[]});
 }
+function validModernCommand(command){
+  return object(command)&&Object.keys(command).length<=32&&Object.entries(command).every(([k,v])=>k.length<=64&&
+    !['__proto__','constructor','prototype'].includes(k)&&
+    (v===null||typeof v==='boolean'||typeof v==='string'&&v.length<=120||typeof v==='number'&&Number.isFinite(v)));
+}
 export function validateReplayTape(tape,maxRules=Number.MAX_SAFE_INTEGER){
   if(!object(tape)||!integer(tape.v,1,maxRules)||!object(tape.options)||!Array.isArray(tape.options.ids)||
     tape.options.ids.length<2||tape.options.ids.length>4||tape.options.ids.some(id=>typeof id!=='string'||!id.length||id.length>96)||
@@ -85,8 +90,7 @@ export function validateReplayTape(tape,maxRules=Number.MAX_SAFE_INTEGER){
   for(const row of tape.changes){
     if(!Array.isArray(row)||row.length!==2||!integer(row[0],0,(modern?tape.through:MAX_REPLAY_TICKS)-1)||row[0]<prior||
       modern&&row[0]===prior||!object(row[1]))throw Error('Invalid replay command timeline');
-    if(modern&&(Object.keys(row[1]).length>32||Object.entries(row[1]).some(([k,v])=>k.length>64||['__proto__','constructor','prototype'].includes(k)||
-      !(v===null||typeof v==='boolean'||typeof v==='string'&&v.length<=120||typeof v==='number'&&Number.isFinite(v)))))throw Error('Invalid replay command');
+    if(modern&&!validModernCommand(row[1]))throw Error('Invalid replay command');
     prior=row[0];
   }
   if(byteLength(JSON.stringify(tape))>MAX_REPLAY_BYTES)throw Error('Replay exceeds storage budget');
@@ -169,8 +173,15 @@ export function createReplayRecorder(requested,match){
     try{
       if(tick!==nextTick||!integer(tick,0,MAX_REPLAY_TICKS-1)||!object(command))throw Error('Missing admitted replay tick');
       const packed=JSON.stringify(command);
-      if(packed!==previous){bytes+=byteLength(packed)+20;if(bytes>MAX_REPLAY_BYTES)throw Error('Replay capture budget exceeded');}
-      previous=appendReplayChange(changes,tick,command,previous);nextTick++;return true;
+      if(packed!==previous){
+        const decoded=JSON.parse(packed);
+        if(!validModernCommand(decoded))throw Error('Invalid replay command');
+        bytes+=byteLength(packed)+20;if(bytes>MAX_REPLAY_BYTES)throw Error('Replay capture budget exceeded');
+        // Budget and record the same serialized command, without rereading caller values.
+        if(tick<=(changes.at(-1)?.[0]??-1))throw Error('Nonmonotonic replay capture');
+        changes.push([tick,decoded]);
+      }
+      previous=packed;nextTick++;return true;
     }catch{failed=true;return false;}
   },finish(finalMatch,{id,marks=[],now=Date.now()}={}){
     if(failed||finalized||nextTick!==finalMatch.tick||finalMatch.phase!=='result'||!finalMatch.result)return null;
