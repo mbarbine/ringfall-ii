@@ -12,7 +12,7 @@ try{
  const page=await browser.newPage();
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(pathToFileURL(html).href);
+ await page.goto(pathToFileURL(html).href+'?combat=1');
  const result=await page.evaluate(()=>{
   const canvas=document.getElementById('ring'),strip=document.getElementById('strip');
   // An offline audit has no camera occlusion or mesh shading. Keep these
