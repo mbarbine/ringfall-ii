@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "test": "node tools/test-suite.mjs",
     "qualify": "node tools/qualify-release.mjs",
-    "test:refinement": "node --test --test-concurrency=1 tests/refinement.test.js tests/refinement-proxy-export.test.js tests/refinement-proxy-dispatch.test.js tests/refinement-replay-admission.test.js tests/refinement-replay-producer.test.js tests/replay-analysis.test.js",
+    "test:refinement": "node --test --test-concurrency=1 tests/refinement.test.js tests/refinement-proxy-export.test.js tests/refinement-proxy-dispatch.test.js tests/refinement-replay-admission.test.js tests/refinement-replay-producer.test.js tests/replay-analysis.test.js tests/refinement-retention-scheduler.test.js",
     "refine:cycle": "node tools/refinement-cycle.mjs",
     "refine:ledger": "node tools/refinement-ledger.mjs",
     "refine:run": "node tools/refinement-runner.mjs",

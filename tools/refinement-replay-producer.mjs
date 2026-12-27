@@ -22,7 +22,14 @@ export async function produceLocalReplay(bytes, { revision, authority, telemetry
   if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_REPLAY_BYTES || !hex(revision,40) || typeof consentStatus !== 'function') throw Error('Bounded tape and trusted live consent verifier required');
   const snapshot = Buffer.from(bytes), tape = validateReplayTape(JSON.parse(snapshot.toString('utf8')), authority.currentRules);
   const started = now();
-  if (tape.kind !== 'command-replay' || !replayAvailable(tape, started)) throw Error('Replay expired or incomplete');
+  let lastSeen = started;
+  const monotonicNow = () => {
+    const at = now();
+    if (!Number.isSafeInteger(at) || at < lastSeen) throw Error('Replay clock regressed or invalid');
+    lastSeen = at;
+    return at;
+  };
+  if (!Number.isSafeInteger(started) || tape.kind !== 'command-replay' || !replayAvailable(tape, started)) throw Error('Replay expired or incomplete');
   // Detach signed fields before any await; reject oversized authority receipts.
   const encoded = JSON.stringify(receipt);
   if (!encoded || Buffer.byteLength(encoded) > 8192) throw Error('Invalid bounded consent receipt');
@@ -36,20 +43,20 @@ export async function produceLocalReplay(bytes, { revision, authority, telemetry
   if (producerPublicKey.export({type:'spki',format:'der'}).equals(key(consentPublicKey).export({type:'spki',format:'der'}))) throw Error('Separate consent and producer keys required');
   const receiptDigest = hash(json(receipt));
   const check = async () => {
-    const before = now();
+    const before = monotonicNow();
     if (!replayAvailable(tape,before) || before < started) throw Error('Replay expired or clock regressed');
     if (await consentStatus({consentId:p.consentId,receiptSha256:receiptDigest,tapeSha256:p.tapeSha256,revision}) !== 'active') throw Error('Consent withdrawn or unavailable');
-    const after = now();
+    const after = monotonicNow();
     if (!replayAvailable(tape,after) || after < before) throw Error('Replay expired or clock regressed');
     return after;
   };
   await check();
-  const report = analyzeReplay(snapshot,{revision,authority,telemetry,highlights,now,attestation:{schema:1,scope:'replay-refinement',allHumanSeats:true,revision,tapeSha256:p.tapeSha256,split:p.split,context:p.context}});
+  const report = analyzeReplay(snapshot,{revision,authority,telemetry,highlights,now:monotonicNow,attestation:{schema:1,scope:'replay-refinement',allHumanSeats:true,revision,tapeSha256:p.tapeSha256,split:p.split,context:p.context}});
   const row = report.training;
   if (!row || row.record.mode === 'online' || row.record.fighters.filter(f => f.control === 'human').map(f => f.slot).join(',') !== '0' || row.replayEvidence.expiresAt !== p.expiresAt) throw Error('Unsupported local seat provenance');
   const issuedAt = await check();
   const envelope = sealReplayObservation(row,{privateKey:producerPrivateKey,consentReceiptSha256:receiptDigest,allHumanSeats:true,issuedAt});
-  verifyReplayObservation(envelope,{publicKey:producerPublicKey,revision,rules:row.record.rules,tableVersion:row.record.difficultyTable,now:now()});
+  verifyReplayObservation(envelope,{publicKey:producerPublicKey,revision,rules:row.record.rules,tableVersion:row.record.difficultyTable,now:monotonicNow()});
   return envelope;
 }
 
@@ -66,6 +73,7 @@ export function createReplayEvidenceStore(db) {
   const insert = db.prepare('INSERT INTO replay_evidence(id,consent_digest,expires_at,envelope) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING');
   const read = db.prepare('SELECT envelope FROM replay_evidence WHERE id = ?');
   const maxExpiry = db.prepare('SELECT max(expires_at) AS expiry FROM replay_evidence WHERE consent_digest = ?');
+  const nextDeadline = db.prepare('SELECT min(expiry) AS expiry FROM (SELECT min(expires_at) AS expiry FROM replay_evidence UNION ALL SELECT min(expires_at) AS expiry FROM replay_revocation)');
   const seen = db.prepare('SELECT seen_at FROM replay_clock WHERE id=1'), advance = db.prepare('UPDATE replay_clock SET seen_at=? WHERE id=1');
   const clock = value => { if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid retention clock'); return value; };
   const transaction = (at, action) => {
@@ -90,6 +98,7 @@ export function createReplayEvidenceStore(db) {
       });
     },
     purge(now = Date.now()) { return transaction(clock(now), deleted => deleted); },
+    maintain(now = Date.now()) { return transaction(clock(now), deleted => ({deleted, nextExpiry:nextDeadline.get().expiry})); },
     // Trusted withdrawal feed supplies the original receipt expiry, never a new lifetime.
     revoke(digest, expiresAt, now = Date.now()) {
       const at = clock(now);

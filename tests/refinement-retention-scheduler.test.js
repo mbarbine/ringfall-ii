@@ -1,0 +1,49 @@
+// tests/refinement-retention-scheduler.test.js — Deterministic scheduler tests without hosted resources.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createReplayRetentionScheduler } from '../tools/refinement-retention-scheduler.mjs';
+function fixture(initial = []) {
+  let now = 1000, id = 0, fail = false, timerFail = false;
+  const jobs = new Map(), failures = [], rows = [...initial];
+  const store = { maintain(at) {
+    if (fail) throw Error('private identifier must not escape');
+    const before = rows.length;
+    for (let i = rows.length - 1; i >= 0; i--) if (rows[i] <= at) rows.splice(i,1);
+    return {deleted:before-rows.length, nextExpiry:rows.length ? Math.min(...rows) : null};
+  }};
+  const scheduler = createReplayRetentionScheduler(store, {now:()=>now,
+    setTimer(fn, delay) { if(timerFail) throw Error('timer failed'); const token=++id; jobs.set(token,{fn,at:now+delay}); return token; },
+    clearTimer(token) { jobs.delete(token); }, maxPollMs:60, onFailure:code=>failures.push(code)});
+  return {scheduler, rows, jobs, failures, fail:v=>{fail=v;}, timerFail:v=>{timerFail=v;}, setNow:v=>{now=v;},
+    advance(at) {now=at;for(const [token,job] of [...jobs]) if(job.at<=now){jobs.delete(token);job.fn();}}};
+}
+test('idle maintenance runs at the exact original deadline and continues bounded polling',()=>{
+  const f=fixture([1025]);assert.equal(f.scheduler.start(),true);assert.equal(f.scheduler.status().nextAt,1025);
+  f.advance(1024);assert.deepEqual(f.rows,[1025]);f.advance(1025);assert.deepEqual(f.rows,[]);
+  assert.deepEqual(f.scheduler.status(),{running:true,ready:true,nextAt:1085});
+  f.advance(1085);assert.equal(f.scheduler.status().nextAt,1145);
+});
+test('earlier insert and wake re-arm without allowing obsolete timer callbacks to execute',()=>{
+  const f=fixture([1100]);f.scheduler.start();const stale=[...f.jobs.values()][0].fn;
+  f.rows.push(1010);f.scheduler.wake();assert.equal(f.scheduler.status().nextAt,1010);
+  stale();assert.equal(f.jobs.size,1);f.advance(1010);assert.deepEqual(f.rows,[1100]);
+  f.scheduler.stop();assert.equal(f.jobs.size,0);stale();assert.equal(f.jobs.size,0);
+  assert.throws(()=>f.scheduler.requireReady(),/unavailable/);
+});
+test('failure is fail-closed, retries without leaking exception data, and can recover',()=>{
+  const f=fixture([1020]);f.fail(true);assert.equal(f.scheduler.start(),false);
+  assert.equal(f.scheduler.status().ready,false);assert.throws(()=>f.scheduler.requireReady(),/unavailable/);
+  assert(f.failures.every(x=>x==='retention-maintenance-failed'));f.fail(false);f.advance(1060);
+  assert.deepEqual(f.rows,[]);assert.equal(f.scheduler.status().ready,true);
+});
+test('clock rollback and timer failure never authorize use',()=>{
+  const f=fixture([1020]);f.scheduler.start();f.setNow(999);assert.equal(f.scheduler.wake(),false);
+  assert.throws(()=>f.scheduler.requireReady(),/unavailable/);f.setNow(1000);f.timerFail(true);
+  assert.equal(f.scheduler.wake(),false);assert(f.failures.includes('retention-retry-unavailable'));
+  f.timerFail(false);assert.equal(f.scheduler.wake(),true);assert.equal(f.scheduler.status().ready,true);
+});
+test('invalid or already-due maintenance deadline cannot authorize access',()=>{
+  const s=createReplayRetentionScheduler({maintain:()=>({deleted:0,nextExpiry:1000})},{now:()=>1000,setTimer:()=>1,clearTimer:()=>{}});
+  assert.equal(s.start(),false);assert.throws(()=>s.requireReady(),/unavailable/);s.stop();
+  assert.throws(()=>createReplayRetentionScheduler({maintain(){}},{maxPollMs:60001}),/configuration/);
+});
