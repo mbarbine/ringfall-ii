@@ -2,6 +2,8 @@
 import {validateReplayTape,replayAvailable,replayDescriptor,migrateLegacyReplay} from './replay-tape.js';
 const LEGACY_KEY='ringfall2.replay';
 const newest=(a,b)=>b.createdAt-a.createdAt||a.id.localeCompare(b.id);
+// A stale cleanup cutoff must not delete a valid row created after that cutoff.
+const prunable=(tape,at)=>!replayAvailable(tape,tape?.createdAt)||at>=tape.expiresAt;
 export function indexedReplayStore(factory){
   let opening=null;
   function db(){
@@ -41,17 +43,29 @@ export function indexedReplayStore(factory){
       if(r.result){done(JSON.stringify(r.result)===JSON.stringify(tape));return;}store.add(tape);done(true);
     };});},
     get(id,now){return transaction((store,done)=>{const r=store.get(id);r.onsuccess=()=>{
-      if(r.result&&replayAvailable(r.result,now))done(r.result);else{if(r.result)store.delete(id);done(null);}
+      if(r.result&&replayAvailable(r.result,now))done(r.result);else{if(r.result&&prunable(r.result,now))store.delete(id);done(null);}
     };});},
     list(now){return transaction((store,done)=>{const rows=[],r=store.openCursor();r.onsuccess=()=>{
       const c=r.result;if(!c){done(rows.sort(newest));return;}
-      try{if(replayAvailable(c.value,now))rows.push(replayDescriptor(c.value));else c.delete();}catch{c.delete();}
+      try{if(replayAvailable(c.value,now))rows.push(replayDescriptor(c.value));else if(prunable(c.value,now))c.delete();}catch{c.delete();}
       c.continue();
     };});},
   };
 }
 export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=Number.MAX_SAFE_INTEGER}){
-  let volatile=null,migrated=null;
+  let volatile=null,migrated=null,observedAt=0;
+  // Never reopen a deadline already observed in this library instance when
+  // the wall clock moves backwards, including across failed storage reads.
+  function retentionTime(){
+    const at=now();
+    if(!Number.isSafeInteger(at)||at<0)throw Error('Invalid replay clock');
+    observedAt=Math.max(observedAt,at);return observedAt;
+  }
+  async function pruneDurable(id,at){
+    // The storage adapter checks the current row against the cutoff before
+    // deleting it. A newer, unexpired row must not be removed.
+    try{await store.get(id,at);}catch{/* Retry cleanup on later access. */}
+  }
   const readLegacy=()=>{try{return legacyStorage?.getItem(LEGACY_KEY)??null;}catch{return null;}};
   function discardLegacy(raw){try{if(readLegacy()===raw)legacyStorage.removeItem(LEGACY_KEY);}catch{}}
   // Migration runs once, but an expired dated fallback must not survive a
@@ -60,15 +74,15 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     const raw=readLegacy();if(!raw)return;
     try{
       const tape=JSON.parse(raw);
-      if(tape?.schema===1 && tape.expiresAt<=now()){validateReplayTape(tape,maxRules);discardLegacy(raw);}
+      if(tape?.schema===1 && tape.expiresAt<=retentionTime()){validateReplayTape(tape,maxRules);discardLegacy(raw);}
     }catch{/* Preserve undated, unsupported or damaged pre-upgrade data. */}
   }
-  function memory(){if(volatile&&!replayAvailable(volatile,now()))volatile=null;return volatile;}
+  function memory(){if(volatile&&!replayAvailable(volatile,retentionTime()))volatile=null;return volatile;}
   async function save(tape){
     // Own the exact validated bytes before yielding to browser storage. The
     // caller and later playback sessions cannot mutate the retained copy.
     const snapshot=structuredClone(tape);validateReplayTape(snapshot,maxRules);
-    if(!replayAvailable(snapshot,now()))throw Error('Replay is expired');
+    if(!replayAvailable(snapshot,retentionTime()))throw Error('Replay is expired');
     const compatible=current=>{
       if(current?.id===snapshot.id&&JSON.stringify(current)!==JSON.stringify(snapshot))throw Error('Replay identity conflict');
     };
@@ -78,11 +92,16 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
       // A storage outage may preserve the latest recording in memory, but a
       // rejected identity or an expired in-flight recording is not a fallback.
       const current=memory();compatible(current);
-      if(replayAvailable(snapshot,now())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
+      if(replayAvailable(snapshot,retentionTime())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
       return {durable:false};
     }
     const current=memory();
     if(accepted!==true){if(current?.id===snapshot.id)volatile=null;throw Error('Replay identity conflict');}
+    const at=retentionTime();
+    if(!replayAvailable(snapshot,at)){
+      if(current?.id===snapshot.id)volatile=null;
+      await pruneDurable(snapshot.id,at);return {durable:false};
+    }
     if(current&&newest(snapshot,current)<=0)volatile=null;
     return {durable:true};
   }
@@ -92,7 +111,7 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
       const raw=readLegacy();if(!raw)return;
       try{
         const old=JSON.parse(raw),tape=migrateLegacyReplay(old,now());validateReplayTape(tape,maxRules);
-        if(!replayAvailable(tape,now())){discardLegacy(raw);return;}
+        if(!replayAvailable(tape,retentionTime())){discardLegacy(raw);return;}
         // Stamp undated legacy data once, even if IndexedDB is unavailable.
         let stored=raw,stamped=old.schema===1;
         if(!stamped){
@@ -110,20 +129,30 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     })();return migrated;
   }
   async function list(){
-    await migrate();pruneLegacy();let rows=[];try{rows=await store.list(now());}catch{}
-    rows=rows.filter(x=>replayAvailable({schema:1,...x},now()));
-    const m=memory();if(m){
-      // A confirmed durable identity wins over a fallback captured during an outage.
-      if(rows.some(x=>x.id===m.id))volatile=null;else rows.push(replayDescriptor(m));
+    retentionTime();await migrate();pruneLegacy();let rows=[];
+    try{rows=await store.list(retentionTime());}catch{}
+    const at=retentionTime(),m=memory();
+    if(m&&rows.some(x=>x.id===m.id))volatile=null;
+    if(rows.some(x=>x.expiresAt<=at)){
+      // A queued transaction can return descriptors that expired during its
+      // read. Sweep once more with the observed cutoff, even after rollback.
+      try{await store.list(at);}catch{/* Keep the expired rows unavailable. */}
     }
+    const cutoff=retentionTime();rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
+    const fallback=memory();if(fallback){if(rows.some(x=>x.id===fallback.id))volatile=null;else rows.push(replayDescriptor(fallback));}
     return rows.sort(newest);
   }
   async function get(id){
-    await migrate();pruneLegacy();
-    let tape;try{tape=await store.get(id,now());}catch{}
+    retentionTime();await migrate();pruneLegacy();
+    let tape;try{tape=await store.get(id,retentionTime());}catch{}
+    const at=retentionTime();
     if(tape){
       if(volatile?.id===id)volatile=null;
-      try{return replayAvailable(tape,now())?structuredClone(validateReplayTape(tape,maxRules)):null;}catch{return null;}
+      if(!replayAvailable(tape,at)){
+        if(tape.expiresAt<=at)await pruneDurable(id,at);
+        return null;
+      }
+      try{return structuredClone(validateReplayTape(tape,maxRules));}catch{return null;}
     }
     const m=memory();return m?.id===id?structuredClone(m):null;
   }
