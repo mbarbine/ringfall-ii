@@ -73,10 +73,12 @@ export class RefinementLedger {
     if(!settleJob(state,{id:job.id,token:job.token,now:finishedAt,outcome:'pass',receiptSha256:hash(JSON.stringify(receipt.report))}))throw Error('Cannot register analysis');
     return this.transaction(()=>{
       const old=this.get(state.id);
-      if(old){if(old.jobs.analysis.receipt!==state.jobs.analysis.receipt)throw Error('Conflicting analysis receipt');return old;}
-      this.db.prepare('INSERT INTO cycles VALUES(?,?)').run(state.id,JSON.stringify(state));
+      if(old&&old.jobs.analysis.receipt!==state.jobs.analysis.receipt)throw Error('Conflicting analysis receipt');
+      // Accepted duplicates observe time without resetting existing jobs or leases.
       // Historical analysis may be registered out of order; never lower the watermark.
       this.db.prepare('UPDATE baseline_clock SET seen_at=max(seen_at,?) WHERE id=1').run(finishedAt);
+      if(old)return old;
+      this.db.prepare('INSERT INTO cycles VALUES(?,?)').run(state.id,JSON.stringify(state));
       return state;
     });
   }
