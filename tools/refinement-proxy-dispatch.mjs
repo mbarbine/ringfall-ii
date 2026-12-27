@@ -76,6 +76,15 @@ export class ProxyDispatch {
         this.db.prepare('INSERT OR IGNORE INTO config(id,capacity,mode) VALUES(1,?,?)').run(capacity??1,mode);
         const saved=this.db.prepare('SELECT capacity,mode FROM config WHERE id=1').get();
         if(saved.mode!==mode)throw Error('Persisted dispatch mode differs');
+        // Recover only observed times, not future lease deadlines or retry times.
+        if(mode==='local'){
+          this.db.exec('CREATE TABLE IF NOT EXISTS local_clock(id INTEGER PRIMARY KEY CHECK(id=1),seen_at INTEGER NOT NULL CHECK(seen_at>=0)) STRICT');
+          if(!this.db.prepare('SELECT seen_at FROM local_clock WHERE id=1').get()){
+            const {seen}=this.db.prepare('SELECT max(coalesce(max(claimedAt),0),coalesce(max(endedAt),0)) AS seen FROM attempts').get();
+            if(!time(seen))throw Error('Invalid historical local scheduler clock');
+            this.db.prepare('INSERT INTO local_clock VALUES(1,?)').run(seen);
+          }
+        }
         return saved.capacity;
       });
       Object.defineProperty(this,'mode',{value:mode,enumerable:true});
@@ -118,6 +127,11 @@ export class ProxyDispatch {
     if(!time(now)||now<this.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at)throw Error('Provider scheduler clock invalid or regressed');
     this.db.prepare('UPDATE provider_clock SET seen_at=? WHERE id=1').run(now);
   }
+  #advanceLocalClock(now){
+    const seen=this.db.prepare('SELECT seen_at FROM local_clock WHERE id=1').get()?.seen_at;
+    if(!time(now)||!time(seen)||now<seen)throw Error('Local scheduler clock invalid or regressed');
+    this.db.prepare('UPDATE local_clock SET seen_at=? WHERE id=1').run(now);
+  }
   claim(id,now=Date.now()){
     if(this.mode!=='local')throw Error('Provider mode requires claimProvider');
     return this.#claim(id,now);
@@ -130,7 +144,10 @@ export class ProxyDispatch {
     if(!time(now))throw Error('Invalid time');this.getPlan(id);
     return this.tx(()=>{
       if(this.mode==='provider'){this.#requireAuthority();this.#advanceProviderClock(now);}
-      else for(const row of this.db.prepare("SELECT * FROM jobs WHERE status='running' AND leaseUntil<=?").all(now))this.#fail(row,now,'expired');
+      else{
+        this.#advanceLocalClock(now);
+        for(const row of this.db.prepare("SELECT * FROM jobs WHERE status='running' AND leaseUntil<=?").all(now))this.#fail(row,now,'expired');
+      }
       if(this.db.prepare("SELECT count(*) AS n FROM jobs WHERE status='running'").get().n>=this.capacity)return null;
       const row=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='pending' AND nextAt<=? ORDER BY start LIMIT 1").get(id,now);if(!row)return null;
       const token=randomUUID(),attempt=row.attempt+1,leaseUntil=now+LEASE;
@@ -176,8 +193,10 @@ export class ProxyDispatch {
     if(!time(now)||!hex(receipt))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
     let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readPrivateLocalArtifact(artifact);verifiedShard(p,job,bytes);digest=sha(bytes);}
     return this.tx(()=>{
+      // Preserve the time observation even when the supplied lease is stale.
+      this.#advanceLocalClock(now);
       const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(job.plan,job.start);
-      if(!row||row.status!=='running'||row.token!==job.token||row.count!==job.count||row.attempt!==job.attempt||row.leaseUntil<=now)return false;
+      if(!sameClaim(row,job)||row.status!=='running'||row.leaseUntil<=now)return false;
       const a=this.db.prepare('SELECT claimedAt FROM attempts WHERE token=?').get(job.token);if(!a||now<a.claimedAt)return false;
       if(artifact===null){this.#fail(row,now,'failed',receipt);return true;}
       this.db.prepare("UPDATE attempts SET outcome='passed',endedAt=?,receipt=? WHERE token=?").run(now,receipt,job.token);
