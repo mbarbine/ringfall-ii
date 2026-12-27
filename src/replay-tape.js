@@ -41,12 +41,24 @@ function validMark(mark,through){
     mark.end>mark.start&&mark.tick-mark.start<=120&&mark.end-mark.tick<=54&&integer(mark.serial)&&
     typeof mark.kind==='string'&&mark.kind.length<=32&&typeof mark.label==='string'&&mark.label.length<=240;
 }
+// The desk result is a projection of the recorded terminal authority, not an
+// independent claim about the winner or method.
+const resultSummary=(result,through)=>({winner:result.winner??null,team:result.team??null,method:result.method,tick:result.tick??through});
+function verifiedResultSummary(tape){
+  try{
+    if(typeof tape.terminal!=='string'||tape.terminal.length>MAX_REPLAY_BYTES)return null;
+    const terminal=JSON.parse(tape.terminal);
+    if(!object(terminal)||terminal.version!==tape.v||terminal.tick!==tape.through||terminal.phase!=='result'||!object(terminal.result))return null;
+    const summary=resultSummary(terminal.result,tape.through);
+    return typeof summary.method==='string'&&integer(summary.tick,0,tape.through)&&signature(summary)===signature(tape.result)?summary:null;
+  }catch{return null;}
+}
 export function makeReplayTape({id,origin,changes,match,marks=[],now=Date.now()}){
   if(!origin||match.phase!=='result'||!match.result||!integer(now,0,Number.MAX_SAFE_INTEGER-REPLAY_RETENTION_MS))throw Error('Completed replay required');
   const through=match.tick;
   const tape={schema:1,kind:'command-replay',id,v:match.version,createdAt:now,expiresAt:now+REPLAY_RETENTION_MS,
     options:clone(origin.options),initial:origin.initial,through,terminal:replayState(match),
-    result:clone({winner:match.result.winner??null,team:match.result.team??null,method:match.result.method,tick:match.result.tick??through}),
+    result:clone(resultSummary(match.result,through)),
     changes:clone(changes),highlights:marks.slice(0,18).map(m=>({start:m.start,tick:m.tick,end:m.end,serial:m.serial,kind:m.kind,label:m.label}))};
   return validateReplayTape(tape,match.version);
 }
@@ -78,6 +90,7 @@ export function validateReplayTape(tape,maxRules=Number.MAX_SAFE_INTEGER){
     prior=row[0];
   }
   if(byteLength(JSON.stringify(tape))>MAX_REPLAY_BYTES)throw Error('Replay exceeds storage budget');
+  if(modern&&!verifiedResultSummary(tape))throw Error('Replay result summary differs from the terminal checkpoint');
   return tape;
 }
 export function replayAvailable(tape,now=Date.now()){
@@ -87,7 +100,7 @@ export function replayAvailable(tape,now=Date.now()){
 export function replayDescriptor(tape){
   return {id:tape.id,kind:tape.kind,v:tape.v,createdAt:tape.createdAt,expiresAt:tape.expiresAt,
     ids:[...tape.options.ids],venue:tape.options.venue??'unknown',through:tape.through??null,
-    result:tape.result?{...tape.result}:null,highlights:tape.highlights.map(m=>({...m}))};
+    result:tape.kind==='command-replay'?verifiedResultSummary(tape):tape.result?{...tape.result}:null,highlights:tape.highlights.map(m=>({...m}))};
 }
 export function createReplayCursor(tape){
   let index=0,previous=-1,command={};
@@ -110,6 +123,7 @@ export function verifyReplayStep(tape,match,priorTick){
   const finished=match.phase==='result';
   if(match.tick>tape.through||finished!== (match.tick===tape.through))throw Error('Replay finish differs from the recording');
   if(finished&&replayState(match)!==tape.terminal)throw Error('Replay terminal state differs from the recording');
+  if(finished&&(!object(match.result)||signature(resultSummary(match.result,match.tick))!==signature(tape.result)))throw Error('Replay result summary differs from the reproduced authority');
   return finished;
 }
 // Reconstruct an observed highlight without retaining every frame of a match.

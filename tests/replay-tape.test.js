@@ -140,3 +140,43 @@ test('a completed highlight must still be available when the final snapshot retu
     now:()=>now}),/retention has expired/);
   assert.equal(match.tick,tape.highlights[0].end);
 });
+
+// Result cards must agree with the recorded authority.
+{
+  const options={ids:['chad','dale'],seed:42,rules:39};
+  function fixture(result={winner:0,method:'Pinfall',tick:2}){
+    const match={version:39,tick:0,serial:0,rng:42,phase:'live',options,players:[{id:'chad',slot:0},{id:'dale',slot:1}],result:null};
+    const origin=captureReplayOrigin(options,match);
+    Object.assign(match,{tick:2,phase:'result',result});
+    return {match,tape:makeReplayTape({id:'match-1',origin,changes:[[0,{}]],match,now:1000})};
+  }
+  for(const [field,value] of [['winner',1],['team',1],['method','Submission'],['tick',1]]){
+    test(`a changed ${field} cannot contradict the terminal checkpoint`,()=>{
+      const {tape}=fixture();tape.result[field]=value;
+      assert.throws(()=>validateReplayTape(tape),/result summary/);
+    });
+    test(`a changed ${field} cannot appear on a result card`,()=>{
+      const {tape}=fixture();tape.result[field]=value;
+      assert.equal(replayDescriptor(tape).result,null);
+    });
+  }
+  test('terminal playback cannot accept a changed result summary after admission',()=>{
+    const {match,tape}=fixture();validateReplayTape(tape);tape.result.winner=1;
+    assert.throws(()=>verifyReplayStep(tape,match,1),/result summary/);
+  });
+  test('malformed, wrong-revision or nonterminal checkpoints cannot advertise results',()=>{
+    for(const mutate of [()=>'{',s=>JSON.stringify({...JSON.parse(s),version:38}),s=>JSON.stringify({...JSON.parse(s),phase:'live'}),s=>JSON.stringify({...JSON.parse(s),tick:1})]){
+      const {tape}=fixture();tape.terminal=mutate(tape.terminal);
+      assert.throws(()=>validateReplayTape(tape),/result summary/);
+      assert.equal(replayDescriptor(tape).result,null);
+    }
+  });
+  test('legitimate solo, team and drawn results preserve the normalized summary',()=>{
+    for(const result of [{winner:0,method:'Pinfall',tick:2},{team:1,method:'Time'},{winner:null,team:null,method:'Draw',tick:2}]){
+      const {match,tape}=fixture(result);
+      assert.equal(validateReplayTape(tape),tape);
+      assert.deepEqual(replayDescriptor(tape).result,{winner:result.winner??null,team:result.team??null,method:result.method,tick:result.tick??2});
+      assert.equal(verifyReplayStep(tape,match,1),true);
+    }
+  });
+}
