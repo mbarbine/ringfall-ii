@@ -41,6 +41,15 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   let volatile=null,migrated=null;
   const readLegacy=()=>{try{return legacyStorage?.getItem(LEGACY_KEY)??null;}catch{return null;}};
   function discardLegacy(raw){try{if(readLegacy()===raw)legacyStorage.removeItem(LEGACY_KEY);}catch{}}
+  // Migration runs once, but an expired dated fallback must not survive a
+  // later access simply because IndexedDB was unavailable during migration.
+  function pruneLegacy(){
+    const raw=readLegacy();if(!raw)return;
+    try{
+      const tape=JSON.parse(raw);
+      if(tape?.schema===1 && tape.expiresAt<=now()){validateReplayTape(tape,maxRules);discardLegacy(raw);}
+    }catch{/* Preserve undated, unsupported or damaged pre-upgrade data. */}
+  }
   function memory(){if(volatile&&!replayAvailable(volatile,now()))volatile=null;return volatile;}
   async function save(tape){
     validateReplayTape(tape,maxRules);if(!replayAvailable(tape,now()))throw Error('Replay is expired');
@@ -75,12 +84,12 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     })();return migrated;
   }
   async function list(){
-    await migrate();let rows=[];try{rows=await store.list(now());}catch{}
+    await migrate();pruneLegacy();let rows=[];try{rows=await store.list(now());}catch{}
     const m=memory();if(m)rows=[replayDescriptor(m),...rows.filter(x=>x.id!==m.id)];
     return rows.filter(x=>replayAvailable({schema:1,...x},now())).sort(newest);
   }
   async function get(id){
-    await migrate();const m=memory();if(m?.id===id)return m;
+    await migrate();pruneLegacy();const m=memory();if(m?.id===id)return m;
     try{const tape=await store.get(id,now());return tape&&replayAvailable(tape,now())?validateReplayTape(tape,maxRules):null;}catch{return null;}
   }
   return {save,list,get,async latest(){const [row]=await list();return row?get(row.id):null;}};
