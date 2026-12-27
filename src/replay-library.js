@@ -121,7 +121,15 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
         // If the deadline cannot be persisted in either store, leave the
         // undated legacy bytes untouched and unavailable, not freshly retained.
         if(!stamped){
-          try{if(await store.put(tape)===true)discardLegacy(raw);}catch{}
+          try{
+            if(await store.put(tape)===true){
+              discardLegacy(raw);
+              // The unstamped migration bypasses save(); enforce the same
+              // original deadline after a queued durable write completes.
+              const at=retentionTime();
+              if(at>=tape.expiresAt)await pruneDurable(tape.id,at);
+            }
+          }catch{}
           return;
         }
         const result=await save(tape);if(result.durable)discardLegacy(stored);
