@@ -66,7 +66,17 @@ test('a completed tape can be retrieved after saving and reconstruct a real obse
   const {tape}=capture();let now=start;
   const denied=async()=>{throw Error('unavailable');},library=createReplayLibrary({store:{put:denied,get:denied,list:denied},now:()=>now,maxRules:39});
   assert.deepEqual(await library.save(tape),{durable:false});const loaded=await library.get(tape.id);assert.equal(loaded.id,tape.id);
-  const clip=await rebuildReplayClip({tape:loaded,match:createMatch(loaded.options),mark:loaded.highlights[0],step,snapshot:m=>structuredClone(m)});
+  const clip=await rebuildReplayClip({tape:loaded,match:createMatch(loaded.options),mark:loaded.highlights[0],step,snapshot:m=>structuredClone(m),now:()=>now});
   assert.equal(clip.event.n,1);assert.deepEqual(clip.frames.map(f=>f.tick),[0,1,2,3,4,5]);
   now=tape.expiresAt;assert.equal(await library.get(tape.id),null);assert.deepEqual(await library.list(),[]);
+});
+
+
+test('an open retained playback cannot revive after observing its deadline',()=>{
+  const {tape}=capture();let now=tape.expiresAt-1;
+  const game=createMatch(tape.options),play=createLocalReplayPlayback(tape,game,{now:()=>now});
+  step(game,{0:play.command(0)});play.advanced(game,0);
+  now=tape.expiresAt;assert(play.expired());
+  now=tape.expiresAt-1;assert(play.expired());
+  assert.throws(()=>play.command(1),/retention has expired/);assert.equal(game.tick,1);
 });

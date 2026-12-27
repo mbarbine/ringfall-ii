@@ -38,7 +38,13 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
 // imported legacy tapes have no terminal checkpoint; never label them verified.
 export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
   validateReplayTape(tape,match.version);
-  const expired=()=>tape.schema===1&&!replayAvailable(tape,now());
+  // An observed expiry is terminal for this viewer, even if the wall clock
+  // subsequently moves backwards. Legacy demonstrations remain unaffected.
+  let unavailable=false;
+  const expired=()=>{
+    if(tape.schema===1&&!unavailable&&!replayAvailable(tape,now()))unavailable=true;
+    return unavailable;
+  };
   const check=()=>{if(expired())throw Error('Replay retention has expired');};
   check();verifyReplayStart(tape,match);
   const cursor=createReplayCursor(tape);

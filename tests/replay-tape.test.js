@@ -35,7 +35,7 @@ test('rejects malformed timing, unknown rules, corrupt expiration and out-of-bou
 });
 test('regenerates a bounded highlight and refuses false marks or cancelled work',async()=>{
   const tape=fixture(),mark=tape.highlights[0],make=()=>createMatch(tape.options);
-  let yields=0;const options={tape,match:make(),mark,step,snapshot:m=>structuredClone(m),sliceTicks:2,yieldWork:async()=>{yields++;}};
+  let yields=0;const options={tape,match:make(),mark,step,snapshot:m=>structuredClone(m),now:()=>time,sliceTicks:2,yieldWork:async()=>{yields++;}};
   const clip=await rebuildReplayClip(options);assert.equal(clip.event.label,'Kick');assert.deepEqual(clip.frames.map(f=>f.tick),[0,1,2,3,4,5]);assert.equal(clip.frames[0].players[1].hp,100);assert.equal(yields,2);
   await assert.rejects(rebuildReplayClip({...options,match:make(),mark:{...mark,label:'Fake'}}),/Unknown replay highlight/);
   assert.equal(await rebuildReplayClip({...options,match:make(),active:()=>false}),null);
@@ -115,4 +115,28 @@ test('a library never makes an expired fallback visible after its clock moves ba
   const lib=createReplayLibrary({store:{put:fail,list:fail,get:fail},legacyStorage:storage,now:()=>now,maxRules:39});
   const row=await lib.latest();now=row.expiresAt;assert.equal(await lib.latest(),null);
   now=time+1;assert.equal(await lib.get(row.id),null);assert.deepEqual(await lib.list(),[]);
+});
+
+
+test('expired retained highlights cannot start reconstruction or return frames',async()=>{
+  const tape=fixture(),match=createMatch(tape.options);let snapshots=0;
+  await assert.rejects(rebuildReplayClip({tape,match,mark:tape.highlights[0],step,
+    snapshot:m=>{snapshots++;return structuredClone(m);},now:()=>tape.expiresAt}),/retention has expired/);
+  assert.equal(match.tick,0);assert.equal(snapshots,0);
+});
+
+test('highlight reconstruction stops at expiry across asynchronous yields',async()=>{
+  const tape=fixture(),match=createMatch(tape.options);let now=tape.expiresAt-1,snapshots=0;
+  await assert.rejects(rebuildReplayClip({tape,match,mark:tape.highlights[0],step,
+    snapshot:m=>{snapshots++;return structuredClone(m);},now:()=>now,sliceTicks:2,
+    yieldWork:async()=>{now=tape.expiresAt;}}),/retention has expired/);
+  assert.equal(match.tick,2);assert.equal(snapshots,2);
+});
+
+test('a completed highlight must still be available when the final snapshot returns',async()=>{
+  const tape=fixture(),match=createMatch(tape.options);let now=tape.expiresAt-1;
+  await assert.rejects(rebuildReplayClip({tape,match,mark:tape.highlights[0],step,
+    snapshot:m=>{if(m.tick===tape.highlights[0].end)now=tape.expiresAt;return structuredClone(m);},
+    now:()=>now}),/retention has expired/);
+  assert.equal(match.tick,tape.highlights[0].end);
 });
