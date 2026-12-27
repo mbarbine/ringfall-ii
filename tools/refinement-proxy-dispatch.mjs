@@ -30,16 +30,23 @@ function authorityOf({provider,commandPublicKey,receiptPublicKey}){
   return JSON.stringify({provider,command:c,receipt:r});
 }
 const sameClaim=(row,job)=>row&&row.plan===job.plan&&row.start===job.start&&row.count===job.count&&row.attempt===job.attempt&&row.token===job.token&&row.leaseUntil===job.leaseUntil;
-function readPrivateProviderArtifact(path,expected){
-  if(typeof path!=='string'||!isAbsolute(path)||!hex(expected))throw Error('Absolute provider artifact and digest required');
+function readPrivateShardArtifact(path,{expected=null,local=false}={}){
+  if(typeof path!=='string'||!isAbsolute(path)||(expected!==null&&!hex(expected)))throw Error('Absolute shard artifact and valid digest required');
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
-  try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>MAX_SHARD)throw Error('Invalid private provider artifact');
+  try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>MAX_SHARD||(local&&info.nlink!==1))throw Error(local?'Invalid private local shard artifact':'Invalid private provider artifact');
     // Bound the actual read as well as the initial file size; never follow a replaced final symlink.
     const buffer=Buffer.allocUnsafe(MAX_SHARD+1);let size=0;
     while(size<buffer.length){const n=readSync(fd,buffer,size,buffer.length-size,null);if(n===0)break;size+=n;}
-    const bytes=buffer.subarray(0,size);if(bytes.length>MAX_SHARD||sha(bytes)!==expected)throw Error('Provider artifact digest mismatch');return bytes;
+    const bytes=buffer.subarray(0,size);if(bytes.length>MAX_SHARD||(expected!==null&&sha(bytes)!==expected))throw Error(local?'Stored artifact changed or exceeds budget':'Provider artifact digest mismatch');return bytes;
   }finally{closeSync(fd);}
 }
+function readPrivateProviderArtifact(path,expected){
+  if(!hex(expected))throw Error('Absolute provider artifact and digest required');
+  return readPrivateShardArtifact(path,{expected});
+}
+// Local settlement and assembly require the same bounded descriptor-based read,
+// with an additional single-link invariant for locally owned evidence.
+const readPrivateLocalArtifact=(path,expected=null)=>readPrivateShardArtifact(path,{expected,local:true});
 export function verifyPrivateProviderArtifact(plan,job,path,expected){
   verifiedShard(plan,job,readPrivateProviderArtifact(path,expected));return true;
 }
@@ -167,7 +174,7 @@ export class ProxyDispatch {
   settle(job,{now=Date.now(),artifact=null,receipt}){
     if(this.mode!=='local')throw Error('Provider mode requires authenticated settlement');
     if(!time(now)||!hex(receipt))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
-    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readBounded(artifact,MAX_SHARD);verifiedShard(p,job,bytes);digest=sha(bytes);}
+    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readPrivateLocalArtifact(artifact);verifiedShard(p,job,bytes);digest=sha(bytes);}
     return this.tx(()=>{
       const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(job.plan,job.start);
       if(!row||row.status!=='running'||row.token!==job.token||row.count!==job.count||row.attempt!==job.attempt||row.leaseUntil<=now)return false;
@@ -179,7 +186,7 @@ export class ProxyDispatch {
   }
   status(id){const p=this.getPlan(id);const counts={pending:0,running:0,passed:0,'dead-letter':0};for(const row of this.db.prepare('SELECT status,count(*) AS n FROM jobs WHERE plan=? GROUP BY status').all(id))counts[row.status]=row.n;return {plan:id,revision:p.revision,capacity:this.capacity,counts,plannedBouts:p.pairs.length*2,complete:counts.passed===Math.ceil(p.pairs.length/maxShardPairs),promotionAuthorized:false};}
   assemble(id){const p=this.getPlan(id);if(!this.status(id).complete)throw Error('Incomplete shard dispatch');let total=0;
-    const shards=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id).map(row=>{const bytes=this.mode==='provider'?readPrivateProviderArtifact(row.artifact,row.digest):readBounded(row.artifact,MAX_SHARD);total+=bytes.length;if(total>2*MAX_PLAN||sha(bytes)!==row.digest)throw Error('Stored artifact changed or exceeds budget');return verifiedShard(p,row,bytes);});
+    const shards=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id).map(row=>{const bytes=this.mode==='provider'?readPrivateProviderArtifact(row.artifact,row.digest):readPrivateLocalArtifact(row.artifact,row.digest);total+=bytes.length;if(total>2*MAX_PLAN||sha(bytes)!==row.digest)throw Error('Stored artifact changed or exceeds budget');return verifiedShard(p,row,bytes);});
     return assembleProxyDataset(p,shards);
   }
 }
@@ -221,7 +228,7 @@ export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r;
   try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});}finally{closeSync(fd);}
   let artifact=null,problem=null;
-  try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');verifiedShard(p,job,readBounded(shardFile,MAX_SHARD));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
+  try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');verifiedShard(p,job,readPrivateLocalArtifact(shardFile));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
   const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,artifact:artifact!==null,problem,promotionAuthorized:false};
   const bytes=JSON.stringify(receipt,null,2)+'\n';writeFileSync(receiptFile,bytes,{flag:'wx',mode:0o600});
   const recorded=ledger.settle(job,{artifact,receipt:sha(bytes)});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
