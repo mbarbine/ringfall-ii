@@ -1,9 +1,9 @@
 // tools/refinement-runner.mjs — Execute a bounded native evaluation job from a pinned checkout.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { openSync, closeSync, mkdirSync, rmdirSync, createReadStream } from 'node:fs';
+import { openSync, closeSync, mkdirSync, rmdirSync, createReadStream, lstatSync, realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
+import { basename, dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { RefinementLedger } from './refinement-ledger.mjs';
@@ -22,11 +22,35 @@ export function seedBaseForSlot(slot) {
 const git = (cwd,...args)=>execFileSync('git',['-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const digest=async file=>{const h=createHash('sha256');let bytes=0;for await(const chunk of createReadStream(file)){h.update(chunk);bytes+=chunk.length;}return {sha256:h.digest('hex'),bytes};};
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
+// Resolve the nearest existing ancestor as well as existing leaves; a lexical
+// sibling may otherwise redirect private logs into ignored deployment paths.
+function entry(file){try{return lstatSync(file);}catch(e){if(e.code!=='ENOENT')throw e;return null;}}
+function externalLocation(root,file){
+  if(!outside(root,file))throw Error('Private ledger and evidence must be outside checkout');
+  let current=file;const tail=[];
+  while(!entry(current)){tail.unshift(basename(current));current=dirname(current);}
+  const canonical=join(realpathSync(current),...tail);
+  if(!outside(root,canonical))throw Error('Private ledger and evidence must be outside checkout');
+  return canonical;
+}
+function privateLedger(root,file){
+  const canonical=externalLocation(root,file),info=entry(file);
+  if(!info?.isFile()||info.nlink!==1||(info.mode&0o077)!==0)throw Error('Private regular ledger file required');
+  return canonical;
+}
+function privateDirectory(root,file){
+  const canonical=externalLocation(root,file),info=entry(file);
+  if(info&&(!info.isDirectory()||(info.mode&0o077)!==0))throw Error('Private nonsymlink evidence directory required');
+  mkdirSync(canonical,{recursive:true,mode:0o700});
+  const created=entry(canonical);
+  if(!created?.isDirectory()||(created.mode&0o077)!==0||!outside(root,realpathSync(canonical)))throw Error('Private external evidence directory required');
+  return canonical;
+}
 function clean(root,revision){
   return git(root,'rev-parse','HEAD')===revision&&git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
 }
 export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
-  root=resolve(root);db=resolve(db);outputDir=resolve(outputDir);
+  root=realpathSync(resolve(root));db=resolve(db);outputDir=resolve(outputDir);
   const [major,minor]=process.versions.node.split('.').map(Number);
   if(major<22||(major===22&&minor<19))throw Error('Supported Node >=22.19.0 required');
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>25*60*1000)throw Error('Invalid native timeout');
@@ -36,13 +60,15 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
   const lock=join(root,'.frwf-checkout.lock');mkdirSync(lock);
   let ledger;
   try{
-    ledger=new RefinementLedger(db);const state=ledger.get(cycle);
+    ledger=new RefinementLedger(privateLedger(root,db));const state=ledger.get(cycle);
     if(!state||!clean(root,state.revision))throw Error('Unknown cycle or dirty/mismatched checkout');
+    const output=privateDirectory(root,outputDir);
+    const cycleDir=privateDirectory(root,join(output,createHash('sha256').update(cycle).digest('hex')));
     const claims=ledger.claim(cycle);
     if(!claims.length)return {status:'idle',cycle,promotionAuthorized:false};
     if(claims.length!==1||!Object.hasOwn(commands,claims[0].id))throw Error('Unexpected claim; preserve lease for investigation');
-    const job=claims[0],args=commands[job.id](state.slot),dir=join(outputDir,createHash('sha256').update(cycle).digest('hex'),job.id+'-'+job.attempt+'-'+job.token);
-    mkdirSync(dirname(dir),{recursive:true,mode:0o700});mkdirSync(dir,{mode:0o700});
+    const job=claims[0],args=commands[job.id](state.slot),dir=join(cycleDir,job.id+'-'+job.attempt+'-'+job.token);
+    mkdirSync(dir,{mode:0o700});
     const stdout=join(dir,'stdout.log'),stderr=join(dir,'stderr.log'),receiptPath=join(dir,'receipt.json');
     const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);
     if(limit<=0)throw Error('Insufficient remaining lease');

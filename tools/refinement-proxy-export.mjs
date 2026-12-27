@@ -87,18 +87,21 @@ export function assembleProxyDataset(input,shards){
 export function nativeExecutor(authority,telemetry){
   return (plan,pair,seat)=>{
     const ids=seat===0?[pair.proxy,pair.cpu]:[pair.cpu,pair.proxy];
-    const m=authority.createMatch({ids,rules:plan.rules,mode:'singles',format:'standard',venue:pair.venue,seed:pair.seed,difficulty:pair.tier,cpuPolicy:'brain-v1',difficultyTable:plan.tableVersion});
+    // Keep the requested identities independent of the authority's mutable options.
+    const m=authority.createMatch({ids:[...ids],rules:plan.rules,mode:'singles',format:'standard',venue:pair.venue,seed:pair.seed,difficulty:pair.tier,cpuPolicy:'brain-v1',difficultyTable:plan.tableVersion});
     const playersMatch=()=>Array.isArray(m.players)&&m.players.length===2&&m.players.every((f,i)=>f.slot===i&&f.id===ids[i]);
     const finite=()=>m.players.every(p=>[p.x,p.z,p.hp,p.stamina].every(Number.isFinite));
-    if(m.version!==plan.rules||m.options?.rules!==plan.rules||m.options?.venue!==pair.venue||m.options?.seed!==pair.seed||m.options?.difficultyTable!==plan.tableVersion||m.options?.difficulty!==pair.tier||m.options?.cpuPolicy!=='brain-v1'||m.options?.mode!=='singles'||m.options?.format!=='standard'||m.tick!==0||m.result!==null||JSON.stringify(m.options?.ids)!==JSON.stringify(ids)||!playersMatch())throw Error('Authority silently changed fixture');
+    const fixtureMatches=()=>m.version===plan.rules&&m.options?.rules===plan.rules&&m.options?.venue===pair.venue&&m.options?.seed===pair.seed&&m.options?.difficultyTable===plan.tableVersion&&m.options?.difficulty===pair.tier&&m.options?.cpuPolicy==='brain-v1'&&m.options?.mode==='singles'&&m.options?.format==='standard'&&Array.isArray(m.options.ids)&&m.options.ids.length===2&&m.options.ids[0]===ids[0]&&m.options.ids[1]===ids[1];
+    if(!fixtureMatches()||m.tick!==0||m.result!==null||!playersMatch())throw Error('Authority silently changed fixture');
     if(!integer(m.limit,36000)||m.limit===0)throw Error('Invalid native match limit');
     if(!finite())throw Error('Nonfinite native state');
-    const observations=telemetry.createMatchTelemetry(),cap=Math.min(36000,m.limit+3600);
+    const observations=telemetry.createMatchTelemetry(),limit=m.limit,cap=Math.min(36000,limit+3600);
     while(!m.result&&m.tick<cap){
       const f=m.players[seat],p=m.players[1-seat],d=Math.hypot(p.x-f.x,p.z-f.z)||1;
       const command=pair.style==='veteran'?authority.bot(m,f):f.mode!=='ready'?{}:d>1.25?{x:(p.x-f.x)/d,z:(p.z-f.z)/d,run:d>3}:{act:'punch'};
       const before=m.tick;authority.step(m,{[seat]:command});
       if(m.tick!==before+1)throw Error('Native tick did not advance exactly once');
+      if(!fixtureMatches()||m.limit!==limit)throw Error('Native fixture identity changed');
       if(!playersMatch())throw Error('Native fighter identity changed');
       if(!finite())throw Error('Nonfinite native state');
       telemetry.observeMatch(observations,m);

@@ -1,18 +1,38 @@
 // tools/refinement-ledger.mjs — Transactional local scheduler for authorized runners.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
-import { openSync, closeSync, chmodSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { openSync, closeSync, constants, fstatSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createCycle, claimJobs, expireLeases, settleJob, attestManual } from './refinement-schedule.mjs';
 const hash=value=>createHash('sha256').update(value).digest('hex');
+const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
+const outside=path=>{const r=relative(root,path);return r==='..'||r.startsWith('..'+sep)||isAbsolute(r);};
+function entry(file){try{return lstatSync(file);}catch(error){if(error.code!=='ENOENT')throw error;return null;}}
+function privateRegular(info){return info?.isFile()&&info.nlink===1&&(info.mode&0o077)===0;}
+// Require trusted private local state before SQLite can open a database or its sidecars.
+// This is a path/mode preflight, not isolation from concurrent same-user filesystem mutation.
+export function privateLedgerPath(file){
+  if(file===':memory:')return file;
+  const requested=resolve(file),parent=realpathSync(dirname(requested)),target=join(parent,basename(requested));
+  const dir=lstatSync(parent);
+  if(!outside(requested)||!outside(target)||!dir.isDirectory()||(dir.mode&0o077)!==0)throw Error('Private external ledger directory required');
+  for(const suffix of ['', '-journal', '-wal', '-shm']){
+    const info=entry(target+suffix);
+    if(info&&!privateRegular(info))throw Error('Private regular SQLite ledger and sidecars required');
+  }
+  const fd=openSync(target,constants.O_RDWR|constants.O_CREAT|constants.O_NOFOLLOW|constants.O_NONBLOCK,0o600);
+  try{if(!privateRegular(fstatSync(fd)))throw Error('Private regular SQLite ledger required');}
+  finally{closeSync(fd);}
+  return target;
+}
 
 export class RefinementLedger {
   constructor(file) {
-    if(file!==':memory:'){const fd=openSync(file,'a',0o600);closeSync(fd);chmodSync(file,0o600);}
-    this.db=new DatabaseSync(file);
-    this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS cycles(id TEXT PRIMARY KEY,state TEXT NOT NULL);');
+    this.db=new DatabaseSync(privateLedgerPath(file));
+    try{this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS cycles(id TEXT PRIMARY KEY,state TEXT NOT NULL);');}
+    catch(error){this.db.close();throw error;}
   }
   close(){this.db.close();}
   transaction(fn){this.db.exec('BEGIN IMMEDIATE');try{const result=fn();this.db.exec('COMMIT');return result;}catch(e){this.db.exec('ROLLBACK');throw e;}}
