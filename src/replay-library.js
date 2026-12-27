@@ -70,11 +70,11 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   function discardLegacy(raw){try{if(readLegacy()===raw)legacyStorage.removeItem(LEGACY_KEY);}catch{}}
   // Migration runs once, but an expired dated fallback must not survive a
   // later access simply because IndexedDB was unavailable during migration.
-  function pruneLegacy(){
+  function pruneLegacy(at){
     const raw=readLegacy();if(!raw)return;
     try{
       const tape=JSON.parse(raw);
-      if(tape?.schema===1 && tape.expiresAt<=retentionTime()){validateReplayTape(tape,maxRules);discardLegacy(raw);}
+      if(tape?.schema===1 && tape.expiresAt<=(at??retentionTime())){validateReplayTape(tape,maxRules);discardLegacy(raw);}
     }catch{/* Preserve undated, unsupported or damaged pre-upgrade data. */}
   }
   function memory(){if(volatile&&!replayAvailable(volatile,retentionTime()))volatile=null;return volatile;}
@@ -151,18 +151,18 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
       try{await store.list(sweptAt);}catch{break;}
       cutoff=retentionTime();
     }
-    cutoff=retentionTime();rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
+    cutoff=retentionTime();pruneLegacy(cutoff);rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
     const fallback=memory();if(fallback){if(rows.some(x=>x.id===fallback.id))volatile=null;else rows.push(replayDescriptor(fallback));}
     return rows.sort(newest);
   }
   async function get(id){
     retentionTime();await migrate();pruneLegacy();
     let tape;try{tape=await store.get(id,retentionTime());}catch{}
-    const at=retentionTime();
+    const at=retentionTime();pruneLegacy(at);
     if(tape){
       if(volatile?.id===id)volatile=null;
       if(!replayAvailable(tape,at)){
-        if(tape.expiresAt<=at)await pruneDurable(id,at);
+        if(tape.expiresAt<=at){await pruneDurable(id,at);pruneLegacy(retentionTime());}
         return null;
       }
       try{return structuredClone(validateReplayTape(tape,maxRules));}catch{return null;}
