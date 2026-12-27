@@ -157,3 +157,39 @@ test('replacement refs cannot remain active even when original tree is unchanged
   await assert.rejects(runNext(f.options),/dirty\/mismatched checkout/i);
   assert.equal(f.attempts(),0);
 });
+
+function maskHarness(f){
+  // Git's clean view is deliberately identical to the pinned blob even if the executed bytes differ.
+  f.git('config','filter.fixture-mask.clean','git show HEAD:tools/balance-harness.mjs');
+  writeFileSync(join(f.root,'.git/info/attributes'),'tools/balance-harness.mjs filter=fixture-mask\n');
+}
+
+test('tracked native source masked by a Git clean filter cannot claim a baseline lease',async t=>{
+  const f=fixture(t);maskHarness(f);
+  writeFileSync(join(f.root,'tools/balance-harness.mjs'),"console.log('untrusted! baseline fixture');\n");
+  assert.equal(f.git('status','--porcelain=v1','--untracked-files=all'),'');
+  await assert.rejects(runNext(f.options),/dirty\/mismatched checkout/i);
+  assert.equal(f.attempts(),0);assert.equal(existsSync(f.outputDir),false);
+});
+
+test('filter configuration alone permits an exact-byte native fixture',async t=>{
+  const f=fixture(t);maskHarness(f);
+  const result=await runNext(f.options);assert.equal(result.status,'pass');
+  assert.equal(f.attempts(),1);
+});
+
+test('filter-hidden source mutation by child cannot produce a passing baseline receipt',async t=>{
+  const f=fixture(t, `// expected source identity
+import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+execFileSync('git',['config','filter.fixture-mask.clean','git show HEAD:tools/balance-harness.mjs']);
+writeFileSync('.git/info/attributes','tools/balance-harness.mjs filter=fixture-mask\\n');
+const path='tools/balance-harness.mjs';
+writeFileSync(path,readFileSync(path,'utf8').replace('expected source identity','modified source identity'));
+console.log('controlled exit zero');
+`);
+  const result=await runNext(f.options),receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(f.git('status','--porcelain=v1'),'');assert.equal(receipt.exitCode,0);
+  assert.equal(receipt.identityPreserved,false);assert.equal(result.status,'fail');
+  assert.equal(receipt.promotionAuthorized,false);assert.equal(f.attempts(),1);
+});

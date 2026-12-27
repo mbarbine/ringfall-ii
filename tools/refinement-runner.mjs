@@ -1,7 +1,7 @@
 // tools/refinement-runner.mjs — Execute a bounded native evaluation job from a pinned checkout.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { openSync, closeSync, mkdirSync, rmdirSync, createReadStream, lstatSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, mkdirSync, rmdirSync, createReadStream, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -46,6 +46,24 @@ function privateDirectory(root,file){
   if(!created?.isDirectory()||(created.mode&0o077)!==0||!outside(root,realpathSync(canonical)))throw Error('Private external evidence directory required');
   return canonical;
 }
+// Compare actual executable-source bytes with the original Git tree, not a
+// clean-filtered view or cached stat data. Keep large presentation assets out
+// of this repeated native pre/post check; their full inventory is separate.
+function nativeSourceBytesMatch(root,revision){
+  if(!/^[a-f0-9]{40}$/.test(revision))return false;
+  const records=git(root,'ls-tree','-rlz',revision,'--','src','tools','edge','scripts','package.json','package-lock.json').split('\0').filter(Boolean);
+  if(!records.length)return false;
+  for(const record of records){
+    const tab=record.indexOf('\t'),match=/^(100644|100755) blob ([a-f0-9]{40}) +([0-9]+)$/.exec(record.slice(0,tab));
+    if(tab<0||!match)return false;
+    const file=join(root,record.slice(tab+1)),size=Number(match[3]);
+    const info=entry(file);
+    if(!Number.isSafeInteger(size)||!info?.isFile()||info.size!==size)return false;
+    const bytes=readFileSync(file);
+    if(bytes.length!==size||createHash('sha1').update(`blob ${size}\0`).update(bytes).digest('hex')!==match[2])return false;
+  }
+  return true;
+}
 // Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
 export function isExactSyntheticCheckout(root,revision){
   if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
@@ -54,7 +72,7 @@ export function isExactSyntheticCheckout(root,revision){
   if(git(root,'replace','-l')!=='')return false;
   const entries=git(root,'ls-files','-v','-z').split('\0');
   if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
-  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')===''&&nativeSourceBytesMatch(root,revision);
 }
 export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
   root=realpathSync(resolve(root));db=resolve(db);outputDir=resolve(outputDir);
