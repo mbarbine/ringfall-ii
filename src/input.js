@@ -113,7 +113,10 @@ export class Input {
       node.addEventListener("contextmenu",e=>e.preventDefault());
     this.touches = new Map();
     window.addEventListener("keydown", (e) => {
-      if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!active() || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Native text editing owns its keystrokes; combat letters still work
+      // when an ordinary action button retains focus after activation.
+      if(e.target?.isContentEditable || e.target?.closest?.("input,select,textarea,[role='textbox'],[role='combobox'],[role='spinbutton'],[role='listbox'],[role='slider']"))return;
       // Focused buttons own Space/Enter and receive the browser's accessible click.
       const button=(e.code==="Space"||e.code==="Enter")&&e.target?.closest?.("button");
       if(button){
@@ -132,16 +135,18 @@ export class Input {
         ].includes(e.code)
       )
         e.preventDefault();
+      // Only a physical rising edge may create a command or refresh a tap.
+      const fresh=!e.repeat&&!this.held.has(e.code);
       // A quick brake can begin and end between two rendered frames.
-      if (!e.repeat && e.code === "KeyI") {
+      if (fresh && e.code === "KeyI") {
         this.captureGuard((this.rules?.() ?? currentRules)>=39 ? 10 : 1);
         if(this.onPress)queueMicrotask(this.onPress);
       }
-      if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
-      else if(!e.repeat && extraKeys[e.code])this.push(extraKeys[e.code],e.timeStamp);
-      else if(!e.repeat && /^Digit[1-4]$/.test(e.code))this.push("call"+e.code.at(-1),e.timeStamp);
+      if(fresh&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
+      else if(fresh && extraKeys[e.code])this.push(extraKeys[e.code],e.timeStamp);
+      else if(fresh && /^Digit[1-4]$/.test(e.code))this.push("call"+e.code.at(-1),e.timeStamp);
       this.held.add(e.code);
-      if(!e.repeat && movementKeys.has(e.code) && this.captureMovement(performance.now()) && this.onPress)
+      if(fresh && movementKeys.has(e.code) && this.captureMovement(performance.now()) && this.onPress)
         queueMicrotask(this.onPress);
     });
     window.addEventListener("keyup", (e) => this.held.delete(e.code));
@@ -152,7 +157,7 @@ export class Input {
       const touch = this.touches.get(e.pointerId);
       if (!touch) return;
       const {control:k,element:el} = touch;
-      if (e.type==="pointerup" && k==="guard" && active()) {
+      if (e.type==="pointerup" && !e.defaultPrevented && k==="guard" && active()) {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
         const act=target?.dataset.command || target?.dataset.control;
@@ -172,7 +177,7 @@ export class Input {
     for (const type of ["pointerup","pointercancel"]) window.addEventListener(type,release,true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
-        if (!active() || !controlAvailable(el) ||
+        if (!active() || e.defaultPrevented || !controlAvailable(el) ||
             this.touches.has(e.pointerId) || (e.button ?? 0)!==0) return;
         e.preventDefault();
         // Capture can fail if the pointer ended while WebGL was drawing.
@@ -192,7 +197,7 @@ export class Input {
       // Assistive technology and keyboard activation can send a click
       // with no preceding pointerdown. A mouse click has already fired.
       el.addEventListener("click",e=>{
-        if(!active() || !controlAvailable(el) || e.detail!==0 || e.pointerType)return;
+        if(!active() || e.defaultPrevented || !controlAvailable(el) || e.detail!==0 || e.pointerType)return;
         const k=el.dataset.command || el.dataset.control;
         // Click-only Guard has its own hold; keyboard and touch remain independent.
         if(k==="guard"){

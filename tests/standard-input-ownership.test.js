@@ -1,0 +1,87 @@
+// tests/standard-input-ownership.test.js
+// Keep native widget ownership and physical edge identity outside combat.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Input} from '../src/input.js';
+
+function fixture(run){
+  const prior=new Map(['window','document','navigator'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const nodes=new Map();
+  function node(key){
+    if(nodes.has(key))return nodes.get(key);
+    const handlers=new Map(),classes=new Set();
+    const el={dataset:{},hidden:key==='moves-tray',disabled:false,
+      style:{setProperty(){},removeProperty(){}},
+      classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)},
+      setAttribute(){},setPointerCapture(){},
+      addEventListener(type,fn){const list=handlers.get(type)??[];list.push(fn);handlers.set(type,list);},
+      fire(type,fields={}){
+        const e={type,timeStamp:performance.now(),defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...fields};
+        for(const fn of handlers.get(type)??[])fn(e);return e;
+      },
+      closest(selector){return selector==='[data-control]'&&el.dataset.control?el:null;}
+    };
+    nodes.set(key,el);return el;
+  }
+  const win=node('window'),attack=node('punch'),guard=node('guard');
+  attack.dataset.control='punch';guard.dataset.control='guard';
+  let target=null;
+  try{
+    Object.defineProperties(globalThis,{
+      window:{configurable:true,value:win},
+      document:{configurable:true,value:{getElementById:node,querySelector:node,addEventListener(){},elementFromPoint:()=>target,querySelectorAll:s=>s==='[data-control]'?[attack,guard]:[]}},
+      navigator:{configurable:true,value:{getGamepads:()=>[]}},
+    });
+    const input=new Input(()=>true,undefined,undefined,()=>39);
+    input.resolveCall=act=>({...input.aim,act});
+    return run({input,win,attack,guard,down:(code,fields)=>win.fire('keydown',{code,...fields}),up:code=>win.fire('keyup',{code}),sample:()=>input.sample(null,39),target:value=>{target=value;}});
+  }finally{
+    for(const [key,descriptor] of prior)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+  }
+}
+const neutral={x:0,z:0,guard:false,run:false,act:null};
+const actions=f=>f.input.recentCaptures().map(x=>x.act);
+
+test('a consumed combat key never creates a capture or steering edge',()=>fixture(f=>{
+  f.down('KeyJ',{defaultPrevented:true});f.down('KeyW',{defaultPrevented:true});f.down('KeyI',{defaultPrevented:true});
+  assert.deepEqual(f.sample(),neutral);assert.deepEqual(actions(f),[]);assert.equal(f.input.pendingMovement,false);
+}));
+test('IME composition cannot become combat, movement, or Guard',()=>fixture(f=>{
+  for(const code of ['KeyK','KeyD','KeyI'])assert.equal(f.down(code,{isComposing:true}).defaultPrevented,false);
+  assert.deepEqual(f.sample(),neutral);assert.deepEqual(actions(f),[]);
+}));
+test('native form controls and editable descendants retain their keys',()=>fixture(f=>{
+  const targets=[{isContentEditable:true},{closest:s=>s.includes('textarea')?{}:null},{closest:s=>s.includes('select')?{}:null}];
+  for(const target of targets){for(const code of ['KeyJ','ArrowRight','Space'])assert.equal(f.down(code,{target}).defaultPrevented,false);assert.deepEqual(f.sample(),neutral);}
+  assert.deepEqual(actions(f),[]);
+}));
+test('duplicate non-repeat keydowns and repeat notifications cannot synthesize another attack',()=>fixture(f=>{
+  f.down('KeyJ');f.down('KeyJ');f.down('KeyJ',{repeat:true});
+  assert.equal(f.sample().pressId,1);assert.deepEqual(f.sample(),neutral);
+  f.up('KeyJ');f.down('KeyJ');assert.equal(f.sample().pressId,2);assert.deepEqual(f.sample(),neutral);
+  assert.deepEqual(actions(f),['punch','punch']);
+}));
+test('duplicate Guard notifications do not refresh a physical brake tap',()=>fixture(f=>{
+  f.down('KeyI');f.sample();f.sample();const remaining=f.input.guardTap;
+  f.down('KeyI');assert.equal(f.input.guardTap,remaining);
+  f.up('KeyI');f.down('KeyI');assert.equal(f.input.guardTap,10);
+}));
+test('focused native buttons own Space while ordinary running attacks remain available',()=>fixture(f=>{
+  const target={closest:s=>s==='button'?{}:null};
+  assert.equal(f.down('Space',{target}).defaultPrevented,false);assert.deepEqual(f.sample(),neutral);
+  f.down('ShiftLeft',{target});f.down('KeyD',{target});f.down('KeyJ',{target});
+  assert.deepEqual(f.sample(),{...neutral,x:1,run:true,act:'punch',pressId:1});
+  for(const key of ['ShiftLeft','KeyD','KeyJ'])f.up(key);
+  assert.deepEqual(f.sample(),neutral);
+}));
+test('consumed pointer and accessible click events do not dispatch duplicate actions',()=>fixture(f=>{
+  f.attack.fire('pointerdown',{pointerId:1,defaultPrevented:true});f.win.fire('pointerup',{pointerId:1});
+  f.attack.fire('click',{detail:0,defaultPrevented:true});assert.deepEqual(f.sample(),neutral);assert.deepEqual(actions(f),[]);
+  f.attack.fire('click',{detail:0});assert.equal(f.sample().pressId,1);assert.deepEqual(f.sample(),neutral);
+}));
+test('a consumed Guard release still clears pointer ownership but cannot become a strike',()=>fixture(f=>{
+  f.guard.fire('pointerdown',{pointerId:2});f.target(f.attack);
+  f.win.fire('pointerup',{pointerId:2,defaultPrevented:true});
+  assert.equal(f.input.touches.size,0);assert.equal(f.input.aim.guard,false);assert.deepEqual(actions(f),[]);
+  assert.equal(f.sample().act,null);
+}));
