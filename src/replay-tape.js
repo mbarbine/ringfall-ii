@@ -163,9 +163,9 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
 
 // The caller records exactly once immediately before each admitted authority step.
 export function createReplayRecorder(requested,match){
-  const origin=captureReplayOrigin(requested,match),changes=[];let nextTick=0,previous='',failed=false,bytes=0;
+  const origin=captureReplayOrigin(requested,match),changes=[];let nextTick=0,previous='',failed=false,finalized=false,bytes=0;
   return {changes,record(tick,command){
-    if(failed)return false;
+    if(failed||finalized)return false;
     try{
       if(tick!==nextTick||!integer(tick,0,MAX_REPLAY_TICKS-1)||!object(command))throw Error('Missing admitted replay tick');
       const packed=JSON.stringify(command);
@@ -173,7 +173,10 @@ export function createReplayRecorder(requested,match){
       previous=appendReplayChange(changes,tick,command,previous);nextTick++;return true;
     }catch{failed=true;return false;}
   },finish(finalMatch,{id,marks=[],now=Date.now()}={}){
-    if(failed||nextTick!==finalMatch.tick)return null;
+    if(failed||finalized||nextTick!==finalMatch.tick||finalMatch.phase!=='result'||!finalMatch.result)return null;
+    // A terminal capture is consumed once, even if serialization fails.
+    // Retrying with a new ID or clock would renew its private retention.
+    finalized=true;
     try{return makeReplayTape({id,origin,changes,match:finalMatch,marks,now});}catch{return null;}
   }};
 }
