@@ -31,11 +31,35 @@ export function privateLedgerPath(file){
 export class RefinementLedger {
   constructor(file) {
     this.db=new DatabaseSync(privateLedgerPath(file));
-    try{this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS cycles(id TEXT PRIMARY KEY,state TEXT NOT NULL);');}
+    try{
+      this.db.exec('PRAGMA busy_timeout=5000;');
+      this.transaction(()=>{
+        this.db.exec('CREATE TABLE IF NOT EXISTS cycles(id TEXT PRIMARY KEY,state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS baseline_clock(id INTEGER PRIMARY KEY CHECK(id=1),seen_at INTEGER NOT NULL CHECK(seen_at>=0)) STRICT;');
+        // Migrate existing ledgers without resetting recorded lease times.
+        if(!this.db.prepare('SELECT seen_at FROM baseline_clock WHERE id=1').get()){
+          let seen=0;
+          for(const {state} of this.db.prepare('SELECT state FROM cycles').iterate()){
+            for(const job of Object.values(JSON.parse(state).jobs))for(const attempt of job.history){
+              for(const at of [attempt.claimedAt,attempt.endedAt]){
+                if(at===undefined)continue;
+                if(!Number.isSafeInteger(at)||at<0)throw Error('Invalid historical baseline clock');
+                seen=Math.max(seen,at);
+              }
+            }
+          }
+          this.db.prepare('INSERT INTO baseline_clock VALUES(1,?)').run(seen);
+        }
+      });
+    }
     catch(error){this.db.close();throw error;}
   }
   close(){this.db.close();}
   transaction(fn){this.db.exec('BEGIN IMMEDIATE');try{const result=fn();this.db.exec('COMMIT');return result;}catch(e){this.db.exec('ROLLBACK');throw e;}}
+  #observeClock(now){
+    const seen=this.db.prepare('SELECT seen_at FROM baseline_clock WHERE id=1').get()?.seen_at;
+    if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seen)||now<seen)throw Error('Baseline clock invalid or regressed');
+    this.db.prepare('UPDATE baseline_clock SET seen_at=? WHERE id=1').run(now);
+  }
   get(id){const row=this.db.prepare('SELECT state FROM cycles WHERE id=?').get(id);return row?JSON.parse(row.state):null;}
   save(state){this.db.prepare('UPDATE cycles SET state=? WHERE id=?').run(JSON.stringify(state),state.id);}
   register(receipt){
@@ -50,19 +74,29 @@ export class RefinementLedger {
     return this.transaction(()=>{
       const old=this.get(state.id);
       if(old){if(old.jobs.analysis.receipt!==state.jobs.analysis.receipt)throw Error('Conflicting analysis receipt');return old;}
-      this.db.prepare('INSERT INTO cycles VALUES(?,?)').run(state.id,JSON.stringify(state));return state;
+      this.db.prepare('INSERT INTO cycles VALUES(?,?)').run(state.id,JSON.stringify(state));
+      // Historical analysis may be registered out of order; never lower the watermark.
+      this.db.prepare('UPDATE baseline_clock SET seen_at=max(seen_at,?) WHERE id=1').run(finishedAt);
+      return state;
     });
   }
   claim(id,now=Date.now()){
     return this.transaction(()=>{
       const states=this.db.prepare('SELECT state FROM cycles').all().map(r=>JSON.parse(r.state));
       const current=states.find(s=>s.id===id);if(!current)throw Error('Unknown cycle');
+      this.#observeClock(now);
       const occupied={parallel:0,native:0};
       for(const s of states){if(s.id===id)continue;expireLeases(s,now);for(const j of Object.values(s.jobs))if(j.status==='running'){occupied.parallel++;occupied.native+=Number(j.resource==='native');}this.save(s);}
       const jobs=claimJobs(current,now,[randomUUID(),randomUUID()],occupied);this.save(current);return jobs;
     });
   }
-  settle(id,input){return this.transaction(()=>{const state=this.get(id);if(!state)throw Error('Unknown cycle');const ok=settleJob(state,input);if(ok)this.save(state);return ok;});}
+  settle(id,input){return this.transaction(()=>{
+    const state=this.get(id);if(!state)throw Error('Unknown cycle');
+    // Even a rejected late receipt observes time; commit that watermark so a
+    // restart or clock rollback cannot make its lease valid again.
+    this.#observeClock(input.now);
+    const ok=settleJob(state,input);if(ok)this.save(state);return ok;
+  });}
   attest(id,input){return this.transaction(()=>{const state=this.get(id);if(!state)throw Error('Unknown cycle');const ok=attestManual(state,input);if(ok)this.save(state);return ok;});}
 }
 
