@@ -149,3 +149,45 @@ for(const kind of ['public','symlink','hardlink'])test(`local assembly rechecks 
   else rmSync(alias);
   assert.equal(l.assemble(id).rows.length,48);
 });
+
+test('local late receipt remains expired after a clock rollback and restart',t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite');let l=new ProxyDispatch(db);
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job),receipt=hash('late fixture');
+  try{assert.equal(l.settle(job,{now:job.leaseUntil,artifact:file,receipt}),false);}finally{l.close();}
+  l=new ProxyDispatch(db);try{
+    assert.throws(()=>l.settle(job,{now:job.leaseUntil-1,artifact:file,receipt}),/clock.*regressed/i);
+    assert.equal(l.status(id).counts.passed,0);
+    const other=l.claim(id,job.leaseUntil);assert.equal(other.start,8);
+    assert.equal(l.db.prepare('SELECT outcome FROM attempts WHERE token=?').get(job.token).outcome,'expired');
+    assert(l.settle(other,{now:job.leaseUntil,receipt:hash('fixture failure')}));
+    const retry=l.claim(id,job.leaseUntil+100000);assert.equal(retry.start,0);assert.equal(retry.attempt,2);assert.notEqual(retry.token,job.token);
+    assert(l.settle(retry,{now:job.leaseUntil+100001,artifact:artifact(dir,p,retry),receipt:hash('retry')}));
+  }finally{l.close();}
+});
+
+test('local idle claims preserve a global time watermark across handles and plans',t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite'),a=new ProxyDispatch(db);let b;
+  try{const id=a.register(createProxyPlan(config)),other=a.register(createProxyPlan({...config,revision:'b'.repeat(40)})),job=a.claim(id,10);
+    assert.equal(a.claim(other,100),null);b=new ProxyDispatch(db);
+    assert.throws(()=>b.claim(other,99),/clock.*regressed/i);
+    assert.throws(()=>b.settle(job,{now:99,receipt:hash('backdated')}),/clock.*regressed/i);
+    assert.equal(b.status(id).counts.running,1);assert(b.settle(job,{now:100,receipt:hash('current')}));
+    assert(b.claim(other,100));
+  }finally{b?.close();a.close();}
+});
+
+test('legacy local attempt history recovers the persisted clock without resetting leases',t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite');let l=new ProxyDispatch(db);
+  const id=l.register(createProxyPlan(config)),job=l.claim(id,10);
+  assert(l.settle(job,{now:30,receipt:hash('historical fixture')}));
+  l.db.exec('DROP TABLE IF EXISTS local_clock');l.close();l=new ProxyDispatch(db);
+  try{assert.throws(()=>l.claim(id,29),/clock.*regressed/i);assert.equal(l.claim(id,30).start,8);}
+  finally{l.close();}
+});
+
+test('local settlement requires the exact original lease deadline',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job),receipt=hash('fixture');
+  assert.equal(l.settle({...job,leaseUntil:job.leaseUntil+1},{now:2,artifact:file,receipt}),false);
+  assert.equal(l.status(id).counts.running,1);assert(l.settle(job,{now:2,artifact:file,receipt}));
+});
