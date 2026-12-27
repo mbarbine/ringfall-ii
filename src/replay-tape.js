@@ -113,12 +113,15 @@ export function verifyReplayStep(tape,match,priorTick){
   return finished;
 }
 // Reconstruct an observed highlight without retaining every frame of a match.
-export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()=>true,yieldWork=()=>new Promise(r=>setTimeout(r,0)),sliceTicks=60}){
-  validateReplayTape(tape,match.version);verifyReplayStart(tape,match);
+export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()=>true,yieldWork=()=>new Promise(r=>setTimeout(r,0)),sliceTicks=60,now=Date.now}){
+  validateReplayTape(tape,match.version);
+  const checkRetention=()=>{if(!replayAvailable(tape,now()))throw Error('Replay retention has expired');};
+  checkRetention();verifyReplayStart(tape,match);
   if(tape.kind!=='command-replay'||!tape.highlights.some(m=>signature(m)===signature(mark))||!validMark(mark,tape.through)||!integer(sliceTicks,1,120))throw Error('Unknown replay highlight');
   const cursor=createReplayCursor(tape),frames=[];let event=null;
   while(true){
     if(!active())return null;
+    checkRetention();
     if(match.tick>=mark.start)frames.push(snapshot(match));
     if(match.tick===mark.tick){
       event=mark.serial===0&&match.result?{t:match.tick,n:0,type:'finish',label:match.result.method}:
@@ -126,6 +129,9 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
       if(!event||event.label!==mark.label)throw Error('Replay highlight event did not reproduce');
       event=clone(event);
     }
+    // No frame or command crosses the original retention deadline, including
+    // an expiration inside a snapshot callback or after a cooperative yield.
+    checkRetention();
     if(match.tick===mark.end)break;
     const before=match.tick;step(match,{0:cursor(before)});verifyReplayStep(tape,match,before);
     if(match.tick%sliceTicks===0)await yieldWork();

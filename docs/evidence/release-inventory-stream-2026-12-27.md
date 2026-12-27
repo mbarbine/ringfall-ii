@@ -9,3 +9,9 @@ Baseline source blob 8f4b67d4ecab6d67419b8d1f32eb1d5afde5401b (main 056ce84c7fa6
 - Private evidence archive FRWF2-Release-Inventory-Streaming-Evidence.zip (18175 bytes), SHA-256 e50f6255d1f8291261f5cb6732f748328f2b7ac8b87d672e09996abdf193c748. Contains baseline and candidate source, failing and passing logs, exact new fixtures, and benchmark script/raw results.
 
 Full supported-runtime suite, full build, provider/workerd qualification and live served asset verification remain required. Revert this tooling change to roll back; no schema or live settings changed.
+
+## Supported-runtime independent integration
+
+Fresh Node 24.11.1: 37/37 release tooling tests (13 existing release-evidence, 8 exact repository generated-header, 5 new inventory, 4 exact static-cache-policy, 7 independent header fixtures), no skips or failures. Exact Git blobs for the source and repository test files matched the candidate and main dependencies. Separate admission component rerun 14/14; admission runtime remains out of this tooling-only main integration. Main 3ca467cdfb4bd6bbafdd477edb285cabf325c5cb provider build 160980412502 passed (Worker version 21a1399f-b592-4ba8-8032-a6569d19a3ac). The combined edge candidate cb3027dee8fbd723de908a4e90bec96fe27fc72b failed provider check 160980087101; no provider failure logs accessible. No claim that a tooling change repairs the provider failure. This independent integration preserves runtime code exactly and does not change provider settings, asset bytes or release policy. New build and live verification are separate gates.
+
+Private archive FRWF2-Inventory-Node24-Integration-Evidence.zip, 41466 bytes, SHA-256 fd13315e2498ed570e2be4ee1564afd46961b33d2f34ef4ba9cb7267620ba50e. Full checkout unavailable (local Git remote DNS resolution failed); no full build, browser or workerd claim.

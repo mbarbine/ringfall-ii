@@ -32,3 +32,10 @@ Recovered `src/local-replays.js` and its seven focused regression cases. The opt
 ## Dated legacy fallback expiry correction
 
 A migrated legacy tape could expire in a long-lived library while its dated fallback remained in localStorage when IndexedDB was denied. On each library read, remove a valid expired dated fallback if its stored value is still the observed value; preserve unsupported/undated/damaged data and an observed replacement. This is best-effort browser storage cleanup, not a cross-tab atomic compare-and-delete or deletion while the browser is closed. Exact matched Node 24.11.1 replay corpus: baseline 20/22 (two new cases fail), corrected 22/22. Controlled storage and authority fixtures; live replay wiring and native/browser verification remain outstanding.
+
+
+## Retained highlight and active-view expiry — December 27
+
+Four matched regressions exposed expired highlight reconstruction at admission, across asynchronous yields and at the final snapshot, plus revival of an already-expired viewer after a wall-clock rollback. Reconstruction now checks the original deadline before processing and before each frame can leave the reconstruction boundary; an observed expiry is terminal for the open playback session. Existing fixture timestamps are supplied explicitly to the injected clock. Historical demonstrations retain their original undated playback behavior.
+
+Node 24.11.1: expanded replay/session baseline 28/32, corrected 32/32; combined replay/edge 46/46; independently ran the main-only replay corpus 26/26. Raw log SHA-256: baseline d48b35970d6629cedf278a576fa41111cbd6d8aa921b875dc7fa8838b12ec22e, corrected 69c4025fae1988dbc8008daf39800dedbdd17224fae2fd0e719b76f78be7a1d2, combined 67d6b2bb12313368f5c28dd9b7a1b6a504e9d466732f1a9411f97fafa7a4b699, main 8d454b835e6a402ea5f7643ce265f1b7f18588bce9a2718c73a636717c8fde88. These controlled-authority/storage tests and actual SQLite tests are not native gameplay, browser storage, full build or production qualification. No clock change can restore a session after observed expiry; physical deletion while a browser is closed remains outside this guarantee.
