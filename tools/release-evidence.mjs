@@ -1,5 +1,6 @@
 // Read-only verification of Vite's browser entry points and the exact asset bytes they name.
 import {createHash} from "node:crypto";
+import {createReadStream} from "node:fs";
 import {lstat,readdir,readFile} from "node:fs/promises";
 import {extname,join,relative,sep} from "node:path";
 import {extendStaticCacheHeaders} from "./static-cache-policy.mjs";
@@ -8,6 +9,20 @@ export const entryPages = Object.freeze({"/":"index.html","/exhibition.html":"ex
 const assetPath = /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(js|css)$/;
 const maxAssetBytes = 16 * 1024 * 1024;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+// Bound the memory used to verify large public media and reject oversized
+// entry modules during the read, without changing the receipt identity.
+async function fingerprintFile(file,{min=0,max=Infinity,message="Unexpected file size"}={}) {
+  const hash=createHash("sha256");
+  let bytes=0;
+  for await(const chunk of createReadStream(file,{highWaterMark:256*1024})) {
+    bytes+=chunk.byteLength;
+    if(bytes>max)throw Error(message);
+    hash.update(chunk);
+  }
+  if(bytes<min)throw Error(message);
+  return {bytes,sha256:hash.digest("hex")};
+}
 
 export function entryAssets(html, page) {
   const paths = new Set();
@@ -35,9 +50,9 @@ export async function readReleaseAssets(dist) {
     pages[page] = entryAssets(await readFile(join(dist,file),"utf8"),page);
     for (const path of pages[page]) {
       if (assets.has(path)) continue;
-      const bytes = await readFile(join(dist,path.slice(1)));
-      if (bytes.length<1 || bytes.length>maxAssetBytes) throw Error("Unexpected build size for "+path);
-      assets.set(path,{bytes:bytes.length,sha256:sha256(bytes)});
+      assets.set(path,await fingerprintFile(join(dist,path.slice(1)),{
+        min:1,max:maxAssetBytes,message:"Unexpected build size for "+path
+      }));
     }
   }
   return {pages,assets};
@@ -53,8 +68,15 @@ const types = {
 
 async function pathsIn(root) {
   const files=await readdir(root,{recursive:true,withFileTypes:true});
-  return files.filter(file=>file.isFile() && file.name!==".DS_Store")
-    .map(file=>"/"+relative(root,join(file.parentPath,file.name)).split(sep).join("/")).sort();
+  const paths=[];
+  for(const file of files){
+    const path="/"+relative(root,join(file.parentPath,file.name)).split(sep).join("/");
+    if(file.isSymbolicLink())throw Error("Unexpected symbolic link in deployment inventory: "+path);
+    if(file.isDirectory()||file.name===".DS_Store")continue;
+    if(!file.isFile())throw Error("Unsupported deployment file "+path);
+    paths.push(path);
+  }
+  return paths.sort();
 }
 
 // Keep the entry receipt stable for the qualification tools. The deploy
@@ -66,14 +88,18 @@ export async function readDeploymentAssets(dist,source) {
     if(path==="/_headers")continue; // Workers consumes this as configuration.
     if(!Object.hasOwn(types,extname(path)))throw Error("Unsupported deployment file "+path);
     const page=path==="/index.html"?"/":path;
-    const bytes=await readFile(join(dist,path));
-    if(!bytes.length)throw Error("Empty build file "+path);
-    files.set(page,{bytes:bytes.length,sha256:sha256(bytes)});
+    const actual=await fingerprintFile(join(dist,path),{min:1,message:"Empty build file "+path});
+    const entry=manifest.assets.get(page);
+    if(entry&&(entry.bytes!==actual.bytes||entry.sha256!==actual.sha256))
+      throw Error("Entry asset changed during deployment inventory: "+page);
+    files.set(page,actual);
   }
   for(const path of await pathsIn(source)){
     if(path==="/_headers")continue;
-    const original=sha256(await readFile(join(source,path)));
-    if(original!==files.get(path)?.sha256)throw Error("Missing or altered public file "+path);
+    const original=await fingerprintFile(join(source,path));
+    const built=files.get(path);
+    if(original.bytes!==built?.bytes||original.sha256!==built?.sha256)
+      throw Error("Missing or altered public file "+path);
   }
   await verifyStaticHeaders(dist,source,files);
   return {...manifest,files};
