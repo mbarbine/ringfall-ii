@@ -138,15 +138,20 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   }
   async function list(){
     retentionTime();await migrate();pruneLegacy();let rows=[];
-    try{rows=await store.list(retentionTime());}catch{}
-    const at=retentionTime(),m=memory();
+    let sweptAt=retentionTime();
+    try{rows=await store.list(sweptAt);}catch{}
+    const m=memory();
     if(m&&rows.some(x=>x.id===m.id))volatile=null;
-    if(rows.some(x=>x.expiresAt<=at)){
-      // A queued transaction can return descriptors that expired during its
-      // read. Sweep once more with the observed cutoff, even after rollback.
-      try{await store.list(at);}catch{/* Keep the expired rows unavailable. */}
+    let cutoff=retentionTime();
+    // A queued cleanup can cross another deadline. Each successful sweep
+    // covers at least one newly expired descriptor from the original snapshot,
+    // bounding this loop by the number of distinct snapshot deadlines.
+    while(rows.some(x=>x.expiresAt>sweptAt&&x.expiresAt<=cutoff)){
+      sweptAt=cutoff;
+      try{await store.list(sweptAt);}catch{break;}
+      cutoff=retentionTime();
     }
-    const cutoff=retentionTime();rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
+    cutoff=retentionTime();rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
     const fallback=memory();if(fallback){if(rows.some(x=>x.id===fallback.id))volatile=null;else rows.push(replayDescriptor(fallback));}
     return rows.sort(newest);
   }
