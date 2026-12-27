@@ -44,7 +44,7 @@ function ruleSummary(row) {
   check(object(row) && Array.isArray(row.rules) && row.rules.every(object));
   const enabled = row.rules.filter(rule => rule.enabled === true);
   const execute = enabled.filter(rule => rule.action === 'execute');
-  const ids = [...new Set(execute.map(rule => rule.action_parameters?.id).filter(hexId))];
+  const ids = [...new Set(execute.map(rule => rule.action_parameters?.id).filter(hexId).map(id => id.toLowerCase()))];
   const unresolvedExecuteReferences = execute.filter(rule => !hexId(rule.action_parameters?.id)).length;
   const actions = {};
   for (const rule of enabled) {
@@ -185,13 +185,12 @@ export async function observePlatform({ env = process.env, fetchImpl = fetch, no
     jobs.push({key:'account.stream',path:a+'/stream/storage-usage',project:row=>{check(object(row));return projected({videoCount:numberOrNull(row.videoCount),storageMinutes:numberOrNull(row.totalStorageMinutes),storageLimitMinutes:numberOrNull(row.totalStorageMinutesLimit),accountWide:true});}});
   } else observations['account.media']=absent('account-wide-summary-not-requested');
   const rows=await boundedMap(jobs,async job=>({job,result:await read(job.path,job.project)}));
-  let pending=[]; const seen=new Set();
-  let incompletePhases=0, nestedRead=0, nestedPartial=0, nestedUnobserved=0;
-  for(const {job,result} of rows){const ids=put(job.key,result);if(job.zone){pending.push(...ids);if(result.status!=='observed')incompletePhases++;}}
+  let pending=[]; const seen=new Set(), omittedIds=new Set();
+  let incompletePhases=0, phaseUnobserved=0, nestedRead=0, nestedPartial=0, nestedUnobserved=0;
+  for(const {job,result} of rows){const ids=put(job.key,result);if(job.zone){pending.push(...ids);if(result.status!=='observed')incompletePhases++;if(result.status==='unobserved')phaseUnobserved++;}}
   // Resolve only bounded execute references in the same verified zone. Never emit identifiers or raw rules.
-  let omitted=0;
   for(let depth=1;depth<=limits.depth && pending.length;depth++) {
-    const unique=[...new Set(pending)].filter(id=>!seen.has(id));const chosen=unique.slice(0,limits.nested-seen.size);omitted+=unique.length-chosen.length;pending=[];
+    const unique=[...new Set(pending)].filter(id=>!seen.has(id));const chosen=unique.slice(0,limits.nested-seen.size);for(const id of unique.slice(chosen.length))omittedIds.add(id);pending=[];
     const nested=await boundedMap(chosen,async id=>({id,result:await read('/zones/'+zoneId+'/rulesets/'+id,ruleSummary)}));
     for(const {id,result} of nested){
       seen.add(id);pending.push(...put('zone.nested.'+seen.size,result));
@@ -200,10 +199,12 @@ export async function observePlatform({ env = process.env, fetchImpl = fetch, no
       if(result.status!=='observed'&&result.status!=='partial')nestedUnobserved++;
     }
   }
-  omitted+=new Set(pending.filter(id=>!seen.has(id))).size;
+  for(const id of pending)if(!seen.has(id))omittedIds.add(id);
+  for(const id of seen)omittedIds.delete(id);
+  const omitted=omittedIds.size;
   observations['zone.nestedCoverage']={status:observations.zone?.status==='observed'?
-    (omitted||incompletePhases||nestedPartial||nestedUnobserved?'partial':'observed'):'not-run',
-    data:{attempted:seen.size,read:nestedRead,partial:nestedPartial,unobserved:nestedUnobserved,omitted,incompletePhases,maximumDepth:limits.depth}};
+    (phaseUnobserved===phases.length?'unobserved':omitted||incompletePhases||nestedPartial||nestedUnobserved?'partial':'observed'):'not-run',
+    data:{attempted:seen.size,read:nestedRead,partial:nestedPartial,unobserved:nestedUnobserved,omitted,incompletePhases,phaseUnobserved,maximumDepth:limits.depth}};
   const statuses=Object.values(observations).map(row=>row.status);
   out.status=statuses.every(status=>status==='observed')?'observed':statuses.some(status=>status==='observed'||status==='partial')?'partial':'unobserved';
   out.finishedAt=now();return out;
