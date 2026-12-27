@@ -10,7 +10,7 @@ const freshStages=()=>Object.fromEntries(stageNames.map(name=>[name,freshStage()
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
 export function createCombatLiveness({now=()=>performance.now()}={}){
  let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,epoch=0,admittedMatch=null,observedMatch=null;
- const readClock=()=>{try{return now();}catch{return NaN;}};
+ const readClock=()=>{try{const value=now();return Number.isFinite(value)?value:NaN;}catch{return NaN;}};
  function reset(){
   active=opening=false;since=lastAt=openingSince=null;span=null;admittedMatch=observedMatch=null;epoch++;
   channels=Object.fromEntries(names.map(name=>[name,fresh()]));
@@ -90,7 +90,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
    const ended=readClock(),elapsed=ended-started;
    if(span===current)span=parent;
    if(current.epoch===epoch){
-    const valid=Number.isFinite(started)&&Number.isFinite(ended)&&elapsed>=0&&current.valid;
+    const valid=Number.isFinite(elapsed)&&elapsed>=0&&current.valid;
     if(parent?.epoch===epoch){if(valid)parent.childMs+=elapsed;else parent.valid=false;}
     if(valid){
      const bucket=(opening?openingStages:stages)[stageNames.includes(name)?name:'other'];
