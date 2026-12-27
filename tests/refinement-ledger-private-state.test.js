@@ -182,3 +182,44 @@ test('legacy databases recover the clock from recorded attempt history', t => {
     const [next]=ledger.claim(cycle.id,30);assert.equal(next.id,'baseline-reciprocal');
   } finally { ledger.close(); }
 });
+
+function repeatAnalysisReceipt(startedAt,finishedAt) {
+  const revision='a'.repeat(40),report={schema:1,revision,holdoutUsedForTuning:false,promotionAuthorized:false};
+  const schedule=createCycle({revision,datasetSha256:hash('synthetic aggregate'),scheduledAt:0});
+  const [analysis]=claimJobs(schedule,startedAt,['repeat-analysis']);
+  assert(settleJob(schedule,{id:analysis.id,token:analysis.token,now:finishedAt,outcome:'pass',receiptSha256:hash(JSON.stringify(report))}));
+  return {schema:1,datasetSha256:schedule.datasetSha256,report,schedule,startedAt,finishedAt,promotionAuthorized:false};
+}
+
+test('accepted duplicate analysis observes a later clock without resetting the original lease',t=>{
+  const {file}=fixture(t);let ledger=new RefinementLedger(file);
+  const cycle=register(ledger),[job]=ledger.claim(cycle.id,1),observed=job.leaseUntil+1;
+  const before=ledger.get(cycle.id);
+  try {
+    assert.deepEqual(ledger.register(repeatAnalysisReceipt(observed,observed)),before);
+    assert.deepEqual(ledger.get(cycle.id),before);
+  } finally {ledger.close();}
+  ledger=new RefinementLedger(file);
+  try {
+    assert.throws(()=>ledger.settle(cycle.id,{id:job.id,token:job.token,now:job.leaseUntil-1,outcome:'pass',receiptSha256:hash('backdated duplicate')}),/clock.*regressed/i);
+    assert.deepEqual(ledger.get(cycle.id),before);
+    const [other]=ledger.claim(cycle.id,observed);
+    assert.equal(other.id,'baseline-reciprocal');
+    assert.equal(ledger.get(cycle.id).jobs[job.id].history[0].outcome,'expired');
+  } finally {ledger.close();}
+});
+
+test('duplicate analysis never lowers the watermark or replaces recorded state',t=>{
+  const {file}=fixture(t),ledger=new RefinementLedger(file);
+  try {
+    const cycle=register(ledger),[job]=ledger.claim(cycle.id,10);
+    assert(ledger.settle(cycle.id,{id:job.id,token:job.token,now:20,outcome:'pass',receiptSha256:hash('fixture')}));
+    const before=ledger.get(cycle.id);
+    assert.deepEqual(ledger.register(repeatAnalysisReceipt(1,2)),before);
+    assert.throws(()=>ledger.claim(cycle.id,19),/clock.*regressed/i);
+    assert.deepEqual(ledger.get(cycle.id),before);
+    assert.deepEqual(ledger.register(repeatAnalysisReceipt(21,22)),before);
+    assert.throws(()=>ledger.claim(cycle.id,21),/clock.*regressed/i);
+    assert.equal(ledger.claim(cycle.id,22)[0].id,'baseline-reciprocal');
+  } finally {ledger.close();}
+});
