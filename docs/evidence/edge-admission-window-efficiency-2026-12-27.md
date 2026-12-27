@@ -21,3 +21,6 @@ node --test --test-concurrency=1 tests/admission-window-efficiency.test.js tests
 Candidate source blob cd46168a3e106269af16b162ded915ae2f09cf90; test blob 9c95dfdd40ea1daba315f734f3071fc48e315da2. Baseline source ec6c3ca670bed1a135c6ac5156a3134a527fef27. Original logs and exact recovered subset archived as FRWF2-Admission-Window-Evidence.zip, SHA-256 42b7e948bc3f33a4901d712040bfee3a7cf8883e0ba8ae3d06a584e966020738, 16588 bytes.
 
 Qualification still requires supported Node, full checkout, real workerd/Durable Object SQLite and provider metrics, build, gameplay and rollback gates. No credentials or public DNS resolution in local runner. No claim of live savings, runtime deployment or F00–F10 acceptance. Full test discovery already includes the new file. No schema change; revert this commit to roll back the counter update.
+
+
+Independent supported-runtime rerun: Node 24.11.1, all 14 exact admission/index/lease/body/limit tests passed; the same 179 in-place counter updates, zero unchanged index mutation opcodes, covering source index and zero row changes for 1,000 identical lease retries were observed. Component evidence only. Incoming preview build failed; require the real provider build and runtime qualification before promotion.
