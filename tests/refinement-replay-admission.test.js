@@ -90,7 +90,7 @@ async function cliBoundaryFixture(t){
 test('analysis CLI rejects group-readable datasets and exposed output directories',async t=>{
   const f=await cliBoundaryFixture(t),{fs}=f;
   fs.chmodSync(f.input,0o644);const exposed=f.run();assert.notEqual(exposed.status,0);assert.match(exposed.stderr,/Private bounded input/);assert(!fs.existsSync(f.output));fs.chmodSync(f.input,0o600);
-  const publicDir=f.join(f.dir,'public');fs.mkdirSync(publicDir,{mode:0o755});const badOutput=f.join(publicDir,'receipt.json'),bad=f.run(f.input,badOutput);
+  const publicDir=f.join(f.dir,'public');fs.mkdirSync(publicDir,{mode:0o755});fs.chmodSync(publicDir,0o755);const badOutput=f.join(publicDir,'receipt.json'),bad=f.run(f.input,badOutput);
   assert.notEqual(bad.status,0);assert.match(bad.stderr,/Private external/);assert(!fs.existsSync(badOutput));
 });
 test('analysis CLI rejects symlinked datasets, multiply linked data, and special files promptly',async t=>{
