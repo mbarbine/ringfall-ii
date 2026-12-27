@@ -22,7 +22,10 @@ export function arenaControls(root,active){
  const resetPad=()=>{padHeld.clear();lastPad=null;analog={x:0,z:0,run:false,guard:false};};
  const reset=()=>{held.clear();touch.clear();edges.clear();resetPad();};
  on(window,"keydown",e=>{
-  if(!enabled()||e.target?.matches?.("input,select,textarea,button")||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
+  // Keep browser shortcuts, text composition and native widget activation outside combat.
+  if(!enabled()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  const interactive="input,select,textarea,button";
+  if(e.target?.isContentEditable||e.target?.matches?.(interactive)||e.target?.closest?.(interactive)||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],aim());
  });
