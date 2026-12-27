@@ -22,7 +22,10 @@ export function arenaControls(root,active){
  const resetPad=()=>{padHeld.clear();lastPad=null;analog={x:0,z:0,run:false,guard:false};};
  const reset=()=>{held.clear();touch.clear();edges.clear();resetPad();};
  on(window,"keydown",e=>{
-  if(!enabled()||e.target?.matches?.("input,select,textarea,button")||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
+  // Keep browser shortcuts, text composition and native widget activation outside combat.
+  if(!enabled()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  const interactive="input,select,textarea,button";
+  if(e.target?.isContentEditable||e.target?.matches?.(interactive)||e.target?.closest?.(interactive)||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],aim());
  });
@@ -33,14 +36,17 @@ export function arenaControls(root,active){
  on(window,"gamepaddisconnected",e=>{if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id)resetPad();});
  on(root,"pointerdown",e=>{
   const btn=e.target?.closest?.("button[data-control]");
-  if(!btn||!enabled()||touch.has(e.pointerId))return;
+  if(!btn||!enabled()||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
   const code=btn.dataset.control;
   if(!movement.has(code)&&!Object.hasOwn(actions,code))return;
   e.preventDefault();btn.setPointerCapture?.(e.pointerId);
   touch.set(e.pointerId,code);
   if(Object.hasOwn(actions,code))edges.press(actions[code],aim());
  });
- for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,e=>touch.delete(e.pointerId));
+ const releasePointer=e=>touch.delete(e.pointerId);
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
+ // Uncaptured pointers can end outside the controls; release before other handlers consume the event.
+ for(const event of ["pointerup","pointercancel"])on(window,event,releasePointer,{capture:true});
  function poll(){
   let pad;
   try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}

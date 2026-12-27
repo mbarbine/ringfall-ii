@@ -151,6 +151,10 @@ import { Input,extraKeys } from "./input.js";
 import {moveRow} from "./continuations.js";
 import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
+import {createLocalReplayCapture,createLocalReplayPlayback} from "./local-replays.js";
+import {HighlightDesk,makeHighlightClip} from "./highlight-desk.js";
+import {createReplayLibrary,indexedReplayStore} from "./replay-library.js";
+import {validateReplayTape,replayAvailable,replayDescriptor} from "./replay-tape.js";
 import {joinRoom,ladder} from "./rooms.js";
 import {directRoute} from "./direct-routes.js";
 import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
@@ -251,10 +255,66 @@ let ws,
   credit = 0,
   recording = [],
   lastInput = "",
-  lastReplay = storage.get("replay", null),
+  lastReplay = null,
   replay = null,
-  replayIndex = 0,
-  replayInput = {};
+  replayCapture = null,
+  replayPlayback = null,
+  resultReplayDeadline = null;
+// Keep the desk metadata-only. The private library owns the retained tape.
+const browserStorage=name=>{try{return globalThis[name];}catch{return undefined;}};
+const replayLibrary=createReplayLibrary({store:indexedReplayStore(browserStorage("indexedDB")),
+  legacyStorage:browserStorage("localStorage"),maxRules:currentRules});
+let replayListGeneration=0,replayRefresh=null,replayCleanupTimer=null,replayCleanupAt=null;
+function syncReplayButton(){
+  if(lastReplay&&!replayAvailable({schema:1,...lastReplay}))lastReplay=null;
+  $("last-replay").hidden=!lastReplay;
+}
+function armReplayCleanup(deadline){
+  if(!Number.isSafeInteger(deadline)||(replayCleanupAt!==null&&replayCleanupAt<=deadline))return;
+  clearTimeout(replayCleanupTimer);replayCleanupAt=deadline;
+  replayCleanupTimer=setTimeout(()=>{
+    replayCleanupAt=null;replayCleanupTimer=null;syncReplayButton();void refreshLastReplay();
+  },Math.max(0,deadline-Date.now()));
+}
+function refreshLastReplay(){
+  if(replayRefresh)return replayRefresh;
+  const generation=replayListGeneration;
+  replayRefresh=replayLibrary.list().then(rows=>{
+    if(generation!==replayListGeneration)return;
+    lastReplay=rows[0]??null;syncReplayButton();
+    clearTimeout(replayCleanupTimer);replayCleanupTimer=null;replayCleanupAt=null;
+    for(const row of rows)armReplayCleanup(row.expiresAt);
+  }).catch(()=>{}).finally(()=>{
+    replayRefresh=null;
+    if(generation!==replayListGeneration)void refreshLastReplay();
+  });
+  return replayRefresh;
+}
+function saveLocalReplay(game){
+  const capture=replayCapture;replayCapture=null;
+  if(!capture)return null;
+  try{
+    const tape=capture.finish(game,{id:crypto.randomUUID()});
+    if(!tape)return null;
+    replayListGeneration++;lastReplay=replayDescriptor(tape);
+    resultReplayDeadline=tape.expiresAt;
+    syncReplayButton();armReplayCleanup(tape.expiresAt);
+    void replayLibrary.save(tape).then(()=>refreshLastReplay()).catch(()=>{void refreshLastReplay();});
+    return tape.id;
+  }catch{return null;}
+}
+async function watchRetainedReplay(id){
+  if(!id)return;
+  const token=epoch,tape=await replayLibrary.get(id);
+  if(token!==epoch)return;
+  if(!tape){
+    syncReplayButton();void refreshLastReplay();
+    if(screen==="desk")$("setup-message").textContent="That replay has expired or is unavailable.";
+    else overlay("Match review","Replay unavailable","The retained recording has expired or could not be loaded.",[["Match desk",leave]]);
+    return;
+  }
+  void play(tape.options,tape);
+}
 let focusUntil = 0, pendingImpact = null, pendingNeutral = false;
 let updateAt = performance.now(), frameAt = updateAt,
   flags = storage.get("unlocks", {}),
@@ -724,7 +784,7 @@ function updateCard() {
       r.crowns +
       " crowns";
   }
-  $("last-replay").hidden = !lastReplay;
+  syncReplayButton();void refreshLastReplay();
   $("record").textContent = record.wins + " WINS / " + record.bouts + " BOUTS";
   prefetchDesk();
 }
@@ -1123,7 +1183,9 @@ function leave() {
   ground = null;groundOwner=null;
   arenaWalk=null;arenaWalkCard=null;
   match = null;
-  replay = null;
+  replay = null;replayCapture=null;replayPlayback=null;resultReplayDeadline=null;
+  recording=[];highlights=new Highlight();showing=null;restoreOverlay=null;
+  takeover=chances=null;story=null;
   input.clear();
   music.pause();
   crowd.pause();
@@ -1992,7 +2054,7 @@ function beginView() {
   strokeTimes.clear();
   poseLatencies.reset();
   lastInput = "";
-  replay = null;
+  replay = null;replayCapture=null;replayPlayback=null;resultReplayDeadline=null;
   credit = 0;
   paused = true;
   input.clear();
@@ -2058,9 +2120,13 @@ async function play(
   campaign = titleRun;
   excursion = outing;
   try {
+    if(saved){
+      validateReplayTape(saved,currentRules);
+      if(saved.schema===1&&!replayAvailable(saved))throw Error("Replay retention has expired");
+      options=saved.options;
+    }
     setVenuePlate(options.venue);
-    const selected = saved && Number.isInteger(saved.v) && saved.v >= 1 && saved.v <= currentRules
-      ? { ...options, rules: saved.v } : options;
+    const selected = saved ? {...options,rules:saved.v} : options;
     const a = await getArena(["ground", "walk"].includes(options.mode) ? currentRules : selected.rules);
     if (token !== epoch) return;
     if (options.mode === "ground") {
@@ -2161,6 +2227,9 @@ async function play(
       }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
+      const capture=!saved&&!branch&&!options.gymId
+        ?createLocalReplayCapture({options:gameOptions,match:game,desk:new HighlightDesk(),makeClip:makeHighlightClip}):null;
+      const playback=saved?createLocalReplayPlayback(saved,game):null;
       await a.setCard(
         game.options.ids,
         game.options.venue,
@@ -2184,7 +2253,9 @@ async function play(
         takeover=branch;
       } else if(!options.gymId && !saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
-      match = game;
+      if(playback?.expired())throw Error("Replay retention has expired");
+      match = game;replayCapture=capture;replayPlayback=playback;
+      if(capture)recording=capture.changes;
       if(!saved && !branch && !options.gymId && !titleRun && !outing && game.options.mode==="singles")
         rememberBooking(game.options);
       if(options.gymId) {
@@ -2204,8 +2275,6 @@ async function play(
       replay = saved;
       hud(game);
       paintHud();
-      replayIndex = 0;
-      replayInput = {};
       if(branch) {
         const [a,b]=game.players;
         drawArena(game,1/60);
@@ -2240,9 +2309,9 @@ function finish() {
     replayed = !!replay,
     online=!!ws;
   music.pause();
+  let finishedReplayId=null;
   if (!replayed && !online && !takeover) {
-    lastReplay = { v: m.version, options: m.options, changes: recording };
-    storage.set("replay", lastReplay);
+    finishedReplayId=saveLocalReplay(m);
     if (m.options.mode !== "training") {
       record.bouts++;
       if (
@@ -2379,11 +2448,10 @@ function finish() {
       }]);
     }
     if (replay?.demo) actions.push(["Watch again", () => play(replay.options,replay)]);
-    else if (lastReplay && !takeover)
-      actions.push([
-        "Watch replay",
-        () => play(lastReplay.options, lastReplay),
-      ]);
+    else if(!takeover && (finishedReplayId||replay?.schema===1)){
+      const id=finishedReplayId??replay.id;
+      actions.push(["Watch replay",()=>watchRetainedReplay(id)]);
+    }
   }
   if (highlights.best) actions.push(["Impact replay", openImpact]);
   actions.push(["Corner coach", () => openCorner(review(m, seat))]);
@@ -2691,12 +2759,7 @@ function advancePlay(now, singleStep = false, painting = false) {
         }
         let cmd, capturedAt=null;
         if (replay) {
-          while (
-            replayIndex < replay.changes.length &&
-            replay.changes[replayIndex][0] === match.tick
-          )
-            replayInput = replay.changes[replayIndex++][1];
-          cmd = replayInput;
+          cmd=runtimeBoundary.stage("replay",()=>replayPlayback.command(match.tick));
         } else {
           if(pendingNeutral || !openingPress) {
             cmd=sampleControls(match.version >= 9 ? match.players[0] : undefined,match.version);
@@ -2724,10 +2787,15 @@ function advancePlay(now, singleStep = false, painting = false) {
             credit = 0;
             break;
           }
-          const packed = JSON.stringify(cmd);
-          if (packed !== lastInput) {
-            recording.push([match.tick, cmd]);
-            lastInput = packed;
+          if(replayCapture&&!replayCapture.record(match.tick,cmd)){
+            replayCapture=null;
+            lastInput=recording.length?JSON.stringify(recording.at(-1)[1]):"";
+          }
+          // Preserve the existing unranked alternate-finish tape even if
+          // optional retained capture cannot certify the whole match.
+          if(!replayCapture){
+            const packed=JSON.stringify(cmd);
+            if(packed!==lastInput){recording.push([match.tick,cmd]);lastInput=packed;}
           }
         }
         if (!replay && cmd.act) localPrevious=null;
@@ -2740,7 +2808,10 @@ function advancePlay(now, singleStep = false, painting = false) {
             table: { ...match.table },
           };
         if(!replay && match.tick===0)syncCombatLiveness(true);
+        const beforeStep=match.tick;
         frameStage("simulation",()=>step(match, { 0: cmd }));
+        if(replay)runtimeBoundary.stage("replay",()=>replayPlayback.advanced(match,beforeStep));
+        else replayCapture?.observe(match);
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
@@ -3051,7 +3122,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
   cleanup("console",()=>console.error("FRWF runtime fault",failure,error));
   const details=JSON.stringify(failure,null,2);
   const message="Tick "+(failure.tick??"unknown")+" · "+failure.stage+" · "+failure.message;
-  overlay("FRWF · Runtime recovery","Combat interrupted",message,[
+  overlay("FRWF · Runtime recovery",replay?"Replay interrupted":"Combat interrupted",message,[
     ["Copy diagnostic",()=>{navigator.clipboard?.writeText(details).then(()=>{
       $("overlay-text").textContent=message+" · Diagnostic copied";
     }).catch(()=>{$("overlay-text").textContent=details;});if(!navigator.clipboard)$("overlay-text").textContent=details;}],
@@ -3061,6 +3132,10 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
+  if(screen==="game"&&(replayPlayback?.expired()||
+      resultReplayDeadline!==null&&Date.now()>=resultReplayDeadline)){
+    leave();$("setup-message").textContent="The recording reached its 12-hour retention deadline.";return;
+  }
   // Graphics restoration owns its existing independent recovery boundary.
   if(graphicsBlocked){restoreGraphics();return;}
   runtimeBoundary.run("animation-frame",()=>match??ground?.m,()=>{
@@ -3263,7 +3338,7 @@ $("home").onclick = (e) => {
 };
 $("live-audio").onclick=$("film-audio").onclick=$("audio").onclick=()=>audio(!sound);
 $("last-replay").onclick = () => {
-  if (lastReplay) play(lastReplay.options, lastReplay);
+  if(lastReplay)void watchRetainedReplay(lastReplay.id);
 };
 $("watch-switch").onclick=()=>{
   const tape=switchTape(card("training"));
