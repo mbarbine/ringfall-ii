@@ -17,37 +17,54 @@
 import { createMatch, step, bot, HZ } from "../src/simulation.js";
 import { createMatchTelemetry, observeMatch, finishMatchRecord, createTelemetryAggregate, absorbRecord } from "../src/match-telemetry.js";
 import { analyzeAggregate } from "../src/telemetry-analysis.js";
-import { archetypeOf } from "../src/cpu-personalities.js";
-import { DIFFICULTY_TABLES, validateDifficultyTable } from "../src/cpu-difficulty-table.js";
+import { parseArgs } from "node:util";
+import { currentRules, fighters, venues } from "../src/league.js";
+import { DIFFICULTY_TABLES, currentDifficultyTableVersion, validateDifficultyTable } from "../src/cpu-difficulty-table.js";
 
-const args = process.argv.slice(2);
-const opt = (name, dflt) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : dflt;
-};
-const MATCHES = Number(opt("--matches", 4));
-const SEED_BASE = Number(opt("--seed-base", 1000));
-const GATE = args.includes("--gate");
-const JSON_OUT = opt("--json", null);
+const { values: args } = parseArgs({ strict: true, options: {
+  matches: { type: "string", default: "4" }, "seed-base": { type: "string", default: "1000" },
+  gate: { type: "boolean", default: false }, json: { type: "string" },
+} });
+const MATCHES = Number(args.matches), SEED_BASE = Number(args["seed-base"]);
+const GATE = args.gate, JSON_OUT = args.json;
+// Keep this legacy development matrix bounded and inside its reserved seed region.
+if (!/^\d+$/.test(args.matches) || !Number.isSafeInteger(MATCHES) || MATCHES < 1 || MATCHES > 32 ||
+    !/^\d+$/.test(args["seed-base"]) || !Number.isSafeInteger(SEED_BASE) || SEED_BASE + 5000 + 2 * 131 + (MATCHES - 1) * 17 > 0xffffffff)
+  throw Error("Invalid bounded match count or seed base");
 
-// One representative per archetype.
-const CAST = ["chad", "nova", "dale", "vex", "steve", "sonny", "mondo", "brick"];
+// Representative pairings retain the original development matrix size.
 const PAIRS = [
   ["chad", "sonny"], ["nova", "dale"], ["vex", "steve"], ["mondo", "brick"],
   ["dale", "chad"], ["sonny", "vex"],
 ];
 const TIERS = ["rookie", "normal", "hard"];
-const VENUES = ["dome", "backstage", "fairground"];
+const VENUES = ["dome", "backstage", "yard"];
+if (PAIRS.flat().some(id => !Object.hasOwn(fighters, id)) || VENUES.some(id => !Object.hasOwn(venues, id)))
+  throw Error("Unknown baseline fixture catalog identity");
+const fixtureCoverage = { rules: currentRules, tableVersion: currentDifficultyTableVersion, seedBase: SEED_BASE,
+  bouts: 0, venues: Object.fromEntries(VENUES.map(venue => [venue, 0])) };
+const finite = m => m.players.every(p => [p.x, p.z, p.hp, p.stamina].every(Number.isFinite));
 
 function runBout(options, proxy = null) {
-  const m = createMatch(options);
+  const requested = { ...options, rules: currentRules, mode: "singles", format: "standard", difficultyTable: currentDifficultyTableVersion };
+  const m = createMatch(requested);
+  if (m.version !== currentRules || m.tick !== 0 || m.result !== null ||
+      ["rules", "mode", "format", "venue", "seed", "difficulty", "cpuPolicy", "difficultyTable"].some(key => m.options?.[key] !== requested[key]) ||
+      JSON.stringify(m.options?.ids) !== JSON.stringify(requested.ids) ||
+      !Array.isArray(m.players) || m.players.length !== 2 || m.players.some((p, i) => p.slot !== i || p.id !== requested.ids[i]))
+    throw Error("Authority silently changed fixture: " + JSON.stringify(requested));
+  if (!Number.isSafeInteger(m.limit) || m.limit < 1 || m.limit > 32400) throw Error("Invalid native match limit");
+  if (!finite(m)) throw Error("Non-finite state: " + JSON.stringify(requested));
   const telemetry = createMatchTelemetry();
   const seq = { 0: [], 1: [] };
   let seen = 0;
   const cap = m.limit + 3600;
   while (!m.result && m.tick < cap) {
+    const before = m.tick;
     if (proxy) step(m, { 0: proxy(m) });
     else step(m);
+    if (m.tick !== before + 1) throw Error("Native tick did not advance exactly once: " + JSON.stringify(requested));
+    if (!finite(m)) throw Error("Non-finite state: " + JSON.stringify(requested));
     observeMatch(telemetry, m);
     for (const e of m.events) {
       if (e.n <= seen) continue;
@@ -55,9 +72,11 @@ function runBout(options, proxy = null) {
       if (e.outcome === "hit" && e.move) seq[e.attacker ?? e.slot]?.push(e.move);
     }
   }
-  if (!m.result) throw Error("Bout did not finish: " + JSON.stringify(options));
-  if (!m.players.every((p) => [p.x, p.z, p.hp, p.stamina].every(Number.isFinite)))
-    throw Error("Non-finite state: " + JSON.stringify(options));
+  if (!m.result) throw Error("Bout did not finish: " + JSON.stringify(requested));
+  if (![null, 0, 1].includes(m.result.winner) || m.result.tick !== m.tick || typeof m.result.method !== "string" || !m.result.method)
+    throw Error("Invalid terminal result: " + JSON.stringify(requested));
+  fixtureCoverage.bouts++;
+  fixtureCoverage.venues[requested.venue]++;
   return { m, telemetry, seq };
 }
 
@@ -98,7 +117,7 @@ function summarize(records, seqs) {
   };
 }
 
-const out = { matchesPerCell: MATCHES, cpuVsCpu: {}, proxy: {}, determinism: null };
+const out = { matchesPerCell: MATCHES, fixtureCoverage, cpuVsCpu: {}, proxy: {}, determinism: null };
 let failures = 0;
 
 // CPU vs CPU: policy x tier, fixed pairings and seeds.
