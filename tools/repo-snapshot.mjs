@@ -36,8 +36,8 @@ const digest = createHash('sha256');
 let archiveCreated = false, receiptCreated = false;
 try {
   // Reserve both names before starting; never overwrite previous evidence.
-  const reserved = await open(output, 'wx'); archiveCreated = true; await reserved.close();
-  const receipt = await open(receiptPath, 'wx'); receiptCreated = true; await receipt.close();
+  const reserved = await open(output, 'wx', 0o600); archiveCreated = true; await reserved.close();
+  const receipt = await open(receiptPath, 'wx', 0o600); receiptCreated = true; await receipt.close();
   const child = spawn('git', ['-C', root, 'archive', '--format=tar.gz', revision, '--', '.',
     ...omitted.map(path => `:(top,exclude)${path}`)], { stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = new Promise((ok, fail) => {
