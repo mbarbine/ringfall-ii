@@ -103,12 +103,15 @@ export function replayDescriptor(tape){
     result:tape.kind==='command-replay'?verifiedResultSummary(tape):tape.result?{...tape.result}:null,highlights:tape.highlights.map(m=>({...m}))};
 }
 export function createReplayCursor(tape){
+  // Pin the admitted timeline; legacy commands may also contain nested values.
+  const changes=structuredClone(tape.changes);
+  const modern=tape.schema===1&&tape.kind==='command-replay';
   let index=0,previous=-1,command={};
   return tick=>{
     if(!integer(tick,0,MAX_REPLAY_TICKS-1)||tick!==previous+1)throw Error('Replay cursor requires consecutive authority ticks');
-    while(index<tape.changes.length&&tape.changes[index][0]===tick)command=tape.changes[index++][1];
-    if(index<tape.changes.length&&tape.changes[index][0]<tick)throw Error('Replay command was skipped');
-    previous=tick;return {...command};
+    while(index<changes.length&&changes[index][0]===tick)command=changes[index++][1];
+    if(index<changes.length&&changes[index][0]<tick)throw Error('Replay command was skipped');
+    previous=tick;return modern?{...command}:structuredClone(command);
   };
 }
 export function verifyReplayStart(tape,match){
