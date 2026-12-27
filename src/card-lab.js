@@ -32,9 +32,13 @@ export function measureBout(options,{experimentalCadence=false,cadenceVariant="c
   let repeats=0, gap=0, last=0, blocks=0, changes=0, owner, moment=0, peak=0;
   // A standing ten-count can legitimately finish after the regulation clock.
   const cap=m.limit+(m.options.format==="brawl"?3600:0);
+  // The scheduled workload must fail rather than spin on stalled authority.
+  if(!Number.isSafeInteger(m.limit)||m.limit<=0||!Number.isSafeInteger(cap)||m.tick!==0||m.result!=null)
+    throw Error("Invalid Fight Lab initial timing");
   while (!m.result && m.tick<cap) {
-    const before=m.serial;
+    const before=m.serial, beforeTick=m.tick;
     step(m);
+    if(m.tick!==beforeTick+1)throw Error("Fight Lab authority tick did not advance exactly once");
     observeMatch(telemetry,m);
     chances.observe(m);
     if(before===m.serial) continue;
