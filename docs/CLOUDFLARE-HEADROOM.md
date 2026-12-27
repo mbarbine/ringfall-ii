@@ -1,5 +1,9 @@
 # FRWF2 Cloudflare modernization and headroom
 
+## Edge workstream: reversible R2 cache V2 candidate
+
+See [R2 cache controls and receipts](UNLEASHED-R2-MEDIA.md#opt-in-v2-cache-delivery-candidate--december-26-2026) and [measured component evidence](evidence/edge-media-cache-v2-2026-12-26.md). This separate branch has no authority or ordinary Worker configuration changes. Under synthetic pressure, two concurrent whole-object cache fills instead of twelve reduced admitted bytes from 49152 to 8192; this does not establish an actual isolate RSS reduction or fewer cold R2 reads. Warm cache reuse can avoid range/HEAD/conditional origin operations, subject to provider qualification. Keep the 0.5.1 stabilization gates independent.
+
 ## Consolidation and full-scope continuation
 
 December 26 owner authorization opens full-scope development, including experimental infrastructure and streaming. The read-only platform auditor and offline [AI refinement scheduler](AI-REFINEMENT-AND-SCHEDULING.md) are independently tested tooling. The broader headroom runtime changes described below are preserved on the integrated branch pending their required tests and real deployment. In main, run `npm run test:platform-audit` and `npm run test:refinement`; the combined `test:infra` script belongs to the integrated candidate until qualified. The latest scoped reruns were 39/39 infrastructure and 9/9 refinement; an exact PWA serial rerun retained one failure (204/205) and a diagnostic-only 205/205 repeat. No account settings, billing, actual image bytes or live model were changed. All dated historical benchmark claims below retain their original scope.

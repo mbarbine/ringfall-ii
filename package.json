@@ -23,7 +23,7 @@
     "test:repo-snapshot": "node --test tools/tests/repo-snapshot.test.mjs",
     "repo:capsule": "node tools/repo-capsule.mjs",
     "test:repo-capsule": "node --test tools/tests/repo-capsule.test.mjs",
-    "test:infra": "node --test tools/tests/pwa-build.test.mjs tools/tests/static-cache-policy.test.mjs tests/sql-indexes.test.js tests/admission-index-wiring.test.js tests/media-cache-budget.test.js tests/proxy-evidence.test.js tests/cloudflare-platform-audit.test.js",
+    "test:infra": "node --test tools/tests/pwa-build.test.mjs tools/tests/static-cache-policy.test.mjs tests/sql-indexes.test.js tests/admission-index-wiring.test.js tests/media-cache-budget.test.js tests/media-cache-v2.test.js tests/proxy-evidence.test.js tests/cloudflare-platform-audit.test.js",
     "test:rematches": "node tools/rematches.mjs",
     "test:card": "node tools/fight-card.mjs 36",
     "test:timing": "node tools/hand-speed.mjs",

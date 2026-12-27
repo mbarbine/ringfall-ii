@@ -1,5 +1,13 @@
 # Unleashed — R2 media delivery
 
+## Opt-in V2 cache delivery candidate — December 26, 2026
+
+The separate edge-performance candidate adds warm whole/ranged GET, HEAD and conditional hits from the existing full-object cache; malformed or mismatched metadata falls back to the existing origin. Only canonical range headers reach cache lookup. No credentials or caller validators enter the key. Cold range reads still stream directly. No quality or source-byte changes.
+
+Enable only in a separately qualified R2 overlay with `FRWF_MEDIA_CACHE_V2=1`. The default (absent or `0`) retains the prior behavior. `FRWF_MEDIA_CACHE_FILL_SLOTS` (0–2) and `FRWF_MEDIA_CACHE_FILL_BYTES` (0–16777216) lower the new per-isolate simultaneous fill limits; zero disables new fills, not existing cache hits. Each full fill remains capped at 8 MiB. Invalid settings use bounded defaults; higher values are clamped. Disable V2 to revert to prior behavior, or deploy standard static-only configuration for complete overlay rollback. No new buckets or paid services are enabled.
+
+See [component evidence](evidence/edge-media-cache-v2-2026-12-26.md) for actual tests, request-count tradeoffs, and remaining live gates.
+
 ## December 26 scope update
 
 R2 and streaming development are now approved; a real migration still requires measured readiness, exact-byte manifests, private named resources, verified account scope, range/HEAD/ETag and fallback/rollback tests. The integration candidate bounds whole-response Cache API fills to 8 MiB without changing the large-stream path. See [headroom](CLOUDFLARE-HEADROOM.md) and [platform architecture](AI-REFINEMENT-AND-SCHEDULING.md). No bucket or live serving change has been observed.
