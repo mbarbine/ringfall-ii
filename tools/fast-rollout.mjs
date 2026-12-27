@@ -72,7 +72,8 @@ async function readBody(response,path,expected,document=false){
       chunks?.push(value);
     }
   }finally{
-    await reader.cancel().catch(()=>{});
+    // A tee sibling can keep cancellation pending; release our reader promptly.
+    void reader.cancel().catch(()=>{});
     reader.releaseLock();
   }
   if(bytes===0)throw Error((document?"Empty document for ":"Empty module for ")+path);
@@ -92,23 +93,26 @@ export async function verifyFastRollout({origin=fastOrigin,workerVersion,version
     if (path==="/exhibition.html" && [301,302,307,308].includes(response.status)) {
       const location = response.headers.get("location");
       const canonical = new URL("/exhibition",base);
-      await response.body?.cancel();
+      void response.body?.cancel().catch(()=>{});
       if (!location || new URL(location,url).href!==canonical.href)
         throw Error("Unexpected exhibition redirect");
       url = canonical;
       response = await fetchImpl(url,options);
     }
     if (response.status!==200) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(()=>{});
       throw Error(path+" HTTP "+response.status);
     }
-    if (response.url && response.url!==url.href) throw Error("Unexpected release URL for "+path);
+    if (response.url && response.url!==url.href) {
+      void response.body?.cancel().catch(()=>{});
+      throw Error("Unexpected release URL for "+path);
+    }
     return response;
   }
   async function requireType(response,path,allowed){
     const mime=(response.headers.get("content-type")??"").split(";")[0].trim().toLowerCase();
     if(!allowed.includes(mime)){
-      await response.body?.cancel();
+      void response.body?.cancel().catch(()=>{});
       throw Error("Unexpected content type for "+path+" ("+mime+")");
     }
   }
