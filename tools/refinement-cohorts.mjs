@@ -14,7 +14,7 @@ const axes = {
   input: ['keyboard', 'touch', 'gamepad', 'mixed'],
   device: ['desktop', 'phone', 'tablet'],
   venue: ['dome', 'turkey_dome', 'yard', 'backstage', 'underground'],
-  mode: ['singles', 'tag', 'royale', 'training', 'brawl', 'circuit', 'gauntlet', 'season', 'showground', 'room', 'ranked'],
+  mode: ['singles', 'tag', 'royale', 'training', 'brawl', 'circuit', 'gauntlet', 'season', 'showground', 'room', 'online', 'ranked'],
   motion: ['standard', 'reduced'],
   network: ['local', 'low', 'medium', 'high'],
   skill: ['new', 'returning', 'experienced'],
