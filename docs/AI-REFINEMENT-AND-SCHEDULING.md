@@ -73,3 +73,23 @@ Use [platform audit](../tools/cloudflare-platform-audit.mjs) and [headroom runbo
 ## Reciprocal evidence and repeatable development scheduling
 
 The expanded refinement suite passes 10/10 on Node 24.11.1. Native balance jobs derive their development seed base from the six-hour UTC slot, reserving a 20,000-seed block; retries and matched revision comparisons reuse that slot. The fixed reciprocal regression command is intentionally unchanged and is not an independent holdout. The modulo seed space eventually wraps; the private evaluation registry must enforce disjoint holdouts and provenance. These checks use real Node and SQLite with controlled inputs and temporary Git fixtures, not actual native match cohorts, a live player dataset, hosted scheduling, or model acceptance.
+
+
+## Full-roster reciprocal dataset generation
+
+The offline exporter in [tools/refinement-proxy-export.mjs](../tools/refinement-proxy-export.mjs) produces revision-pinned, hash-sealed plans and independently resumable shards. With the current 23 roster IDs, five venues, three difficulty tiers, two proxy styles, two disjoint seed partitions and both seats, one complete plan contains 1,380 mirrored pairs (2,760 planned native bouts). The runner rejects silent fixture substitution, incomplete/nonfinite matches and stalled ticks. Keep each shard to at most eight pairs; the complete current plan can be distributed as 173 shards. A shard's checksum, exact plan identity, coverage and row identity are checked at assembly; failed, overlapping, missing and mismatched shards cannot enter a complete dataset. Shard checksums alone are not authenticated execution provenance.
+
+From an exact clean authorized checkout with supported Node and a private output directory outside the repository:
+
+~~~sh
+npm run test:refinement
+npm run refine:proxy -- --action plan --slot 2026-12-26T18:00:00Z --output /private/plan.json
+npm run refine:proxy -- --action run --plan /private/plan.json --start 0 --count 8 --output /private/shard-000.json
+# Run remaining disjoint ranges on approved exact-revision runners; retain failed attempts.
+# Repeat --shard for each successfully verified shard, in any order:
+npm run refine:proxy -- --action assemble --plan /private/plan.json --shard /private/shard-000.json --shard /private/shard-008.json --output /private/proxy-dataset.json
+# The example assembly is intentionally incomplete until all plan ranges are supplied.
+npm run refine:cycle -- --input /private/proxy-dataset.json --output /private/analysis.json --slot 2026-12-26T18:00:00Z
+~~~
+
+The exporter suite plus existing refinement suite passed 15/15 on Node 24.11.1, against both the main and integrated dependency sets. The full-plan assembly test uses controlled records; the adapter and CLI tests use a fixture authority and the actual telemetry collector. Neither the 2,760 real bouts, a live player dataset, candidate holdout evaluation, hosted scheduling nor training/promotion has been executed by these tests. The old balance harness still needs its invalid venue alias corrected and requalified; the new exporter validates the actual catalog on the pinned checkout. Preserve holdout independence across cycles, compare exact native candidate outcomes, and use only consenting player-derived observations for the separate cohort analysis.
