@@ -250,7 +250,7 @@
     return new Response("This game asset is unavailable. Reconnect and check for a game update.",
       {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
   }
-  async function navigationResponse(event,url,entry) {
+  async function navigationResponse(event,url,entry,epoch) {
     const requested=url.searchParams.get(generationParam),clientId=event.resultingClientId;
     // A retained document must have a recoverable client identity before
     // any of its subresources can be selected. The URL pin survives a worker restart.
@@ -279,7 +279,7 @@
       try {
         const response=await verifiedFetch(entry,controller.signal);
         pinGeneration(clientId,manifest.build);
-        rememberFetched(entry,response,event,clearOperation?null:optionalWriteEpoch);
+        rememberFetched(entry,response,event,epoch);
         return response;
       }catch {
         // Scan retained asset headers only after the verified online probe fails.
@@ -294,7 +294,7 @@
       }finally{clearTimeout(timer);}
     }
     pinGeneration(clientId,manifest.build);
-    return assetResponse(entry,event.request,event);
+    return assetResponse(entry,event.request,event,epoch);
   }
 
   async function windows() {
@@ -546,8 +546,7 @@
     }finally{clearTimeout(timer);}
   }
 
-  async function assetResponse(entry,request,event) {
-    const epoch=clearOperation?null:optionalWriteEpoch;
+  async function assetResponse(entry,request,event,epoch) {
     // Private/restricted storage can fail independently of an otherwise healthy network.
     let response=await cached(entry).catch(()=>null);
     if(!response) {
@@ -580,11 +579,14 @@
     if(request.method!=="GET"||url.origin!==self.location.origin||
       url.pathname==="/api"||url.pathname.startsWith("/api/")||
       request.headers.get("Upgrade")?.toLowerCase()==="websocket")return;
+    // Capture optional-write ownership before any asynchronous client or
+    // retained-generation lookup. A clear cannot give an older fetch a new epoch.
+    const epoch=clearOperation?null:optionalWriteEpoch;
     const navigation=request.mode==="navigate";
     const documentUrl=manifest.documents[url.pathname];
     const entry=entries.get(navigation?documentUrl:url.pathname);
     if(navigation) {
-      if(entry||url.searchParams.has(generationParam))event.respondWith(navigationResponse(event,url,entry).catch(offlinePage));
+      if(entry||url.searchParams.has(generationParam))event.respondWith(navigationResponse(event,url,entry,epoch).catch(offlinePage));
       else event.respondWith(fetch(request).catch(offlinePage));
     }else if(event.clientId) {
       event.respondWith((async()=>{
@@ -594,9 +596,9 @@
           if(!generation)return unavailableAsset();
           return retainedResponse(generation,generation.entries.get(url.pathname),request).catch(unavailableAsset);
         }
-        return entry?assetResponse(entry,request,event).catch(unavailableAsset):fetch(request);
+        return entry?assetResponse(entry,request,event,epoch).catch(unavailableAsset):fetch(request);
       })());
-    }else if(entry)event.respondWith(assetResponse(entry,request,event).catch(unavailableAsset));
+    }else if(entry)event.respondWith(assetResponse(entry,request,event,epoch).catch(unavailableAsset));
     // Unknown scripts/styles/media remain normal network requests; never substitute app HTML.
   });
 

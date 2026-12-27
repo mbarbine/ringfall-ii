@@ -34,7 +34,7 @@ class StoredResponse extends Response {
 function harness(options={}) {
   const buildManifest=options.manifest??manifest,buildBodies=options.bodies??bodies;
   const handlers=new Map(),cacheMaps=options.cacheMaps??new Map(),network=[],messages=[],clients=[];
-  let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null,cacheOpenHook=null,cacheMatchHook=null;
+  let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null,cacheOpenHook=null,cacheMatchHook=null,clientGetHook=null;
   const state={skipError:false,skipWaitHook:null,active:options.active??false,matchAllHook:null,now:null};
   function client(id="first",safe=true,url=origin+"/") {
     const result={id,url,type:"window",safe,reply:true,completion:true,barrier:null,replyBarrier:true,
@@ -74,7 +74,7 @@ function harness(options={}) {
   };
   const self={__FRWF_PWA_MANIFEST__:structuredClone(buildManifest),location:new URL(origin+"/sw.js"),
     registration:{scope:origin+"/",get active(){return state.active?{}:null;}},
-    clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async get(id){return clients.find(c=>c.id===id);},async claim(){claimCount++;}},
+    clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async get(id){const client=clients.find(c=>c.id===id);if(clientGetHook)await clientGetHook(id);return client;},async claim(){claimCount++;}},
     async skipWaiting(){skipCount++;if(state.skipWaitHook)await state.skipWaitHook();if(state.skipError)throw Error("activation failed");},
     addEventListener(name,handler){handlers.set(name,handler)},
   };
@@ -104,7 +104,7 @@ function harness(options={}) {
     get skipCount(){return skipCount},get claimCount(){return claimCount},
     set networkHook(value){networkHook=value},set cacheReadError(value){cacheReadError=value},
     set cachePutError(value){cachePutError=value},set cacheDeleteHook(value){cacheDeleteHook=value},
-    set cacheOpenHook(value){cacheOpenHook=value},set cacheMatchHook(value){cacheMatchHook=value},
+    set cacheOpenHook(value){cacheOpenHook=value},set cacheMatchHook(value){cacheMatchHook=value},set clientGetHook(value){clientGetHook=value},
     async install(addRoutes) {
       const waits=[];handlers.get("install")({addRoutes,waitUntil:promise=>waits.push(promise)});
       await Promise.all(waits);
@@ -1861,4 +1861,63 @@ for(const registryMode of ['missing','corrupt','valid'])test(`rollback activatio
   for(const url of [expected.main,expected.lazy,'/characters/chad.glb']){
     const {response}=await successor.route(url,{from:client});assert.equal(response.status,200,url);assert.equal(await response.text(),expected.bodies[url],url);
   }
+});
+
+// Optional writes must use the fetch event's admission epoch even when an
+// asynchronous navigation probe or client lookup precedes ordinary fetching.
+async function assertClearedResponse(h,pending,clear,url,body){
+  const [result,{response}]=await Promise.all([clear,pending]);
+  assert.equal(result.ok,true);
+  assert.equal(response.status,200);assert.equal(await response.text(),body);
+  assert.equal(h.cacheMaps.get('frwf2-assets-'+h.manifest.build)?.size??0,0,
+    'an admitted pre-removal request cannot restore optional bytes');
+  assert.equal((await h.send('FRWF_PWA_STATUS')).status.removable,false);
+  assert(h.cacheMaps.has('unrelated-cache'));
+  assert.equal(h.cacheMaps.get('frwf2-shell-'+h.manifest.build).size,h.manifest.shell.length);
+  h.networkHook=null;
+  assert.equal((await h.send('FRWF_PWA_DOWNLOAD')).status.ready,true);
+  assert(h.cacheMaps.get('frwf2-assets-'+h.manifest.build).has(origin+url));
+}
+for(const boundary of ['online-probe','registry-read'])test('navigation admission: removal during '+boundary+' cannot restore the optional document',async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  await current.caches.open('unrelated-cache');
+  const gate=clearRaceGate(),entered=clearRaceGate(),url='/exhibition.html';
+  assert(!next.manifest.shell.includes(url));
+  current.networkHook=async request=>{
+    assert.equal(new URL(request.url).pathname,url);
+    if(boundary==='online-probe'){entered.release();await gate.promise;}
+    return new Response(next.bodies[url],{headers:{'Content-Type':'text/html'}});
+  };
+  if(boundary==='registry-read')current.cacheMatchHook=async(name,path,response)=>{
+    if(name===registryName&&path===origin+'/.frwf2-internal/generation/'+old.manifest.build&&response){entered.release();await gate.promise;}
+  };
+  const pending=current.route('/exhibition',{navigation:true,from:current.first});
+  await entered.promise;
+  let cleared;try{cleared=await current.send('FRWF_PWA_CLEAR');}finally{gate.release();}
+  await assertClearedResponse(current,pending,Promise.resolve(cleared),url,next.bodies[url]);
+});
+
+test('navigation admission: a delayed empty retained lookup cannot restore an optional document',async()=>{
+  const h=harness();await h.install();await h.route('/assets/optional.css');await h.caches.open('unrelated-cache');
+  const gate=clearRaceGate(),entered=clearRaceGate(),keys=h.caches.keys;let first=true;
+  h.caches.keys=async()=>{if(first){first=false;entered.release();await gate.promise;}return keys();};
+  const pending=h.route('/exhibition',{navigation:true,from:h.first});await entered.promise;
+  let cleared;try{cleared=await h.send('FRWF_PWA_CLEAR');}finally{gate.release();}
+  await assertClearedResponse(h,pending,Promise.resolve(cleared),'/exhibition.html',bodies['/exhibition.html']);
+});
+
+for(const [url,timing] of [['/assets/lazy.js','before'],['/assets/optional.css','before'],['/audio/theme.mp3','before'],['/characters/chad.glb','during']])test('asset admission: client identity lookup '+timing+' removal preserves the request epoch for '+url,async()=>{
+  const h=harness();await h.install();await h.caches.open('unrelated-cache');
+  const gate=clearRaceGate(),entered=clearRaceGate(),deletion=clearRaceGate(),deleting=clearRaceGate();
+  h.clientGetHook=async id=>{assert.equal(id,h.first.id);entered.release();await gate.promise;};
+  let clearing;
+  if(timing==='during'){
+    await h.route('/assets/optional.css');
+    h.cacheDeleteHook=async name=>{if(name===dataName){deleting.release();await deletion.promise;}};
+    clearing=h.send('FRWF_PWA_CLEAR');await deleting.promise;
+  }
+  const pending=h.route(url,{from:h.first});await entered.promise;
+  if(timing==='during')deletion.release();else clearing=h.send('FRWF_PWA_CLEAR');
+  let cleared;try{cleared=await clearing;}finally{gate.release();}
+  await assertClearedResponse(h,pending,Promise.resolve(cleared),url,bodies[url]);
 });
