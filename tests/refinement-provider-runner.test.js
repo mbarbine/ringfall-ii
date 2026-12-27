@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,14 +31,14 @@ async function setup(t,{behavior='',now=1000}={}){
   for(const name of ['refinement-provider-runner.mjs','refinement-provider-dispatch.mjs'])copyFileSync(new URL('../tools/'+name,import.meta.url),join(root,'tools',name));
   writeFileSync(join(root,'tools/refinement-proxy-export.mjs'),fixtureExport.replace('/* FIXTURE */',behavior));writeFileSync(join(root,'tools/refinement-proxy-dispatch.mjs'),fixtureVerify);
   const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();git('init');git('add','.');git('-c','user.name=FRWF Fixture','-c','user.email=fixture@example.invalid','commit','-m','Controlled test checkout');const revision=git('rev-parse','HEAD');
-  const {runSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href),{createProxyPlan}=await import(pathToFileURL(join(root,'tools/refinement-proxy-export.mjs')).href);
+  const {runSyntheticProviderShard,recoverSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href),{createProxyPlan}=await import(pathToFileURL(join(root,'tools/refinement-proxy-export.mjs')).href);
   const plan=createProxyPlan({revision,slot:0});let at=now;
   const ledger=createSyntheticExecutionLedger(db,{provider:'test-provider',commandPublicKey:coordinator.publicKey,receiptPrivateKey:provider.privateKey,now:()=>at});
   const budget=createProviderBudget(billingDb,{ceilingMicros:0,maxInFlight:2,providers:['test-provider']});
   const dispatch=createSyntheticProviderDispatch({budget,provider:'test-provider',commandPrivateKey:coordinator.privateKey,receiptPublicKey:provider.publicKey,isCurrentClaim:()=>true,verifyArtifact:()=>true,now:()=>at});
   const command=dispatch.prepare({revision,maxCostMicros:0,job:{plan:plan.planSha256,start:0,count:8,attempt:1,token:randomUUID(),leaseUntil:2000}}).command;
   const options={ledger,command,commandPublicKey:coordinator.publicKey,provider:'test-provider',plan,outputDir:output,now:()=>at};
-  const run=changes=>runSyntheticProviderShard({...options,...changes});return {run,options,command,plan,root,output,ledger,dispatch,budget,time:x=>{at=x;},attempt:join(output,command.payload.key)};
+  const run=changes=>runSyntheticProviderShard({...options,...changes});return {run,recover:changes=>recoverSyntheticProviderShard({...options,...changes}),options,command,plan,root,output,ledger,dispatch,budget,time:x=>{at=x;},attempt:join(output,command.payload.key)};
 }
 test('runs one fixed local exporter, verifies artifact, journals permit and settles a signed receipt',async t=>{
   const f=await setup(t);const old=process.env.FRWF_TEST_SECRET;process.env.FRWF_TEST_SECRET='fixture';t.after(()=>{if(old===undefined)delete process.env.FRWF_TEST_SECRET;else process.env.FRWF_TEST_SECRET=old;});
@@ -58,3 +58,39 @@ test('wrong shard and source mutation cannot qualify',async t=>{for(const behavi
 test('a symlink artifact is rejected instead of reading bytes outside the attempt directory',async t=>{const f=await setup(t,{behavior:'const {symlinkSync}=await import("node:fs");symlinkSync(v.plan,v.output);process.exit(0);'});assert.equal(f.run().status,'failed');});
 test('timeout retains uncertain admission and diagnostic; repeated delivery cannot launch again',async t=>{const f=await setup(t,{behavior:'await new Promise(r=>setTimeout(r,500));'});assert.throws(()=>f.run({timeoutMs:25}),/outcome unresolved/);assert.equal(f.ledger.status().inFlight,1);assert(existsSync(join(f.attempt,'unresolved.json')));const r=f.run();assert.equal(r.status,'submitted');assert.equal(r.receipt.payload.outcome,'submitted');assert(!existsSync(join(f.attempt,'result.json')));});
 test('preexisting attempt directory cannot be overwritten and reservation remains unresolved',async t=>{const f=await setup(t);mkdirSync(f.attempt,{mode:0o700});writeFileSync(join(f.attempt,'sentinel'),'preserve');assert.throws(()=>f.run(),/EEXIST/);assert.equal(readFileSync(join(f.attempt,'sentinel'),'utf8'),'preserve');assert.equal(f.ledger.status().inFlight,1);assert.equal(f.run().status,'submitted');});
+
+function interruptBeforeSettlement(f){
+  assert.throws(()=>f.run({ledger:{...f.ledger,finish(){throw Error('fixture interrupted before settlement');}}}),/interrupted before settlement/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(existsSync(join(f.attempt,'result.json')));assert(!existsSync(join(f.attempt,'receipt.json')));
+}
+test('recovers a verified completed shard after a pre-settlement crash and expired lease without relaunching',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);const artifact=join(f.attempt,'shard.json'),bytes=readFileSync(artifact);f.time(3000);
+  const recovered=f.recover();assert.equal(recovered.status,'passed');assert.equal(recovered.artifact,artifact);assert.equal(recovered.receipt.payload.artifactSha256,hash(bytes));assert.equal(f.ledger.status().inFlight,0);
+  assert(f.dispatch.reconcile(f.command,recovered.receipt).recorded);assert.deepEqual(f.recover(),recovered);assert.equal(f.run().status,'passed');assert.deepEqual(readFileSync(artifact),bytes);assert.equal(readdirSync(f.output).length,1);
+});
+test('recovers a failed completed subprocess and never promotes it to a pass',async t=>{
+  const f=await setup(t,{behavior:'process.exitCode=1;'});interruptBeforeSettlement(f);f.time(3000);
+  const result=f.recover();assert.equal(result.status,'failed');assert.equal(result.artifact,null);assert.equal(result.receipt.payload.actualMicros,0);assert.equal(f.ledger.status().inFlight,0);
+});
+test('recreates an absent receipt after settlement without changing the original terminal receipt',async t=>{
+  const f=await setup(t),first=f.run();unlinkSync(join(f.attempt,'receipt.json'));f.time(3000);
+  const recovered=f.recover();assert.deepEqual(recovered,first);assert.deepEqual(JSON.parse(readFileSync(join(f.attempt,'receipt.json'))),first.receipt);
+});
+test('rejects altered log, shard, plan and result journals before settlement',async t=>{
+  for(const [name,mutate] of [['stdout.log',s=>s+'tamper'],['shard.json',s=>s+' '],['plan.json',s=>JSON.stringify({...JSON.parse(s),slot:1})],['result.json',s=>JSON.stringify({...JSON.parse(s),verifiedAt:2000})],['admission.json',s=>JSON.stringify({...JSON.parse(s),permit:randomUUID()})]]){
+    const f=await setup(t);interruptBeforeSettlement(f);const file=join(f.attempt,name);writeFileSync(file,mutate(readFileSync(file,'utf8')));f.time(3000);
+    assert.throws(()=>f.recover());assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(f.attempt,'receipt.json')));
+  }
+});
+test('rejects symlinked or nonprivate journal files and attempt directories',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);const journal=join(f.attempt,'result.json'),original=join(f.output,'external-result');renameSync(journal,original);symlinkSync(original,journal);
+  assert.throws(()=>f.recover());unlinkSync(journal);renameSync(original,journal);chmodSync(journal,0o644);assert.throws(()=>f.recover(),/private recovery journal/);chmodSync(journal,0o600);
+  const moved=join(f.output,'moved');renameSync(f.attempt,moved);symlinkSync(moved,f.attempt);assert.throws(()=>f.recover(),/nonsymlink/);assert.equal(f.ledger.status().inFlight,1);
+});
+test('cannot recover ambiguous timeout or override a conflicting published receipt',async t=>{
+  const timed=await setup(t,{behavior:'await new Promise(r=>setTimeout(r,500));'});assert.throws(()=>timed.run({timeoutMs:25}),/outcome unresolved/);assert.throws(()=>timed.recover());assert.equal(timed.ledger.status().inFlight,1);
+  const f=await setup(t);interruptBeforeSettlement(f);writeFileSync(join(f.attempt,'receipt.json'),'{}',{mode:0o600});assert.throws(()=>f.recover(),/Conflicting published receipt/);assert.equal(f.ledger.status().inFlight,1);
+});
+test('verification reaching the original deadline cannot produce a passing shard',async t=>{
+  const f=await setup(t),times=[1000,1000,1999,2000],result=f.run({now:()=>times.shift()??2000});assert.equal(result.status,'failed');assert.equal(result.artifact,null);assert.equal(JSON.parse(readFileSync(join(f.attempt,'result.json'))).verifiedAt,2000);
+});
