@@ -77,7 +77,14 @@ export class ProxyDispatch {
     }catch(error){this.db.close();throw error;}
   }
   close(){this.db.close();}
-  tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
+  tx(fn){
+    if(this.db.isTransaction===true){this.db.exec('SAVEPOINT proxy_dispatch');try{const r=fn();this.db.exec('RELEASE proxy_dispatch');return r;}catch(e){this.db.exec('ROLLBACK TO proxy_dispatch; RELEASE proxy_dispatch');throw e;}}
+    this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}
+  }
+  heldProviderClaims(id){
+    if(this.mode!=='provider')throw Error('Provider dispatch mode required');this.getPlan(id);this.#requireAuthority();
+    return this.db.prepare("SELECT plan,start,count,attempt,token,leaseUntil FROM jobs WHERE plan=? AND status='running' ORDER BY start").all(id).map(row=>({...row}));
+  }
   getPlan(id){if(!hex(id))throw Error('Invalid plan ID');const row=this.db.prepare('SELECT body FROM plans WHERE id=?').get(id);if(!row)throw Error('Unknown plan');return planOf(JSON.parse(row.body));}
   register(input){const p=planOf(input);if(this.mode==='provider'&&(p.pairs.length!==1380||p.rosterIds.length!==23||p.venueIds.length!==5))throw Error('Provider mode requires the complete 1380-pair plan');return this.tx(()=>{
     this.db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(p.planSha256,JSON.stringify(p));
