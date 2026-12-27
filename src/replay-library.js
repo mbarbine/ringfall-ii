@@ -52,13 +52,26 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   }
   function memory(){if(volatile&&!replayAvailable(volatile,now()))volatile=null;return volatile;}
   async function save(tape){
-    validateReplayTape(tape,maxRules);if(!replayAvailable(tape,now()))throw Error('Replay is expired');
-    // Keep the most recent result usable even if private browsing/quota blocks storage.
-    const current=memory();if(!current||newest(tape,current)<=0)volatile=tape;
-    try{
-      if(await store.put(tape)!==true)throw Error('Replay identity conflict');
-      if(volatile===tape)volatile=null;return {durable:true};
-    }catch{return {durable:false};}
+    // Own the exact validated bytes before yielding to browser storage. The
+    // caller and later playback sessions cannot mutate the retained copy.
+    const snapshot=structuredClone(tape);validateReplayTape(snapshot,maxRules);
+    if(!replayAvailable(snapshot,now()))throw Error('Replay is expired');
+    const compatible=current=>{
+      if(current?.id===snapshot.id&&JSON.stringify(current)!==JSON.stringify(snapshot))throw Error('Replay identity conflict');
+    };
+    compatible(memory());
+    let accepted;
+    try{accepted=await store.put(snapshot);}catch{
+      // A storage outage may preserve the latest recording in memory, but a
+      // rejected identity or an expired in-flight recording is not a fallback.
+      const current=memory();compatible(current);
+      if(replayAvailable(snapshot,now())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
+      return {durable:false};
+    }
+    const current=memory();
+    if(accepted!==true){if(current?.id===snapshot.id)volatile=null;throw Error('Replay identity conflict');}
+    if(current&&newest(snapshot,current)<=0)volatile=null;
+    return {durable:true};
   }
   async function migrate(){
     if(migrated)return migrated;
@@ -85,12 +98,21 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   }
   async function list(){
     await migrate();pruneLegacy();let rows=[];try{rows=await store.list(now());}catch{}
-    const m=memory();if(m)rows=[replayDescriptor(m),...rows.filter(x=>x.id!==m.id)];
-    return rows.filter(x=>replayAvailable({schema:1,...x},now())).sort(newest);
+    rows=rows.filter(x=>replayAvailable({schema:1,...x},now()));
+    const m=memory();if(m){
+      // A confirmed durable identity wins over a fallback captured during an outage.
+      if(rows.some(x=>x.id===m.id))volatile=null;else rows.push(replayDescriptor(m));
+    }
+    return rows.sort(newest);
   }
   async function get(id){
-    await migrate();pruneLegacy();const m=memory();if(m?.id===id)return m;
-    try{const tape=await store.get(id,now());return tape&&replayAvailable(tape,now())?validateReplayTape(tape,maxRules):null;}catch{return null;}
+    await migrate();pruneLegacy();
+    let tape;try{tape=await store.get(id,now());}catch{}
+    if(tape){
+      if(volatile?.id===id)volatile=null;
+      try{return replayAvailable(tape,now())?structuredClone(validateReplayTape(tape,maxRules)):null;}catch{return null;}
+    }
+    const m=memory();return m?.id===id?structuredClone(m):null;
   }
   return {save,list,get,async latest(){const [row]=await list();return row?get(row.id):null;}};
 }
