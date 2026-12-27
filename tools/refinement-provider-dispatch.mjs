@@ -65,6 +65,16 @@ export function verifySyntheticCommand(command, {publicKey,provider,now=Date.now
   return result;
 }
 
+// Authenticate terminal or submitted receipts independently of the command's execution deadline.
+export function authenticateSyntheticReceipt(command,receipt,{provider,commandPublicKey,receiptPublicKey}) {
+  const commandKey=keyOf(commandPublicKey,'public'),receiptKey=keyOf(receiptPublicKey,'public');
+  if(commandKey.export({type:'spki',format:'der'}).equals(receiptKey.export({type:'spki',format:'der'})))throw Error('Separate command and receipt keys required');
+  const verifiedCommand=authenticateSyntheticCommand(command,{publicKey:commandKey,provider});
+  const verifiedReceipt=signedEnvelope(receipt,receiptKey,receiptOf,providerReceiptMessage);
+  if(verifiedReceipt.payload.key!==verifiedCommand.payload.key||verifiedReceipt.payload.commandSha256!==hash(verifiedCommand))throw Error('Provider receipt does not bind this command');
+  return {command:verifiedCommand,receipt:verifiedReceipt,receiptSha256:hash(verifiedReceipt)};
+}
+
 // No network calls, credentials or player data. The injected claim verifier is a trusted coordinator boundary.
 // A failed reservation/receipt never grants another dispatch; ambiguous charges require independent reconciliation.
 export function createSyntheticProviderDispatch({budget,provider,commandPrivateKey,receiptPublicKey,isCurrentClaim,verifyArtifact,allowPaid=false,now=Date.now}) {

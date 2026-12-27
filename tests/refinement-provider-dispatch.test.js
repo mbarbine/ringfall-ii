@@ -84,3 +84,16 @@ test('separate keys required, and command signatures cannot authorize billing',t
   const {command}=f.prepare();const r=receipt(command);r.signature=sign(null,providerCommandMessage(command.payload),coordinator.privateKey).toString('base64url');
   assert.throws(()=>f.dispatch.reconcile(command,r),/signature/);
 });
+
+test('authenticated terminal-before-submission delivery remains idempotent after expiry',t=>{
+  const f=setup(t,{allowPaid:true}), {command}=f.prepare(job(),50);
+  f.time(3000);
+  const passed=receipt(command,'passed',20),submitted=receipt(command,'submitted',null);
+  assert(f.dispatch.reconcile(command,passed).recorded);
+  const before=f.budget.status();
+  assert.deepEqual(f.dispatch.reconcile(command,submitted),{recorded:true,outcome:'submitted',artifactVerified:false,promotionAuthorized:false});
+  assert(!f.dispatch.reconcile(command,submitted).recorded);
+  assert(!f.dispatch.reconcile(command,passed).recorded);
+  assert.deepEqual(f.budget.status(),before);
+  assert.equal(f.prepare({...job(0,2),leaseUntil:4000}).dispatch,false);
+});

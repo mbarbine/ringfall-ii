@@ -7,6 +7,8 @@ import { parseArgs } from 'node:util';
 
 const origin = 'https://api.cloudflare.com/client/v4';
 const hostname = 'frwf2.ja1.io';
+const workerName = 'plathorm-frwf-2';
+const maxHostRows = 100;
 const hexId = value => typeof value === 'string' && /^[a-f0-9]{32}$/i.test(value);
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 const projectName = value => typeof value === 'string' && /^frwf2(?:[-_][a-z0-9_-]{1,56})?$/i.test(value);
@@ -41,7 +43,9 @@ function setting(row, key) {
 function ruleSummary(row) {
   check(object(row) && Array.isArray(row.rules) && row.rules.every(object));
   const enabled = row.rules.filter(rule => rule.enabled === true);
-  const ids = [...new Set(enabled.filter(rule => rule.action === 'execute').map(rule => rule.action_parameters?.id).filter(hexId))];
+  const execute = enabled.filter(rule => rule.action === 'execute');
+  const ids = [...new Set(execute.map(rule => rule.action_parameters?.id).filter(hexId).map(id => id.toLowerCase()))];
+  const unresolvedExecuteReferences = execute.filter(rule => !hexId(rule.action_parameters?.id)).length;
   const actions = {};
   for (const rule of enabled) {
     const action = ['execute','skip','block','challenge','js_challenge','managed_challenge','log','rewrite','redirect','set_config','set_cache_settings','compress_response','route','serve_error','allow'].includes(rule.action) ? rule.action : 'other';
@@ -50,18 +54,60 @@ function ruleSummary(row) {
   return { data: { rules: row.rules.length, enabled: enabled.length,
     unknownEnabled: row.rules.filter(rule => !bool(rule.enabled)).length,
     literalHostnameMentions: enabled.filter(rule => typeof rule.expression === 'string' && rule.expression.includes(hostname)).length,
-    executeReferences: ids.length, actions }, nestedIds: ids, partial: row.rules.some(rule => !bool(rule.enabled)) };
+    executeReferences: ids.length, unresolvedExecuteReferences, actions }, nestedIds: ids,
+    partial: unresolvedExecuteReferences > 0 || row.rules.some(rule => !bool(rule.enabled)) };
 }
 function rulesCount(row) {
   check(object(row) && Array.isArray(row.rules) && row.rules.every(object));
   return { data: { rules: row.rules.length, enabled: row.rules.filter(rule => rule.enabled === true).length }, partial: row.rules.some(rule => !bool(rule.enabled)) };
 }
 
+// Exact-host lists are deliberately bounded. Missing pagination metadata or
+// an unfinished page cannot certify the absence of a binding or DNS record.
+function completePage(rows, info) {
+  return object(info) && info.page === 1 && info.count === rows.length &&
+    count(info.total_pages) && info.total_pages <= 1 && (info.total_pages !== 0 || rows.length === 0) && !info.cursor;
+}
+const sameHost = name => typeof name === 'string' && name.toLowerCase().replace(/\.$/, '') === hostname;
+const dnsTypes = new Set(['A','AAAA','CAA','CERT','CNAME','DNSKEY','DS','HTTPS','LOC','MX','NAPTR','NS','OPENPGPKEY','PTR','SMIMEA','SRV','SSHFP','SVCB','TLSA','TXT','URI']);
+function dnsSummary(rows, info) {
+  check(Array.isArray(rows) && rows.length <= maxHostRows && rows.every(row => object(row) && sameHost(row.name)));
+  const types = {};
+  let proxied = 0, unproxied = 0, unknownProxy = 0, automaticTtl = 0, unknownTtl = 0, unknownType = 0;
+  const fixed = [];
+  for (const row of rows) {
+    const type = dnsTypes.has(row.type) ? row.type : 'other';
+    types[type] = (types[type] ?? 0) + 1;
+    if (type === 'other') unknownType++;
+    if (row.proxied === true) proxied++;
+    else if (row.proxied === false) unproxied++;
+    else unknownProxy++;
+    if (row.ttl === 1) automaticTtl++;
+    else if (count(row.ttl) && row.ttl > 1) fixed.push(row.ttl);
+    else unknownTtl++;
+  }
+  const complete = completePage(rows, info);
+  return {data:{records:rows.length,types,proxied,unproxied,unknownProxy,automaticTtl,unknownTtl,unknownType,
+    fixedTtlMinSeconds:fixed.length?Math.min(...fixed):null,fixedTtlMaxSeconds:fixed.length?Math.max(...fixed):null,completePage:complete},
+    partial:!complete || unknownProxy>0 || unknownTtl>0 || unknownType>0};
+}
+function workerDomainSummary(rows, info, zoneId, zoneName) {
+  check(Array.isArray(rows) && rows.length <= maxHostRows && rows.every(row => object(row) && sameHost(row.hostname) &&
+    row.zone_id === zoneId && (row.zone_name === undefined || row.zone_name === zoneName)));
+  const expected = rows.filter(row => row.service === workerName);
+  const otherWorker = rows.filter(row => typeof row.service === 'string' && row.service.length && row.service !== workerName).length;
+  const unknownFields = rows.filter(row => typeof row.service !== 'string' || !row.service.length || !bool(row.enabled) || !bool(row.previews_enabled)).length;
+  const complete = completePage(rows, info);
+  return {data:{records:rows.length,expectedWorker:expected.length,otherWorker,enabledForExpectedWorker:expected.filter(row => row.enabled===true).length,
+    previewsEnabled:rows.filter(row => row.previews_enabled===true).length,certificateIdPresent:expected.filter(row => uuid(row.cert_id)).length,
+    unknownFields,completePage:complete},partial:!complete || unknownFields>0};
+}
+
 export async function observePlatform({ env = process.env, fetchImpl = fetch, now = () => new Date().toISOString(), timeoutMs = limits.timeoutMs } = {}) {
   check(Number.isInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= limits.timeoutMs, 'invalid-timeout');
   const account = env.CLOUDFLARE_ACCOUNT_ID, token = env.CLOUDFLARE_API_TOKEN;
   const out = { schema: 1, kind: 'frwf2-platform-metadata', hostname, startedAt: now(), status: 'not-run', observations: {},
-    limitations: ['Read-only metadata; no production changes, request-path tests, usage, billing or release qualification.', 'Parent-zone settings can affect unrelated services; account media totals are opt-in and not FRWF2-specific.', 'Rule summaries do not evaluate expressions; hostname mentions are not effective matching. Nested traversal is bounded and limited to the verified zone.', 'No token, raw expressions, prompts, secrets, object names or provider error messages are retained.'] };
+    limitations: ['Read-only metadata; no production changes, request-path tests, usage, billing or release qualification.', 'Parent-zone settings can affect unrelated services; account media totals are opt-in and not FRWF2-specific.', 'Rule summaries do not evaluate expressions; hostname mentions are not effective matching. Nested traversal is bounded and limited to the verified zone.', 'Exact-host DNS and Worker domain reads are bounded to one page; certificate metadata is not live TLS proof.', 'No token, raw expressions, prompts, secrets, object names or provider error messages are retained.'] };
   const observations = out.observations;
   if (!hexId(account) || typeof token !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(token)) {
     observations.credentials = absent('missing-or-invalid-credentials'); out.finishedAt = now(); return out;
@@ -83,7 +129,7 @@ export async function observePlatform({ env = process.env, fetchImpl = fetch, no
         while(true) { const {done,value}=await reader.read(); if(done)break; size+=value.byteLength; if(size>limits.responseBytes){cancel();return unknown('oversized-response',httpStatus);} chunks.push(value); }
         const envelope=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
         if (!object(envelope) || envelope.success !== true) return unknown('api-error',httpStatus);
-        const value=project(envelope.result);
+        const value=project(envelope.result,envelope.result_info);
         return {status:value.partial?'partial':'observed',httpStatus,data:value.data,...(value.nestedIds?{nestedIds:value.nestedIds}:{})};
       })(),new Promise(resolve=>{timer=setTimeout(()=>{cancel();resolve(unknown('timeout',httpStatus));},timeoutMs);})]);
       completed=true;return result;
@@ -92,18 +138,27 @@ export async function observePlatform({ env = process.env, fetchImpl = fetch, no
   };
   const put = (key, result) => { const {nestedIds, ...safe} = result; observations[key] = safe; return nestedIds ?? []; };
   const jobs = [];
+  const a='/accounts/'+account;
   const zoneId = env.FRWF_CF_ZONE_ID;
   if (hexId(zoneId)) {
     const z = '/zones/' + zoneId;
     const zone = await read(z, row => {check(object(row) && row.id === zoneId && row.account?.id === account && ['ja1.io',hostname].includes(row.name),'zone-mismatch');return {data:{scope:row.name===hostname?'hostname-zone':'parent-zone',active:row.status==='active'}};});
     put('zone',zone);
     if (zone.status==='observed') {
+      const zoneName=zone.data.scope==='hostname-zone'?hostname:'ja1.io';
+      const dnsQuery=new URLSearchParams({'name.exact':hostname,match:'all',page:'1',per_page:String(maxHostRows)});
+      const domainQuery=new URLSearchParams({hostname,zone_id:zoneId});
+      jobs.push({key:'zone.dns',path:z+'/dns_records?'+dnsQuery,project:dnsSummary});
+      jobs.push({key:'worker.domain',path:a+'/workers/domains?'+domainQuery,project:(rows,info)=>workerDomainSummary(rows,info,zoneId,zoneName)});
       for (const key of zoneSettings) jobs.push({key:'zone.setting.'+key,path:z+'/settings/'+key,project:row=>setting(row,key)});
       for (const key of phases) jobs.push({key:'zone.phase.'+key,path:z+'/rulesets/phases/'+key+'/entrypoint',project:ruleSummary,zone:true});
       for(const [key,path] of [['tiered_cache_smart_topology_enable','tiered_cache_smart_topology_enable'],['cache_reserve','cache_reserve']]) jobs.push({key:'zone.cache.'+key,path:z+'/cache/'+path,project:row=>setting(row,key)});
     } else observations['zone.settings']=absent('zone-identity-not-verified');
   } else observations.zone=absent('explicit-zone-id-required');
-  const a='/accounts/'+account;
+  if(observations.zone.status!=='observed') {
+    observations['zone.dns']=absent('zone-identity-not-verified');
+    observations['worker.domain']=absent('zone-identity-not-verified');
+  }
   // Inspect named resources only; never enumerate the account's buckets, DBs or gateways.
   const bucket=env.FRWF_R2_BUCKET;
   if(projectName(bucket)) {
@@ -130,17 +185,26 @@ export async function observePlatform({ env = process.env, fetchImpl = fetch, no
     jobs.push({key:'account.stream',path:a+'/stream/storage-usage',project:row=>{check(object(row));return projected({videoCount:numberOrNull(row.videoCount),storageMinutes:numberOrNull(row.totalStorageMinutes),storageLimitMinutes:numberOrNull(row.totalStorageMinutesLimit),accountWide:true});}});
   } else observations['account.media']=absent('account-wide-summary-not-requested');
   const rows=await boundedMap(jobs,async job=>({job,result:await read(job.path,job.project)}));
-  let pending=[]; const seen=new Set();
-  for(const {job,result} of rows){const ids=put(job.key,result);if(job.zone)pending.push(...ids);}
+  let pending=[]; const seen=new Set(), omittedIds=new Set();
+  let incompletePhases=0, phaseUnobserved=0, nestedRead=0, nestedPartial=0, nestedUnobserved=0;
+  for(const {job,result} of rows){const ids=put(job.key,result);if(job.zone){pending.push(...ids);if(result.status!=='observed')incompletePhases++;if(result.status==='unobserved')phaseUnobserved++;}}
   // Resolve only bounded execute references in the same verified zone. Never emit identifiers or raw rules.
-  let omitted=0;
   for(let depth=1;depth<=limits.depth && pending.length;depth++) {
-    const unique=[...new Set(pending)].filter(id=>!seen.has(id));const chosen=unique.slice(0,limits.nested-seen.size);omitted+=unique.length-chosen.length;pending=[];
+    const unique=[...new Set(pending)].filter(id=>!seen.has(id));const chosen=unique.slice(0,limits.nested-seen.size);for(const id of unique.slice(chosen.length))omittedIds.add(id);pending=[];
     const nested=await boundedMap(chosen,async id=>({id,result:await read('/zones/'+zoneId+'/rulesets/'+id,ruleSummary)}));
-    for(const {id,result} of nested){seen.add(id);pending.push(...put('zone.nested.'+seen.size,result));}
+    for(const {id,result} of nested){
+      seen.add(id);pending.push(...put('zone.nested.'+seen.size,result));
+      if(result.status==='observed'||result.status==='partial')nestedRead++;
+      if(result.status==='partial')nestedPartial++;
+      if(result.status!=='observed'&&result.status!=='partial')nestedUnobserved++;
+    }
   }
-  omitted+=new Set(pending.filter(id=>!seen.has(id))).size;
-  observations['zone.nestedCoverage']={status:observations.zone?.status==='observed'?(omitted?'partial':'observed'):'not-run',data:{read:seen.size,omitted,maximumDepth:limits.depth}};
+  for(const id of pending)if(!seen.has(id))omittedIds.add(id);
+  for(const id of seen)omittedIds.delete(id);
+  const omitted=omittedIds.size;
+  observations['zone.nestedCoverage']={status:observations.zone?.status==='observed'?
+    (phaseUnobserved===phases.length?'unobserved':omitted||incompletePhases||nestedPartial||nestedUnobserved?'partial':'observed'):'not-run',
+    data:{attempted:seen.size,read:nestedRead,partial:nestedPartial,unobserved:nestedUnobserved,omitted,incompletePhases,phaseUnobserved,maximumDepth:limits.depth}};
   const statuses=Object.values(observations).map(row=>row.status);
   out.status=statuses.every(status=>status==='observed')?'observed':statuses.some(status=>status==='observed'||status==='partial')?'partial':'unobserved';
   out.finishedAt=now();return out;

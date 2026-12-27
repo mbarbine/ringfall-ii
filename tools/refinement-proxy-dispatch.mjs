@@ -1,12 +1,13 @@
 // tools/refinement-proxy-dispatch.mjs — Transactional, resumable proxy-shard dispatch.
 import { DatabaseSync } from 'node:sqlite';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createPublicKey, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { openSync, closeSync, chmodSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, chmodSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, constants } from 'node:fs';
 import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createProxyPlan, runProxyShard, assembleProxyDataset, maxShardPairs } from './refinement-proxy-export.mjs';
+import { authenticateSyntheticReceipt } from './refinement-provider-dispatch.mjs';
 
 const MAX_PLAN=16*1024*1024, MAX_SHARD=1024*1024, LEASE=30*60*1000, ATTEMPTS=3;
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -19,6 +20,23 @@ const canonical=file=>join(realpathSync(dirname(resolve(file))),basename(file));
 function readBounded(file,limit){const s=statSync(file);if(!s.isFile()||s.size>limit)throw Error('Oversized or invalid file');const b=readFileSync(file);if(b.length>limit)throw Error('File exceeds budget');return b;}
 function planOf(value){const plan=createProxyPlan(value);if(JSON.stringify(plan)!==JSON.stringify(value))throw Error('Plan identity mismatch');return plan;}
 const retryAt=(start,attempt,now)=>now+60000*2**(attempt-1)+start%15000;
+function authorityOf({provider,commandPublicKey,receiptPublicKey}){
+  if(typeof provider!=='string'||!/^[a-z][a-z0-9-]{0,31}$/.test(provider))throw Error('Invalid provider authority');
+  const pub=k=>k?.type==='public'?k:createPublicKey(k);
+  const command=pub(commandPublicKey),receipt=pub(receiptPublicKey);
+  if(command.asymmetricKeyType!=='ed25519'||receipt.asymmetricKeyType!=='ed25519')throw Error('Ed25519 authority required');
+  const fingerprint=k=>sha(k.export({type:'spki',format:'der'})),c=fingerprint(command),r=fingerprint(receipt);
+  if(c===r)throw Error('Separate command and receipt keys required');
+  return JSON.stringify({provider,command:c,receipt:r});
+}
+const sameClaim=(row,job)=>row&&row.plan===job.plan&&row.start===job.start&&row.count===job.count&&row.attempt===job.attempt&&row.token===job.token&&row.leaseUntil===job.leaseUntil;
+export function verifyPrivateProviderArtifact(plan,job,path,expected){
+  if(typeof path!=='string'||!isAbsolute(path)||!hex(expected))throw Error('Absolute provider artifact and digest required');
+  const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);
+  try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>MAX_SHARD)throw Error('Invalid private provider artifact');
+    const bytes=readFileSync(fd);if(bytes.length>MAX_SHARD||sha(bytes)!==expected)throw Error('Provider artifact digest mismatch');verifiedShard(plan,job,bytes);return true;
+  }finally{closeSync(fd);}
+}
 export function verifiedShard(plan,job,bytes){
   if(bytes.length>MAX_SHARD)throw Error('Shard exceeds budget');
   const shard=JSON.parse(bytes.toString('utf8'));
@@ -28,7 +46,8 @@ export function verifiedShard(plan,job,bytes){
   return shard;
 }
 export class ProxyDispatch {
-  constructor(file,capacity){
+  constructor(file,capacity,{mode='local'}={}){
+    if(!['local','provider'].includes(mode))throw Error('Invalid dispatch mode');
     if(capacity!==undefined&&!int(capacity,1,8))throw Error('Capacity must be 1–8');
     if(file!==':memory:'){const fd=openSync(file,'a',0o600);closeSync(fd);chmodSync(file,0o600);}
     this.db=new DatabaseSync(file);
@@ -38,28 +57,61 @@ export class ProxyDispatch {
         CREATE TABLE IF NOT EXISTS plans(id TEXT PRIMARY KEY,body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS jobs(plan TEXT NOT NULL,start INTEGER NOT NULL,count INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',attempt INTEGER NOT NULL DEFAULT 0,nextAt INTEGER NOT NULL,token TEXT,leaseUntil INTEGER,artifact TEXT,digest TEXT,PRIMARY KEY(plan,start),FOREIGN KEY(plan) REFERENCES plans(id));
         CREATE TABLE IF NOT EXISTS attempts(plan TEXT NOT NULL,start INTEGER NOT NULL,attempt INTEGER NOT NULL,token TEXT NOT NULL UNIQUE,claimedAt INTEGER NOT NULL,leaseUntil INTEGER NOT NULL,outcome TEXT,endedAt INTEGER,receipt TEXT,PRIMARY KEY(plan,start,attempt));`);
-      this.capacity=this.tx(()=>{this.db.prepare('INSERT OR IGNORE INTO config VALUES(1,?)').run(capacity??1);return this.db.prepare('SELECT capacity FROM config WHERE id=1').get().capacity;});
+      this.capacity=this.tx(()=>{
+        // Old clients using positional INSERTs cannot open the migrated configuration.
+        if(!this.db.prepare('PRAGMA table_info(config)').all().some(c=>c.name==='mode'))this.db.exec("ALTER TABLE config ADD COLUMN mode TEXT NOT NULL DEFAULT 'local' CHECK(mode IN ('local','provider'))");
+        this.db.exec('CREATE TABLE IF NOT EXISTS provider_clock(id INTEGER PRIMARY KEY CHECK(id=1),seen_at INTEGER NOT NULL); INSERT OR IGNORE INTO provider_clock VALUES(1,0); CREATE TABLE IF NOT EXISTS provider_authority(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT NOT NULL)');
+        this.db.prepare('INSERT OR IGNORE INTO config(id,capacity,mode) VALUES(1,?,?)').run(capacity??1,mode);
+        const saved=this.db.prepare('SELECT capacity,mode FROM config WHERE id=1').get();
+        if(saved.mode!==mode)throw Error('Persisted dispatch mode differs');
+        return saved.capacity;
+      });
+      Object.defineProperty(this,'mode',{value:mode,enumerable:true});
       if(capacity!==undefined&&capacity!==this.capacity)throw Error('Shared dispatch capacity differs');
     }catch(error){this.db.close();throw error;}
   }
   close(){this.db.close();}
   tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
   getPlan(id){if(!hex(id))throw Error('Invalid plan ID');const row=this.db.prepare('SELECT body FROM plans WHERE id=?').get(id);if(!row)throw Error('Unknown plan');return planOf(JSON.parse(row.body));}
-  register(input){const p=planOf(input);return this.tx(()=>{
+  register(input){const p=planOf(input);if(this.mode==='provider'&&(p.pairs.length!==1380||p.rosterIds.length!==23||p.venueIds.length!==5))throw Error('Provider mode requires the complete 1380-pair plan');return this.tx(()=>{
     this.db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(p.planSha256,JSON.stringify(p));
     const saved=this.getPlan(p.planSha256);if(JSON.stringify(saved)!==JSON.stringify(p))throw Error('Conflicting plan');
     const insert=this.db.prepare('INSERT OR IGNORE INTO jobs(plan,start,count,nextAt) VALUES(?,?,?,?)');
     for(let start=0;start<p.pairs.length;start+=maxShardPairs)insert.run(p.planSha256,start,Math.min(maxShardPairs,p.pairs.length-start),p.slot);
     return p.planSha256;
   });}
-  fail(row,now,outcome,receipt=null){
+  #fail(row,now,outcome,receipt=null){
     this.db.prepare('UPDATE attempts SET outcome=?,endedAt=?,receipt=? WHERE token=?').run(outcome,now,receipt,row.token);
     this.db.prepare('UPDATE jobs SET status=?,nextAt=?,token=NULL,leaseUntil=NULL WHERE plan=? AND start=?').run(row.attempt>=ATTEMPTS?'dead-letter':'pending',retryAt(row.start,row.attempt,now),row.plan,row.start);
   }
+  bindProviderAuthority(keys){
+    if(this.mode!=='provider')throw Error('Provider dispatch mode required');const policy=authorityOf(keys);
+    return this.tx(()=>{
+      this.db.prepare('INSERT OR IGNORE INTO provider_authority VALUES(1,?)').run(policy);
+      this.#requireAuthority(keys);return true;
+    });
+  }
+  #requireAuthority(keys){
+    const row=this.db.prepare('SELECT body FROM provider_authority WHERE id=1').get();
+    if(!row||(keys!==undefined&&row.body!==authorityOf(keys)))throw Error('Persisted provider authority differs or is absent');
+  }
+  #advanceProviderClock(now){
+    if(!time(now)||now<this.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at)throw Error('Provider scheduler clock invalid or regressed');
+    this.db.prepare('UPDATE provider_clock SET seen_at=? WHERE id=1').run(now);
+  }
   claim(id,now=Date.now()){
+    if(this.mode!=='local')throw Error('Provider mode requires claimProvider');
+    return this.#claim(id,now);
+  }
+  claimProvider(id,now=Date.now()){
+    if(this.mode!=='provider')throw Error('Provider dispatch mode required');
+    return this.#claim(id,now);
+  }
+  #claim(id,now){
     if(!time(now))throw Error('Invalid time');this.getPlan(id);
     return this.tx(()=>{
-      for(const row of this.db.prepare("SELECT * FROM jobs WHERE status='running' AND leaseUntil<=?").all(now))this.fail(row,now,'expired');
+      if(this.mode==='provider'){this.#requireAuthority();this.#advanceProviderClock(now);}
+      else for(const row of this.db.prepare("SELECT * FROM jobs WHERE status='running' AND leaseUntil<=?").all(now))this.#fail(row,now,'expired');
       if(this.db.prepare("SELECT count(*) AS n FROM jobs WHERE status='running'").get().n>=this.capacity)return null;
       const row=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='pending' AND nextAt<=? ORDER BY start LIMIT 1").get(id,now);if(!row)return null;
       const token=randomUUID(),attempt=row.attempt+1,leaseUntil=now+LEASE;
@@ -68,14 +120,47 @@ export class ProxyDispatch {
       return {plan:id,start:row.start,count:row.count,attempt,token,leaseUntil};
     });
   }
+  isCurrentProviderClaim(job,revision,now=Date.now()){
+    if(this.mode!=='provider'||!job||!time(now))return false;
+    return this.tx(()=>{
+      this.#requireAuthority();this.#advanceProviderClock(now);
+      const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(job.plan,job.start);
+      if(!sameClaim(row,job)||row.status!=='running'||now>=row.leaseUntil||this.getPlan(job.plan).revision!==revision)return false;
+      const a=this.db.prepare('SELECT claimedAt FROM attempts WHERE token=?').get(job.token);
+      return !!a&&a.claimedAt<=now;
+    });
+  }
+  // Only authenticated terminal provider receipts may release held provider claims.
+  // Call after independently reconciling the separate budget ledger. No lease extension or retry on uncertainty.
+  settleProvider(command,receipt,{provider,commandPublicKey,receiptPublicKey,now=Date.now(),artifact=null}={}){
+    if(this.mode!=='provider'||!time(now))throw Error('Provider dispatch mode and time required');
+    const keys={provider,commandPublicKey,receiptPublicKey};this.#requireAuthority(keys);
+    const checked=authenticateSyntheticReceipt(command,receipt,keys);
+    const p=checked.command.payload,j=p.job,r=checked.receipt.payload,plan=this.getPlan(j.plan);
+    if(p.revision!==plan.revision||p.maxCostMicros!==0||r.actualMicros!==0||r.outcome==='submitted')throw Error('Zero-cost terminal provider receipt required');
+    if(r.outcome==='passed')verifyPrivateProviderArtifact(plan,j,artifact,r.artifactSha256);
+    else if(artifact!==null)throw Error('Unexpected artifact for failed provider attempt');
+    return this.tx(()=>{
+      this.#requireAuthority(keys);this.#advanceProviderClock(now);
+      const a=this.db.prepare('SELECT * FROM attempts WHERE token=?').get(j.token);
+      if(!a||a.plan!==j.plan||a.start!==j.start||a.attempt!==j.attempt||a.leaseUntil!==j.leaseUntil||a.claimedAt>now)throw Error('Provider attempt identity mismatch');
+      if(a.outcome!==null){if(a.outcome!==r.outcome||a.receipt!==checked.receiptSha256)throw Error('Conflicting provider settlement');return false;}
+      const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(j.plan,j.start);
+      if(!sameClaim(row,j)||row.status!=='running')throw Error('Provider claim no longer held');
+      if(r.outcome!=='passed'){this.#fail(row,now,r.outcome,checked.receiptSha256);return true;}
+      this.db.prepare("UPDATE attempts SET outcome='passed',endedAt=?,receipt=? WHERE token=?").run(now,checked.receiptSha256,j.token);
+      this.db.prepare("UPDATE jobs SET status='passed',token=NULL,leaseUntil=NULL,artifact=?,digest=? WHERE plan=? AND start=?").run(artifact,r.artifactSha256,j.plan,j.start);return true;
+    });
+  }
   settle(job,{now=Date.now(),artifact=null,receipt}){
+    if(this.mode!=='local')throw Error('Provider mode requires authenticated settlement');
     if(!time(now)||!hex(receipt))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
     let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readBounded(artifact,MAX_SHARD);verifiedShard(p,job,bytes);digest=sha(bytes);}
     return this.tx(()=>{
       const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(job.plan,job.start);
       if(!row||row.status!=='running'||row.token!==job.token||row.count!==job.count||row.attempt!==job.attempt||row.leaseUntil<=now)return false;
       const a=this.db.prepare('SELECT claimedAt FROM attempts WHERE token=?').get(job.token);if(!a||now<a.claimedAt)return false;
-      if(artifact===null){this.fail(row,now,'failed',receipt);return true;}
+      if(artifact===null){this.#fail(row,now,'failed',receipt);return true;}
       this.db.prepare("UPDATE attempts SET outcome='passed',endedAt=?,receipt=? WHERE token=?").run(now,receipt,job.token);
       this.db.prepare("UPDATE jobs SET status='passed',token=NULL,leaseUntil=NULL,artifact=?,digest=? WHERE plan=? AND start=?").run(artifact,digest,job.plan,job.start);return true;
     });
