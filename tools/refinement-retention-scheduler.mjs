@@ -30,32 +30,47 @@ export function createReplayRetentionScheduler(store, {
     // Do not leak exception messages, consent digests, IDs or records into operational telemetry.
     try { onFailure(code); } catch { /* observer failure cannot authorize evidence use */ }
   }
+  function readClock() {
+    const at = now();
+    if (!Number.isSafeInteger(at) || at < 0 || at < lastSeen || at > Number.MAX_SAFE_INTEGER - maxPollMs) {
+      throw Error('Retention clock invalid or regressed');
+    }
+    lastSeen = at;
+    return at;
+  }
   function refresh() {
     if (!running) return false;
     ready = false;
-    let at = null;
+    let retryDelay = maxPollMs;
     try {
       disarm();
-      at = now();
-      if (!Number.isSafeInteger(at) || at < 0 || at < lastSeen || at > Number.MAX_SAFE_INTEGER - maxPollMs) {
-        throw Error('Retention clock invalid or regressed');
+      let at = readClock();
+      // Maintenance itself consumes wall time. Recheck before authorizing use;
+      // bound catch-up so a slow or pathological store cannot spin forever.
+      for (let pass = 0; pass < 3; pass++) {
+        const result = store.maintain(at);
+        const deadline = result?.nextExpiry;
+        if (!Number.isSafeInteger(result?.deleted) || result.deleted < 0 ||
+            (deadline !== null && (!Number.isSafeInteger(deadline) || deadline <= at))) {
+          throw Error('Invalid maintenance result');
+        }
+        const completedAt = readClock();
+        if (deadline !== null && deadline <= completedAt) {
+          at = completedAt;
+          retryDelay = Math.min(maxPollMs, 1000);
+          continue;
+        }
+        const delay = deadline === null ? maxPollMs : Math.min(maxPollMs, deadline - completedAt);
+        arm(completedAt, delay);
+        ready = true;
+        return true;
       }
-      lastSeen = at;
-      const result = store.maintain(at);
-      const deadline = result?.nextExpiry;
-      if (!Number.isSafeInteger(result?.deleted) || result.deleted < 0 ||
-          (deadline !== null && (!Number.isSafeInteger(deadline) || deadline <= at))) {
-        throw Error('Invalid maintenance result');
-      }
-      const delay = deadline === null ? maxPollMs : Math.min(maxPollMs, deadline - at);
-      arm(at, delay);
-      ready = true;
-      return true;
+      throw Error('Retention maintenance could not catch up');
     } catch {
       reportFailure('retention-maintenance-failed');
       try {
         disarm();
-        arm(null, maxPollMs);
+        if (running) arm(null, retryDelay);
       } catch {
         reportFailure('retention-retry-unavailable');
       }

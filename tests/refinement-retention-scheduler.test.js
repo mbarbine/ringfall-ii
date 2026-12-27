@@ -47,3 +47,29 @@ test('invalid or already-due maintenance deadline cannot authorize access',()=>{
   assert.equal(s.start(),false);assert.throws(()=>s.requireReady(),/unavailable/);s.stop();
   assert.throws(()=>createReplayRetentionScheduler({maintain(){}},{maxPollMs:60001}),/configuration/);
 });
+
+test('maintenance time is subtracted from the scheduled deadline',()=>{
+  let clock=1000,armed;
+  const s=createReplayRetentionScheduler({maintain(at){assert.equal(at,1000);clock+=15;return {deleted:0,nextExpiry:1020};}},
+    {now:()=>clock,setTimer(fn,delay){armed=clock+delay;return 1;},clearTimer(){}});
+  assert.equal(s.start(),true);assert.equal(armed,1020);assert.equal(s.status().nextAt,1020);s.stop();
+});
+test('rows expiring during maintenance are purged before evidence readiness',()=>{
+  let clock=1000,passes=0,armed;const rows=[1010,1030];
+  const s=createReplayRetentionScheduler({maintain(at){passes++;const before=rows.length;
+    while(rows.length&&rows[0]<=at)rows.shift();clock+=15;return {deleted:before-rows.length,nextExpiry:rows[0]??null};}},
+    {now:()=>clock,setTimer(fn,delay){armed=clock+delay;return 1;},clearTimer(){}});
+  assert.equal(s.start(),true);assert.equal(passes,3);assert.deepEqual(rows,[]);assert.equal(armed,61045);s.stop();
+});
+test('repeatedly due maintenance stays bounded and fail-closed',()=>{
+  let clock=1000,passes=0,delay;const failures=[];
+  const s=createReplayRetentionScheduler({maintain(at){passes++;clock+=5;return {deleted:0,nextExpiry:at+1};}},
+    {now:()=>clock,setTimer(fn,ms){delay=ms;return 1;},clearTimer(){},onFailure:code=>failures.push(code)});
+  assert.equal(s.start(),false);assert.equal(passes,3);assert.equal(s.status().ready,false);assert.equal(delay,1000);
+  assert.deepEqual(failures,['retention-maintenance-failed']);s.stop();
+});
+test('clock rollback during maintenance cannot authorize evidence',()=>{
+  let clock=1000;const s=createReplayRetentionScheduler({maintain(){clock=999;return {deleted:0,nextExpiry:null};}},
+    {now:()=>clock,setTimer:()=>1,clearTimer(){}});
+  assert.equal(s.start(),false);assert.equal(s.status().ready,false);s.stop();
+});
