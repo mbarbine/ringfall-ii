@@ -19,6 +19,10 @@ const stub=`#!${process.execPath}\n`+String.raw`
 const {appendFileSync,existsSync,mkdirSync,readFileSync,writeFileSync}=require("node:fs");
 const {basename,dirname,join}=require("node:path");
 const command=basename(process.argv[1]),args=process.argv.slice(2);
+// Metadata-only probes are separate from the actual deployment phases.
+if((command==="node"&&(args[0]==="--version"||args[0]==="-p"))||(command==="npm"&&args[0]==="--version")) {
+  console.log("24.11.1");process.exit(0);
+}
 let phase="unexpected";
 if(command==="npm") {
   if(args[0]==="ci")phase="install";
