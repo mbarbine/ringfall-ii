@@ -18,7 +18,7 @@
     "refine:run": "node tools/refinement-runner.mjs",
     "refine:proxy": "node tools/refinement-proxy-export.mjs",
     "refine:dispatch": "node tools/refinement-proxy-dispatch.mjs",
-    "test:replay": "node --test --test-concurrency=1 tests/replay-tape.test.js tests/replay-analysis.test.js tests/local-replays.test.js tests/local-replay-session.test.js tests/replay-storage-lifecycle.test.js",
+    "test:replay": "node --test --test-concurrency=1 tests/replay-tape.test.js tests/replay-analysis.test.js tests/local-replays.test.js tests/local-replay-session.test.js tests/replay-storage-lifecycle.test.js tests/replay-library-identity.test.js",
     "replay:analyze": "node tools/replay-analysis.mjs",
     "test:platform-audit": "node --test tests/cloudflare-platform-audit.test.js",
     "repo:snapshot": "node tools/repo-snapshot.mjs",
