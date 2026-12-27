@@ -9,7 +9,10 @@ export function impactAccent(m,f){
   if(e.t<f.damageMap.t)break;
   if(e.t!==f.damageMap.t || e.defender!==f.slot || e.outcome!=='hit' || !(e.loss>0))continue;
   const zone=e.zone==='leg'?'leg':e.zone==='head'?'head':'body';
-  const force=Math.min(1.5,Math.max(.2,e.landingForce??e.impulse??.65));
+  // A malformed optional force must not send NaN into the visual accent.
+  const recordedForce=Number.isFinite(e.landingForce)?e.landingForce:
+    Number.isFinite(e.impulse)?e.impulse:.65;
+  const force=Math.min(1.5,Math.max(.2,recordedForce));
   const pulse=Math.sin(Math.PI*Math.sqrt(age/36))**2*Math.min(1,force);
   return {zone,pulse,force,age};
  }
