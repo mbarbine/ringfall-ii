@@ -12,7 +12,9 @@ const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 // plain {x,z}; the caller maps the result onto its own camera rig.
 export function otsFrame(featured,opponent,{back=1.55,side=.62,height=1.52}={}){
   const dx=opponent.x-featured.x,dz=opponent.z-featured.z;
-  const len=Math.hypot(dx,dz)||1,fx=dx/len,fz=dz/len;
+  // Coincident actors have no sightline; use a stable ring axis rather
+  // than placing the camera directly over their shared position.
+  const len=Math.hypot(dx,dz),fx=len===0?1:dx/len,fz=len===0?0:dz/len;
   // Shoulder offset: perpendicular to the sight line, featured side.
   const px=-fz,pz=fx;
   return {
