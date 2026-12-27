@@ -135,6 +135,8 @@ export class Input {
         ].includes(e.code)
       )
         e.preventDefault();
+      // Auto-repeat cannot reacquire ownership after focus or an input reset.
+      if(e.repeat&&!this.held.has(e.code))return;
       // Only a physical rising edge may create a command or refresh a tap.
       const fresh=!e.repeat&&!this.held.has(e.code);
       // A quick brake can begin and end between two rendered frames.

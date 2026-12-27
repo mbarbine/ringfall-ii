@@ -85,3 +85,23 @@ test('a consumed Guard release still clears pointer ownership but cannot become 
   assert.equal(f.input.touches.size,0);assert.equal(f.input.aim.guard,false);assert.deepEqual(actions(f),[]);
   assert.equal(f.sample().act,null);
 }));
+
+test('an auto-repeat notification cannot acquire movement, Run or Guard after a consumed keydown',()=>fixture(f=>{
+  for(const key of ['KeyW','ShiftLeft','KeyI'])f.down(key,{defaultPrevented:true});
+  for(const key of ['KeyW','ShiftLeft','KeyI'])f.down(key,{repeat:true});
+  assert.deepEqual(f.sample(),neutral);assert.equal(f.input.pendingMovement,false);
+  assert.deepEqual(actions(f),[]);
+  for(const key of ['KeyW','ShiftLeft','KeyI'])f.up(key);
+  f.down('ShiftLeft');f.down('KeyW');f.down('KeyI');
+  assert.deepEqual(f.sample(),{...neutral,z:-1,run:true,guard:true});
+}));
+test('clearing input requires a fresh physical press instead of a repeat rearming prior holds',()=>fixture(f=>{
+  f.down('KeyD');f.down('ShiftLeft');f.down('KeyI');
+  assert.deepEqual(f.sample(),{...neutral,x:1,run:true,guard:true});
+  f.input.clear();
+  for(const key of ['KeyD','ShiftLeft','KeyI'])f.down(key,{repeat:true});
+  assert.deepEqual(f.sample(),neutral);assert.equal(f.input.pendingMovement,false);
+  for(const key of ['KeyD','ShiftLeft','KeyI'])f.up(key);
+  f.down('KeyD');f.down('KeyK');
+  assert.deepEqual(f.sample(),{...neutral,x:1,act:'kick',pressId:1});
+}));
