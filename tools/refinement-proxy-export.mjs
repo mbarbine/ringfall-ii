@@ -5,7 +5,8 @@ import { openSync, closeSync, constants, fstatSync, lstatSync, readSync, writeFi
 import { dirname, basename, join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { seedBaseForSlot } from './refinement-runner.mjs';
+import { seedBaseForSlot, isExactSyntheticCheckout } from './refinement-runner.mjs';
+export { isExactSyntheticCheckout } from './refinement-runner.mjs';
 import { DIFFICULTY_TABLES, currentDifficultyTableVersion } from '../src/cpu-difficulty-table.js';
 
 const tiers=['rookie','normal','hard'], splits=['development','holdout'], styles=['veteran','repeater'];
@@ -114,13 +115,6 @@ export function nativeExecutor(authority,telemetry){
   };
 }
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
-// Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
-export function isExactSyntheticCheckout(root,revision){
-  if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
-  const entries=git(root,'ls-files','-v','-z').split('\0');
-  if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
-  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
-}
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 // Read one bounded snapshot from a private regular file, not a redirected path or stream.
 function readPrivateJson(root,file,limit=maxBytes){
