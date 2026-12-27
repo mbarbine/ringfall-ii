@@ -1,6 +1,5 @@
 // tools/refinement-local-driver.mjs — Explicit, zero-cost local evaluation and crash reconciliation.
 import { createHash, createPublicKey } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,11 +8,10 @@ import { ProxyDispatch } from './refinement-proxy-dispatch.mjs';
 import { createProviderBudget } from './refinement-provider-budget.mjs';
 import { createSyntheticExecutionLedger } from './refinement-provider-execution.mjs';
 import { createScheduledProviderDispatch } from './refinement-provider-scheduler.mjs';
-import { runSyntheticProviderShard, recoverSyntheticProviderShard, verifyCompletedSyntheticProviderShard } from './refinement-provider-runner.mjs';
+import { runSyntheticProviderShard, recoverSyntheticProviderShard, verifyCompletedSyntheticProviderShard, isExactSyntheticCheckout } from './refinement-provider-runner.mjs';
 
 const provider='local-provider', MAX_RUN=25*60*1000;
 const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
-const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const outside=path=>{const r=relative(root,path);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 const info=path=>{try{return lstatSync(path);}catch(e){if(e.code!=='ENOENT')throw e;return null;}};
 const privateDir=path=>{const s=info(path);if(!s?.isDirectory()||(s.mode&0o077)!==0)throw Error('Private nonsymlink state directory required');return realpathSync(path);};
@@ -28,7 +26,7 @@ function readPrivate(path,limit){
 function requireCheckout(revision){
   const [major,minor]=process.versions.node.split('.').map(Number);
   if(major<22||(major===22&&minor<19))throw Error('Supported Node >=22.19.0 required');
-  if(git('rev-parse','--show-toplevel')!==root||git('rev-parse','HEAD')!==revision||git('status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')!=='')throw Error('Exact clean checkout required');
+  if(!isExactSyntheticCheckout(root,revision))throw Error('Exact clean checkout required');
 }
 const summary=(status,fields={})=>({status,...fields,promotionAuthorized:false});
 

@@ -131,3 +131,24 @@ test('complete local assembly authenticates every signed settlement and terminal
   assert.deepEqual(f.driver.assemble(f.id).provenance.localExecution,proof);
   assert.equal(f.driver.status(f.id).budget.spentMicros,0);
 });
+
+for(const flag of ['assume-unchanged','skip-worktree']){
+  test(`driver rejects ${flag} hiding a modified authority before claiming`,async t=>{
+    const f=await fixture(t),path='src/simulation.js';
+    f.git('update-index','--'+flag,path);writeFileSync(join(f.root,path),'// hidden edit\n',{flag:'a'});
+    assert.equal(f.git('status','--porcelain=v1'),'','fixture must conceal the edit');
+    assert.throws(()=>f.driver.step(f.id),/Exact clean checkout/);
+    assert.equal(f.driver.status(f.id).counts.pending,173);assert.deepEqual(readdirSync(join(f.stateDir,'runs')),[]);
+    f.git('update-index','--no-'+flag,path);f.git('restore',path);
+    assert.equal(f.driver.step(f.id).status,'passed');
+  });
+  test(`direct runner rejects ${flag} hiding a modified authority before admission`,async t=>{
+    const f=await fixture(t),c=f.prepare(),path='src/simulation.js';
+    f.git('update-index','--'+flag,path);writeFileSync(join(f.root,path),'// hidden edit\n',{flag:'a'});
+    assert.equal(f.git('status','--porcelain=v1'),'','fixture must conceal the edit');
+    assert.throws(()=>f.execute(c),/Exact clean checkout/);
+    assert.equal(f.lowLevel(({execution})=>execution.lookup(c)),null);assert.deepEqual(readdirSync(join(f.stateDir,'runs')),[]);
+    f.git('update-index','--no-'+flag,path);f.git('restore',path);
+    assert.equal(f.execute(c).status,'passed');
+  });
+}

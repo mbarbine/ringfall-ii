@@ -13,7 +13,13 @@ const MAX_SHARD = 1024 * 1024, MAX_LOG = 256 * 1024, MAX_RUN = 25 * 60 * 1000;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const git = (root,...args) => execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const outside = (root,path) => { const r=relative(root,path); return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r); };
-const clean = (root,revision) => git(root,'rev-parse','--show-toplevel')===root && git(root,'rev-parse','HEAD')===revision && git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+// Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
+export function isExactSyntheticCheckout(root,revision){
+  if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
+  const entries=git(root,'ls-files','-v','-z').split('\0');
+  if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
+  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+}
 function writePrivate(path,bytes){const fd=openSync(path,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}}
 function readBoundedPrivate(path,limit,invalid,oversized){
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
@@ -35,7 +41,7 @@ function readPrivate(path,limit){return readBoundedPrivate(path,limit,'Invalid p
 function receiptFile(dir,receipt){const file=join(dir,'receipt.json'),bytes=Buffer.from(json(receipt));try{writePrivate(file,bytes);}catch(error){if(error.code!=='EEXIST'||!readPrivate(file,MAX_SHARD).equals(bytes))throw error;}syncDirectory(dir);}
 function canonicalPlan(plan,p){const canonical=createProxyPlan(plan);if(!same(plan,canonical)||canonical.planSha256!==p.job.plan||canonical.revision!==p.revision||canonical.pairs.length!==1380)throw Error('Exact signed synthetic plan required');return canonical;}
 function checkedArtifact(path,plan,job){const bytes=readShard(path);if(verifiedShard(plan,job,bytes)?.status!=='passed')throw Error('Invalid shard artifact');return digest(bytes);}
-function context(command,commandPublicKey,provider,outputDir){const c=authenticateSyntheticCommand(command,{publicKey:commandPublicKey,provider}),p=c.payload;const root=realpathSync(fileURLToPath(new URL('../',import.meta.url))),output=realpathSync(outputDir);if(!outside(root,output)||!statSync(output).isDirectory()||(statSync(output).mode&0o077)!==0||!clean(root,p.revision))throw Error('Exact clean checkout and private external output required');return {c,p,root,output};}
+function context(command,commandPublicKey,provider,outputDir){const c=authenticateSyntheticCommand(command,{publicKey:commandPublicKey,provider}),p=c.payload;const root=realpathSync(fileURLToPath(new URL('../',import.meta.url))),output=realpathSync(outputDir);if(!outside(root,output)||!statSync(output).isDirectory()||(statSync(output).mode&0o077)!==0||!isExactSyntheticCheckout(root,p.revision))throw Error('Exact clean checkout and private external output required');return {c,p,root,output};}
 
 
 // The caller owns the private durable execution ledger. Do not expose its internal permit or journal.
@@ -60,7 +66,7 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   writePrivate(join(dir,'admission.json'),json({schema:1,command:c,permit:admission.permit,receipt:admission.receipt}));
   writePrivate(planFile,planBytes);
   syncDirectory(dir);
-  if(!clean(root,p.revision))throw Error('Checkout changed before execution');
+  if(!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed before execution');
   const startedAt=now();
   if(startedAt<checkedAt)throw Error('Execution clock regressed');
   verifySyntheticCommand(c,{publicKey:commandPublicKey,provider,now:startedAt});
@@ -78,7 +84,7 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
     throw Error('Local execution outcome unresolved');
   }
   const finishedAt=now();let artifactSha256=null;
-  if(result.status===0&&Number.isSafeInteger(finishedAt)&&finishedAt>=startedAt&&finishedAt<j.leaseUntil&&clean(root,p.revision)){
+  if(result.status===0&&Number.isSafeInteger(finishedAt)&&finishedAt>=startedAt&&finishedAt<j.leaseUntil&&isExactSyntheticCheckout(root,p.revision)){
     try{artifactSha256=checkedArtifact(shardFile,canonical,j);}catch{/* A malformed or absent artifact never qualifies. */}
   }
   const verifiedAt=now();
@@ -114,7 +120,7 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
   for(const name of ['stdout','stderr'])if(digest(readPrivate(join(dir,name+'.log'),3*MAX_LOG))!==result[name+'Sha256'])throw Error('Recovery log digest mismatch');
   const artifact=result.outcome==='passed'?join(dir,'shard.json'):null;
   if(artifact&&checkedArtifact(artifact,canonical,j)!==result.artifactSha256)throw Error('Recovery artifact digest mismatch');
-  if(!clean(root,p.revision))throw Error('Checkout changed during recovery');
+  if(!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed during recovery');
   // Check any already-published receipt before mutating the ledger; it must be the existing terminal receipt.
   let published=false;
   try{const bytes=readPrivate(join(dir,'receipt.json'),MAX_SHARD);if(current.reason==='submitted'||!bytes.equals(Buffer.from(json(current.receipt))))throw Error('Conflicting published receipt');published=true;}catch(error){if(error.code!=='ENOENT')throw error;}
