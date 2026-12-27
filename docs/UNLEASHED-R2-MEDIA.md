@@ -31,3 +31,6 @@ npx wrangler deploy --dry-run --config wrangler.r2.generated.jsonc
 Run the repository gates and verify media GET, HEAD, Range, fallback, replay and game loading against the candidate. Then deploy using `npx wrangler deploy --config wrangler.r2.generated.jsonc`. Use the explicit account and bucket name appropriate to the environment; frwf2-media is a proposed name. Prepare verifies all remote bytes before producing a configuration. Standard deployment without the overlay restores static-only delivery. Do not remove static copies until a separately qualified migration supports old clients and rollback. No object deletion is implemented. Keep the bucket private and use least-privilege deployment credentials.
 
 Observe X-FRWF-Media (r2, r2-cache, static-fallback) and compare cold/warm latency and R2 request charges. The Cache API is per location; no claim of global cache hit rate. Range parsing and path policy were exercised in isolation; Node integration, real bucket provisioning, upload, dry run, browser and production verification remain pending.
+
+
+Final V2 controlled component checks: 14/14. The concurrent-fill benchmark verifies the 96 MiB to 16 MiB admission reduction for twelve concurrent 8 MiB responses; see [headroom](CLOUDFLARE-HEADROOM.md) and [evidence](evidence/edge-media-cache-v2-2026-12-26.md). No activation or provider performance claim.

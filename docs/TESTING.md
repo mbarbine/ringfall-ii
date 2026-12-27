@@ -474,3 +474,8 @@ can run concurrently. The check confirms delivery from the verifier’s location
 Run `npm run test:browser -- tests/browser/desk-startup.spec.js` for the
 separate browser checks covering roster startup, a missing dependency,
 persistent HTTP 403, manual retry and match entry with restricted devices.
+
+
+### Replay tape and retention foundations
+
+Run `npm run test:replay` for the scoped command tape, reconstruction and retention suite. See [Replay integrity, retention and refinement](REPLAY-RETENTION-AND-TRAINING.md) for the distinction between component evidence and native/browser/room qualification.

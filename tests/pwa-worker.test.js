@@ -92,7 +92,7 @@ function harness(options={}) {
   vm.runInNewContext(source,{self,caches,fetch,crypto:webcrypto,URL,URLPattern:options.URLPattern,
     Request,Response,Headers,AbortController,DOMException,Uint8Array,MessageChannel,btoa,
     performance:{now:()=>state.now??performance.now()},
-    setTimeout:(callback,ms)=>setTimeout(callback,Math.min(ms,80)),clearTimeout,console},{filename:"pwa-worker.js"});
+    setTimeout,clearTimeout,console},{filename:"pwa-worker.js"});
 
   function beginMessage(type,{from=first,data={},port=true}={}) {
     const replies=[],waits=[];
@@ -1985,4 +1985,20 @@ test("a valid identical retained executable can repair a corrupt current cache w
   const {response}=await current.route(next.lazy);
   assert.equal(response.status,200);assert.equal(await response.text(),next.bodies[next.lazy]);
   assert((await current.send("FRWF_PWA_STATUS")).status.ready);
+});
+
+// Keep the real idle-vote deadline: a valid reply can arrive after a short
+// scheduler delay without crossing the production maintenance boundary.
+test("an idle vote delivered after 80ms but before the real deadline can prepare a pack",async()=>{
+  const h=harness();await h.install();
+  const post=h.first.postMessage;let delayed=false;
+  h.first.postMessage=(message,ports=[])=>{
+    if(!delayed&&message.type==="FRWF_PWA_IDLE_QUERY"&&message.purpose==="download"){
+      delayed=true;
+      setTimeout(()=>post(message,ports),160);
+    }else post(message,ports);
+  };
+  const result=await h.send("FRWF_PWA_DOWNLOAD");
+  assert(delayed);assert(result.ok);assert.equal(result.status.ready,true);
+  assert.equal(result.status.completed,manifest.assets.length);
 });

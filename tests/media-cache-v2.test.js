@@ -177,3 +177,33 @@ test('invalid or excessive limits never allow more than the default two fills', 
     const r = await pressure({ ...config, ...flags }); assert.equal(r.puts, 2);
   }
 });
+
+
+test('rejected background registration does not perform a cache write or hold the fill budget', async () => {
+  const f = fixture({ cacheHit: false, flags: { ...config, FRWF_MEDIA_CACHE_FILL_SLOTS: '1' } });
+  f.ctx.waitUntil = () => { throw Error('background registration denied'); };
+  const response = await f.run(); assert.equal(response.headers.get('x-frwf-media'), 'r2');
+  assert.deepEqual(await data(response), bytes); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.counts.put, 0); assert.equal(f.counts.fallback, 0);
+  f.ctx.waitUntil = p => f.jobs.push(p);
+  const next = await f.run(); assert.deepEqual(await data(next), bytes); await Promise.all(f.jobs);
+  assert.equal(f.counts.put, 1); assert.equal(f.counts.fallback, 0);
+});
+
+test('V2 streams oversized full and partial media without cache lookup or duplication', async () => {
+  const size = 8 * 1024 * 1024 + 1, body = new Uint8Array(size).fill(37);
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  const large = { sha256, key: 'media/v1/' + sha256, size, type: 'video/mp4' };
+  const media = '/audio/large.' + sha256.slice(0, 12) + '.mp4';
+  const env = { ...config, MEDIA: { async get(_key, opts) {
+    const range = opts?.range ?? { offset: 0, length: size };
+    return { size, range, body: new Blob([body.subarray(range.offset, range.offset + range.length)]).stream() };
+  } }, ASSETS: { async fetch() { assert.fail('unexpected fallback'); } } };
+  const cache = { async match() { assert.fail('unexpected cache lookup'); }, async put() { assert.fail('unexpected cache fill'); } };
+  const ctx = { waitUntil() { assert.fail('unexpected background job'); } };
+  const run = headers => deliverMedia(new Request('https://frwf.example' + media, { headers }), env, ctx, { [media]: large }, cache);
+  const full = await run({}); assert.equal(full.status, 200);
+  assert.equal(createHash('sha256').update(await data(full)).digest('hex'), sha256);
+  const partial = await run({ Range: 'bytes=-17' }); assert.equal(partial.status, 206);
+  assert.deepEqual(await data(partial), body.slice(-17));
+});

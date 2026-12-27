@@ -59,8 +59,9 @@ function scheduleFill(response,key,entry,env,cache,ctx){
  try{copy=response.clone();}catch{release();return;}
  // Start in the originating request's context. The budget holds only
  // counters; no shared request promise or stream is exposed to others.
- const task=Promise.resolve().then(()=>cache.put(key,copy)).catch(()=>cancelUnused(copy)).finally(release);
- try{ctx.waitUntil(task);}catch{/* Optional caching must not replace a valid response. */}
+ let registered=true;
+ const task=Promise.resolve().then(()=>registered?cache.put(key,copy):cancelUnused(copy)).catch(()=>cancelUnused(copy)).finally(release);
+ try{ctx.waitUntil(task);}catch{registered=false;/* Optional caching must not replace a valid response. */}
 }
 export async function deliverMedia(request,env,ctx,manifest,cache){
  const url=new URL(request.url),path=url.pathname;

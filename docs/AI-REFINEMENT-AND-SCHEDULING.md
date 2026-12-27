@@ -110,3 +110,24 @@ npm run refine:dispatch -- --action assemble --db /private/proxy.sqlite --id "$P
 Registration returns the exact plan hash. Claims enforce a shared capacity and 30-minute leases, expire abandoned work, back off on failure and dead-letter after three attempts. Stale tokens cannot settle. Each run processes at most 32 jobs; it stops on idle or failure. The ledger retains attempt history and validates exact shard identity and bytes before recording and assembling success. Do not place SQLite on unsupported network storage; a future distributed provider adapter needs a transactional coordinator and immutable remote artifacts. No scheduler service or actual worker allocation is implied.
 
 The expanded suite passed 19/19 on Node 24.11.1 against both exact main and integrated source dependency sets. Tests exercise real SQLite, subprocesses and temporary clean Git checkouts with a fixture simulation. The 2,760 native bouts, physical/browser qualification, production player collection, live training, and model promotion remain unverified.
+
+
+## Replay evidence integration
+
+See [Replay integrity, retention and refinement](REPLAY-RETENTION-AND-TRAINING.md). New replay foundations have a fixed 12-hour lifetime and separate reconstruction from producer-authenticated admission. No direct unverified replay-to-training path, collection service or runtime promotion is implied.
+
+
+## Replay-derived learning admission and 12-hour boundary
+
+The operational refinement CLI now admits player observations only as short-lived Ed25519-signed envelopes from an independently trusted producer. The signature binds the revision, tape digest, original expiry, rules/table, development/holdout split, all-human-seat consent receipt digest, and bounded counters. Unsigned and expired player observations are excluded; malformed and invalid signatures fail closed. Online and group-mode cohorts account for every attested human seat without inventing individual group-match winners.
+
+~~~sh
+npm run test:refinement
+npm run refine:cycle -- --input /private/dataset.json --output /private/analysis.json --slot 2026-12-26T18:00:00Z --replay-public-key /private/producer-public.pem
+~~~
+
+The producer must independently verify match provenance, reconstruction, consent for every human seat, withdrawal, and independent participant splitting before invoking the signing helper. A signature is not proof that these producer checks occurred. Private keys never belong in client code, Git, or a player-controlled export. The operational report contains bounded aggregates, not raw commands, participant identifiers, signatures, or consent receipts. This admission layer rejects expired input; it does not delete caller-owned files or replace the required actual 12-hour cleanup of managed replay/highlight/training-source storage. The trusted producer adapter and managed expiry execution remain to be integrated. No live player collection, actual model training or promotion is established.
+
+### Executed evidence
+
+Main and integrated dependency sets: 26/26 each on Node 24.11.1, including real Ed25519, CLI, SQLite, and temporary Git regressions. The earlier failed assertion matched explanatory prose containing the word "signature"; corrected assertion checks the actual signature field and value. Scope: offline tooling, controlled fixtures and source identity; native authority in exporter/runner fixtures is substituted. The real 2,760 bouts, live replay reconstruction/retention, provider ingestion, and F00–F10 qualification remain unverified. Reconciled against replay foundations at 88e36f7dcadae7c60a13ee89ca625e6e67f8769f; no runtime or provider change. Do not commit private observations or credentials as evidence.
