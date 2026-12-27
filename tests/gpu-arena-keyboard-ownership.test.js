@@ -1,0 +1,53 @@
+// tests/gpu-arena-keyboard-ownership.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {arenaControls} from '../src/gpu-arena-controls.js';
+
+const neutral={x:0,z:0,run:false,guard:false,act:null};
+function fixture(t){
+ const saved=Object.fromEntries(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const win=new EventTarget(),doc=new EventTarget(),root=new EventTarget();
+ doc.hidden=false;doc.hasFocus=()=>true;
+ for(const [k,value] of Object.entries({window:win,document:doc,navigator:{getGamepads:()=>[]}}))Object.defineProperty(globalThis,k,{configurable:true,value});
+ const controls=arenaControls(root,()=>true);
+ t.after(()=>{controls.dispose();for(const [k,descriptor] of Object.entries(saved)){
+  if(descriptor)Object.defineProperty(globalThis,k,descriptor);else delete globalThis[k];
+ }});
+ const key=(code,{type='keydown',target,prevented=false,...fields}={})=>{
+  const e=new Event(type,{cancelable:true});Object.assign(e,{code,...fields});
+  if(target)Object.defineProperty(e,'target',{value:target});
+  if(prevented)e.preventDefault();win.dispatchEvent(e);return e;
+ };
+ return {controls,key};
+}
+test('browser and operating system shortcuts do not become movement or combat commands',t=>{
+ const {controls,key}=fixture(t);
+ for(const [code,fields] of [['KeyW',{ctrlKey:true}],['KeyJ',{metaKey:true}],['KeyK',{altKey:true}]]){
+  assert.equal(key(code,fields).defaultPrevented,false);assert.deepEqual(controls.sample(),neutral);
+ }
+});
+test('composition and contenteditable keystrokes remain available to text entry',t=>{
+ const {controls,key}=fixture(t);
+ assert.equal(key('KeyJ',{isComposing:true}).defaultPrevented,false);
+ assert.deepEqual(controls.sample(),neutral);
+ const target={isContentEditable:true,matches:()=>false,closest:()=>null};
+ assert.equal(key('KeyK',{target}).defaultPrevented,false);assert.deepEqual(controls.sample(),neutral);
+});
+test('descendants of native interactive elements retain keyboard ownership',t=>{
+ const {controls,key}=fixture(t);
+ const target={matches:()=>false,closest:selector=>selector.includes('button')?{}:null};
+ assert.equal(key('Space',{target}).defaultPrevented,false);assert.deepEqual(controls.sample(),neutral);
+});
+test('a key already consumed by another handler cannot generate a second action',t=>{
+ const {controls,key}=fixture(t);
+ key('KeyJ',{prevented:true});assert.deepEqual(controls.sample(),neutral);
+ assert.equal(key('KeyJ').defaultPrevented,true);assert.equal(controls.sample().act,'punch');
+});
+test('shift running, ordinary attacks and release events preserve gameplay ownership',t=>{
+ const {controls,key}=fixture(t);
+ key('ShiftLeft',{shiftKey:true});key('KeyD',{shiftKey:true});key('KeyJ',{shiftKey:true});
+ assert.deepEqual(controls.sample(),{x:1,z:0,run:true,guard:false,act:'punch',pressId:1});
+ key('KeyD',{type:'keyup',ctrlKey:true});key('ShiftLeft',{type:'keyup'});key('KeyJ',{type:'keyup'});
+ assert.deepEqual(controls.sample(),neutral);
+ assert.equal(key('KeyJ').defaultPrevented,true);assert.equal(controls.sample().act,'punch');
+});

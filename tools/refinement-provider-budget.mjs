@@ -19,6 +19,12 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
   const allowed = new Set(providers);
   const policy = JSON.stringify({ ceilingMicros, maxInFlight, providers: [...allowed].sort() });
   const tx = action => {
+    // The scheduled bridge may own the enclosing immediate transaction.
+    if (db.isTransaction === true) {
+      db.exec('SAVEPOINT provider_budget');
+      try { const result = action(); db.exec('RELEASE provider_budget'); return result; }
+      catch (error) { db.exec('ROLLBACK TO provider_budget; RELEASE provider_budget'); throw error; }
+    }
     db.exec('BEGIN IMMEDIATE');
     try { const result = action(); db.exec('COMMIT'); return result; }
     catch (error) { db.exec('ROLLBACK'); throw error; }
@@ -30,6 +36,9 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
       attempt INTEGER NOT NULL, token TEXT NOT NULL UNIQUE, provider TEXT NOT NULL, reserved INTEGER NOT NULL,
       outcome TEXT, actual INTEGER, receipt TEXT, submission TEXT,
       UNIQUE(plan,start,attempt)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS provider_budget_command (
+      key TEXT PRIMARY KEY REFERENCES provider_budget_job(key), body TEXT NOT NULL
     ) STRICT;`);
   tx(() => {
     db.prepare('INSERT OR IGNORE INTO provider_budget_policy VALUES(1,?)').run(policy);
@@ -49,9 +58,7 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
     return { ceilingMicros, maxInFlight, reservedMicros: reserved, spentMicros: spent, remainingMicros, inFlight,
       halted: overruns > 0 || reserved + spent > ceilingMicros, promotionAuthorized: false };
   }
-  return {
-    status,
-    reserve(job, provider, maxCostMicros) {
+  function reserve(job, provider, maxCostMicros, makeCommand) {
       const {plan, start, count, attempt, token: lease} = job ?? {};
       if (!digest(plan) || !int(start, 0, 1379) || start % 8 !== 0 || count !== Math.min(8, 1380 - start) ||
           !int(attempt, 1, 3) || !tokenId(lease) || !allowed.has(provider) || !money(maxCostMicros)) {
@@ -76,8 +83,29 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
         if (current.inFlight >= maxInFlight) return { key, dispatch: false, reason: 'capacity' };
         db.prepare('INSERT INTO provider_budget_job(key,plan,start,count,attempt,token,provider,reserved) VALUES(?,?,?,?,?,?,?,?)')
           .run(key,plan,start,count,attempt,lease,provider,maxCostMicros);
+        if (makeCommand) {
+          const command = makeCommand(key), body = JSON.stringify(command);
+          if (command?.payload?.key !== key || typeof body !== 'string' || Buffer.byteLength(body) > 16384) throw Error('Invalid command journal');
+          db.prepare('INSERT INTO provider_budget_command VALUES(?,?)').run(key,body);
+          return { key, dispatch: true, reason: 'reserved', command };
+        }
         return { key, dispatch: true, reason: 'reserved' };
       });
+  }
+  return {
+    status,
+    usesDatabase: connection => connection === db,
+    inTransaction: () => db.isTransaction,
+    reserve(job, provider, maxCostMicros) { return reserve(job,provider,maxCostMicros); },
+    // Trusted signer only: reservation and exact signed envelope become visible together.
+    reserveCommand(job, provider, maxCostMicros, makeCommand) {
+      if (typeof makeCommand !== 'function') throw Error('Trusted command signer required');
+      return reserve(job,provider,maxCostMicros,makeCommand);
+    },
+    commandForToken(lease) {
+      if (!tokenId(lease)) throw Error('Invalid lease identity');
+      const row=db.prepare('SELECT c.body FROM provider_budget_command c JOIN provider_budget_job j ON j.key=c.key WHERE j.token=?').get(lease);
+      return row ? JSON.parse(row.body) : null;
     },
     // Record only the digest of a trusted submission receipt, never provider credentials or raw player data.
     // Delayed authenticated submissions may follow passed/failed terminal receipts without reopening them.

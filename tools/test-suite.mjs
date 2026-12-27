@@ -4,7 +4,11 @@ import {mkdirSync, rmdirSync, statSync} from "node:fs";
 
 // The deploy wrapper owns this directory across npm ci and its nested npm test.
 const lock = ".frwf-checkout.lock";
-const requiredToolTests = ["tools/tests/pwa-build.test.mjs", "tools/tests/static-cache-policy.test.mjs"];
+const requiredToolTests = [
+  "tools/tests/pwa-build.test.mjs", "tools/tests/static-cache-policy.test.mjs",
+  "tools/tests/repo-snapshot.test.mjs", "tools/tests/repo-capsule.test.mjs",
+  "tools/tests/test-suite.test.mjs",
+];
 const nested = process.env.FRWF_DEPLOY_LOCK === "held";
 if (!nested) {
   try {
@@ -23,7 +27,7 @@ function run(args) {
 }
 
 try {
-  // The PWA build contract lives outside the root test glob but is mandatory.
+  // Release and private source-transfer contracts outside the root glob are mandatory.
   // Node's test discovery can otherwise ignore an absent explicit file.
   for (const file of requiredToolTests) {
     if (!statSync(file).isFile()) throw Error(`Required build test is not a regular file: ${file}`);

@@ -77,9 +77,9 @@ export function authenticateSyntheticReceipt(command,receipt,{provider,commandPu
 
 // No network calls, credentials or player data. The injected claim verifier is a trusted coordinator boundary.
 // A failed reservation/receipt never grants another dispatch; ambiguous charges require independent reconciliation.
-export function createSyntheticProviderDispatch({budget,provider,commandPrivateKey,receiptPublicKey,isCurrentClaim,verifyArtifact,allowPaid=false,now=Date.now}) {
+export function createSyntheticProviderDispatch({budget,provider,commandPrivateKey,receiptPublicKey,isCurrentClaim,verifyArtifact,allowPaid=false,now=Date.now,durableCommands=false}) {
   if (!providerId(provider) || !['reserve','submitted','settle'].every(k=>typeof budget?.[k]==='function') ||
-      typeof isCurrentClaim !== 'function' || typeof verifyArtifact !== 'function' || typeof now !== 'function') throw Error('Trusted provider dispatch dependencies required');
+      typeof isCurrentClaim !== 'function' || typeof verifyArtifact !== 'function' || typeof now !== 'function' || (durableCommands && typeof budget?.reserveCommand !== 'function')) throw Error('Trusted provider dispatch dependencies required');
   const privateKey = keyOf(commandPrivateKey,'private'), publicKey = createPublicKey(privateKey), receiptKey = keyOf(receiptPublicKey,'public');
   if (publicKey.export({type:'spki',format:'der'}).equals(receiptKey.export({type:'spki',format:'der'}))) throw Error('Separate command and receipt keys required');
   return {
@@ -88,13 +88,17 @@ export function createSyntheticProviderDispatch({budget,provider,commandPrivateK
       const at = now();
       if (!clock(at) || at >= p.job.leaseUntil || (p.maxCostMicros > 0 && allowPaid !== true) ||
           isCurrentClaim(Object.freeze({...p.job}),p.revision,at) !== true) throw Error('Current authorized synthetic claim required');
-      const reservation = budget.reserve(p.job,p.provider,p.maxCostMicros);
+      const makeCommand = key => {
+        if (key !== p.key) throw Error('Budget reservation key mismatch');
+        const after = now();
+        if (!clock(after) || after < at || after >= p.job.leaseUntil || isCurrentClaim(Object.freeze({...p.job}),p.revision,after) !== true) throw Error('Reserved claim is no longer current');
+        return {payload:p,signature:sign(null,providerCommandMessage(p),privateKey).toString('base64url')};
+      };
+      const reservation = durableCommands ? budget.reserveCommand(p.job,p.provider,p.maxCostMicros,makeCommand) : budget.reserve(p.job,p.provider,p.maxCostMicros);
       if (reservation.key !== p.key) throw Error('Budget reservation key mismatch');
       if (reservation.dispatch !== true) return {dispatch:false,reason:reservation.reason,promotionAuthorized:false};
-      // Once reserved, any failure leaves the reservation locked; no automatic resubmission after a crash.
-      const after = now();
-      if (!clock(after) || after < at || after >= p.job.leaseUntil || isCurrentClaim(Object.freeze({...p.job}),p.revision,after) !== true) throw Error('Reserved claim is no longer current');
-      const command = {payload:p,signature:sign(null,providerCommandMessage(p),privateKey).toString('base64url')};
+      // Legacy reservations stay locked on failure. The durable path publishes only after journal commit.
+      const command = durableCommands ? reservation.command : makeCommand(reservation.key);
       return {dispatch:true,command,promotionAuthorized:false};
     },
     reconcile(command, receipt) {
