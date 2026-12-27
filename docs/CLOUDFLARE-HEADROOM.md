@@ -1,6 +1,10 @@
 # FRWF2 Cloudflare modernization and headroom
 
-## Deferred operational recovery — December 27, 2026
+## Operational recovery reactivated — December 27, 2026
+
+The owner has explicitly reprioritized build failures, build recovery and stability. The earlier deferral below is retained as historical context, not the current execution order. R01–R06 in the [master execution plan](FRWF2-MASTER-EXECUTION-PLAN.md#0-active-incident-build-recovery-and-verified-stability--december-27) are P0. Reconcile exact main and failed provider checks, recover authenticated logs and current namespace ownership before any operational mutation, restore an authorized exact runner, reproduce and repair the actual failing stage, and verify deployment identity and unchanged-quality native stability separately. No destructive namespace cleanup, preview/production state sharing, paid provisioning or test bypass is authorized by this note. Preserve the last confirmed successful source/build and rollback candidate. Provider failures remain open until evidenced closure.
+
+## Historical deferred operational recovery — December 27, 2026
 
 Owner direction: park the infrastructure recovery identified by the consolidated log audit for future work. Continue other approved development, especially player-visible gameplay, controls, animation/contact, replay/highlights and AI evaluation. Do not make repeated provider-log retrieval, quota cleanup or disabled CI recovery the active development priority while this item is deferred.
 
