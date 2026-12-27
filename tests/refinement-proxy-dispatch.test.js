@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createProxyPlan, runProxyShard } from '../tools/refinement-proxy-export.mjs';
 import { ProxyDispatch, dispatchNext, verifiedShard } from '../tools/refinement-proxy-dispatch.mjs';
@@ -203,4 +203,19 @@ test('legacy local exporter uses bounded environment and never executes ambient 
   assert.equal(result.status,'passed');assert.equal(existsSync(marker),false);
   assert.equal(f.ledger.status(f.id).counts.passed,1);
   assert.equal(JSON.parse(readFileSync(result.receipt,'utf8')).promotionAuthorized,false);
+});
+
+// Receipt digests must commit to the raw subprocess output, including failures.
+for(const mutateAfterExport of [false,true])test(`local dispatch binds raw evidence for ${mutateAfterExport?'failed':'passed'} attempts`,t=>{
+  const f=identityFixture(t,{mutateAfterExport});
+  const result=dispatchNext(f.options),bytes=readFileSync(result.receipt),receipt=JSON.parse(bytes);
+  const dir=dirname(result.receipt),log=readFileSync(join(dir,'runner.log'));
+  assert.ok(log.length>0);
+  assert.equal(result.status,mutateAfterExport?'failed':'passed');
+  assert.deepEqual(receipt.runnerLog,{sha256:hash(log),bytes:log.length});
+  assert.equal(receipt.artifactSha256,mutateAfterExport?null:hash(readFileSync(join(dir,'shard.json'))));
+  const attempt=f.ledger.db.prepare('SELECT outcome,receipt FROM attempts WHERE token=?').get(receipt.job.token);
+  assert.equal(attempt.receipt,hash(bytes));
+  assert.equal(attempt.outcome,result.status);
+  if(!mutateAfterExport)assert.equal(f.ledger.db.prepare('SELECT digest FROM jobs WHERE plan=? AND start=?').get(f.id,receipt.job.start).digest,receipt.artifactSha256);
 });
