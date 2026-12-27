@@ -153,6 +153,11 @@ export class Input {
     });
     window.addEventListener("keyup", (e) => this.held.delete(e.code));
     window.addEventListener("blur", () => this.clear());
+    // A disconnect can occur entirely between polls, even if the replacement
+    // controller presents the same index and model. Preserve admitted edges.
+    window.addEventListener("gamepaddisconnected", e => {
+      if(samePad(this.padOwner,e.gamepad))this.syncPadOwnership(null);
+    });
     // A capture request can fail, so an up/cancel anywhere in the page must
     // release the original button. Lost capture uses the same one-shot path.
     const release = (e) => {
