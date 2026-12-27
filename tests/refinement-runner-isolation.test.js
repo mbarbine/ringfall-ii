@@ -228,3 +228,28 @@ console.log('environment isolated');
   assert.equal(result.status,'pass');assert.equal(receipt.stdout.sha256,hash('environment isolated\n'));
   assert.equal(receipt.promotionAuthorized,false);
 });
+
+test('postflight Git inspection failure is retained as a failed baseline receipt', async t => {
+  const f=fixture(t, `import { execFileSync } from 'node:child_process';
+execFileSync('git',['config','core.bare','true']);
+console.log('controlled exit zero');
+`);
+  const result=await runNext(f.options);
+  assert.equal(result.status,'fail');
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(receipt.exitCode,0);
+  assert.equal(receipt.identityPreserved,false);
+  assert.equal(receipt.identityInspectionFailed,true);
+  assert.equal(receipt.outcome,'fail');
+  assert.equal(receipt.promotionAuthorized,false);
+  const ledger=new RefinementLedger(f.db);
+  try {
+    const job=ledger.get(f.options.cycle).jobs['baseline-balance'];
+    assert.equal(job.attempts,1);
+    assert.equal(job.status,'pending');
+    assert.equal(job.token,null);
+    assert.equal(job.history.at(-1).outcome,'fail');
+    assert.equal(job.receipt,hash(readFileSync(result.receipt)));
+  } finally {ledger.close();}
+  assert.equal(existsSync(join(f.root,'.frwf-checkout.lock')),false);
+});
