@@ -8,7 +8,7 @@ const base={CLOUDFLARE_ACCOUNT_ID:account,CLOUDFLARE_API_TOKEN:token};
 const response=(result,status=200)=>Response.json({success:true,result},{status});
 const zoneResult={id:zone,name:'ja1.io',account:{id:account},status:'active'};
 function mock(fn){let active=0,peak=0;const calls=[];const fetchImpl=async(url,opts)=>{
- const u=new URL(url);assert.equal(u.origin,'https://api.cloudflare.com');assert.equal(opts.method,'GET');assert.equal(opts.redirect,'manual');assert.equal(opts.headers.Authorization,'Bearer '+token);calls.push(u.pathname);peak=Math.max(peak,++active);try{await new Promise(resolve=>setImmediate(resolve));return fn(u.pathname);}finally{active--;}};
+ const u=new URL(url);assert.equal(u.origin,'https://api.cloudflare.com');assert.equal(opts.method,'GET');assert.equal(opts.redirect,'manual');assert.equal(opts.headers.Authorization,'Bearer '+token);calls.push(u.pathname);peak=Math.max(peak,++active);try{await new Promise(resolve=>setImmediate(resolve));return fn(u.pathname,u.searchParams);}finally{active--;}};
  return {fetchImpl,calls,get peak(){return peak;}};
 }
 test('missing or malformed credentials never invoke the provider',async()=>{
@@ -56,4 +56,59 @@ test('redirects, errors, oversize and unresponsive reads cannot become successfu
  for(const reply of [()=>new Response(null,{status:302,headers:{location:'https://elsewhere.test'}}),()=>response({},403),()=>new Response('{}',{headers:{'content-type':'application/json','content-length':'1048577'}}),()=>new Promise(()=>{})]){
   const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:reply,timeoutMs:20});assert.equal(r.observations.zone.status,'unobserved');assert.equal(r.observations['zone.settings'].status,'not-run');
  }
+});
+
+const host='frwf2.ja1.io',worker='plathorm-frwf-2';
+const page=(rows,info={count:rows.length,page:1,total_pages:1})=>Response.json({success:true,result:rows,result_info:info});
+const zoneFallback=path=>path.endsWith('/zones/'+zone)?response(zoneResult):path.includes('/rulesets/phases/')?response({rules:[]}):response({id:path.split('/').at(-1),value:'on',editable:true});
+const domain={hostname:host,zone_id:zone,zone_name:'ja1.io',service:worker,enabled:true,previews_enabled:false,cert_id:database};
+
+test('reads only exact-host DNS and Worker domains within the verified zone; projects no origin or identifier',async()=>{
+ const f=mock((path,query)=>{
+  if(path.endsWith('/dns_records')){
+   assert.equal(query.get('name.exact'),host);assert.equal(query.get('match'),'all');assert.equal(query.get('page'),'1');assert.equal(query.get('per_page'),'100');
+   return page([{name:host,type:'A',proxied:true,ttl:1,content:'private-origin',id:child},{name:host,type:'AAAA',proxied:true,ttl:1,content:token}]);
+  }
+  if(path.endsWith('/workers/domains')){
+   assert.equal(query.get('hostname'),host);assert.equal(query.get('zone_id'),zone);assert.equal(query.has('service'),false);
+   return page([domain]);
+  }
+  return zoneFallback(path);
+ });
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl}),j=JSON.stringify(r);
+ const dns=r.observations['zone.dns'],binding=r.observations['worker.domain'];
+ assert.equal(dns.status,'observed');assert.deepEqual(dns.data.types,{A:1,AAAA:1});assert.equal(dns.data.proxied,2);assert.equal(dns.data.automaticTtl,2);
+ assert.equal(binding.status,'observed');assert.equal(binding.data.expectedWorker,1);assert.equal(binding.data.enabledForExpectedWorker,1);assert.equal(binding.data.certificateIdPresent,1);
+ for(const secret of [token,account,zone,child,database,'private-origin'])assert(!j.includes(secret));
+});
+
+test('unexpected host or zone rows fail closed without disclosing their data',async()=>{
+ const f=mock(path=>path.endsWith('/dns_records')?page([{name:'other.private',type:'A',ttl:1,proxied:true,content:token}]):path.endsWith('/workers/domains')?page([{...domain,zone_id:child,service:'private-worker'}]):zoneFallback(path));
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl});
+ assert.equal(r.observations['zone.dns'].status,'unobserved');assert.equal(r.observations['worker.domain'].status,'unobserved');
+ assert(!JSON.stringify(r).includes('other.private'));assert(!JSON.stringify(r).includes('private-worker'));
+});
+
+test('incomplete or absent list pagination cannot certify an empty DNS or domain inventory',async()=>{
+ const f=mock(path=>path.endsWith('/dns_records')?page([],{count:0,page:1,total_pages:2}):path.endsWith('/workers/domains')?response([]):zoneFallback(path));
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl});
+ for(const k of ['zone.dns','worker.domain']){assert.equal(r.observations[k].status,'partial');assert.equal(r.observations[k].data.completePage,false);}
+});
+
+test('a misrouted or disabled expected hostname is distinguished from a missing observation',async()=>{
+ const f=mock(path=>path.endsWith('/dns_records')?page([]):path.endsWith('/workers/domains')?page([{...domain,service:'private-worker'},{...domain,enabled:false}]):zoneFallback(path));
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl}),v=r.observations['worker.domain'];
+ assert.equal(v.status,'observed');assert.equal(v.data.records,2);assert.equal(v.data.expectedWorker,1);assert.equal(v.data.otherWorker,1);assert.equal(v.data.enabledForExpectedWorker,0);assert(!JSON.stringify(r).includes('private-worker'));
+});
+
+test('failed nested reads and malformed enabled execute references prevent complete rule coverage',async()=>{
+ const f=mock(path=>{
+  if(path.endsWith('/rulesets/'+child))return response({},403);
+  if(path.endsWith('/rulesets/'+deep))return response({rules:[]});
+  if(path.includes('/rulesets/phases/'))return response({rules:[{enabled:true,action:'execute',action_parameters:{id:child}},{enabled:true,action:'execute',action_parameters:{id:deep}},{enabled:true,action:'execute',action_parameters:{id:'malformed'}}]});
+  return zoneFallback(path);
+ });
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl});
+ const coverage=r.observations['zone.nestedCoverage'];assert.equal(coverage.status,'partial');assert.equal(coverage.data.attempted,2);assert.equal(coverage.data.read,1);assert.equal(coverage.data.unobserved,1);assert.equal(coverage.data.incompletePhases,13);
+ assert.equal(r.observations['zone.phase.http_request_cache_settings'].data.unresolvedExecuteReferences,1);
 });
