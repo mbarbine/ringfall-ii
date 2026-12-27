@@ -48,7 +48,8 @@ export function arenaControls(root,active){
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
- on(window,"keyup",e=>{if(accepting())held.delete(e.code);});
+ // Release owned holds before a descendant can consume keyup; never claim the event.
+ on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
@@ -79,8 +80,8 @@ export function arenaControls(root,active){
  });
  const releasePointer=e=>{if(accepting())touch.delete(e.pointerId);};
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
- // Uncaptured pointers can end outside the controls; release before other handlers consume the event.
- for(const event of ["pointerup","pointercancel"])on(window,event,releasePointer,{capture:true});
+ // Release before descendants consume the event, including capture loss retargeted after removal.
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])on(window,event,releasePointer,{capture:true});
  function poll(){
   const pad=readPad();
   if(!pad){resetPad();return;}
