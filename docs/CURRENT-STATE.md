@@ -1,5 +1,9 @@
 # FRWF2 current-state and gap ledger
 
+## December 27 audit and execution priorities
+
+See the [current project status, stabilization table and high-impact plan](PROJECT-STATUS-2026-12-27.md), with exact main and candidate build receipts, 539/539 ID accounting (all quality signoffs open), and the new scheduler/assembly component receipt. Historical evidence below retains its original source pin and scope.
+
 ## December 26 engineering consolidation (0.5.3 / rules 39)
 
 Full-scope development is now authorized; maintain separate stabilization and expanded-program evidence. The recovered offline player-cohort analyzer, transactional scheduler, allowlisted native runner and bounded Cloudflare metadata audit are implemented. Scoped Node 24.11.1 reruns: refinement 9/9, integrated infrastructure 39/39. The PWA candidate has an exact serial 204/205 result and diagnostic-only 205/205 repeat; the prior-pack download readiness failure remains unresolved. No full project checkout/build, real gameplay/GPU/browser/device, serving-byte or provider-settings qualification has been obtained in this environment. F00–F10 whole-batch acceptance is not established. Runtime changes stay on the integrated candidate until their required checks pass. See [AI and scheduling](AI-REFINEMENT-AND-SCHEDULING.md) and [Cloudflare headroom](CLOUDFLARE-HEADROOM.md). Preserve the historical receipts below.
