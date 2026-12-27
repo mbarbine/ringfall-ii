@@ -61,6 +61,11 @@ export function bindStick(el, active, onAim, onFlick) {
     move(e);
   });
   el.addEventListener("pointermove",move);
+  // When pointer capture fails, the owned drag can leave the pad. Observe
+  // outside movement without processing events already destined for the pad.
+  window.addEventListener("pointermove",e=>{
+    if(pointer!=null && e.pointerId===pointer && !e.composedPath().includes(el))move(e);
+  },true);
   const release = e => {
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
   };

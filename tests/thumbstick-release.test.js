@@ -81,3 +81,41 @@ test("mouse movement with no button stops a stuck mouse drag",()=>{
     cleared(f);
   } finally { f.restore(); }
 });
+
+for(const pointerType of ["touch","mouse"])test(`${pointerType} steering follows the owner outside the pad after capture failure`,()=>{
+  const f=fixture({captureFails:true});
+  const outside=(pointerId,clientX,clientY,buttons=1)=>f.send(f.host,"pointermove",{pointerId,pointerType,clientX,clientY,buttons});
+  try {
+    start(f,pointerType);
+    outside(2,-10,50);
+    assert.equal(f.stick.x,1,"another pointer must not steer");
+    assert.equal(f.aims(),1);
+    outside(1,-10,50);
+    assert.deepEqual(f.stick,{x:-1,z:0,run:true});
+    assert.equal(f.aims(),2);
+    f.send(f.host,"pointerup",{pointerId:1});
+    outside(1,110,50);
+    cleared(f);
+    assert.equal(f.aims(),3);
+  } finally { f.restore(); }
+});
+test("a mouse button released outside without pointerup stops steering",()=>{
+  const f=fixture({captureFails:true});
+  try {
+    start(f,"mouse");
+    f.send(f.host,"pointermove",{pointerId:1,pointerType:"mouse",buttons:0,clientX:110,clientY:50});
+    cleared(f);
+    assert.equal(f.aims(),2);
+  } finally { f.restore(); }
+});
+test("window capture does not double-sample movement destined for the pad",()=>{
+  const f=fixture();
+  try {
+    start(f);
+    const data={pointerId:1,pointerType:"touch",buttons:1,clientX:50,clientY:100};
+    f.send(f.host,"pointermove",{...data,composedPath:()=>[f.pad,f.host]});
+    f.send(f.pad,"pointermove",data);
+    assert.deepEqual(f.stick,{x:0,z:1,run:true});
+    assert.equal(f.aims(),2);
+  } finally { f.restore(); }
+});
