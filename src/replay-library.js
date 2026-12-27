@@ -71,9 +71,9 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     // deleting it. A newer, unexpired row must not be removed.
     try{await store.get(id,at);}catch{/* Retry cleanup on later access. */}
   }
-  // Sweep after a completed write, without building replay descriptors or
+  // Sweep after a completed storage operation, without building replay descriptors or
   // reopening an unavailable store. Bound follow-ups by the first snapshot.
-  async function pruneAfterWrite(){
+  async function pruneDurableRows(){
     if(typeof store.prune!=='function')return;
     let sweptAt=retentionTime();
     try{
@@ -115,7 +115,7 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
         if(replayAvailable(snapshot,retentionTime())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
         return {durable:false};
       }
-      await pruneAfterWrite();
+      await pruneDurableRows();
       const current=memory();
       if(accepted!==true){if(current?.id===snapshot.id)volatile=null;throw Error('Replay identity conflict');}
       const at=retentionTime();
@@ -179,7 +179,7 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   }
   async function get(id){
     retentionTime();await migrate();pruneLegacy();
-    let tape;try{tape=await store.get(id,retentionTime());}catch{}
+    let tape;try{tape=await store.get(id,retentionTime());await pruneDurableRows();}catch{}
     const at=retentionTime();pruneLegacy(at);
     if(tape){
       if(volatile?.id===id)volatile=null;

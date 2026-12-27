@@ -43,3 +43,25 @@ test('the just-saved tape is not reported durable if it expires during the sweep
  const lib=createReplayLibrary({store,now:()=>now});
  assert.deepEqual(await lib.save(tape('new',1)),{durable:false});assert.equal(f.rows.size,0);
 });
+test('reading a live replay physically prunes unrelated expired durable rows',async()=>{
+ const f=fixture([tape('expired'),tape('live',10),tape('future',REPLAY_RETENTION_MS+10)]);
+ assert.equal((await f.library.get('live')).id,'live');
+ assert.deepEqual([...f.rows.keys()],['live','future']);assert.equal(f.cursors(),1);
+});
+test('a missing replay read still prunes unrelated expired durable rows',async()=>{
+ const f=fixture([tape('expired'),tape('live',10)]);
+ assert.equal(await f.library.get('missing'),null);
+ assert.deepEqual([...f.rows.keys()],['live']);assert.equal(f.cursors(),1);
+});
+test('a requested replay expiring during the read sweep is not returned',async()=>{
+ let now=deadline;const f=fixture([tape('expired'),tape('requested',1),tape('live',10)]);
+ const calls=[];const store={...f.store,async prune(at){calls.push(at);const result=await f.store.prune(at);now=deadline+1;return result;}};
+ const lib=createReplayLibrary({store,now:()=>now});
+ assert.equal(await lib.get('requested'),null);
+ assert.deepEqual(calls,[deadline,deadline+1]);assert.deepEqual([...f.rows.keys()],['live']);
+});
+test('a failed read does not initiate another storage operation',async()=>{
+ let calls=0;const store={async get(){throw Error('unavailable');},async prune(){calls++;}};
+ const lib=createReplayLibrary({store,now:()=>deadline});
+ assert.equal(await lib.get('missing'),null);assert.equal(calls,0);
+});
