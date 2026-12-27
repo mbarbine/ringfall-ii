@@ -139,6 +139,42 @@ function exchangeStory(m,out,end) {
   return scratch;
 }
 
+// Sustained, visible tension fills the space between resolved events. Never
+// manufacture an impact/count or use health, pending input or outcome RNG.
+function visibleTension(m) {
+  if((m.phase && m.phase!=="live") || m.intermission || m.result?.tick<=m.tick)return null;
+  const players=m.players,tag=m.options?.mode==="tag";
+  const visible=f=>f && !f.eliminated && Number.isFinite(f.x) && Number.isFinite(f.z);
+  const rivals=(a,b)=>visible(a) && visible(b) && a!==b && a.outside===b.outside &&
+    (!tag || a.slot%2!==b.slot%2);
+  // A real cover, submission or referee count owns the quiet dramatic beat.
+  const hold=m.pin??m.lock??m.standCount;
+  if(hold) {
+    const a=players[hold.attacker??hold.owner],b=players[hold.defender];
+    if(rivals(a,b)) {
+      const age=Number.isFinite(hold.age)?Math.max(0,hold.age):0;
+      return {kind:m.pin?"cover":m.lock?"hold":"standing-count",danger:b.slot,
+        power:.45+.4*clamp(age/180),x:b.x,z:b.z};
+    }
+  }
+  let best=null;
+  // At most six pairs on a four-wrestler card. Choose one visible situation.
+  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++) {
+    const a=players[i],b=players[j];
+    if(!rivals(a,b))continue;
+    const d=Math.hypot(a.x-b.x,a.z-b.z);
+    const down=a.mode==="down"&&b.mode==="ready"?a:b.mode==="down"&&a.mode==="ready"?b:null;
+    let kind,power,danger=null,x=(a.x+b.x)/2,z=(a.z+b.z)/2;
+    if(down && d<2.7) {
+      kind="recovery";power=.32+.3*clamp(1-d/2.7);danger=down.slot;x=down.x;z=down.z;
+    }else if(a.mode==="ready" && b.mode==="ready" && d<2.2) {
+      kind="standoff";power=.1+.27*clamp(1-d/2.2)+((a.guard||b.guard)?.12:0);
+    }else continue;
+    if(!best || power>best.power)best={kind,power,danger,x,z};
+  }
+  return best;
+}
+
 // Inspect a fixed recent window once per frame. No input, hidden result or
 // random draw enters presentation; replay seeks rebuild the same response.
 export function crowdAttention(m,out={}) {
@@ -161,6 +197,13 @@ export function crowdAttention(m,out={}) {
     if(setup>score){focus=f;score=setup;}
   }
   if(m.pin)out.anticipation=Math.max(out.anticipation,.45+.4*clamp(m.pin.age/180));
+  if(modern) {
+    const tension=out.tension=visibleTension(m);
+    if(tension) {
+      out.anticipation=Math.max(out.anticipation,tension.power);
+      if(tension.power>score){focus=tension;score=tension.power;}
+    }
+  }else if(Object.hasOwn(out,"tension"))delete out.tension;
   for(let i=end-1;i>=Math.max(0,end-(modern?crowdHistoryLimit:64)) && count<crowdCueLimit;i--) {
     const event=events[i],age=m.tick-event.t,weight=weights[event.type]??extraCues[event.type]??0;
     const accent=m.version>=39?flightHeat(event):0;
@@ -253,6 +296,16 @@ export function fanResponse(frame,seat,phase,out={}) {
       out.celebrate=frame.celebrate*(winning?1:.19);
       out.mood=winning?"celebrate":"respect";
       out.strength=Math.max(out.strength,out.celebrate);
+    } else if(!cue && frame.tension) {
+      // A supporter worries for the endangered wrestler; other sections
+      // lean in. This is a pose, not an event receipt or an earned cheer.
+      const tension=frame.tension;
+      const near=clamp(1-Math.hypot(seat.x-tension.x,seat.z-tension.z)/22);
+      const loyalty=clamp(fan?.loyalty??.75);
+      const worried=crowdSupports(fan?.favorite,tension.danger,frame.tag);
+      out.near=near;
+      out.mood=worried?"worry":"anticipate";
+      out.strength=tension.power*(.4+.6*near)*(.65+.35*habit)*(worried?(.65+.35*loyalty):.55);
     } else if(!cue && out.anticipation>.15)out.mood="anticipate";
   }
   return out;
