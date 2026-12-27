@@ -9,10 +9,10 @@ const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,max
 const freshStages=()=>Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
 export function createCombatLiveness({now=()=>performance.now()}={}){
- let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,epoch=0,admittedMatch=null;
+ let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,epoch=0,admittedMatch=null,observedMatch=null;
  const readClock=()=>{try{return now();}catch{return NaN;}};
  function reset(){
-  active=opening=false;since=lastAt=openingSince=null;span=null;admittedMatch=null;epoch++;
+  active=opening=false;since=lastAt=openingSince=null;span=null;admittedMatch=observedMatch=null;epoch++;
   channels=Object.fromEntries(names.map(name=>[name,fresh()]));
   stages=freshStages();openingStages=freshStages();
   openingChannels=Object.fromEntries(openingNames.map(name=>[name,openingChannel()]));
@@ -40,6 +40,12 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
  // Only an admitted simulation step opens observation before tick one.
  function matchActivity(match,eligible,at,admitFirstStep=false){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
+  // A replacement authority owns a new tick namespace even when both
+  // matches are live. Close the old observation epoch before re-admission.
+  if(observedMatch!==match){
+   if(observedMatch!=null)setActivity(false,at,false);
+   observedMatch=match;
+  }
   if(admittedMatch!==match)admittedMatch=null;
   if(eligible&&match?.tick===0&&admitFirstStep)admittedMatch=match;
   const running=!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match));
