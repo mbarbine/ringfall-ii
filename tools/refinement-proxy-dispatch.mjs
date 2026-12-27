@@ -1,12 +1,12 @@
 // tools/refinement-proxy-dispatch.mjs — Transactional, resumable proxy-shard dispatch.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createPublicKey, randomUUID } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { openSync, closeSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, readSync, constants } from 'node:fs';
 import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createProxyPlan, runProxyShard, assembleProxyDataset, maxShardPairs } from './refinement-proxy-export.mjs';
+import { createProxyPlan, runProxyShard, assembleProxyDataset, maxShardPairs, isExactSyntheticCheckout } from './refinement-proxy-export.mjs';
 import { authenticateSyntheticReceipt } from './refinement-provider-dispatch.mjs';
 import { privateLedgerPath } from './refinement-ledger.mjs';
 
@@ -15,7 +15,6 @@ const sha=x=>createHash('sha256').update(x).digest('hex');
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const time=x=>int(x,0,Number.MAX_SAFE_INTEGER-LEASE);
-const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 const canonical=file=>join(realpathSync(dirname(resolve(file))),basename(file));
 function readBounded(file,limit){const s=statSync(file);if(!s.isFile()||s.size>limit)throw Error('Oversized or invalid file');const b=readFileSync(file);if(b.length>limit)throw Error('File exceeds budget');return b;}
@@ -186,7 +185,7 @@ export class ProxyDispatch {
 }
 export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   const p=ledger.getPlan(id);root=realpathSync(root);outputDir=realpathSync(outputDir);
-  if(!int(timeoutMs,1,25*60*1000)||!outside(root,outputDir)||git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==p.revision||git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')!=='')throw Error('Exact clean checkout and external evidence directory required');
+  if(!int(timeoutMs,1,25*60*1000)||!outside(root,outputDir)||!isExactSyntheticCheckout(root,p.revision))throw Error('Exact clean checkout and external evidence directory required');
   const job=ledger.claim(id);if(!job)return {status:'idle',...ledger.status(id)};
   const dir=join(outputDir,id,String(job.start),String(job.attempt)+'-'+job.token);mkdirSync(dirname(dir),{recursive:true,mode:0o700});mkdirSync(dir,{mode:0o700});
   const planFile=join(dir,'plan.json'),shardFile=join(dir,'shard.json'),logFile=join(dir,'runner.log'),receiptFile=join(dir,'receipt.json');
@@ -194,7 +193,7 @@ export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r;
   try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});}finally{closeSync(fd);}
   let artifact=null,problem=null;
-  try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(git(root,'rev-parse','HEAD')!==p.revision||git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')!=='')throw Error('Source identity changed');verifiedShard(p,job,readBounded(shardFile,MAX_SHARD));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
+  try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');verifiedShard(p,job,readBounded(shardFile,MAX_SHARD));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
   const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,artifact:artifact!==null,problem,promotionAuthorized:false};
   const bytes=JSON.stringify(receipt,null,2)+'\n';writeFileSync(receiptFile,bytes,{flag:'wx',mode:0o600});
   const recorded=ledger.settle(job,{artifact,receipt:sha(bytes)});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
