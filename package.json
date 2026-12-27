@@ -42,7 +42,7 @@
     "dev:edge": "npm run build && wrangler dev --env local --local",
     "check:edge": "npm run build && wrangler deploy --dry-run",
     "deploy:cloudflare": "bash cloudflare-deploy.sh --fast",
-    "test:deploy": "node --test tests/cloudflare-deploy.test.js tests/confirm-cloudflare.test.js tests/fast-rollout.test.js tests/fast-entry-transport.test.js tests/release-evidence.test.js tests/release-generated-headers.test.js tools/tests/pwa-build.test.mjs tests/release-transport-cancellation.test.js",
+    "test:deploy": "node --test tests/cloudflare-deploy.test.js tests/confirm-cloudflare.test.js tests/fast-rollout.test.js tests/fast-entry-transport.test.js tests/release-evidence.test.js tests/release-generated-headers.test.js tools/tests/pwa-build.test.mjs tests/release-transport-cancellation.test.js tests/deployment-stage.test.js",
     "test:rooms": "npm run build && node tests/rooms.integration.mjs && node tests/rooms-input.integration.mjs",
     "test:show": "node tools/show-lab.mjs",
     "test:fight-lab": "node tools/fight-lab-quality.mjs",

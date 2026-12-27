@@ -20,6 +20,22 @@ script embeds no credentials.
   --dry-run      Bundle the production Worker and assets without publishing.
 HELP
 }
+# Emit fixed stage names and exit codes, never command arguments or credentials.
+stage_passed() { printf 'FRWF_DEPLOY_STAGE stage=%s status=passed\n' "$1"; }
+stage_failed() { printf 'FRWF_DEPLOY_FAILURE stage=%s exit=%s\n' "$1" "$2" >&2; }
+run_stage() {
+  local stage=$1 status
+  shift
+  printf 'FRWF_DEPLOY_STAGE stage=%s status=started\n' "$stage"
+  if "$@"; then
+    stage_passed "$stage"
+  else
+    status=$?
+    stage_failed "$stage" "$status"
+    return "$status"
+  fi
+}
+
 checks=full
 dry=false
 for arg in "$@"; do
@@ -48,7 +64,7 @@ fi
 export CLOUDFLARE_ACCOUNT_ID="$PH3AR_ACCOUNT_ID"
 export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false
 unset WRANGLER_ENV CLOUDFLARE_ENV CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_API_BASE_URL
-node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major<22||major===22&&minor<19)throw Error("Node 22.19 or later required")'
+run_stage runtime node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major<22||major===22&&minor<19)throw Error("Node 22.19 or later required")'
 
 # npm ci replaces node_modules, including Three.js used late in the test suite.
 if ! mkdir .frwf-checkout.lock; then
@@ -60,25 +76,27 @@ trap 'rmdir .frwf-checkout.lock' EXIT
 # Install hooks, the browser build and local fixtures do not need deploy credentials.
 (
   unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
-  npm ci --include=dev --no-audit --no-fund
+  run_stage install npm ci --include=dev --no-audit --no-fund
   if [[ "$checks" == full ]]; then
     echo "Acceptance checks: full"
-    npm run verify:art
-    npm run verify:archive
-    FRWF_DEPLOY_LOCK=held npm test
+    run_stage art npm run verify:art
+    run_stage archive npm run verify:archive
+    FRWF_DEPLOY_LOCK=held run_stage acceptance npm test
   else
     echo "Acceptance checks: skipped ($checks; run locally before deployment)."
   fi
-  npm run build
+  run_stage build npm run build
   if [[ "$checks" == full ]]; then
     # test:rooms includes its own build when run standalone.
-    node tests/rooms.integration.mjs
+    run_stage rooms node tests/rooms.integration.mjs
   fi
+  printf 'FRWF_DEPLOY_STAGE stage=assets status=started\n'
   for asset in dist/index.html dist/exhibition.html dist/sw.js dist/pwa-assets.json \
     dist/manifest.webmanifest dist/offline.html dist/assets dist/characters dist/portraits dist/kit dist/audio; do
-    [[ -s "$asset" ]] || { echo "Missing build output $asset" >&2; exit 1; }
+    [[ -s "$asset" ]] || { echo "Missing build output $asset" >&2; stage_failed assets 1; exit 1; }
   done
-  node --input-type=module -e '
+  stage_passed assets
+  run_stage inventory node --input-type=module -e '
     import {readDeploymentAssets} from "./tools/release-evidence.mjs";
     const manifest=await readDeploymentAssets("dist","public");
     console.log("Build inventory ready for "+manifest.files.size+" static files.");
@@ -90,11 +108,24 @@ trap 'rmdir .frwf-checkout.lock' EXIT
 deploy=(./node_modules/.bin/wrangler deploy --config wrangler.jsonc --env "")
 if "$dry"; then
   unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
-  "${deploy[@]}" --dry-run </dev/null
+  run_stage bundle "${deploy[@]}" --dry-run </dev/null
   exit 0
 fi
-log=$(mktemp)
+if log=$(mktemp); then
+  stage_passed log-setup
+else
+  status=$?
+  stage_failed log-setup "$status"
+  exit "$status"
+fi
 trap 'rm -f -- "$log"; rmdir .frwf-checkout.lock' EXIT
-"${deploy[@]}" </dev/null 2>&1 | tee "$log"
+printf 'FRWF_DEPLOY_STAGE stage=upload status=started\n'
+if "${deploy[@]}" </dev/null 2>&1 | tee "$log"; then
+  stage_passed upload
+else
+  status=$?
+  stage_failed upload "$status"
+  exit "$status"
+fi
 unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
-node tools/confirm-cloudflare.mjs "$log" "$checks"
+run_stage confirm node tools/confirm-cloudflare.mjs "$log" "$checks"
