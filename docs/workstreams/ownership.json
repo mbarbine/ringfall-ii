@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "defaultOwner": "coordinator",
+  "frozen": ["public/archive/", "heritage"],
+  "owners": {
+    "coordinator": {
+      "branch": "stabilization/release-0.5.1-integrated",
+      "task": "Finish FRWF2 Unleashed",
+      "prefixes": ["src/replay-", "src/local-replays", "src/highlight-", "src/pwa", "src/desk-", "src/film-", "src/creator-", "src/world-store", "src/world-checkpoint", "src/quick-match", "src/seed-book", "src/scoreboard", "src/ground-booking-", "src/ground-map-", "public/pwa/", "public/icons/", "public/archive/", "tests/replay-", "tests/local-replay", "tests/highlight-", "tests/pwa-", "tests/desk-"],
+      "files": ["src/main.js", "src/exhibition.js", "src/gpu-arena.js", "src/game.css", "src/exhibition.css", "src/ultra.js", "src/ultra.css", "src/creations.js", "src/direct-routes.js", "src/rooms.js", "src/recorder.js", "src/demonstration.js", "src/turning-point.js", "src/clip-video.js", "src/arena-runtime.js", "src/asset-scheduler.js", "src/loading-ramp.js", "src/runtime-fault.js", "src/live-wire.js", "edge/worker.js", "edge/health.js", "edge/README.md", "public/_headers", "public/manifest.webmanifest", "public/offline.html", "heritage"]
+    },
+    "gameplay": {
+      "branch": "workstream/gameplay-qualification",
+      "task": "FRWF2 Gameplay Qualification",
+      "prefixes": ["src/", "tests/gameplay-", "tests/input-", "tests/standard-", "tests/keyboard-", "tests/gamepad-", "tests/pointer-", "tests/touch-", "tests/primary-touch", "tests/command-input", "tests/queue-", "tests/neutral-", "tests/room-", "tests/strike-", "tests/local-combat-", "tests/local-rope-", "tests/contextual-motion-", "tests/gpu-arena-", "tests/kinetic-", "tests/corner-", "tests/ground-", "tests/target-", "tests/continuation-", "docs/evidence/gameplay-", "docs/evidence/standard-", "docs/evidence/gpu-keyboard-", "docs/evidence/gpu-pointer-"],
+      "files": ["edge/channel.js", "edge/room.js", "edge/room-press-ingress.js"]
+    },
+    "presentation": {
+      "branch": "workstream/edge-performance",
+      "task": "FRWF2 Edge Performance",
+      "prefixes": ["edge/", "src/arena-dress", "src/arena-light", "src/arena-signage", "src/actors", "src/actor-sources", "src/cloth-", "src/face-", "src/ringwear", "src/garment", "src/sportswear", "src/textile", "src/filaments", "src/secondary-motion", "src/venue-", "src/visual-", "src/render-", "src/cinema", "src/closeup", "src/exchange-cinema", "src/match-cinema", "src/cinematic-", "src/framing", "src/director", "src/sightline", "src/crowd", "src/audience", "src/scenery", "src/environment-render", "src/prop-presentation", "src/impact-spray", "src/impact-accent", "src/impact-presentation", "src/house-light", "src/contact-light", "src/contact-shadows", "src/gpu-impact-", "src/ringside", "src/stage-props", "src/canvas-", "src/section-mesh", "src/mesh-surface", "src/material-impact", "src/frame-budget", "src/frame-phase-timing", "src/presentation-detail", "src/condition-presentation", "src/fall-presentation", "src/foot-slide-audit", "src/pose-motion-audit", "src/pose-handoff-audit", "src/pair-motion-audit", "public/", "tests/presentation-", "tests/visual-", "tests/cloth-", "tests/face-", "tests/cinema-", "tests/ringwear-", "tests/render-", "tests/media-cache-", "tests/admission-", "tests/edge-", "tests/sql-indexes", "tools/render-", "tools/capture-", "tools/benchmark-ringwear", "tools/benchmark-media-cache", "docs/evidence/presentation-", "docs/evidence/edge-"],
+      "files": ["src/arena.js", "src/athlete.js", "src/anatomy.js", "src/broadcast.js", "src/sound.js", "src/impact-haptics.js", "src/portrait.js", "src/performance.js", "src/arena-field.js", "src/stands.js", "src/terrace.js", "src/regalia.js", "src/wear.js"]
+    },
+    "intelligence": {
+      "branch": "workstream/ai-training",
+      "task": "FRWF2 AI Training",
+      "prefixes": ["tools/refinement-", "tools/fight-lab-", "tests/refinement-", "tests/ai-", "tests/cpu-", "tests/proxy-evidence", "tests/match-telemetry", "tests/telemetry-", "tests/fight-lab-", "src/cpu-", "src/adaptive-personality", "src/proxy-evidence", "src/match-telemetry", "src/telemetry-analysis", "src/persona-forge", "docs/evidence/ai-"],
+      "files": ["edge/optional-ai.js", "edge/persona-forge.js", "edge/fight-lab.js", "edge/telemetry-policy.js", "tools/replay-analysis.mjs"]
+    }
+  }
+}
