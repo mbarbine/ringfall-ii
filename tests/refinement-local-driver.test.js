@@ -1,0 +1,103 @@
+// tests/refinement-local-driver.test.js — Real private SQLite, signatures and exporter subprocess; controlled match authority.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ProxyDispatch } from '../tools/refinement-proxy-dispatch.mjs';
+import { createProviderBudget } from '../tools/refinement-provider-budget.mjs';
+import { createSyntheticExecutionLedger } from '../tools/refinement-provider-execution.mjs';
+import { createScheduledProviderDispatch } from '../tools/refinement-provider-scheduler.mjs';
+import { createProxyPlan } from '../tools/refinement-proxy-export.mjs';
+
+const provider='local-provider', coordinator=generateKeyPairSync('ed25519'), receipt=generateKeyPairSync('ed25519');
+const keys={provider,commandPrivateKey:coordinator.privateKey,receiptPublicKey:receipt.publicKey};
+const config={rules:39,tableVersion:'cpu-diff-v1',slot:0,rosterIds:Array.from({length:23},(_,i)=>'fighter_'+i),venueIds:['dome','gym','yard','hall','beach']};
+const budgetFor=ledger=>createProviderBudget(ledger.db,{ceilingMicros:0,maxInFlight:1,providers:[provider]});
+async function fixture(t){
+  const dir=mkdtempSync(join(tmpdir(),'frwf-local-driver-')),root=join(dir,'checkout'),stateDir=join(dir,'private');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(stateDir,{mode:0o700});
+  for(const f of ['refinement-local-driver.mjs','refinement-provider-runner.mjs','refinement-provider-dispatch.mjs','refinement-provider-budget.mjs','refinement-provider-execution.mjs','refinement-provider-scheduler.mjs','refinement-proxy-export.mjs','refinement-proxy-dispatch.mjs','refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync(new URL('../tools/'+f,import.meta.url),join(root,'tools',f));
+  copyFileSync(new URL('../src/cpu-difficulty-table.js',import.meta.url),join(root,'src/cpu-difficulty-table.js'));
+  writeFileSync(join(root,'package.json'),'{"type":"module"}');writeFileSync(join(root,'.gitignore'),'.frwf-checkout.lock/\n');
+  writeFileSync(join(root,'src/league.js'),'export const currentRules=39,fighters='+JSON.stringify(Object.fromEntries(config.rosterIds.map(id=>[id,{}])))+',venues='+JSON.stringify(Object.fromEntries(config.venueIds.map(id=>[id,{}])))+';');
+  writeFileSync(join(root,'src/simulation.js'),`export function createMatch(options){return {version:options.rules,options,tick:0,limit:2,result:null,events:[],players:options.ids.map((id,slot)=>({id,slot,x:slot,z:0,hp:100,stamina:50,mode:'ready'}))};}export function bot(){return {act:'kick'};}export function step(m){m.tick++;if(m.tick===2)m.result={winner:0,tick:2,method:'fixture'};}`);
+  writeFileSync(join(root,'src/match-telemetry.js'),`export function createMatchTelemetry(){return {};}export function observeMatch(){}export function finishMatchRecord(o,m,controls){const p=m.options;return {schema:'frwf2.match-telemetry',v:1,rules:m.version,seed:p.seed,venue:p.venue,difficulty:p.difficulty,mode:p.mode,format:p.format,cpuPolicy:p.cpuPolicy,difficultyTable:p.difficultyTable,lengthTicks:m.tick,result:{winner:0},fighters:m.players.map(f=>({slot:f.slot,id:f.id,control:controls[f.slot],stats:{attempts:{jab:1}}}))};}`);
+  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();git('init','-q');git('add','.');git('-c','user.name=FRWF Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Controlled authority checkout');
+  const plan=createProxyPlan({...config,revision:git('rev-parse','HEAD')}),id=plan.planSha256;
+  const {openLocalSyntheticDriver}=await import(pathToFileURL(join(root,'tools/refinement-local-driver.mjs')).href);
+  const {runSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href);
+  let at=1000,driver;
+  const opts={stateDir,commandPrivateKey:coordinator.privateKey,receiptPrivateKey:receipt.privateKey,now:()=>at,timeoutMs:10000};
+  const open=()=>{driver=openLocalSyntheticDriver(opts);return driver;};
+  const close=()=>{driver?.close();driver=undefined;};t.after(close);
+  open().register(plan);
+  function lowLevel(fn){const l=new ProxyDispatch(join(stateDir,'local.sqlite'),1,{mode:'provider'});try{const budget=budgetFor(l),scheduler=createScheduledProviderDispatch({ledger:l,budget,...keys,now:()=>at}),execution=createSyntheticExecutionLedger(l.db,{provider,commandPublicKey:coordinator.publicKey,receiptPrivateKey:receipt.privateKey,now:()=>at});return fn({l,budget,scheduler,execution});}finally{l.close();}}
+  function prepare(){return lowLevel(({scheduler})=>{const next=scheduler.claimAndPrepare(id);assert(next.dispatch);return next.command;});}
+  function execute(command,transform=x=>x){return lowLevel(({execution})=>runSyntheticProviderShard({ledger:transform(execution),command,commandPublicKey:coordinator.publicKey,provider,plan,outputDir:join(stateDir,'runs'),now:()=>at,timeoutMs:10000}));}
+  return {dir,root,stateDir,opts,plan,id,git,openLocalSyntheticDriver,get driver(){return driver;},reopen(){close();open();},time:v=>{at=v;},prepare,execute,lowLevel};
+}
+test('new command runs actual exporter subprocess and settles both ledgers without leaving a held claim',async t=>{
+  const f=await fixture(t);assert.deepEqual(f.driver.step(f.id),{status:'passed',schedulerRecorded:true,billingRecorded:true,promotionAuthorized:false});
+  const s=f.driver.status(f.id);assert.equal(s.counts.passed,1);assert.equal(s.plannedBouts,2760);assert.deepEqual(s.held,[]);assert.equal(s.execution.inFlight,0);assert.equal(s.budget.spentMicros,0);
+  const [key]=readdirSync(join(f.stateDir,'runs')),shard=JSON.parse(readFileSync(join(f.stateDir,'runs',key,'shard.json')));assert.equal(shard.rows.length,16);assert(shard.rows.every(r=>r.record.lengthTicks===2));assert.equal(f.git('status','--porcelain=v1'),'');
+  f.reopen();assert.equal(f.driver.step(f.id).status,'passed');assert.equal(f.driver.status(f.id).counts.passed,2);assert.throws(()=>f.driver.assemble(f.id),/Incomplete/);
+});
+test('undelivered committed outbox survives restart and never automatically launches',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;f.reopen();
+  assert.equal(f.driver.step(f.id).status,'held');assert.equal(f.driver.recover(f.id,j.token).status,'undelivered');assert.deepEqual(readdirSync(join(f.stateDir,'runs')),[]);
+  assert.equal(f.driver.resume(f.id,j.token).status,'passed');assert.equal(f.driver.status(f.id).counts.passed,1);assert.throws(()=>f.driver.resume(f.id,j.token),/held command/);
+});
+test('expired undelivered command requires explicit exclusion and cannot resume',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;assert.throws(()=>f.driver.excludeExpired(f.id,j.token),/has not expired/);f.time(j.leaseUntil);
+  assert.throws(()=>f.driver.resume(f.id,j.token),/not authorized/);assert.equal(f.driver.step(f.id).status,'held');assert.equal(f.driver.excludeExpired(f.id,j.token).status,'not-submitted');assert.deepEqual(f.driver.status(f.id).held,[]);assert.equal(f.driver.status(f.id).execution.inFlight,0);assert.deepEqual(readdirSync(join(f.stateDir,'runs')),[]);
+});
+test('completed subprocess with interrupted terminal settlement is recovered after expiry without relaunch',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;
+  assert.throws(()=>f.execute(c,ledger=>({...ledger,finish(){throw Error('fixture crash before terminal settlement');}})),/fixture crash/);
+  const run=join(f.stateDir,'runs',c.payload.key);assert(existsSync(join(run,'result.json')));const bytes=readFileSync(join(run,'shard.json'));
+  f.reopen();f.time(j.leaseUntil+1);assert.equal(f.driver.step(f.id).status,'held');assert.throws(()=>f.driver.resume(f.id,j.token),/recovered/);assert.equal(f.driver.recover(f.id,j.token).status,'passed');assert(readFileSync(join(run,'shard.json')).equals(bytes));assert.equal(f.driver.status(f.id).counts.passed,1);assert.equal(f.driver.status(f.id).execution.inFlight,0);
+});
+test('already terminal execution recovers missing scheduler settlement using exact journal and artifact',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;assert.equal(f.execute(c).status,'passed');f.reopen();f.time(j.leaseUntil+1);
+  const artifact=join(f.stateDir,'runs',c.payload.key,'shard.json'),bytes=readFileSync(artifact);writeFileSync(artifact,'{}');assert.throws(()=>f.driver.recover(f.id,j.token),/artifact|Shard/);assert.equal(f.driver.status(f.id).counts.running,1);writeFileSync(artifact,bytes);
+  assert.equal(f.driver.recover(f.id,j.token).status,'passed');assert.equal(f.driver.status(f.id).counts.passed,1);
+});
+test('admitted but incomplete execution is neither retried nor falsely excluded',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;assert(f.lowLevel(({execution})=>execution.admit(c)).execute);f.reopen();f.time(j.leaseUntil+1);
+  assert.equal(f.driver.step(f.id).status,'held');assert.throws(()=>f.driver.recover(f.id,j.token),/journal directory/);assert.throws(()=>f.driver.excludeExpired(f.id,j.token),/cannot be excluded/);assert.throws(()=>f.driver.resume(f.id,j.token),/recovered/);assert.equal(f.driver.status(f.id).execution.inFlight,1);assert.deepEqual(readdirSync(join(f.stateDir,'runs')),[]);
+});
+test('checkout mismatch and private path failures cannot claim a new attempt',async t=>{
+  const f=await fixture(t);writeFileSync(join(f.root,'dirty.txt'),'dirty');assert.throws(()=>f.driver.step(f.id),/Exact clean/);assert.equal(f.driver.status(f.id).counts.pending,173);rmSync(join(f.root,'dirty.txt'));
+  const exposed=join(f.dir,'exposed');mkdirSync(exposed,{mode:0o755});assert.throws(()=>f.openLocalSyntheticDriver({...f.opts,stateDir:exposed}),/Private nonsymlink/);
+  const redirect=join(f.dir,'redirect');symlinkSync(f.stateDir,redirect);assert.throws(()=>f.openLocalSyntheticDriver({...f.opts,stateDir:redirect}),/Private nonsymlink/);
+  chmodSync(join(f.stateDir,'local.sqlite'),0o644);assert.throws(()=>f.openLocalSyntheticDriver(f.opts),/Private regular/);chmodSync(join(f.stateDir,'local.sqlite'),0o600);
+  assert.throws(()=>f.openLocalSyntheticDriver({...f.opts,receiptPrivateKey:generateKeyPairSync('ed25519').privateKey}),/policy differs|authority differs/);
+});
+test('refuses to adopt another scheduler with outstanding external authority',async t=>{
+  const f=await fixture(t),other=join(f.dir,'other');mkdirSync(other,{mode:0o700});const l=new ProxyDispatch(join(other,'local.sqlite'),1,{mode:'provider'});try{const scheduler=createScheduledProviderDispatch({ledger:l,budget:budgetFor(l),...keys,now:()=>1000});l.register(f.plan);assert(scheduler.claimAndPrepare(f.id).dispatch);}finally{l.close();}
+  assert.throws(()=>f.openLocalSyntheticDriver({...f.opts,stateDir:other}),/Cannot adopt existing external execution history/);
+});
+test('CLI exposes bounded status and rejects nonprivate inputs and checkout output',async t=>{
+  const f=await fixture(t),ck=join(f.stateDir,'command.pem'),rk=join(f.stateDir,'receipt.pem');writeFileSync(ck,coordinator.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});writeFileSync(rk,receipt.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});
+  const run=(...args)=>spawnSync(process.execPath,[join(f.root,'tools/refinement-local-driver.mjs'),'--state',f.stateDir,'--command-key',ck,'--receipt-key',rk,...args],{encoding:'utf8',timeout:10000});
+  const s=run('--action','status','--id',f.id);assert.equal(s.status,0,s.stderr);const parsed=JSON.parse(s.stdout);assert.equal(parsed.counts.pending,173);assert(!s.stdout.includes('PRIVATE KEY'));
+  const denied=run('--action','assemble','--id',f.id,'--output',join(f.root,'output.json'));assert.notEqual(denied.status,0);assert(!existsSync(join(f.root,'output.json')));
+  chmodSync(ck,0o644);const exposed=run('--action','status','--id',f.id);assert.notEqual(exposed.status,0);assert.match(exposed.stderr,/private input/);
+});
+test('persisted scheduler clock prevents rollback when explicitly resuming a held command',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;f.time(1500);
+  assert(f.lowLevel(({l})=>l.isCurrentProviderClaim(j,f.plan.revision,1500)));f.time(1000);
+  assert.throws(()=>f.driver.resume(f.id,j.token),/clock.*regressed/);assert.deepEqual(readdirSync(join(f.stateDir,'runs')),[]);
+  f.time(1500);assert.equal(f.driver.resume(f.id,j.token).status,'passed');
+});
+test('recovery rejects a FIFO journal promptly rather than blocking on a read',async t=>{
+  const f=await fixture(t),c=f.prepare(),j=c.payload.job;assert.equal(f.execute(c).status,'passed');
+  const journal=join(f.stateDir,'runs',c.payload.key,'stdout.log');rmSync(journal);execFileSync('mkfifo',['-m','600',journal]);
+  const ck=join(f.stateDir,'command.pem'),rk=join(f.stateDir,'receipt.pem');writeFileSync(ck,coordinator.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});writeFileSync(rk,receipt.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});
+  const result=spawnSync(process.execPath,[join(f.root,'tools/refinement-local-driver.mjs'),'--state',f.stateDir,'--command-key',ck,'--receipt-key',rk,'--action','recover','--id',f.id,'--token',j.token],{encoding:'utf8',timeout:5000,killSignal:'SIGKILL'});
+  assert.equal(result.error,undefined,'recovery must not block');assert.notEqual(result.status,0);assert.match(result.stderr,/Invalid private recovery journal/);assert.equal(f.driver.status(f.id).counts.running,1);
+});

@@ -1,7 +1,7 @@
 // tools/refinement-provider-runner.mjs — Run an admitted synthetic shard in a pinned local checkout.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,15 @@ const git = (root,...args) => execFileSync('git',['-C',root,...args],{encoding:'
 const outside = (root,path) => { const r=relative(root,path); return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r); };
 const clean = (root,revision) => git(root,'rev-parse','--show-toplevel')===root && git(root,'rev-parse','HEAD')===revision && git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
 function writePrivate(path,bytes){const fd=openSync(path,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}}
-function readShard(path){const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>MAX_SHARD)throw Error('Invalid shard artifact');const bytes=readFileSync(fd);if(bytes.length>MAX_SHARD)throw Error('Shard exceeds budget');return bytes;}finally{closeSync(fd);}}
+function readBoundedPrivate(path,limit,invalid,oversized){
+  const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>limit)throw Error(invalid);
+    const buffer=Buffer.allocUnsafe(limit+1);let size=0;
+    while(size<buffer.length){const n=readSync(fd,buffer,size,buffer.length-size,null);if(n===0)break;size+=n;}
+    if(size>limit)throw Error(oversized);return buffer.subarray(0,size);
+  }finally{closeSync(fd);}
+}
+function readShard(path){return readBoundedPrivate(path,MAX_SHARD,'Invalid shard artifact','Shard exceeds budget');}
 const json = value => JSON.stringify(value)+'\n';
 const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 const exact = (value,keys) => value!==null && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
@@ -23,7 +31,7 @@ const clock = value => Number.isSafeInteger(value) && value>=0;
 const hex = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 function privateDirectory(dir){const info=lstatSync(dir);if(!info.isDirectory()||(info.mode&0o077)!==0)throw Error('Private nonsymlink journal directory required');}
 function syncDirectory(dir){if(process.platform==='win32')return;const fd=openSync(dir,constants.O_RDONLY);try{fsyncSync(fd);}finally{closeSync(fd);}}
-function readPrivate(path,limit){const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>limit)throw Error('Invalid private recovery journal');const bytes=readFileSync(fd);if(bytes.length>limit)throw Error('Recovery journal exceeds budget');return bytes;}finally{closeSync(fd);}}
+function readPrivate(path,limit){return readBoundedPrivate(path,limit,'Invalid private recovery journal','Recovery journal exceeds budget');}
 function receiptFile(dir,receipt){const file=join(dir,'receipt.json'),bytes=Buffer.from(json(receipt));try{writePrivate(file,bytes);}catch(error){if(error.code!=='EEXIST'||!readPrivate(file,MAX_SHARD).equals(bytes))throw error;}syncDirectory(dir);}
 function canonicalPlan(plan,p){const canonical=createProxyPlan(plan);if(!same(plan,canonical)||canonical.planSha256!==p.job.plan||canonical.revision!==p.revision||canonical.pairs.length!==1380)throw Error('Exact signed synthetic plan required');return canonical;}
 function checkedArtifact(path,plan,job){const bytes=readShard(path);if(verifiedShard(plan,job,bytes)?.status!=='passed')throw Error('Invalid shard artifact');return digest(bytes);}
