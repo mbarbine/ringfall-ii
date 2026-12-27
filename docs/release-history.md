@@ -1,5 +1,9 @@
 # Ringfall II release history
 
+## 0.5.3 · engineering continuation, December 26, 2026
+
+The owner approved full-scope development. The recovered offline refinement toolkit and scoped Cloudflare platform audit add analysis, scheduling, reproducible evaluation execution and read-only inspection. The broader integrated runtime includes streaming build inventory, cache rules, SQLite indexes, R2 cache budgets, telemetry attribution and PWA executable integrity. Scoped evidence: 9/9 refinement fixtures, 39/39 integrated infrastructure fixtures, latest exact PWA serial 204/205 and diagnostic-only 205/205. These are not a new published tag, deployment, full acceptance receipt or gameplay improvement claim. Version and rules 39 remain unchanged. [Current state](CURRENT-STATE.md) · [refinement](AI-REFINEMENT-AND-SCHEDULING.md) · [headroom](CLOUDFLARE-HEADROOM.md).
+
 [Current controls](controls.md) · [Play guide](../README.md) · [Release evidence](evidence/0.5.1-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.

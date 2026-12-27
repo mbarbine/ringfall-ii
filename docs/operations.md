@@ -1,5 +1,9 @@
 # Running, verifying and releasing Ringfall II
 
+## December 26 operational continuation
+
+Full-scope engineering is authorized; preserve exact candidate and release gates. Run `npm run test:refinement`, `npm run test:platform-audit`, and, on an authorized runner, `npm run audit:cloudflare:platform -- --output /private/platform-receipt.json`. The [AI refinement runbook](AI-REFINEMENT-AND-SCHEDULING.md) defines the offline cycle/ledger/runner commands and manual review boundary. [Cloudflare headroom](CLOUDFLARE-HEADROOM.md) documents nested settings and the pending runtime candidate. No provider mutations or real dataset ingestion were performed by the tooling-only consolidation. Keep credentials and evaluation datasets private, use exact source/Worker/asset identities and verify rollback before rollout.
+
 **Current operational entry points:** [Cloudflare diagrams and deployment](CLOUDFLARE-ARCHITECTURE.md) · [full test and Playwright runbook](TESTING.md) · [current release blockers](CURRENT-STATE.md). Existing operational recipes below remain, but do not bypass freeze acceptance or infer current production from source. Verify actual automated build settings before any approved deployment.
 
 **Contact Repair · 0.5.1 · rules 39**

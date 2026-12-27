@@ -1,5 +1,9 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Current program — full-scope engineering
+
+Package 0.5.3, rules 39. On December 26 Michael authorized the entire development roadmap, including Cloudflare infrastructure and experimental AI evaluation. The original stabilization milestone remains independently gated. [Current state](docs/CURRENT-STATE.md) · [Cloudflare headroom and nested audit](docs/CLOUDFLARE-HEADROOM.md) · [Player-informed AI refinement and scheduling](docs/AI-REFINEMENT-AND-SCHEDULING.md) · [Qualification](docs/TESTING.md). The new offline tooling is implemented; the integrated runtime still requires full qualification. Earlier release and feature-freeze notes below are historical; they do not assert the current candidate is qualified.
+
 ## Fast match entry and adrenaline
 
 The current source puts **Play now** and **Play with friends** first, with the full roster, modes and setup available under **Customize match**. The King and Queen selection cards use the owner's supplied photographs. [Fast play and adrenaline](docs/FAST-PLAY-AND-ADRENALINE.md) describes the routes, compatibility and tuning.

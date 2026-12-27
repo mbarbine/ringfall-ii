@@ -1,5 +1,9 @@
 # FRWF2 Unleashed — future gameplay and technology recommendations
 
+## December 26 implementation authorization
+
+The complete development roadmap is approved. Develop the previously deferred infrastructure, player-informed AI, cinematic realism, media streaming, gameplay and platform candidates as resources permit, with measurable qualifications before live promotion. [AI refinement and scheduling](AI-REFINEMENT-AND-SCHEDULING.md) maps the actual offline implementation and proposed Cloudflare adapters; [headroom](CLOUDFLARE-HEADROOM.md) records the tested candidate and provider visibility gaps. Historical proposals below remain proposals until supported by current execution evidence.
+
 **Expanded strategic companion:** [Combat simulation platform](COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality bar](CINEMATIC-QUALITY-BAR.md) · [Full repertoire strategy](COMBAT-REPERTOIRE-STRATEGY.md) · [Living world and traversal](LIVING-WORLD-AND-TRAVERSAL.md) · [AR architecture](SPATIAL-AR-ARCHITECTURE.md) · [Eight supplemental PNGs](architecture/platform/README.md). Existing recommendations remain applicable; expanded targets are separately gated.
 
 **Proposed architecture review, December 21, 2026.** Source baseline c9d239c6d0d4379bd59c168b85dea62bae91ee83. This is a recommendation set, not an implementation or promotion decision. The [feature-freeze plan](UNLEASHED-1.0-EXECUTION-ROADMAP.md) and [current gaps](CURRENT-STATE.md) govern work now; owner approval is required before post-freeze scope. Existing 539 documented registry entries, 23 built-ins and five venues are the immediate closure obligation; refresh on exact SHA.

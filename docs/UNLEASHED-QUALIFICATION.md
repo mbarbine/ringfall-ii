@@ -1,5 +1,9 @@
 # Unleashed phases 0–10: acceptance and unfinished work
 
+## Current qualification boundary
+
+Full-scope development is authorized as of December 26; earlier frozen development checkpoints are historical. The new [refinement scheduler](AI-REFINEMENT-AND-SCHEDULING.md) records baseline evaluations and external candidate/holdout receipts but does not authorize promotion. Preserve the original release, browser/device, all-move, physical, performance and user gates. The [current state](CURRENT-STATE.md) records unresolved PWA and runner evidence.
+
 **Current runbook:** [Testing / Playwright](TESTING.md) · [gameplay coverage](GAMEPLAY-COVERAGE.md) · [release gaps](CURRENT-STATE.md). At the December 24 audit baseline `b1f125d7`, the automated checker preserves the original 38 groups for phases 0–10 and supports the opt-in [62-group program](UNLEASHED-PROGRAM-GATES.md) through `--scope program`. The local qualification wrapper forwards a pinned detached receipt. The separate [stabilization checker](TESTING.md#engineering-acceptance-before-user-testing) accounts for F00–F10, all 539 existing IDs and sixteen stages before the full user pass. These implemented tools do not supply the missing exact-candidate acceptance evidence. Physical hardware, human/creative review and authenticated production receipts remain mandatory at their respective gates.
 
 ## Historical phase audit

@@ -1,5 +1,9 @@
 # Ringfall II production roadmap
 
+## December 26 execution directive
+
+Full-scope development is approved. Run the existing six workstreams concurrently where authorized resources permit, plus player-informed AI refinement and schedule engineering. Sequence by critical path: establish actual runner and startup/freeze evidence, qualify native gameplay and rendering, validate edge/media/data delivery, then expand validated move, world, realism and streaming capabilities without reducing quality. New development need not wait for a separate freeze-exit authorization; each runtime release and policy promotion still needs its own evidence and approval boundaries. [Execution and provenance](docs/AI-REFINEMENT-AND-SCHEDULING.md) · [Cloudflare headroom](docs/CLOUDFLARE-HEADROOM.md) · [Current gaps](docs/CURRENT-STATE.md). Retain the historical milestones below.
+
 ## Move expansion and customization research track
 
 [Worldwide combat atlas](docs/research/combat-atlas/README.md) · [Semantic review ledger](docs/research/combat-atlas/semantic-review.csv) · [Data-driven moves, body sizing and custom arenas](docs/COMBAT-EXTENSIBILITY.md). Research first; reconcile aliases and related families; qualify a reusable action/rig/arena contract before approving new move packages. Future character and arena customization remains owner-gated and must preserve replay/room compatibility. No feature-freeze expansion.

@@ -1,5 +1,9 @@
 # FRWF2 Cloudflare modernization and headroom
 
+## Consolidation and full-scope continuation
+
+December 26 owner authorization opens full-scope development, including experimental infrastructure and streaming. The read-only platform auditor and offline [AI refinement scheduler](AI-REFINEMENT-AND-SCHEDULING.md) are independently tested tooling. The broader headroom runtime changes described below are preserved on the integrated branch pending their required tests and real deployment. In main, run `npm run test:platform-audit` and `npm run test:refinement`; the combined `test:infra` script belongs to the integrated candidate until qualified. The latest scoped reruns were 39/39 infrastructure and 9/9 refinement; an exact PWA serial rerun retained one failure (204/205) and a diagnostic-only 205/205 repeat. No account settings, billing, actual image bytes or live model were changed. All dated historical benchmark claims below retain their original scope.
+
 ## Current scope
 
 Version 0.5.3, rules 39. This workstream is owner-authorized infrastructure modernization and offline AI experimentation. The approved gameplay stabilization and release gates remain independent. Do not substitute component checks for native gameplay, browser, physical-device or production qualification.
@@ -15,7 +19,8 @@ The matched 246-file synthetic inventory benchmarks retained identical manifest 
 Run these on an authorized checkout with least-privilege read credentials, supplied through the runner's secret store or shell environment (never committed, logged or pasted into chat):
 
 ~~~sh
-npm run test:infra
+npm run test:platform-audit
+# On the integrated runtime candidate only: npm run test:infra
 npm run audit:cloudflare
 npm run audit:cloudflare:platform -- --output test-results/frwf2-platform.json
 ~~~

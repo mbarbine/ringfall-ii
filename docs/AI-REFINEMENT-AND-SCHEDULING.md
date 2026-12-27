@@ -1,0 +1,71 @@
+# FRWF2 · player-informed AI refinement and schedule engineering
+
+## Current program authorization
+
+December 26, 2026 (Eastern). Michael authorized full-scope development, including parallel infrastructure, AI learning, experimental evaluation, cinematic gameplay, streaming and the broader six-workstream roadmap, with implementation as work becomes ready. This supersedes the previous development-only feature freeze. It does not waive release qualification, user acceptance, privacy, asset rights, deterministic authority, rollback, or unchanged-quality requirements. Package 0.5.3 and rules 39 are unchanged by these offline tools. Do not deploy an unqualified runtime or promote an experimental policy simply because its implementation exists.
+
+## Implemented now
+
+The recovered local refinement toolkit is independent of deployed game code. It reads a bounded private dataset, reports player cohort gaps and produces optional, decision-only difficulty hypotheses from reproducible scheduled-proxy development fixtures. The scheduler records a six-hour UTC cycle, transactional SQLite state, dependencies, leases, bounded retries, and hashed receipts. The native runner executes existing evaluation commands in an exact, clean Git checkout. No dataset collection, live training, hosted scheduler, new service, policy switch, or account mutation is implied by these tools.
+
+Source files: [cohort analysis](../tools/refinement-cohorts.mjs), [cycle](../tools/refinement-cycle.mjs), [scheduler](../tools/refinement-schedule.mjs), [SQLite ledger](../tools/refinement-ledger.mjs), [native runner](../tools/refinement-runner.mjs), and [regressions](../tests/refinement.test.js). Existing [AI combat](ai-combat-pass.md), [infrastructure headroom](CLOUDFLARE-HEADROOM.md), and [qualification](TESTING.md) remain the governing interfaces.
+
+## Learning from the player population
+
+Invite all eligible players to participate through an informed, optional data contribution path. Do not exclude touch, controller, accessible controls, less experienced players, online seats, group modes, or difficult network conditions. Never infer consent from play, nor repurpose historical anonymous submissions as consent-attested training records.
+
+The offline input envelope has schema 1, full Git revision, rules number, registered difficulty table version, and at most 20,000 rows in a 16 MiB JSON file. Each row has a nonidentifying 64-hex sample ID, source, development/holdout assignment, and a match telemetry v1 record. For player rows include explicit consent attestation for **every** participating human seat. Context fields are coarse bounded enums for input, device, motion, network, experience, broad region, accessibility, venue and mode. Unknown values stay unknown. No exact location, account identifier, IP, free text, chats, raw input stream or performer likeness is required for this dataset. Keep inputs and receipts private.
+
+The analyzer counts human seats, matches, unfinished matches, attempts and singles outcomes; tag/royale cannot be reduced to an incorrect individual win calculation. It deduplicates sample identities, refuses conflicts and cross-split proxy seeds, and suppresses cohort cells with fewer than 20 matches. This is a small-cell disclosure precaution, not proof of 20 distinct people, anonymization, unbiased coverage or independent consent. Upstream collection must verify consent, withdrawal and deletion procedures; assign splits by independent participant/cohort before dropping identities; cap contribution frequency; validate session/match authenticity and duplicates; and compare coverage and nonresponse before interpreting results. These producer and live-ingestion capabilities remain to be implemented and independently verified. Existing unverified client aggregates remain separate and cannot tune the policy directly.
+
+Player development cohorts with high unfinished rates prioritize reproduction and evaluation coverage; an unfinished match is not proof of a freeze. Proxy proposals require at least 20 decisive outcomes in each seat for one difficulty tier, same-direction parity outside the .45–.55 band, and a valid decision-only table within the existing drift constraints. Holdout records do not tune. Neither a proposal nor a baseline comparison constitutes training or model acceptance. Stronger statistics, matched roster/venue/skill/network/device/accessibility coverage, independent player splits, replay verification and separate candidate evaluation must precede promotion.
+
+## Operating the local scheduler
+
+Use an authorized checkout of the exact dataset revision, Node >=22.19 (tested on 24.11.1), Git, and installed dependencies. Keep the private dataset, SQLite DB, and output directory outside that checkout. Examples:
+
+~~~sh
+npm run test:refinement
+npm run test:platform-audit
+npm run refine:cycle -- --input /private/dataset.json --output /private/analysis.json --slot 2026-12-26T18:00:00Z
+npm run refine:ledger -- --db /private/jobs.sqlite --action register --receipt /private/analysis.json
+npm run refine:ledger -- --db /private/jobs.sqlite --action status --cycle "$CYCLE_ID"
+npm run refine:run -- --root "$FRWF_CHECKOUT" --db /private/jobs.sqlite --cycle "$CYCLE_ID" --output /private/evidence
+~~~
+
+Use the exact cycle ID returned at registration. Each run claims only a supported ready job. Analysis is idempotently registered using revision, dataset SHA-256 and UTC slot. Baseline balance and reciprocal evaluation depend on analysis; they run with at most one native job (two total slots across cycles), a 30-minute lease, bounded timeout, exponential retry delay plus deterministic offset, and three attempts before dead-letter. The runner takes the existing checkout lock, validates revision and cleanliness before/after execution, preserves stdout/stderr hashes, and uses an allowlist of the existing balance-harness and reciprocal-evaluation commands. It does not execute a generated candidate, verify a historical artifact as a new result, or automatically promote anything. A manual candidate-holdout evidence record and review follow both completed baselines. Manual attestation only records a receipt hash, not its truth or approval. A separate authorized reviewer must verify matched candidate/holdout, actual results, deterministic replay and release readiness.
+
+~~~mermaid
+flowchart LR
+  A[Consent-attested private export] --> B[Six-hour analysis and pinned dataset]
+  B --> C[Balance baseline]
+  B --> D[Reciprocal baseline]
+  C --> E[Independent candidate / holdout]
+  D --> E
+  E --> F[Review and versioned policy decision]
+  F --> G[Qualified canary / rollback plan]
+~~~
+
+Schedule engineering defaults are deliberate: one native checkout workload at a time, bounded parallel independent I/O, no contention with real-time game authority, no retry of failed evidence as success. In a future provider orchestration adapter, hash the long local cycle identity to a short workflow instance ID and retain the original digest in the private job ledger. Split large evaluation workloads into bounded fixture batches, checkpoint each stage and make every mutation idempotent. Cloudflare [Queues delivery guarantees](https://developers.cloudflare.com/queues/reference/delivery-guarantees/) and [Durable Object alarms](https://developers.cloudflare.com/durable-objects/api/alarms/) are at-least-once; design for duplicate delivery. [Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/) supports durable retryable steps; use explicit retries, timeouts and [dead-letter queues](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/) rather than running unbounded simulations inside a cron or request. Match existing six-hour Fight Lab cadence until load measurements justify a change; stagger media warming and analysis, allocate native evaluation off the authority path, and record queue age, completion rate, CPU, memory, retries, lease expiry, artifact bytes and cost.
+
+## Cloudflare and cinematic streaming architecture
+
+| Surface | Current boundary | Next qualified implementation |
+| --- | --- | --- |
+| Workers / Durable Objects | Static-assets-first production; fixed 60 Hz deterministic room ownership | Separate booking, telemetry and optional inference workloads; profile CPU/wall time, WebSocket leases, hibernation and 10/30-minute combat/rematch soaks. |
+| SQLite / D1 | Five existing SQLite-backed DO classes, no D1 binding in committed production config | Existing query indexes on integration branch; use D1 for independent training metadata/read models if justified. [D1 Sessions/read replication](https://developers.cloudflare.com/d1/best-practices/read-replication/) for appropriate sequentially consistent reads; never move per-tick authority to remote DB. |
+| R2 / media | Opt-in overlay, content-addressed media, static fallback | Versioned media manifests, range/HEAD/ETag, bounded streaming, measured cache behavior, lifecycle and prior-generation retention. Validate bytes and rollback before a real switch. |
+| Images / textures | Existing AVIF/WebP and original art | Compare high-quality derivatives and GPU upload/decode, preserve original bytes, dimensions and cinematic quality; never apply transformations to a digest-pinned path without a new manifest. |
+| Edge / PWA caches | Existing no-store APIs and revalidated documents, fingerprinted assets | Build-generated exact-path cache rules and strict executable integrity on integration; audit nested rules, verify actual headers, cold and warm launches, two real builds/rollback. [Static asset header contract](https://developers.cloudflare.com/workers/static-assets/headers/) and [Cache API limits](https://developers.cloudflare.com/workers/reference/how-the-cache-works/) constrain policy. |
+| AI / training | Optional Workers AI coaching/personas outside hot loop; local deterministic CPU | Consent-aware ingestion, isolated provenance, offline model/evaluation runner, versioned policy registry, real shadow/canary metrics. [AI Gateway](https://developers.cloudflare.com/ai-gateway/) supplies inference control and observability, not training. Evaluate [LoRA inference](https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/) as an experimental adapter, never a hot-loop dependency. |
+| Scheduling | Existing Fight Lab cron / DO alarms; local refinement ledger | Provider job DAG, lease recovery, backpressure and resource budgets; reserve render/GPU/streaming capacity; verify quotas and cost before activating infrastructure. |
+
+Use [platform audit](../tools/cloudflare-platform-audit.mjs) and [headroom runbook](CLOUDFLARE-HEADROOM.md) before any account-setting change. Actual Cloudflare credentials and provider visibility were unavailable for the recovered pass. No dashboard, billing, namespace, bucket, D1, AI Gateway, Workflows, Images or Stream setting is claimed changed.
+
+## Executed evidence and merge boundary
+
+- Recovery: the interrupted Deep Research run did not produce a completed report. Reconstructed the implementation and current recommendations from repository source, preserved local work, and official platform documentation.
+- Native Node 24.11.1: recovered refinement fixtures 9/9, platform/infrastructure fixtures 39/39 on the integrated source; SQLite and subprocess execution are real, game evaluation commands in the scheduler's fixture are substitutes. Actual all-player exports, balance and reciprocal commands on the complete repository, candidate evaluation, real render/phone and production metrics have not run here.
+- Source checkpoint [f3af45ea](https://github.com/mbarbine/plathorm-FRWF-2/commit/f3af45ea85adc3d870df7cc785f282d3b679795b) preserves the broader runtime/headroom candidate, including streaming build inventory, verified immutable cache rules, SQL indexes, bounded R2 cache fills and proxy attribution. PWA integrity candidate [e47cfc35](https://github.com/mbarbine/plathorm-FRWF-2/commit/e47cfc3552f7ebd718b082e03d8283aef9f4fa07) has a fresh exact serial 204/205 result (one prior-pack preparation failure) and a diagnostic-only 205/205 repeat. Preserve the failure; neither repeat closes startup or physical-device gates.
+- Independently tested offline analysis, scheduler, audit and documentation may enter main without promoting that runtime. The integrated branch retains all work and must receive qualified runtime changes when the real gates pass.
+- Next: obtain a complete authorized runner, execute the remaining native and production-build checks, actually generate a consent-attested dataset and run scheduled proxy/holdout trials, wire a private production ingestion and orchestration adapter, profile actual deployment, and promote verified batches. Preserve existing saved rules, input behavior, full visual quality and F00–F10 user-testing boundary.

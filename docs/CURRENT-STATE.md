@@ -1,5 +1,9 @@
 # FRWF2 current-state and gap ledger
 
+## December 26 engineering consolidation (0.5.3 / rules 39)
+
+Full-scope development is now authorized; maintain separate stabilization and expanded-program evidence. The recovered offline player-cohort analyzer, transactional scheduler, allowlisted native runner and bounded Cloudflare metadata audit are implemented. Scoped Node 24.11.1 reruns: refinement 9/9, integrated infrastructure 39/39. The PWA candidate has an exact serial 204/205 result and diagnostic-only 205/205 repeat; the prior-pack download readiness failure remains unresolved. No full project checkout/build, real gameplay/GPU/browser/device, serving-byte or provider-settings qualification has been obtained in this environment. F00–F10 whole-batch acceptance is not established. Runtime changes stay on the integrated candidate until their required checks pass. See [AI and scheduling](AI-REFINEMENT-AND-SCHEDULING.md) and [Cloudflare headroom](CLOUDFLARE-HEADROOM.md). Preserve the historical receipts below.
+
 ## December 24 production merge and installed-client update blocker
 
 Account `mbarbine` merged [PR #131](https://github.com/mbarbine/plathorm-FRWF-2/pull/131) at **23:37:35 UTC / 18:37:35 EST** as **`a3a29463166ceb1fdfcfa5f53d2cac3fa2fb73d7`**. Its tree **`34c257a13193dcdd2de87b6bc7c011f58c7e43c1`** exactly matches clean final documentation revision `68df5d7287cb16d7d654d4ff8d7ca033ac3d204e`, retaining runtime pin `41c21740`. Production build **`418489ea-fde1-4d6f-a054-be2a0e4bbb8b`**, check **159777921115**, passed at **23:39:03 UTC / 18:39:03 EST**. Live `/api/release` returned matching Worker **`e5cd0c97-6b52-4eea-9f17-30bf63d91180`**. These are verified merge/Worker-delivery facts, not a new test run or full acceptance; the late check did not independently re-attest the production frontend manifest.

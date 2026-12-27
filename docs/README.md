@@ -1,5 +1,14 @@
 # FRWF2 documentation hub
 
+## Current modernization entry points
+
+- [Player-informed AI refinement and schedule engineering](AI-REFINEMENT-AND-SCHEDULING.md): implemented offline cohort analysis, resumable ledger, native runner, provider architecture and privacy boundaries.
+- [Cloudflare headroom and nested settings](CLOUDFLARE-HEADROOM.md): scoped infrastructure audit, cache/media/SQL candidates and actual verification.
+- [Current-state ledger](CURRENT-STATE.md) and [testing](TESTING.md): exact scope, candidate status and missing acceptance evidence.
+- [Repository transfer](REPOSITORY-SNAPSHOTS.md): engineering archive and exact shallow Git capsule.
+
+The December 26 full-scope development authorization supersedes earlier development-only freeze notes; qualification remains independent.
+
 ## Production delivery and installed-client follow-up
 
 Account `mbarbine` merged PR #131 at **23:37:35 UTC / 18:37:35 EST** as `a3a29463166ceb1fdfcfa5f53d2cac3fa2fb73d7`, with the exact same tree as final documentation revision `68df5d72`, retaining runtime pin `41c21740`. Production build `418489ea-fde1-4d6f-a054-be2a0e4bbb8b` passed at **23:39:03 UTC / 18:39:03 EST**; live `/api/release` matched Worker `e5cd0c97-6b52-4eea-9f17-30bf63d91180`. The [late delivery receipt](evidence/performance-multiplayer-2026-12-24.md#late-production-merge-and-installed-client-observation) preserves exact-tree continuity and the unchanged acceptance gates.

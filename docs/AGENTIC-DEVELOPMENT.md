@@ -1,5 +1,9 @@
 # Agentic engineering and integration
 
+## Full-scope workstream coordination
+
+December 26 owner authorization opens the whole development roadmap. Assign parallel work by dependency and resource budget, not competing unqualified production deployments. Use one shared integration candidate, exact checkout identities, measurable improvements, transactional scheduling and retained failures. The [refinement ledger](AI-REFINEMENT-AND-SCHEDULING.md) serializes native workloads across cycles and keeps policy promotion independent. The [platform audit](CLOUDFLARE-HEADROOM.md) covers bounded nested provider metadata. Do not claim independent agents, live training, provisioned workers or completed qualification without actual execution evidence.
+
 ## Expanded platform program requirements
 
 [Platform charter](COMBAT-SIMULATION-PLATFORM.md) · [quality bar](CINEMATIC-QUALITY-BAR.md) · [repertoire](COMBAT-REPERTOIRE-STRATEGY.md) · [living world](LIVING-WORLD-AND-TRAVERSAL.md) · [AR](SPATIAL-AR-ARCHITECTURE.md). Agents must map each proposal to existing phase, freeze status, acceptance evidence and owner approval. No unsupported competitor claims, no runtime SDK/AR or new scope during freeze. Use offline capture analysis only with approved rights; no privileged input or remote models in authority.
