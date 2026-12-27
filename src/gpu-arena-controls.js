@@ -21,6 +21,9 @@ export function arenaControls(root,active){
  };
  const resetPad=()=>{padHeld.clear();lastPad=null;analog={x:0,z:0,run:false,guard:false};};
  const reset=()=>{held.clear();touch.clear();edges.clear();resetPad();};
+ // An observed closed input boundary invalidates queued pre-boundary state
+ // even if no simulation sample occurs before the gate reopens.
+ const accepting=()=>{if(enabled())return true;reset();return false;};
  const readPad=()=>{
   try{return Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}
   catch(error){if(error?.name!=="SecurityError")throw error;return null;}
@@ -36,20 +39,21 @@ export function arenaControls(root,active){
  };
  on(window,"keydown",e=>{
   // Keep browser shortcuts, text composition and native widget activation outside combat.
-  if(!enabled()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!accepting()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
   const interactive="input,select,textarea,button";
   if(e.target?.isContentEditable||e.target?.matches?.(interactive)||e.target?.closest?.(interactive)||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
- on(window,"keyup",e=>held.delete(e.code));
+ on(window,"keyup",e=>{if(accepting())held.delete(e.code);});
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
  on(window,"gamepaddisconnected",e=>{if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id)resetPad();});
  on(root,"pointerdown",e=>{
+  if(!accepting())return;
   const btn=e.target?.closest?.("button[data-control]");
-  if(!btn||!enabled()||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
+  if(!btn||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
   const code=btn.dataset.control;
   if(!movement.has(code)&&!Object.hasOwn(actions,code))return;
   e.preventDefault();
@@ -61,7 +65,7 @@ export function arenaControls(root,active){
   if(canHold)touch.set(e.pointerId,code);
   if(Object.hasOwn(actions,code))edges.press(actions[code],captureAim());
  });
- const releasePointer=e=>touch.delete(e.pointerId);
+ const releasePointer=e=>{if(accepting())touch.delete(e.pointerId);};
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
  // Uncaptured pointers can end outside the controls; release before other handlers consume the event.
  for(const event of ["pointerup","pointercancel"])on(window,event,releasePointer,{capture:true});
@@ -76,6 +80,6 @@ export function arenaControls(root,active){
   }
  }
  // A closed gate must be neutral at the sampling boundary, not just the DOM handlers.
- return {sample(){if(!enabled()){reset();return edges.sample(aim());}poll();return edges.sample(aim());},
+ return {sample(){if(!accepting())return edges.sample(aim());poll();return edges.sample(aim());},
   reset,dispose(){disposed=true;reset();controller.abort();},get dropped(){return edges.dropped;}};
 }
