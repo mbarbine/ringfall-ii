@@ -1,5 +1,5 @@
 // tools/refinement-local-driver.mjs — Explicit, zero-cost local evaluation and crash reconciliation.
-import { createPublicKey } from 'node:crypto';
+import { createHash, createPublicKey } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -9,7 +9,7 @@ import { ProxyDispatch } from './refinement-proxy-dispatch.mjs';
 import { createProviderBudget } from './refinement-provider-budget.mjs';
 import { createSyntheticExecutionLedger } from './refinement-provider-execution.mjs';
 import { createScheduledProviderDispatch } from './refinement-provider-scheduler.mjs';
-import { runSyntheticProviderShard, recoverSyntheticProviderShard } from './refinement-provider-runner.mjs';
+import { runSyntheticProviderShard, recoverSyntheticProviderShard, verifyCompletedSyntheticProviderShard } from './refinement-provider-runner.mjs';
 
 const provider='local-provider', MAX_RUN=25*60*1000;
 const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
@@ -106,7 +106,32 @@ export function openLocalSyntheticDriver({stateDir,commandPrivateKey,receiptPriv
         const result=execution.exclude(command);if(result.reason!=='not-submitted')return summary('held',{reason:result.reason});
         return reconcile(command,result);
       },
-      assemble(id){const plan=ledger.getPlan(id);requireCheckout(plan.revision);return ledger.assemble(id);},
+      assemble(id){
+        const plan=ledger.getPlan(id);requireCheckout(plan.revision);
+        // Keep the ledger joins and dataset assembly in the same database snapshot.
+        return ledger.tx(()=>{
+          if(!ledger.status(id).complete)throw Error('Incomplete shard dispatch');
+          if(budget.status().halted||execution.status().halted)throw Error('Execution halted');
+          const rows=db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id),proofs=[];
+          for(const [index,row] of rows.entries()){
+            if(row.start!==index*8||row.count!==Math.min(8,plan.pairs.length-row.start))throw Error('Assembly shard range mismatch');
+            const a=db.prepare('SELECT * FROM attempts WHERE plan=? AND start=? AND attempt=?').get(id,row.start,row.attempt);
+            if(!a||a.outcome!=='passed')throw Error('Missing completed scheduler attempt');
+            const command=budget.commandForToken(a.token),p=command?.payload,j=p?.job;
+            if(!j||p.revision!==plan.revision||p.maxCostMicros!==0||j.plan!==id||j.start!==row.start||j.count!==row.count||j.attempt!==row.attempt||j.token!==a.token||j.leaseUntil!==a.leaseUntil)throw Error('Assembly command identity mismatch');
+            const b=db.prepare('SELECT * FROM provider_budget_job WHERE key=?').get(p.key),e=db.prepare('SELECT * FROM synthetic_execution_job WHERE key=?').get(p.key);
+            if(!b||!e||b.plan!==id||e.plan!==id||b.start!==j.start||e.start!==j.start||b.count!==j.count||b.attempt!==j.attempt||e.attempt!==j.attempt||b.token!==j.token||e.lease!==j.token||b.provider!==provider||b.reserved!==0||b.actual!==0||e.actual!==0||b.outcome!=='passed'||e.outcome!=='passed')throw Error('Assembly execution or budget identity mismatch');
+            const proof=verifyCompletedSyntheticProviderShard({...options(plan,command),receiptPublicKey,permitSha256:e.permit_digest});
+            if(row.artifact!==proof.artifact||row.digest!==proof.artifactSha256||a.receipt!==proof.receiptSha256||b.receipt!==proof.receiptSha256||e.command_digest!==proof.commandSha256||!Number.isSafeInteger(a.claimedAt)||!Number.isSafeInteger(a.endedAt)||a.claimedAt>proof.startedAt||a.endedAt<proof.verifiedAt)throw Error('Assembly evidence chain mismatch');
+            proofs.push({start:j.start,count:j.count,attempt:j.attempt,commandSha256:proof.commandSha256,receiptSha256:proof.receiptSha256,artifactSha256:proof.artifactSha256,journalSha256:proof.journalSha256});
+          }
+          const dataset=ledger.assemble(id);
+          const manifest={schema:1,plan:id,revision:plan.revision,shards:proofs};
+          dataset.provenance.localExecution={schema:1,signedShards:proofs.length,manifestSha256:createHash('sha256').update(JSON.stringify(manifest)).digest('hex'),boundary:'Local signed receipt and journal consistency only; not independent native provenance.'};
+          if(Buffer.byteLength(JSON.stringify(dataset,null,2)+'\n')>16*1024*1024)throw Error('Dataset exceeds refinement limits');
+          requireCheckout(plan.revision);return dataset;
+        });
+      },
     };
   }catch(error){ledger.close();throw error;}
 }

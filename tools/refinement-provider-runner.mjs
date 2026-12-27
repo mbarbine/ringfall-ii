@@ -5,7 +5,7 @@ import { closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSy
 import { constants } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { authenticateSyntheticCommand, verifySyntheticCommand } from './refinement-provider-dispatch.mjs';
+import { authenticateSyntheticCommand, authenticateSyntheticReceipt, verifySyntheticCommand } from './refinement-provider-dispatch.mjs';
 import { createProxyPlan } from './refinement-proxy-export.mjs';
 import { verifiedShard } from './refinement-proxy-dispatch.mjs';
 
@@ -93,10 +93,9 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   return {status:outcome,receipt:terminal.receipt,artifact:artifactSha256===null?null:shardFile,promotionAuthorized:false};
 }
 
-// Explicit trusted-operator recovery: never launch a child or issue another permit.
-// The journal is trusted local state, not a signed assertion of native provenance.
-export function recoverSyntheticProviderShard({ledger,command,commandPublicKey,provider,plan,outputDir,now=Date.now}){
-  if(!['lookup','finish'].every(k=>typeof ledger?.[k]==='function')||typeof now!=='function')throw Error('Invalid recovery configuration');
+// Validate the existing terminal journal without mutating the execution ledger.
+function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,outputDir,now=Date.now}){
+  if(typeof ledger?.lookup!=='function'||typeof now!=='function')throw Error('Invalid recovery configuration');
   const {c,p,root,output}=context(command,commandPublicKey,provider,outputDir),j=p.job;
   if(p.maxCostMicros!==0)throw Error('Only zero-cost local execution is recoverable');
   const current=ledger.lookup(c);
@@ -117,8 +116,30 @@ export function recoverSyntheticProviderShard({ledger,command,commandPublicKey,p
   if(artifact&&checkedArtifact(artifact,canonical,j)!==result.artifactSha256)throw Error('Recovery artifact digest mismatch');
   if(!clean(root,p.revision))throw Error('Checkout changed during recovery');
   // Check any already-published receipt before mutating the ledger; it must be the existing terminal receipt.
-  try{const bytes=readPrivate(join(dir,'receipt.json'),MAX_SHARD);if(current.reason==='submitted'||!bytes.equals(Buffer.from(json(current.receipt))))throw Error('Conflicting published receipt');}catch(error){if(error.code!=='ENOENT')throw error;}
+  let published=false;
+  try{const bytes=readPrivate(join(dir,'receipt.json'),MAX_SHARD);if(current.reason==='submitted'||!bytes.equals(Buffer.from(json(current.receipt))))throw Error('Conflicting published receipt');published=true;}catch(error){if(error.code!=='ENOENT')throw error;}
+  return {c,current,admission,result,artifact,dir,published};
+}
+
+// Explicit trusted-operator recovery: never launch a child or issue another permit.
+// The journal is trusted local state, not a signed assertion of native provenance.
+export function recoverSyntheticProviderShard(options){
+  const {ledger}=options;
+  if(typeof ledger?.finish!=='function')throw Error('Invalid recovery configuration');
+  const {c,admission,result,artifact,dir}=inspectTerminalJournal(options);
   const terminal=ledger.finish(c,admission.permit,{outcome:result.outcome,actualMicros:0,artifactSha256:result.artifactSha256});
   receiptFile(dir,terminal.receipt);
   return {status:result.outcome,receipt:terminal.receipt,artifact,promotionAuthorized:false};
+}
+
+// Read-only assembly check: independently authenticate both receipts and bind the
+// terminal journal to the permit recorded by the trusted execution ledger.
+export function verifyCompletedSyntheticProviderShard({receiptPublicKey,permitSha256,...options}){
+  const {c,current,admission,result,artifact,published}=inspectTerminalJournal(options);
+  if(current.reason!=='passed'||result.outcome!=='passed'||!published||!hex(permitSha256)||digest(admission.permit)!==permitSha256)throw Error('Completed private execution journal required');
+  const keys={provider:options.provider,commandPublicKey:options.commandPublicKey,receiptPublicKey};
+  const initial=authenticateSyntheticReceipt(c,admission.receipt,keys),terminal=authenticateSyntheticReceipt(c,current.receipt,keys);
+  const receipt=terminal.receipt.payload;
+  if(initial.receipt.payload.outcome!=='submitted'||receipt.outcome!=='passed'||receipt.actualMicros!==0||receipt.artifactSha256!==result.artifactSha256)throw Error('Terminal execution receipt mismatch');
+  return {artifact,artifactSha256:result.artifactSha256,commandSha256:result.commandSha256,receiptSha256:terminal.receiptSha256,journalSha256:digest(JSON.stringify(result)),startedAt:result.startedAt,verifiedAt:result.verifiedAt};
 }

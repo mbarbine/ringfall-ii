@@ -101,3 +101,33 @@ test('recovery rejects a FIFO journal promptly rather than blocking on a read',a
   const result=spawnSync(process.execPath,[join(f.root,'tools/refinement-local-driver.mjs'),'--state',f.stateDir,'--command-key',ck,'--receipt-key',rk,'--action','recover','--id',f.id,'--token',j.token],{encoding:'utf8',timeout:5000,killSignal:'SIGKILL'});
   assert.equal(result.error,undefined,'recovery must not block');assert.notEqual(result.status,0);assert.match(result.stderr,/Invalid private recovery journal/);assert.equal(f.driver.status(f.id).counts.running,1);
 });
+
+test('complete local assembly authenticates every signed settlement and terminal journal',async t=>{
+  const f=await fixture(t);
+  // This runs the real exporter child 173 times, with fixture authority and telemetry.
+  for(let n=0;n<173;n++)assert.equal(f.driver.step(f.id).status,'passed');
+  assert.equal(f.driver.status(f.id).counts.passed,173);
+  const dataset=f.driver.assemble(f.id),proof=dataset.provenance.localExecution;
+  assert.equal(dataset.rows.length,2760);assert.equal(new Set(dataset.rows.map(r=>r.sampleId)).size,2760);
+  assert.equal(dataset.rows.filter(r=>r.split==='development').length,1380);assert.equal(dataset.rows.filter(r=>r.split==='holdout').length,1380);
+  assert.equal(proof.signedShards,173);assert.match(proof.manifestSha256,/^[a-f0-9]{64}$/);assert.equal(dataset.provenance.promotionAuthorized,false);
+  f.reopen();assert.deepEqual(f.driver.assemble(f.id).provenance.localExecution,proof);
+  const first=f.lowLevel(({l})=>l.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=0').get(f.id));
+  const attempt=f.lowLevel(({l})=>l.db.prepare('SELECT * FROM attempts WHERE plan=? AND start=0 AND attempt=?').get(f.id,first.attempt));
+  const reservation=f.lowLevel(({l})=>l.db.prepare('SELECT * FROM provider_budget_job WHERE token=?').get(attempt.token));
+  const mutate=(sql,...args)=>f.lowLevel(({l})=>l.db.prepare(sql).run(...args));
+  mutate('UPDATE provider_budget_job SET receipt=? WHERE key=?','f'.repeat(64),reservation.key);
+  assert.throws(()=>f.driver.assemble(f.id),/Assembly evidence chain mismatch/);
+  mutate('UPDATE provider_budget_job SET receipt=? WHERE key=?',reservation.receipt,reservation.key);
+  mutate('UPDATE attempts SET receipt=? WHERE token=?','f'.repeat(64),attempt.token);
+  assert.throws(()=>f.driver.assemble(f.id),/Assembly evidence chain mismatch/);
+  mutate('UPDATE attempts SET receipt=? WHERE token=?',attempt.receipt,attempt.token);
+  const dir=join(f.stateDir,'runs',reservation.key),log=join(dir,'stdout.log'),bytes=readFileSync(log);
+  writeFileSync(log,'corrupted');assert.throws(()=>f.driver.assemble(f.id),/Recovery log digest mismatch/);writeFileSync(log,bytes);
+  const admissionPath=join(dir,'admission.json'),admissionBytes=readFileSync(admissionPath),admission=JSON.parse(admissionBytes);
+  admission.permit='wrong-permit';writeFileSync(admissionPath,JSON.stringify(admission));assert.throws(()=>f.driver.assemble(f.id),/Completed private execution journal required/);writeFileSync(admissionPath,admissionBytes);
+  const receiptPath=join(dir,'receipt.json'),receiptBytes=readFileSync(receiptPath);rmSync(receiptPath);
+  assert.throws(()=>f.driver.assemble(f.id),/Completed private execution journal required/);assert(!existsSync(receiptPath));writeFileSync(receiptPath,receiptBytes,{mode:0o600});
+  assert.deepEqual(f.driver.assemble(f.id).provenance.localExecution,proof);
+  assert.equal(f.driver.status(f.id).budget.spentMicros,0);
+});
