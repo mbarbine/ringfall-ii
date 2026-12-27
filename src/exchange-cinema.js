@@ -7,10 +7,19 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   const [a,b]=live,scale=phone?.55:1;
   const range=Math.hypot(a.x-b.x,a.z-b.z);
   if(!Number.isFinite(range))return null;
-  const latest=m.events.findLast(e=>e.t<=m.tick&&m.tick-e.t<30&&(typeof e.outcome==='string'||['reversal','switch','escape','throw'].includes(e.type)));
-  // The corner exchanges frame off the single contact record the
-  // simulation stamped at resolution, never a recomputed guess.
-  const contactEvent=m.events.findLast(e=>e.contact&&e.t<=m.tick&&m.tick-e.t<30);
+  // Resolve both independent recorded cues in one reverse traversal of the
+  // bounded event history; preserve array order and the original time window.
+  let latest,contactEvent;
+  const events=m.events,tick=m.tick;
+  for(let i=events.length-1;i>=0;i--){
+    const e=events[i];
+    const isLatest=!latest&&(typeof e.outcome==='string'||e.type==='reversal'||e.type==='switch'||e.type==='escape'||e.type==='throw');
+    const isContact=!contactEvent&&e.contact;
+    if(!(isLatest||isContact)||!(e.t<=tick&&tick-e.t<30))continue;
+    if(isLatest)latest=e;
+    if(isContact)contactEvent=e;
+    if(latest&&contactEvent)break;
+  }
   const contactAge=contactEvent?m.tick-contactEvent.t:0;
   const contactBeat=contactEvent?smooth(contactAge/5)*(1-smooth((contactAge-5)/25)):0;
   const age=latest?m.tick-latest.t:0;
