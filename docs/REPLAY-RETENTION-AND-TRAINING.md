@@ -1,0 +1,21 @@
+# Replay integrity, retention and refinement
+
+Owner direction: repair player replays and use verified replay-derived evidence for highlights and AI training. Retain new match tapes, highlights and raw training-source data for 12 hours. Preserve archived shipped fixtures, demonstration tapes and unrelated player progress.
+
+## Implemented components
+
+- `src/replay-tape.js`: a versioned command tape, original initializer options and seed, bounded command timeline, selected opening/terminal authority checkpoint comparison, and deterministic bounded highlight reconstruction. No uploaded pose, damage, score or result is restored into the engine. Legacy tapes remain distinguishable from checkpointed tapes.
+- `src/replay-library.js`: IndexedDB storage with fixed per-record expiration, lazy removal on access/list, legacy migration and volatile fallback when storage is denied. An undated old tape cannot repeatedly acquire a fresh volatile deadline. A first successful legacy migration dates the tape at migration time, not a known original recording date.
+- `tools/replay-analysis.mjs`: offline reconstruction using the actual pinned game modules when run on a clean checkout, event ordering checks, observed highlight marks and optional consent-attested match telemetry. No raw command stream enters the output. Output marked as reconstruction evidence is NOT a trusted original match or independent consent proof. Never feed a reconstruction report directly to the training cycle; require a verified producer, per-seat consent, dataset revision/partition identity, expiry and admission controls.
+
+The storage module enforces a logical 12-hour window. Physical cleanup of IndexedDB occurs when accessed, not while a browser is closed. No automatic upload, remote retention, data collection, account resource or live policy change is enabled. Private offline analysis files and derived raw evidence must be managed under the same deadline; the CLI writes a report, not a hosted deletion service.
+
+## Verified scope
+
+On Node 24.11.1, `npm run test:replay` corresponds to 12/12 passing scoped tests on both the main and integrated telemetry dependency sets. The tests use controlled authority, highlight/storage fixtures and actual telemetry; they verify input detachment, initializer identity, corruption/divergence, bounded reconstruction, expiration, quota behavior, migration and consent boundaries. They do NOT establish real IndexedDB/browser behavior, native match replay, actual online room replay, user-reported root cause, or F00–F10 release acceptance.
+
+## Runtime integration and qualification
+
+The foundation is deliberately unused by the deployed match loop until its integration is qualified. Wire admitted commands and the exact initializer into the recorder, save completed local tapes, provide a recent replay/highlight picker and explicit playback failures, and prevent playback from awarding wins or mutating career progress. Connect the viewer to verified highlight regeneration and expiry. Keep online authority recording separate, capture every admitted seat and reconnect/ownership boundary on the server, and never infer a missing seat from a local tape. Run real same-card playback and replay-from-highlight across all supported formats, venues, seats, keyboard/touch/gamepad and reloads; compare exact recorded result and event/state evidence. Preserve historical rules and existing demonstrations. Check memory and frame pacing, stale generation/cache recovery, both 12-hour expiry boundaries and actual native replay training admission before deploying.
+
+The existing five-second combat freeze, input ownership, startup, rendered combat, physical-device and soak qualification remain independent release-critical work. New replay/AI/streaming development does not waive those requirements.

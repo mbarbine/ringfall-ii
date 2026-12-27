@@ -1,0 +1,87 @@
+// src/replay-library.js — Private browser replay storage, expiring after 12 hours.
+import {validateReplayTape,replayAvailable,replayDescriptor,migrateLegacyReplay} from './replay-tape.js';
+const LEGACY_KEY='ringfall2.replay';
+const newest=(a,b)=>b.createdAt-a.createdAt||a.id.localeCompare(b.id);
+export function indexedReplayStore(factory){
+  let opening=null;
+  function db(){
+    if(!factory)return Promise.reject(Error('IndexedDB unavailable'));
+    if(!opening)opening=new Promise((resolve,reject)=>{
+      const request=factory.open('ringfall2-replays',1);
+      request.onupgradeneeded=()=>{request.result.createObjectStore('tapes',{keyPath:'id'});};
+      request.onerror=()=>reject(request.error??Error('Replay database unavailable'));
+      request.onblocked=()=>reject(Error('Replay database upgrade blocked'));
+      request.onsuccess=()=>{const database=request.result;database.onversionchange=()=>{database.close();opening=null;};resolve(database);};
+    }).catch(error=>{opening=null;throw error;});
+    return opening;
+  }
+  async function transaction(work){
+    const database=await db();
+    return new Promise((resolve,reject)=>{
+      const tx=database.transaction('tapes','readwrite'),store=tx.objectStore('tapes');let value;
+      tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error??Error('Replay storage failed'));tx.onabort=()=>reject(tx.error??Error('Replay storage aborted'));
+      try{work(store,v=>{value=v;});}catch(error){try{tx.abort();}catch{}reject(error);}
+    });
+  }
+  return {
+    put(tape){return transaction((store,done)=>{const r=store.get(tape.id);r.onsuccess=()=>{
+      if(r.result){done(JSON.stringify(r.result)===JSON.stringify(tape));return;}store.add(tape);done(true);
+    };});},
+    get(id,now){return transaction((store,done)=>{const r=store.get(id);r.onsuccess=()=>{
+      if(r.result&&replayAvailable(r.result,now))done(r.result);else{if(r.result)store.delete(id);done(null);}
+    };});},
+    list(now){return transaction((store,done)=>{const rows=[],r=store.openCursor();r.onsuccess=()=>{
+      const c=r.result;if(!c){done(rows.sort(newest));return;}
+      try{if(replayAvailable(c.value,now))rows.push(replayDescriptor(c.value));else c.delete();}catch{c.delete();}
+      c.continue();
+    };});},
+  };
+}
+export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=Number.MAX_SAFE_INTEGER}){
+  let volatile=null,migrated=null;
+  const readLegacy=()=>{try{return legacyStorage?.getItem(LEGACY_KEY)??null;}catch{return null;}};
+  function discardLegacy(raw){try{if(readLegacy()===raw)legacyStorage.removeItem(LEGACY_KEY);}catch{}}
+  function memory(){if(volatile&&!replayAvailable(volatile,now()))volatile=null;return volatile;}
+  async function save(tape){
+    validateReplayTape(tape,maxRules);if(!replayAvailable(tape,now()))throw Error('Replay is expired');
+    // Keep the most recent result usable even if private browsing/quota blocks storage.
+    const current=memory();if(!current||newest(tape,current)<=0)volatile=tape;
+    try{
+      if(await store.put(tape)!==true)throw Error('Replay identity conflict');
+      if(volatile===tape)volatile=null;return {durable:true};
+    }catch{return {durable:false};}
+  }
+  async function migrate(){
+    if(migrated)return migrated;
+    migrated=(async()=>{
+      const raw=readLegacy();if(!raw)return;
+      try{
+        const old=JSON.parse(raw),tape=migrateLegacyReplay(old,now());validateReplayTape(tape,maxRules);
+        if(!replayAvailable(tape,now())){discardLegacy(raw);return;}
+        // Stamp undated legacy data once, even if IndexedDB is unavailable.
+        let stored=raw,stamped=old.schema===1;
+        if(!stamped){
+          const dated=JSON.stringify(tape);
+          try{if(readLegacy()===raw){legacyStorage.setItem(LEGACY_KEY,dated);if(readLegacy()===dated){stored=dated;stamped=true;}}}catch{}
+        }
+        // If the deadline cannot be persisted in either store, leave the
+        // undated legacy bytes untouched and unavailable, not freshly retained.
+        if(!stamped){
+          try{if(await store.put(tape)===true)discardLegacy(raw);}catch{}
+          return;
+        }
+        const result=await save(tape);if(result.durable)discardLegacy(stored);
+      }catch{/* Keep unsupported or damaged pre-upgrade data untouched. */}
+    })();return migrated;
+  }
+  async function list(){
+    await migrate();let rows=[];try{rows=await store.list(now());}catch{}
+    const m=memory();if(m)rows=[replayDescriptor(m),...rows.filter(x=>x.id!==m.id)];
+    return rows.filter(x=>replayAvailable({schema:1,...x},now())).sort(newest);
+  }
+  async function get(id){
+    await migrate();const m=memory();if(m?.id===id)return m;
+    try{const tape=await store.get(id,now());return tape&&replayAvailable(tape,now())?validateReplayTape(tape,maxRules):null;}catch{return null;}
+  }
+  return {save,list,get,async latest(){const [row]=await list();return row?get(row.id):null;}};
+}
