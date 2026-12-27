@@ -97,7 +97,7 @@ test('cycle CLI preserves receipt identity, excludes raw rows and refuses overwr
   writeFileSync(input,JSON.stringify(dataset(cohort(20))));
   const run=()=>spawnSync(process.execPath,['tools/refinement-cycle.mjs','--input',input,'--output',output,'--slot','2026-12-26T18:00:00Z'],{encoding:'utf8'});
   const result=run();assert.equal(result.status,0,result.stderr);const bytes=readFileSync(output,'utf8'),r=JSON.parse(bytes);
-  assert.equal(r.report.player.development.total.matches,20);assert.equal(r.schedule.jobs.analysis.status,'passed');assert(!bytes.includes('omit-me'));
+  assert.deepEqual(r.report.player.development.total,{suppressed:true});assert.equal(r.report.replayAdmission.unsigned,20);assert.equal(r.report.uniqueRecords,0);assert.equal(r.schedule.jobs.analysis.status,'passed');assert(!bytes.includes('omit-me'));
   assert.notEqual(run().status,0);assert.equal(readFileSync(output,'utf8'),bytes);
   const ledger=new RefinementLedger(':memory:');assert.equal(ledger.register(r).id,r.schedule.id);ledger.close();
 });
