@@ -19,7 +19,7 @@ export function seedBaseForSlot(slot) {
   // Reserve 20,000 seeds per UTC slot; retries and paired revisions reuse the same slice.
   return 1000000+(slot/interval%100000)*20000;
 }
-const git = (cwd,...args)=>execFileSync('git',['-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
+const git = (cwd,...args)=>execFileSync('git',['--no-replace-objects','-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const digest=async file=>{const h=createHash('sha256');let bytes=0;for await(const chunk of createReadStream(file)){h.update(chunk);bytes+=chunk.length;}return {sha256:h.digest('hex'),bytes};};
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 // Resolve the nearest existing ancestor as well as existing leaves; a lexical
@@ -49,6 +49,9 @@ function privateDirectory(root,file){
 // Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
 export function isExactSyntheticCheckout(root,revision){
   if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
+  // Replacement refs can resolve the pinned commit ID to different source bytes.
+  // Reject them rather than allowing the evaluator and provenance checks to see different histories.
+  if(git(root,'replace','-l')!=='')return false;
   const entries=git(root,'ls-files','-v','-z').split('\0');
   if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
   return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
