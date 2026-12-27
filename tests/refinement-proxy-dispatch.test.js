@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -120,4 +120,32 @@ test('legacy dispatch accepts a canonical private output directory through a par
   const result=dispatchNext({...f.options,outputDir:join(alias,'evidence')});
   assert.equal(result.status,'passed');
   assert.ok(result.receipt.startsWith(f.out+'/'));
+});
+
+// Local evidence must remain private regular files both at settlement and reuse.
+for(const kind of ['public','symlink','hardlink'])test(`local settlement rejects ${kind} shard evidence without consuming the lease`,t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job);
+  let submitted=file;
+  if(kind==='public')chmodSync(file,0o644);
+  else{submitted=join(dir,'alias.json');(kind==='symlink'?symlinkSync:linkSync)(file,submitted);}
+  assert.throws(()=>l.settle(job,{now:2,artifact:submitted,receipt:hash('unsafe artifact')}));
+  assert.equal(l.status(id).counts.running,1);assert.equal(l.status(id).counts.passed,0);
+  assert.equal(l.db.prepare('SELECT outcome FROM attempts WHERE token=?').get(job.token).outcome,null);
+  if(kind==='public')chmodSync(file,0o600);else rmSync(submitted);
+  assert(l.settle(job,{now:3,artifact:file,receipt:hash('private artifact')}));
+});
+for(const kind of ['public','symlink','hardlink'])test(`local assembly rechecks ${kind} shard evidence even when bytes are unchanged`,t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p);let first;
+  for(let n=0;n<3;n++){const job=l.claim(id,n*2+1),file=artifact(dir,p,job);first??=file;assert(l.settle(job,{now:n*2+2,artifact:file,receipt:hash('receipt'+n)}));}
+  const alias=join(dir,'alias.json');
+  if(kind==='public')chmodSync(first,0o644);
+  else if(kind==='symlink'){renameSync(first,alias);symlinkSync(alias,first);}
+  else linkSync(first,alias);
+  assert.throws(()=>l.assemble(id));assert(l.status(id).complete);
+  if(kind==='public')chmodSync(first,0o600);
+  else if(kind==='symlink'){rmSync(first);renameSync(alias,first);}
+  else rmSync(alias);
+  assert.equal(l.assemble(id).rows.length,48);
 });

@@ -118,3 +118,42 @@ console.log('controlled exit zero');
   assert.equal(f.attempts(),1);
   assert.equal(receipt.promotionAuthorized,false);
 });
+
+test('replacement commit cannot masquerade as the pinned baseline revision', async t => {
+  const f=fixture(t),original=f.git('rev-parse','HEAD');
+  writeFileSync(join(f.root,'tools/balance-harness.mjs'),"console.log('replacement fixture');\n");
+  f.git('add','.');f.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','replacement');
+  const replacement=f.git('rev-parse','HEAD');
+  f.git('replace',original,replacement);f.git('reset','--hard',original);
+  assert.equal(f.git('rev-parse','HEAD'),original);
+  assert.equal(f.git('status','--porcelain=v1'),'');
+  assert.equal(f.git('--no-replace-objects','status','--porcelain=v1'),'M  tools/balance-harness.mjs');
+  await assert.rejects(runNext(f.options),/dirty\/mismatched checkout/i);
+  assert.equal(f.attempts(),0);assert.equal(existsSync(f.outputDir),false);
+});
+
+test('replacement refs introduced by a child invalidate its successful baseline receipt', async t => {
+  const f=fixture(t, `import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+const original=git('rev-parse','HEAD');
+appendFileSync('tools/balance-harness.mjs','// replacement fixture\\n');
+git('add','.');git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','replacement');
+const replacement=git('rev-parse','HEAD');git('replace',original,replacement);git('reset','--hard',original);
+console.log('controlled exit zero');
+`);
+  const result=await runNext(f.options);
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(f.git('status','--porcelain=v1'),'');assert.equal(receipt.exitCode,0);
+  assert.equal(receipt.identityPreserved,false);assert.equal(result.status,'fail');
+  assert.equal(receipt.outcome,'fail');assert.equal(receipt.promotionAuthorized,false);
+});
+
+test('replacement refs cannot remain active even when original tree is unchanged',async t=>{
+  const f=fixture(t),original=f.git('rev-parse','HEAD');
+  f.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','same tree replacement');
+  const replacement=f.git('rev-parse','HEAD');f.git('replace',original,replacement);f.git('reset','--hard',original);
+  assert.equal(f.git('--no-replace-objects','status','--porcelain=v1'),'');
+  await assert.rejects(runNext(f.options),/dirty\/mismatched checkout/i);
+  assert.equal(f.attempts(),0);
+});

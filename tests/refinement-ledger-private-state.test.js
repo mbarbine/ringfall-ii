@@ -120,3 +120,65 @@ test('owner-only WAL and shared-memory files allow legitimate concurrent SQLite 
     assert.equal(first.get(cycle.id).jobs[job.id].status,'passed');
   } finally { second?.close();first.close(); }
 });
+
+// A rejected late receipt is still a trusted observation of time. A clock
+// rollback must never make its original lease eligible again.
+test('rejected late receipt cannot become valid after clock rollback and reopen', t => {
+  const {file}=fixture(t);let ledger=new RefinementLedger(file);
+  const cycle=register(ledger), [job]=ledger.claim(cycle.id,1);
+  const receipt={id:job.id,token:job.token,outcome:'pass',receiptSha256:hash('late result')};
+  try { assert.equal(ledger.settle(cycle.id,{...receipt,now:job.leaseUntil}),false); }
+  finally { ledger.close(); }
+  ledger=new RefinementLedger(file);
+  try {
+    assert.throws(()=>ledger.settle(cycle.id,{...receipt,now:job.leaseUntil-1}),/clock.*regressed/i);
+    assert.equal(ledger.get(cycle.id).jobs[job.id].status,'running');
+    const [other]=ledger.claim(cycle.id,job.leaseUntil);
+    assert.equal(other.id,'baseline-reciprocal');
+    assert(ledger.settle(cycle.id,{...receipt,id:other.id,token:other.token,now:job.leaseUntil}));
+    const state=ledger.get(cycle.id).jobs[job.id];
+    assert.equal(state.status,'pending');assert.equal(state.history[0].outcome,'expired');
+    const [retry]=ledger.claim(cycle.id,state.nextAt);
+    assert.equal(retry.attempt,2);assert.notEqual(retry.token,job.token);
+    assert.equal(ledger.settle(cycle.id,{...receipt,token:retry.token,now:state.nextAt}),true);
+  } finally { ledger.close(); }
+});
+
+test('persisted clock rejects backdated claims after a completed settlement', t => {
+  const {file}=fixture(t);const ledger=new RefinementLedger(file);
+  try {
+    const cycle=register(ledger), [job]=ledger.claim(cycle.id,10);
+    assert(ledger.settle(cycle.id,{id:job.id,token:job.token,now:20,outcome:'pass',receiptSha256:hash('controlled success')}));
+    const before=ledger.get(cycle.id);
+    assert.throws(()=>ledger.claim(cycle.id,19),/clock.*regressed/i);
+    assert.deepEqual(ledger.get(cycle.id),before);
+    const [next]=ledger.claim(cycle.id,20);
+    assert.equal(next.id,'baseline-reciprocal');
+  } finally { ledger.close(); }
+});
+
+test('an idle claim records time across independent database handles', t => {
+  const {file}=fixture(t);const first=new RefinementLedger(file);let second;
+  try {
+    const cycle=register(first),[job]=first.claim(cycle.id,10);
+    assert.deepEqual(first.claim(cycle.id,100),[]);
+    second=new RefinementLedger(file);
+    const before=second.get(cycle.id);
+    assert.throws(()=>second.settle(cycle.id,{id:job.id,token:job.token,now:99,outcome:'pass',receiptSha256:hash('backdated')}),/clock.*regressed/i);
+    assert.deepEqual(second.get(cycle.id),before);
+    assert(second.settle(cycle.id,{id:job.id,token:job.token,now:100,outcome:'pass',receiptSha256:hash('current')}));
+  } finally { second?.close();first.close(); }
+});
+
+test('legacy databases recover the clock from recorded attempt history', t => {
+  const {file}=fixture(t);let ledger=new RefinementLedger(file);
+  const cycle=register(ledger),[job]=ledger.claim(cycle.id,10);
+  assert(ledger.settle(cycle.id,{id:job.id,token:job.token,now:30,outcome:'pass',receiptSha256:hash('legacy success')}));
+  // This fixture alone emulates an old database with no high-water table.
+  ledger.db.exec('DROP TABLE IF EXISTS baseline_clock');ledger.close();
+  ledger=new RefinementLedger(file);
+  try {
+    assert.throws(()=>ledger.claim(cycle.id,29),/clock.*regressed/i);
+    const [next]=ledger.claim(cycle.id,30);assert.equal(next.id,'baseline-reciprocal');
+  } finally { ledger.close(); }
+});
