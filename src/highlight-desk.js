@@ -141,6 +141,13 @@ export function highlightTickCost(clip,tick,cinematic) {
 
 const PUBLIC_CARD_FIELDS=["a","b","format","venue","seed","rules","strategy"];
 const REPLAY_LIMIT=360*60;
+// Writer, parser and resolver share one public replay boundary.
+function validSharedTrim(clip) {
+  if(!clip)return false;
+  const {start,tick,end}=clip;
+  return [start,tick,end].every(Number.isSafeInteger) && start>=0 && start<=tick &&
+    tick<=end && start<end && end<=REPLAY_LIMIT && tick-start<=120 && end-tick<=DEFAULT_TAIL;
+}
 
 /** Strip unrelated query data and fragments; links only identify public bouts. */
 export function exhibitionLink(href,tick,clip) {
@@ -150,7 +157,7 @@ export function exhibitionLink(href,tick,clip) {
   url.hash="";
   url.username="";
   url.password="";
-  if(clip && clip.end<=REPLAY_LIMIT) {
+  if(validSharedTrim(clip)) {
     url.searchParams.set("highlight",[clip.start,clip.tick,clip.end].join("-"));
   } else if(Number.isSafeInteger(tick) && tick>=0 && tick<=REPLAY_LIMIT) {
     url.searchParams.set("tick",String(tick));
@@ -159,17 +166,17 @@ export function exhibitionLink(href,tick,clip) {
 }
 
 export function readSharedHighlight(params) {
-  if(params.get("live")!=="0" || params.getAll("highlight").length!==1) return null;
+  if(params.getAll("live").length!==1 || params.get("live")!=="0" || params.getAll("highlight").length!==1) return null;
   const str=params.get("highlight");
   if(!/^(0|[1-9]\d{0,4})-(0|[1-9]\d{0,4})-(0|[1-9]\d{0,4})$/.test(str))return null;
   const [start,tick,end]=str.split("-").map(Number);
-  if(start>tick || tick>end || start>=end || end>REPLAY_LIMIT || tick-start>120 || end-tick>DEFAULT_TAIL) return null;
-  return {start,tick,end};
+  const cue={start,tick,end};
+  return validSharedTrim(cue)?cue:null;
 }
 
 /** Verify the link against a recorded mark before staging its camera subject. */
 export function resolveSharedHighlight(cue,rows,recordedThrough) {
-  if(!cue || cue.end>recordedThrough)return null;
+  if(!validSharedTrim(cue) || !Array.isArray(rows) || !Number.isSafeInteger(recordedThrough) || cue.end>recordedThrough)return null;
   const mark=rows.find(row=>row.start===cue.start && row.tick===cue.tick);
   const clip=makeHighlightClip(mark,cue.end);
   return clip?.end===cue.end ? clip : null;
