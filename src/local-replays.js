@@ -1,0 +1,50 @@
+// src/local-replays.js — Admit local authority commands and isolate replay failures.
+import {createReplayRecorder,createReplayCursor,validateReplayTape,verifyReplayStart,verifyReplayStep,replayAvailable} from './replay-tape.js';
+
+// A recorder is optional: capture faults must never interrupt a live bout.
+// Only complete, consecutive authority commands may earn a verified tape.
+export function createLocalReplayCapture({options,match,desk,makeClip}){
+  let recorder;
+  try{recorder=createReplayRecorder(options,match);}catch{return null;}
+  let valid=true,seen=match.serial??0,marksValid=true;
+  return {
+    changes:recorder.changes,
+    record(tick,command){
+      if(!valid)return false;
+      valid=recorder.record(tick,command);
+      return valid;
+    },
+    observe(game){
+      if(!valid||!marksValid)return;
+      try{
+        if(game.serial===seen&&!game.result)return;
+        const delta=game.events.filter(e=>e.n>seen);
+        for(const event of delta){if(event.n!==seen+1)throw Error('Incomplete replay event history');seen=event.n;}
+        if(game.serial!==seen)throw Error('Incomplete replay event history');
+        desk.observe(game.tick,delta,game.result);
+      }catch{marksValid=false;}
+    },
+    finish(game,{id,now=Date.now()}={}){
+      if(!valid)return null;
+      let marks=[];
+      try{if(marksValid)marks=desk.rows.map(mark=>makeClip(mark,game.tick)).filter(Boolean);}
+      catch{/* The command tape remains usable without optional highlights. */}
+      return recorder.finish(game,{id,now,marks});
+    },
+  };
+}
+
+// Every playback checks its recorded authority boundary. Demonstrations and
+// imported legacy tapes have no terminal checkpoint; never label them verified.
+export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
+  validateReplayTape(tape,match.version);
+  const expired=()=>tape.schema===1&&!replayAvailable(tape,now());
+  const check=()=>{if(expired())throw Error('Replay retention has expired');};
+  check();verifyReplayStart(tape,match);
+  const cursor=createReplayCursor(tape);
+  return {
+    expired,
+    command(tick){check();return cursor(tick);},
+    advanced(game,priorTick){check();return verifyReplayStep(tape,game,priorTick);},
+  };
+}

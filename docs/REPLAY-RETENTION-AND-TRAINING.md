@@ -22,3 +22,8 @@ The existing five-second combat freeze, input ownership, startup, rendered comba
 
 
 The offline trusted local producer and private SQLite evidence store now have controlled regression coverage; see [AI refinement](AI-REFINEMENT-AND-SCHEDULING.md#trusted-local-replay-producer-and-managed-evidence-expiry). This adapter does not enable runtime recording or independently establish live consent, hosted deletion, or multi-human replay provenance.
+
+
+## Local match-loop bridge
+
+Recovered `src/local-replays.js` and its seven focused regression cases. The optional capture boundary records only consecutive admitted ticks, rejects incomplete event histories for highlight marks, and verifies recorded opening/terminal checkpoints and expiry during playback. Node 24.11.1 replay suite: 19/19 in a fresh serial rerun using exact current source/test dependencies. The tests exercise a controlled authority, not the actual game or browser. The bridge is not yet wired into `main.js`; local match capture, library UI, online authoritative recording, native replay reconstruction and physical retention verification remain required. No automatic upload or live training is enabled.
