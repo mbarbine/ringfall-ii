@@ -11,23 +11,36 @@ export function arenaControls(root,active){
  const controller=new AbortController(),opts={signal:controller.signal};
  const on=(target,event,fn,extra={})=>target.addEventListener(event,fn,{...opts,...extra});
  const has=(...codes)=>codes.some(c=>held.has(c)||[...touch.values()].includes(c));
- const aim=()=>{
+ const aim=(padState=analog)=>{
   const digital=has("KeyD","ArrowRight","KeyA","ArrowLeft","KeyS","ArrowDown","KeyW","ArrowUp");
   const x=Number(has("KeyD","ArrowRight"))-Number(has("KeyA","ArrowLeft"));
   const z=Number(has("KeyS","ArrowDown"))-Number(has("KeyW","ArrowUp"));
   const length=Math.hypot(x,z)||1;
-  return {x:digital?x/length:analog.x,z:digital?z/length:analog.z,
-   run:has("ShiftLeft","ShiftRight")||analog.run,guard:has("KeyI")||analog.guard};
+  return {x:digital?x/length:padState.x,z:digital?z/length:padState.z,
+   run:has("ShiftLeft","ShiftRight")||padState.run,guard:has("KeyI")||padState.guard};
  };
  const resetPad=()=>{padHeld.clear();lastPad=null;analog={x:0,z:0,run:false,guard:false};};
  const reset=()=>{held.clear();touch.clear();edges.clear();resetPad();};
+ const readPad=()=>{
+  try{return Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}
+  catch(error){if(error?.name!=="SecurityError")throw error;return null;}
+ };
+ const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
+ const padAim=pad=>({x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(pad,10),guard:pressed(pad,5)});
+ // Capture continuous modifiers at the physical edge, not the previous frame.
+ // Only poll() can claim controller action edges or advance their held state.
+ const captureAim=()=>{
+  const pad=readPad();
+  if(!pad){resetPad();return aim();}
+  return aim(padAim(pad));
+ };
  on(window,"keydown",e=>{
   // Keep browser shortcuts, text composition and native widget activation outside combat.
   if(!enabled()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
   const interactive="input,select,textarea,button";
   if(e.target?.isContentEditable||e.target?.matches?.(interactive)||e.target?.closest?.(interactive)||(!movement.has(e.code)&&!Object.hasOwn(actions,e.code)))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
-  held.add(e.code);if(actions[e.code])edges.press(actions[e.code],aim());
+  held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
  on(window,"keyup",e=>held.delete(e.code));
  on(window,"blur",()=>{focused=false;reset();});
@@ -41,22 +54,19 @@ export function arenaControls(root,active){
   if(!movement.has(code)&&!Object.hasOwn(actions,code))return;
   e.preventDefault();btn.setPointerCapture?.(e.pointerId);
   touch.set(e.pointerId,code);
-  if(Object.hasOwn(actions,code))edges.press(actions[code],aim());
+  if(Object.hasOwn(actions,code))edges.press(actions[code],captureAim());
  });
  const releasePointer=e=>touch.delete(e.pointerId);
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
  // Uncaptured pointers can end outside the controls; release before other handlers consume the event.
  for(const event of ["pointerup","pointercancel"])on(window,event,releasePointer,{capture:true});
  function poll(){
-  let pad;
-  try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}
-  catch(error){if(error?.name!=="SecurityError")throw error;resetPad();return;}
+  const pad=readPad();
   if(!pad){resetPad();return;}
-  const pressed=i=>Boolean(pad.buttons[i]?.pressed);
-  analog={x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(10),guard:pressed(5)};
-  if(lastPad?.index!==pad.index||lastPad?.id!==pad.id){lastPad={index:pad.index,id:pad.id};padHeld.clear();for(const i of Object.keys(padActions))if(pressed(i))padHeld.add(i);return;}
+  analog=padAim(pad);
+  if(lastPad?.index!==pad.index||lastPad?.id!==pad.id){lastPad={index:pad.index,id:pad.id};padHeld.clear();for(const i of Object.keys(padActions))if(pressed(pad,i))padHeld.add(i);return;}
   for(const [i,act] of Object.entries(padActions)){
-   if(pressed(i)){if(!padHeld.has(i))edges.press(act,aim());padHeld.add(i);}
+   if(pressed(pad,i)){if(!padHeld.has(i))edges.press(act,aim());padHeld.add(i);}
    else padHeld.delete(i);
   }
  }
