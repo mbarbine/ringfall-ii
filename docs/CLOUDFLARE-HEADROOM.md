@@ -62,3 +62,7 @@ node tools/benchmark-media-cache.mjs on
 ```
 
 Cloudflare's documented memory limit is 128 MB per isolate (https://developers.cloudflare.com/workers/platform/limits/), not per request. Verify actual Worker memory/CPU, request cancellation, cache ranges and validators, R2 metadata/checksums, edge-cache reads, streaming and rollback before activating V2. Do not reduce asset quality or retain private replay data in the public media cache.
+
+### Generated static headers and deployment verification
+
+The release inventory independently reconstructs the deterministic generated cache policy from the authored `public/_headers` and SHA-256/size receipts for actual built files. It accepts only the expected generated configuration (or unchanged authored bytes when no new rules are required); it rejects missing, altered, arbitrary and symlinked header configurations. Public media and other files must still match their original bytes. This resolves a reproduced build-verification incompatibility with content-pinned media; it does not weaken asset verification or qualify production. See [regression evidence](evidence/generated-headers-release-verification-2026-12-27.md).

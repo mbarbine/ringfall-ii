@@ -1,7 +1,8 @@
 // Read-only verification of Vite's browser entry points and the exact asset bytes they name.
 import {createHash} from "node:crypto";
-import {readdir,readFile} from "node:fs/promises";
+import {lstat,readdir,readFile} from "node:fs/promises";
 import {extname,join,relative,sep} from "node:path";
+import {extendStaticCacheHeaders} from "./static-cache-policy.mjs";
 
 export const entryPages = Object.freeze({"/":"index.html","/exhibition.html":"exhibition.html"});
 const assetPath = /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(js|css)$/;
@@ -70,11 +71,38 @@ export async function readDeploymentAssets(dist,source) {
     files.set(page,{bytes:bytes.length,sha256:sha256(bytes)});
   }
   for(const path of await pathsIn(source)){
+    if(path==="/_headers")continue;
     const original=sha256(await readFile(join(source,path)));
-    const built=path==="/_headers"?sha256(await readFile(join(dist,path))):files.get(path)?.sha256;
-    if(original!==built)throw Error("Missing or altered public file "+path);
+    if(original!==files.get(path)?.sha256)throw Error("Missing or altered public file "+path);
   }
+  await verifyStaticHeaders(dist,source,files);
   return {...manifest,files};
+}
+
+// Workers consumes _headers as configuration; the PWA build may append only
+// the deterministic immutable rules proved by the exact delivered asset bytes.
+async function readStaticHeaders(root) {
+  const file=join(root,"_headers");
+  try {
+    if(!(await lstat(file)).isFile())throw Error("Invalid _headers configuration file");
+    return await readFile(file);
+  } catch(error) {
+    if(error.code==="ENOENT")return null;
+    throw error;
+  }
+}
+async function verifyStaticHeaders(dist,source,files) {
+  const authored=await readStaticHeaders(source),built=await readStaticHeaders(dist);
+  const text=authored?.toString("utf8")??"";
+  const assets=[...files].map(([path,data])=>({
+    url:path.split("/").map(encodeURIComponent).join("/"),bytes:data.bytes,
+    integrity:"sha256-"+Buffer.from(data.sha256,"hex").toString("base64")
+  }));
+  const policy=extendStaticCacheHeaders(text,assets);
+  if(authored===null&&policy.added.length===0&&built===null)return;
+  const unchanged=authored!==null&&built?.equals(authored)&&policy.added.length===0&&policy.headers.trimEnd()===text.trimEnd();
+  const expected=(authored!==null||policy.added.length>0)&&built?.equals(Buffer.from(policy.headers));
+  if(!unchanged&&!expected)throw Error("Missing or altered generated _headers policy");
 }
 
 async function hashBody(response, expected, path) {
