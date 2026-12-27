@@ -167,7 +167,7 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
 
 // The caller records exactly once immediately before each admitted authority step.
 export function createReplayRecorder(requested,match){
-  const origin=captureReplayOrigin(requested,match),changes=[];let nextTick=0,previous='',failed=false,finalized=false,recording=false,bytes=0;
+  const origin=captureReplayOrigin(requested,match),changes=[],admitted=[];let nextTick=0,previous='',failed=false,finalized=false,recording=false,bytes=0;
   return {changes,record(tick,command){
     if(failed||finalized)return false;
     // Serialization can invoke caller code; nested admission must fail closed.
@@ -183,7 +183,7 @@ export function createReplayRecorder(requested,match){
         bytes+=byteLength(packed)+20;if(bytes>MAX_REPLAY_BYTES)throw Error('Replay capture budget exceeded');
         // Budget and record the same serialized command, without rereading caller values.
         if(tick<=(changes.at(-1)?.[0]??-1))throw Error('Nonmonotonic replay capture');
-        changes.push([tick,decoded]);
+        changes.push([tick,decoded]);admitted.push([tick,packed]);
       }
       previous=packed;nextTick++;return true;
     }catch{failed=true;return false;}finally{recording=false;}
@@ -192,6 +192,12 @@ export function createReplayRecorder(requested,match){
     // A terminal capture is consumed once, even if serialization fails.
     // Retrying with a new ID or clock would renew its private retention.
     finalized=true;
-    try{return makeReplayTape({id,origin,changes,match:finalMatch,marks,now});}catch{return null;}
+    try{
+      // The exposed recording remains mutable for the unranked fallback. Only
+      // the privately admitted command bytes may certify a retained tape.
+      const trusted=admitted.map(([tick,packed])=>[tick,JSON.parse(packed)]);
+      if(JSON.stringify(changes)!==JSON.stringify(trusted))return null;
+      return makeReplayTape({id,origin,changes:trusted,match:finalMatch,marks,now});
+    }catch{return null;}
   }};
 }
