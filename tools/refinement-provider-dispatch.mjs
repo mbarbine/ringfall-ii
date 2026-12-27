@@ -51,11 +51,17 @@ function signedEnvelope(value, publicKey, normalize, signingMessage) {
   if (signature.toString('base64url') !== value.signature || !verify(null,signingMessage(payload),publicKey,signature)) throw Error('Provider envelope signature invalid');
   return {payload,signature:value.signature};
 }
+// Authenticate an envelope for lookup or terminal reconciliation, not execution authorization.
+export function authenticateSyntheticCommand(command, {publicKey,provider}) {
+  const result = signedEnvelope(command,keyOf(publicKey,'public'),commandOf,providerCommandMessage);
+  if (result.payload.provider !== provider) throw Error('Synthetic command not authorized');
+  return result;
+}
 // A trusted provider must independently enforce the cap and durably deduplicate the command key.
 export function verifySyntheticCommand(command, {publicKey,provider,now=Date.now(),allowPaid=false}) {
-  const result = signedEnvelope(command,keyOf(publicKey,'public'),commandOf,providerCommandMessage);
+  const result = authenticateSyntheticCommand(command,{publicKey,provider});
   const p = result.payload;
-  if (p.provider !== provider || !clock(now) || now >= p.job.leaseUntil || (p.maxCostMicros > 0 && allowPaid !== true)) throw Error('Synthetic command not authorized');
+  if (!clock(now) || now >= p.job.leaseUntil || (p.maxCostMicros > 0 && allowPaid !== true)) throw Error('Synthetic command not authorized');
   return result;
 }
 
