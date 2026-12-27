@@ -88,17 +88,26 @@ export function nativeExecutor(authority,telemetry){
   return (plan,pair,seat)=>{
     const ids=seat===0?[pair.proxy,pair.cpu]:[pair.cpu,pair.proxy];
     const m=authority.createMatch({ids,rules:plan.rules,mode:'singles',format:'standard',venue:pair.venue,seed:pair.seed,difficulty:pair.tier,cpuPolicy:'brain-v1',difficultyTable:plan.tableVersion});
-    if(m.version!==plan.rules||m.options?.venue!==pair.venue||m.options?.seed!==pair.seed||m.options?.difficultyTable!==plan.tableVersion||m.options?.difficulty!==pair.tier||m.options?.cpuPolicy!=='brain-v1'||m.options?.mode!=='singles'||m.options?.format!=='standard'||m.tick!==0||JSON.stringify(m.options?.ids)!==JSON.stringify(ids)||JSON.stringify(m.players?.map(f=>f.id))!==JSON.stringify(ids))throw Error('Authority silently changed fixture');
+    const playersMatch=()=>Array.isArray(m.players)&&m.players.length===2&&m.players.every((f,i)=>f.slot===i&&f.id===ids[i]);
+    const finite=()=>m.players.every(p=>[p.x,p.z,p.hp,p.stamina].every(Number.isFinite));
+    if(m.version!==plan.rules||m.options?.rules!==plan.rules||m.options?.venue!==pair.venue||m.options?.seed!==pair.seed||m.options?.difficultyTable!==plan.tableVersion||m.options?.difficulty!==pair.tier||m.options?.cpuPolicy!=='brain-v1'||m.options?.mode!=='singles'||m.options?.format!=='standard'||m.tick!==0||m.result!==null||JSON.stringify(m.options?.ids)!==JSON.stringify(ids)||!playersMatch())throw Error('Authority silently changed fixture');
     if(!integer(m.limit,36000)||m.limit===0)throw Error('Invalid native match limit');
+    if(!finite())throw Error('Nonfinite native state');
     const observations=telemetry.createMatchTelemetry(),cap=Math.min(36000,m.limit+3600);
     while(!m.result&&m.tick<cap){
       const f=m.players[seat],p=m.players[1-seat],d=Math.hypot(p.x-f.x,p.z-f.z)||1;
       const command=pair.style==='veteran'?authority.bot(m,f):f.mode!=='ready'?{}:d>1.25?{x:(p.x-f.x)/d,z:(p.z-f.z)/d,run:d>3}:{act:'punch'};
-      const before=m.tick;authority.step(m,{[seat]:command});telemetry.observeMatch(observations,m);
-      if(!m.result&&m.tick<=before)throw Error('Native tick did not advance');
+      const before=m.tick;authority.step(m,{[seat]:command});
+      if(m.tick!==before+1)throw Error('Native tick did not advance exactly once');
+      if(!playersMatch())throw Error('Native fighter identity changed');
+      if(!finite())throw Error('Nonfinite native state');
+      telemetry.observeMatch(observations,m);
     }
-    if(!m.result||!m.players.every(p=>[p.x,p.z,p.hp,p.stamina].every(Number.isFinite)))throw Error('Unfinished or nonfinite native match');
-    return telemetry.finishMatchRecord(observations,m,seat===0?['proxy','cpu']:['cpu','proxy']);
+    if(!m.result)throw Error('Unfinished native match');
+    if(![null,0,1].includes(m.result.winner)||m.result.tick!==m.tick||typeof m.result.method!=='string'||!m.result.method)throw Error('Invalid native terminal result');
+    const record=telemetry.finishMatchRecord(observations,m,seat===0?['proxy','cpu']:['cpu','proxy']);
+    if(record?.lengthTicks!==m.tick||record?.result?.winner!==m.result.winner)throw Error('Native telemetry terminal mismatch');
+    return record;
   };
 }
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
