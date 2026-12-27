@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,randomUUID,sign} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,rmSync,writeFileSync,chmodSync,symlinkSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,chmodSync,symlinkSync,mkdirSync,copyFileSync,readFileSync,renameSync,unlinkSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createProxyPlan,runProxyShard} from '../tools/refinement-proxy-export.mjs';
@@ -79,10 +81,41 @@ test('all 173 controlled fixture shards reconcile into 2760 disjoint split recor
   const f=fixture(t);for(let n=0;n<173;n++){const {job,command}=f.claim();assert.equal(job.start,n*8);const a=f.execution.admit(command);assert(a.execute);const artifact=f.artifact(job);const r=f.execution.finish(command,a.permit,{outcome:'passed',actualMicros:0,artifactSha256:artifact.digest});assert(f.scheduler.reconcile(command,r.receipt,{artifact:artifact.path}).schedulerRecorded);}
   assert(f.ledger.status(f.id).complete);assert.equal(f.scheduler.claim(f.id),null);const dataset=f.ledger.assemble(f.id);assert.equal(dataset.rows.length,2760);assert.equal(new Set(dataset.rows.map(x=>x.sampleId)).size,2760);
   assert.equal(dataset.rows.filter(x=>x.split==='development').length,1380);assert.equal(dataset.rows.filter(x=>x.split==='holdout').length,1380);assert.equal(dataset.provenance.promotionAuthorized,false);assert.equal(f.budget.status().spentMicros,0);
+  // A completed ledger is not permission to read a subsequently exposed or redirected artifact.
+  const first=f.ledger.db.prepare('SELECT artifact FROM jobs WHERE plan=? AND start=0').get(f.id).artifact;
+  chmodSync(first,0o644);assert.throws(()=>f.ledger.assemble(f.id),/private provider artifact/);chmodSync(first,0o600);
+  const moved=first+'.original';renameSync(first,moved);symlinkSync(moved,first);assert.throws(()=>f.ledger.assemble(f.id),/ELOOP|symlink/);unlinkSync(first);renameSync(moved,first);
+  assert.equal(f.ledger.assemble(f.id).rows.length,2760);
 });
 
 test('requires matching explicit zero-cost budget capacity before scheduler binding',t=>{
   const f=fixture(t),db=new DatabaseSync(':memory:');t.after(()=>db.close());
   const budget=createProviderBudget(db,{ceilingMicros:0,maxInFlight:2,providers:[keys.provider]});
   assert.throws(()=>createScheduledProviderDispatch({ledger:f.ledger,budget,...keys}),/Matching zero-cost/);
+});
+
+test('signed scheduler drives the real exporter subprocess and reconciles verified reciprocal fixture rows',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'frwf-provider-pipeline-')),root=join(dir,'checkout'),output=join(dir,'private');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(output,{mode:0o700});
+  for(const name of ['refinement-provider-runner.mjs','refinement-provider-dispatch.mjs','refinement-proxy-export.mjs','refinement-proxy-dispatch.mjs','refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync(new URL('../tools/'+name,import.meta.url),join(root,'tools',name));
+  copyFileSync(new URL('../src/cpu-difficulty-table.js',import.meta.url),join(root,'src/cpu-difficulty-table.js'));
+  writeFileSync(join(root,'package.json'),'{"type":"module"}');writeFileSync(join(root,'.gitignore'),'.frwf-checkout.lock/\n');
+  writeFileSync(join(root,'src/league.js'),'export const currentRules=39,fighters='+JSON.stringify(Object.fromEntries(config.rosterIds.map(id=>[id,{}])))+',venues='+JSON.stringify(Object.fromEntries(config.venueIds.map(id=>[id,{}])))+';');
+  // Only the authority and telemetry are substituted. The exporter, plan, shard verifier, runner and all ledgers are real.
+  writeFileSync(join(root,'src/simulation.js'),`export function createMatch(options){return {version:options.rules,options,tick:0,limit:2,result:null,events:[],players:options.ids.map((id,slot)=>({id,slot,x:slot,z:0,hp:100,stamina:50,mode:'ready'}))};}export function bot(){return {act:'kick'};}export function step(m){m.tick++;if(m.tick===2)m.result={winner:0,tick:2,method:'fixture'};}`);
+  writeFileSync(join(root,'src/match-telemetry.js'),`export function createMatchTelemetry(){return {};}export function observeMatch(){}export function finishMatchRecord(o,m,controls){const p=m.options;return {schema:'frwf2.match-telemetry',v:1,rules:m.version,seed:p.seed,venue:p.venue,difficulty:p.difficulty,mode:p.mode,format:p.format,cpuPolicy:p.cpuPolicy,difficultyTable:p.difficultyTable,lengthTicks:m.tick,result:{winner:m.result.winner},fighters:m.players.map(f=>({slot:f.slot,id:f.id,control:controls[f.slot],stats:{attempts:{jab:1}}}))};}`);
+  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();git('init','-q');git('add','.');git('-c','user.name=FRWF Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Controlled authority checkout');
+  const revision=git('rev-parse','HEAD'),plan=createProxyPlan({...config,revision}),ledger=new ProxyDispatch(join(dir,'scheduler.sqlite'),1,{mode:'provider'}),billingDb=new DatabaseSync(':memory:'),executionDb=new DatabaseSync(':memory:');
+  t.after(()=>{ledger.close();billingDb.close();executionDb.close();});
+  const budget=createProviderBudget(billingDb,{ceilingMicros:0,maxInFlight:1,providers:[keys.provider]});
+  const execution=createSyntheticExecutionLedger(executionDb,{provider:keys.provider,commandPublicKey:coordinator.publicKey,receiptPrivateKey:provider.privateKey,now:()=>1000});
+  const scheduler=createScheduledProviderDispatch({ledger,budget,...keys,now:()=>1000}),id=ledger.register(plan),job=scheduler.claim(id),prepared=scheduler.prepare(job);assert(prepared.dispatch);
+  const {runSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href);
+  const options={ledger:execution,command:prepared.command,commandPublicKey:coordinator.publicKey,provider:keys.provider,plan,outputDir:output,now:()=>1000,timeoutMs:10000};
+  const result=runSyntheticProviderShard(options);assert.equal(result.status,'passed');const shard=JSON.parse(readFileSync(result.artifact));
+  assert.equal(shard.rows.length,16);assert.equal(shard.planSha256,id);assert.equal(result.receipt.payload.artifactSha256,hash(readFileSync(result.artifact)));
+  assert.equal(new Set(shard.rows.map(row=>row.sampleId)).size,16);assert(shard.rows.every(row=>row.record.lengthTicks===2));
+  assert(scheduler.reconcile(prepared.command,result.receipt,{artifact:result.artifact}).schedulerRecorded);assert.equal(ledger.status(id).counts.passed,1);
+  assert.equal(budget.status().inFlight,0);assert.equal(execution.status().inFlight,0);assert.equal(budget.status().spentMicros,0);
+  assert(!scheduler.reconcile(prepared.command,result.receipt,{artifact:result.artifact}).schedulerRecorded);assert.equal(runSyntheticProviderShard(options).status,'passed');assert.equal(git('status','--porcelain=v1'),'');
 });

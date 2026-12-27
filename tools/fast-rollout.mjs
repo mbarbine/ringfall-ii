@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {entryAssets,entryPages,readReleaseAssets} from "./release-evidence.mjs";
+import {readReleaseMetadata} from "./release-response.mjs";
 
 // Fast confirmation never touches the custom domain: bot management can
 // challenge the verifier there, while the workers.dev origin serves the same
@@ -13,19 +14,6 @@ const jsTypes = ["text/javascript","application/javascript","text/ecmascript","a
 // Keep this bounded to entry modules. The deployment CLI supplies the local
 // build inventory; callers without it get transport smoke checks only.
 const maxModuleBytes = 16 * 1024 * 1024;
-function hasNoStore(value) {
-  // Cache-Control extensions may contain quoted commas. Reject malformed
-  // quotes rather than interpreting a fragment as a separate directive.
-  let quoted=false,escaped=false,part="",found=false;
-  for(const char of value){
-    if(escaped){escaped=false;part+=char;continue;}
-    if(quoted && char==="\\"){escaped=true;part+=char;continue;}
-    if(char==='"')quoted=!quoted;
-    if(char===","&&!quoted){found||=part.trim().toLowerCase()==="no-store";part="";}
-    else part+=char;
-  }
-  return !quoted&&!escaped&&(found||part.trim().toLowerCase()==="no-store");
-}
 const fingerprint=bytes=>({bytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")});
 export async function readFastEntryAssets(dist){
   const manifest=await readReleaseAssets(dist),documents=new Map();
@@ -124,15 +112,7 @@ export async function verifyFastRollout({origin=fastOrigin,workerVersion,version
       throw Error("Unexpected content type for "+path+" ("+mime+")");
     }
   }
-  async function readMetadata(){
-    const response=await get("/api/release");
-    if (!hasNoStore(response.headers.get("cache-control")??"")){
-      await response.body?.cancel();
-      throw Error("Release metadata is not marked no-store");
-    }
-    await requireType(response,"/api/release",["application/json"]);
-    return response.json();
-  }
+  const readMetadata=async()=>readReleaseMetadata(await get("/api/release"));
   const isExpected=release=>release?.workerVersion===workerVersion && release.version===version && release.rules===rules;
   const release=await readMetadata();
   if(!isExpected(release))throw Error("Worker, package or rules version is not the requested release");
