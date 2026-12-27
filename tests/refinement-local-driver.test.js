@@ -166,3 +166,55 @@ for(const flag of ['assume-unchanged','skip-worktree']){
     for(const {action,output,result} of blocked){assert.notEqual(result.status,0,action+' must reject hidden source');assert.match(result.stderr,/Dirty checkout/);assert.equal(readFileSync(output).length,0);}
   });
 }
+
+
+test('standalone exporter requires a private external output directory',async t=>{
+  const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs');
+  const publicDir=join(f.dir,'public');mkdirSync(publicDir,{mode:0o755});chmodSync(publicDir,0o755);
+  const output=join(publicDir,'plan.json'),r=spawnSync(process.execPath,[script,'--action','plan','--slot','1970-01-01T00:00:00Z','--output',output],{encoding:'utf8',timeout:5000});
+  assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private external output directory/);assert(!existsSync(output));
+});
+test('standalone exporter rejects exposed and symlinked plan inputs',async t=>{
+  const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs'),plan=join(f.stateDir,'plan.json');
+  writeFileSync(plan,JSON.stringify(f.plan),{mode:0o600});const link=join(f.stateDir,'link.json');symlinkSync(plan,link);
+  const run=(input,name)=>spawnSync(process.execPath,[script,'--action','run','--plan',input,'--start','0','--count','1','--output',join(f.stateDir,name)],{encoding:'utf8',timeout:5000});
+  const ok=run(plan,'valid.json');assert.equal(ok.status,0,ok.stderr);assert.equal(JSON.parse(readFileSync(join(f.stateDir,'valid.json'))).rows.length,2);
+  const redirected=run(link,'redirected.json');chmodSync(plan,0o644);const exposed=run(plan,'exposed.json');
+  for(const r of [redirected,exposed]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private bounded input|ELOOP/);}
+  for(const name of ['redirected.json','exposed.json'])assert.equal(readFileSync(join(f.stateDir,name)).length,0);
+});
+test('standalone assembly rejects a plan inside the source checkout',async t=>{
+  const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs'),plan=join(f.root,'plan.json'),shard=join(f.stateDir,'shard.json');
+  writeFileSync(plan,JSON.stringify(f.plan),{mode:0o600});writeFileSync(shard,'{}',{mode:0o600});
+  const r=spawnSync(process.execPath,[script,'--action','assemble','--plan',plan,'--shard',shard,'--output',join(f.stateDir,'data.json')],{encoding:'utf8',timeout:5000});
+  assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private external input/);
+});
+test('standalone assembly refuses redirected, exposed and nonregular shard files',async t=>{
+  const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs'),plan=join(f.stateDir,'plan.json'),shard=join(f.stateDir,'shard.json');
+  writeFileSync(plan,JSON.stringify(f.plan),{mode:0o600});writeFileSync(shard,'{}',{mode:0o600});
+  const link=join(f.stateDir,'link.json'),fifo=join(f.stateDir,'fifo');symlinkSync(shard,link);execFileSync('mkfifo',['-m','600',fifo]);
+  const run=(input,name)=>spawnSync(process.execPath,[script,'--action','assemble','--plan',plan,'--shard',input,'--output',join(f.stateDir,name)],{encoding:'utf8',timeout:5000});
+  const redirected=run(link,'redirected.json'),nonregular=run(fifo,'fifo.json');chmodSync(shard,0o644);const exposed=run(shard,'exposed.json');
+  for(const r of [redirected,nonregular,exposed]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private bounded input|ELOOP/);}
+});
+
+
+test('standalone assembly preserves the exact complete private dataset',async t=>{
+  const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs');
+  const {runProxyShard,assembleProxyDataset,maxShardPairs}=await import(pathToFileURL(script).href);
+  const p=createProxyPlan({...config,revision:f.plan.revision,rosterIds:['fighter_0','fighter_1'],venueIds:['dome']}),plan=join(f.stateDir,'small.json');
+  writeFileSync(plan,JSON.stringify(p),{mode:0o600});const shards=[],args=[];
+  for(let start=0;start<p.pairs.length;start+=maxShardPairs){
+    const shard=runProxyShard(p,{start,count:Math.min(maxShardPairs,p.pairs.length-start),execute:(q,pair,seat)=>({schema:'frwf2.match-telemetry',v:1,rules:q.rules,seed:pair.seed,venue:pair.venue,difficulty:pair.tier,mode:'singles',format:'standard',cpuPolicy:'brain-v1',difficultyTable:q.tableVersion,lengthTicks:2,result:{winner:seat},fighters:[0,1].map(slot=>({slot,id:slot===seat?pair.proxy:pair.cpu,control:slot===seat?'proxy':'cpu',stats:{attempts:{jab:1}}}))})});
+    const path=join(f.stateDir,'shard-'+start+'.json');writeFileSync(path,JSON.stringify(shard),{mode:0o600});shards.push(shard);args.push('--shard',path);
+  }
+  const output=join(f.stateDir,'assembled.json'),r=spawnSync(process.execPath,[script,'--action','assemble','--plan',plan,...args,'--output',output],{encoding:'utf8',timeout:5000});
+  assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(readFileSync(output)),assembleProxyDataset(p,shards));
+});
+test('standalone exporter rejects hardlinked and oversized input before parsing',async t=>{
+  const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs'),plan=join(f.stateDir,'plan.json'),alias=join(f.stateDir,'alias.json');
+  writeFileSync(plan,JSON.stringify(f.plan),{mode:0o600});execFileSync('ln',[plan,alias]);
+  const run=(input,name)=>spawnSync(process.execPath,[script,'--action','run','--plan',input,'--start','0','--count','1','--output',join(f.stateDir,name)],{encoding:'utf8',timeout:5000});
+  const linked=run(plan,'linked.json');rmSync(alias);execFileSync('truncate',['-s',String(16*1024*1024+1),plan]);const oversized=run(plan,'oversized.json');
+  for(const r of [linked,oversized]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private bounded input/);}
+});

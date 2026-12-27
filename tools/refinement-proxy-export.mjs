@@ -1,7 +1,7 @@
 // tools/refinement-proxy-export.mjs — Sharded, reciprocal native evaluation datasets.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { openSync, closeSync, readFileSync, writeFileSync, statSync, mkdirSync, rmdirSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, constants, fstatSync, lstatSync, readSync, writeFileSync, mkdirSync, rmdirSync, realpathSync } from 'node:fs';
 import { dirname, basename, join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -110,33 +110,48 @@ export function isExactSyntheticCheckout(root,revision){
   return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
 }
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
-function readJson(file,limit=maxBytes){const info=statSync(file);if(!info.isFile()||info.size>limit)throw Error('Invalid or oversized input');const bytes=readFileSync(file);if(bytes.length>limit)throw Error('Input exceeds byte budget');return JSON.parse(bytes);}
-function readShards(plan,paths){
+// Read one bounded snapshot from a private regular file, not a redirected path or stream.
+function readPrivateJson(root,file,limit=maxBytes){
+  const path=resolve(file);
+  if(!outside(root,realpathSync(path)))throw Error('Private external input required');
+  const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{
+    const info=fstatSync(fd);
+    if(!info.isFile()||(info.mode&0o077)!==0||info.nlink!==1||info.size>limit)throw Error('Private bounded input required');
+    const bytes=Buffer.allocUnsafe(info.size+1);let n=0;
+    while(n<bytes.length){const count=readSync(fd,bytes,n,bytes.length-n,null);if(!count)break;n+=count;}
+    if(n!==info.size)throw Error('Input size changed while reading');
+    return {value:JSON.parse(bytes.subarray(0,n)),size:n};
+  }finally{closeSync(fd);}
+}
+function readShards(root,plan,paths){
   if(paths.length>plan.pairs.length)throw Error('Too many shards');
   let remaining=2*maxBytes;
-  return paths.map(file=>{const info=statSync(file);if(!info.isFile()||info.size>maxShardBytes||info.size>remaining)throw Error('Shard input exceeds byte budget');remaining-=info.size;return readJson(file,Math.min(info.size,maxShardBytes));});
+  return paths.map(file=>{const {value,size}=readPrivateJson(root,file,Math.min(maxShardBytes,remaining));remaining-=size;return value;});
 }
 function number(value){if(!/^\d+$/.test(value??''))throw Error('Explicit integer required');return Number(value);}
 async function cli(){
   const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},slot:{type:'string'},plan:{type:'string'},shard:{type:'string',multiple:true},start:{type:'string'},count:{type:'string'},output:{type:'string'}}});
   if(!['plan','run','assemble'].includes(v.action)||!v.output)throw Error('Usage: --action plan|run|assemble --output FILE');
   const root=realpathSync(fileURLToPath(new URL('../',import.meta.url))),output=join(realpathSync(dirname(resolve(v.output))),basename(v.output));
-  if(!outside(root,output))throw Error('Private output must be outside checkout');
+  const parent=lstatSync(dirname(output));
+  if(!outside(root,output)||!parent.isDirectory()||(parent.mode&0o077)!==0)throw Error('Private external output directory required');
   const out=openSync(output,'wx',0o600);let lock;
   try{
     let result;
-    if(v.action==='assemble'){if(!v.plan||!v.shard?.length)throw Error('Plan and shards required');const plan=validatePlan(readJson(v.plan));result=assembleProxyDataset(plan,readShards(plan,v.shard));}
+    if(v.action==='assemble'){if(!v.plan||!v.shard?.length)throw Error('Plan and shards required');const plan=validatePlan(readPrivateJson(root,v.plan).value);result=assembleProxyDataset(plan,readShards(root,plan,v.shard));}
     else{
       if(git(root,'rev-parse','--show-toplevel')!==root)throw Error('Exact checkout required');
       const revision=git(root,'rev-parse','HEAD'),lockPath=join(root,'.frwf-checkout.lock');mkdirSync(lockPath);lock=lockPath;
       if(!isExactSyntheticCheckout(root,revision))throw Error('Dirty checkout');
       const league=await import('../src/league.js');
       if(v.action==='plan'&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v.slot??''))throw Error('Explicit UTC slot required');
-      const slot=v.action==='plan'?Date.parse(v.slot):validatePlan(readJson(v.plan)).slot;
+      const supplied=v.action==='run'?validatePlan(readPrivateJson(root,v.plan).value):null;
+      const slot=v.action==='plan'?Date.parse(v.slot):supplied.slot;
       const plan=createProxyPlan({revision,rules:league.currentRules,tableVersion:currentDifficultyTableVersion,slot,rosterIds:Object.keys(league.fighters),venueIds:Object.keys(league.venues)});
       if(v.action==='plan')result=plan;
       else{
-        if(JSON.stringify(readJson(v.plan))!==JSON.stringify(plan))throw Error('Plan does not match checkout');
+        if(JSON.stringify(supplied)!==JSON.stringify(plan))throw Error('Plan does not match checkout');
         result=runProxyShard(plan,{start:number(v.start),count:number(v.count),execute:nativeExecutor(await import('../src/simulation.js'),await import('../src/match-telemetry.js'))});
         if(result.status!=='passed')process.exitCode=1;
       }
