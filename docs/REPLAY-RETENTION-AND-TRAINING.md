@@ -28,8 +28,18 @@ The offline trusted local producer and private SQLite evidence store now have co
 
 Recovered `src/local-replays.js` and its seven focused regression cases. The optional capture boundary records only consecutive admitted ticks, rejects incomplete event histories for highlight marks, and verifies recorded opening/terminal checkpoints and expiry during playback. Node 24.11.1 replay suite: 19/19 in a fresh serial rerun using exact current source/test dependencies. The tests exercise a controlled authority, not the actual game or browser. The bridge is not yet wired into `main.js`; local match capture, library UI, online authoritative recording, native replay reconstruction and physical retention verification remain required. No automatic upload or live training is enabled.
 
+
+## Dated legacy fallback expiry correction
+
+A migrated legacy tape could expire in a long-lived library while its dated fallback remained in localStorage when IndexedDB was denied. On each library read, remove a valid expired dated fallback if its stored value is still the observed value; preserve unsupported/undated/damaged data and an observed replacement. This is best-effort browser storage cleanup, not a cross-tab atomic compare-and-delete or deletion while the browser is closed. Exact matched Node 24.11.1 replay corpus: baseline 20/22 (two new cases fail), corrected 22/22. Controlled storage and authority fixtures; live replay wiring and native/browser verification remain outstanding.
+
 ## Candidate match-loop integration (December 27)
 
 The shared integration candidate wires the previously tested capture/playback bridge into ordinary local match initialization, each admitted translated command and each observed authority step. The existing last-replay button now uses the private expiring library, not a new indefinite localStorage command tape. It retains only a descriptor on the desk, verifies saved opening/terminal state, rejects expired playback, and leaves result/alternate-finish paths independent of optional capture. Current demonstrations remain legacy playback; existing source fixtures are untouched. An open page schedules library cleanup and checks playback/result expiry; a closed browser cannot guarantee physical cleanup. Actual browser storage, native reproduction across modes, recent replay/highlight selection, online authoritative recording, frame timing and all release gates remain unqualified.
 
 Six added scoped cases ran on Node 24.11.1 using the exact existing bridge, actual tape/library/HighlightDesk modules and controlled match authority/storage. They exercise 180 consecutive admitted ticks, observed throw and finish marks, bounded highlight reconstruction, opening/terminal failure, legacy and exact retention boundaries. Actual main.js wiring was source-reviewed only, not built or browser-executed. Do not promote this candidate solely on those six tests. Test blob 9ade5418c30e248c83aeec4f2387e6f0c64e174b; raw run SHA-256 0a93534b775e92fb6b31c9592ca1eacd74e6a049bdf58e0c51b4c014a90cd991. Base main 0ad237b9fd662c650d89ee7b1673668aab828a45.
+
+
+### Reconciled candidate verification (December 27)
+
+Combined exact-source replay component suite: 28/28 passed on Node 24.11.1, including the dated fallback expiry correction already on main and six retained-session fixtures. All tested source and test blob identities matched. These fixtures use controlled authority/storage, not the actual browser match loop. The provider checks on the incoming replay and edge candidates failed; preserve the failure records and require a successful actual build and relevant native/browser qualification before runtime promotion.

@@ -52,7 +52,10 @@ export class AdmissionLedger {
         if(hits>=policy.count)return reply({error:"Please wait before trying again"},429,Math.max(1,Math.ceil((expires-now)/1000)));
         if(!entry && this.row("SELECT count(*) AS n FROM admission_windows").n>=admissionLimits.windows)
           return reply({error:"Admission is busy"},503,60);
-        this.sql.exec("INSERT OR REPLACE INTO admission_windows VALUES(?,?,?,?,?)",source,kind,slot,hits+1,expires);
+        // Same-window hits change only the counter, not the identity or expiry index.
+        if(entry?.slot===slot && entry.expires===expires)
+          this.sql.exec("UPDATE admission_windows SET hits=? WHERE source=? AND kind=?",hits+1,source,kind);
+        else this.sql.exec("INSERT OR REPLACE INTO admission_windows VALUES(?,?,?,?,?)",source,kind,slot,hits+1,expires);
         return reply({accepted:true});
       }
       const entry=this.row("SELECT * FROM room_leases WHERE room=?",room);
