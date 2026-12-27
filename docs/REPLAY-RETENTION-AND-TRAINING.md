@@ -27,3 +27,8 @@ The offline trusted local producer and private SQLite evidence store now have co
 ## Local match-loop bridge
 
 Recovered `src/local-replays.js` and its seven focused regression cases. The optional capture boundary records only consecutive admitted ticks, rejects incomplete event histories for highlight marks, and verifies recorded opening/terminal checkpoints and expiry during playback. Node 24.11.1 replay suite: 19/19 in a fresh serial rerun using exact current source/test dependencies. The tests exercise a controlled authority, not the actual game or browser. The bridge is not yet wired into `main.js`; local match capture, library UI, online authoritative recording, native replay reconstruction and physical retention verification remain required. No automatic upload or live training is enabled.
+
+
+## Dated legacy fallback expiry correction
+
+A migrated legacy tape could expire in a long-lived library while its dated fallback remained in localStorage when IndexedDB was denied. On each library read, remove a valid expired dated fallback if its stored value is still the observed value; preserve unsupported/undated/damaged data and an observed replacement. This is best-effort browser storage cleanup, not a cross-tab atomic compare-and-delete or deletion while the browser is closed. Exact matched Node 24.11.1 replay corpus: baseline 20/22 (two new cases fail), corrected 22/22. Controlled storage and authority fixtures; live replay wiring and native/browser verification remain outstanding.

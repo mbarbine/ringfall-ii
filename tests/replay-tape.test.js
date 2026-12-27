@@ -84,3 +84,35 @@ test('undated legacy data cannot repeatedly acquire a fresh volatile retention w
   const store=memoryStore();const migrated=await createReplayLibrary({...options,store}).latest();
   assert.equal(migrated.kind,'legacy-replay');assert.equal(raw,null);
 });
+
+test('a dated legacy fallback is physically removed at expiry without reloading the library',async()=>{
+  let now=time;const tape=fixture();let raw=JSON.stringify({v:tape.v,options:tape.options,changes:tape.changes});
+  const fail=async()=>{throw Error('denied');};
+  const storage={getItem:()=>raw,setItem:(k,v)=>{raw=v;},removeItem:()=>{raw=null;}};
+  const lib=createReplayLibrary({store:{put:fail,list:fail,get:fail},legacyStorage:storage,now:()=>now,maxRules:39});
+  const retained=await lib.latest();assert.equal(retained.expiresAt,time+REPLAY_RETENTION_MS);
+  assert.equal(JSON.parse(raw).expiresAt,retained.expiresAt);
+  now=retained.expiresAt-1;assert.equal((await lib.latest()).id,retained.id);assert(raw);
+  now++;assert.equal(await lib.get(retained.id),null);assert.equal(raw,null);
+});
+
+test('a legacy fallback sweep preserves a replacement observed before removal',async()=>{
+  let now=time;const tape=fixture();let raw=JSON.stringify(migrateLegacyReplay({v:tape.v,options:tape.options,changes:tape.changes},now));
+  const fail=async()=>{throw Error('denied');};
+  let replacement=null,reads=0;
+  const storage={getItem:()=>{reads++;const value=raw;if(replacement){raw=replacement;replacement=null;}return value;},setItem:(k,v)=>{raw=v;},removeItem:()=>{raw=null;}};
+  const lib=createReplayLibrary({store:{put:fail,list:fail,get:fail},legacyStorage:storage,now:()=>now,maxRules:39});
+  assert(await lib.latest());now+=REPLAY_RETENTION_MS;
+  replacement=JSON.stringify({v:tape.v,options:{...tape.options,seed:43},changes:tape.changes});
+  const expected=replacement;assert.deepEqual(await lib.list(),[]);assert.equal(raw,expected);
+});
+
+test('a library never makes an expired fallback visible after its clock moves backwards',async()=>{
+  let now=time;const tape=fixture(),raw=JSON.stringify(migrateLegacyReplay({v:tape.v,options:tape.options,changes:tape.changes},now));
+  const fail=async()=>{throw Error('denied');};
+  // Denied deletion leaves a retained raw record, not permission to renew it.
+  const storage={getItem:()=>raw,removeItem:()=>{throw Error('denied');}};
+  const lib=createReplayLibrary({store:{put:fail,list:fail,get:fail},legacyStorage:storage,now:()=>now,maxRules:39});
+  const row=await lib.latest();now=row.expiresAt;assert.equal(await lib.latest(),null);
+  now=time+1;assert.equal(await lib.get(row.id),null);assert.deepEqual(await lib.list(),[]);
+});
