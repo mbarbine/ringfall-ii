@@ -22,3 +22,27 @@ test("physical button edges are FIFO, bounded and never reused as held commands"
  q.press("throw");q.clear();assert.equal(q.sample({}).act,null);q.press("corner");assert.equal(q.sample({}).pressId,4);
  assert.equal(stickAxis(.1),0);assert.equal(stickAxis(-2),-1);
 });
+
+test("stale frame timestamps cannot double spend elapsed simulation time",()=>{
+ const c=new FixedClock();let ticks=0;const step=()=>ticks++;
+ c.frame(0,step);c.frame(50,step);
+ assert.equal(ticks,3);
+ assert.equal(c.frame(10,step),0);
+ assert.equal(c.frame(50,step),0);
+ assert.equal(c.frame(100,step),3);
+ assert.equal(ticks,6);assert.equal(c.dropped,0);
+});
+test("stale timestamps after a stall cannot create extra catchup or dropped time",()=>{
+ const c=new FixedClock();let ticks=0;const step=()=>ticks++;
+ c.frame(0,step);c.frame(1000,step);
+ const dropped=c.dropped;
+ for(const at of [10,NaN,Infinity,1000,999,1000])assert.equal(c.frame(at,step),0);
+ assert.equal(ticks,5);assert.equal(c.dropped,dropped);
+ assert.equal(c.frame(1050,step),3);
+});
+test("reset explicitly admits a new clock epoch without stale credit",()=>{
+ const c=new FixedClock();let ticks=0;const step=()=>ticks++;
+ c.frame(100,step);c.frame(110,step);c.frame(105,step);
+ c.reset();assert.equal(c.frame(0,step),0);assert.equal(c.frame(50,step),3);
+ assert.equal(ticks,3);assert.equal(c.dropped,0);
+});
