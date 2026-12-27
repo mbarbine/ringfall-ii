@@ -1,5 +1,19 @@
 # FRWF2 Cloudflare modernization and headroom
 
+## Deferred operational recovery — December 27, 2026
+
+Owner direction: park the infrastructure recovery identified by the consolidated log audit for future work. Continue other approved development, especially player-visible gameplay, controls, animation/contact, replay/highlights and AI evaluation. Do not make repeated provider-log retrieval, quota cleanup or disabled CI recovery the active development priority while this item is deferred.
+
+| Future work | Evidence / acceptance |
+| --- | --- |
+| Preview Durable Object namespace capacity | December 24 archived build log `cloudflare/pr129-branch-build-7699e300.log` in private `FRWF2-Infrastructure-Realism-4df79442.zip` recorded error 10067, 500/500 namespaces and 485 preview-owned. Re-inventory current counts and ownership through authorized read-only access; verify whether current failures share this cause. |
+| Safe preview retirement and lifecycle controls | Identify abandoned previews, dependencies, retained evidence and rollback requirements; obtain authorization for destructive cleanup. Prefer bounded preview provisioning and reuse. |
+| Provider log and deployment visibility | Retrieve exact failed build logs, live Worker version, serving assets and relevant telemetry; distinguish observed failures from hypotheses. |
+| Controlled GitHub acceptance CI | Both Game acceptance and Live federation were manually disabled December 22 Eastern. Review resource allowances, runner availability and safe triggers before restoration. No new paid resources or settings changes implied. |
+| Runner and custom-domain verification | Recover authorized exact checkout, supported Node environment and non-destructive custom-domain qualification when available. Preserve original quality, security and rollback. |
+
+Retained audit index: private `FRWF2-Log-Audit-Index-2026-12-27.json`. The historical quota observation is not proof of current namespace exhaustion. Deferred operational work remains an open qualification dependency, not a passed gate. Do not waive F00–F10, browser/device, physical/human, privacy or production acceptance; continue independent qualified engineering and record actual limitations. Resume this operational recovery when the owner reprioritizes it or it is needed for an explicitly requested release qualification.
+
 ## Edge workstream: reversible R2 cache V2 candidate
 
 See [R2 cache controls and receipts](UNLEASHED-R2-MEDIA.md#opt-in-v2-cache-delivery-candidate--december-26-2026) and [measured component evidence](evidence/edge-media-cache-v2-2026-12-26.md). This separate branch has no authority or ordinary Worker configuration changes. Under synthetic pressure, two concurrent whole-object cache fills instead of twelve reduced admitted bytes from 49152 to 8192; this does not establish an actual isolate RSS reduction or fewer cold R2 reads. Warm cache reuse can avoid range/HEAD/conditional origin operations, subject to provider qualification. Keep the 0.5.1 stabilization gates independent.
