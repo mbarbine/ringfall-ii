@@ -53,3 +53,43 @@ test('dispatcher executes allowlisted exporter on exact clean checkout and retai
   writeFileSync(join(root,'src/simulation.js'),sim);git('add','.');git('commit','-qm','failure fixture');const q=createProxyPlan({...config,revision:git('rev-parse','HEAD')}),qid=l.register(q);
   const fail=dispatchNext({...options,id:qid});assert.equal(fail.status,'failed');assert.equal(JSON.parse(readFileSync(fail.receipt)).artifact,false);assert.equal(l.status(qid).counts.passed,0);assert.equal(git('status','--porcelain=v1'),'');
 });
+
+
+function identityFixture(t,{mutateAfterExport=false}={}){
+  const dir=fixture(t),root=join(dir,'repo'),out=join(dir,'evidence');
+  mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(out,{mode:0o700});
+  for(const f of ['refinement-proxy-export.mjs','refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync('tools/'+f,join(root,'tools',f==='refinement-proxy-export.mjs'?'fixture-export.mjs':f));
+  for(const f of ['cpu-difficulty-table.js','match-telemetry.js','cpu-personalities.js','proxy-evidence.js'])copyFileSync('src/'+f,join(root,'src',f));
+  writeFileSync(join(root,'package.json'),'{"type":"module"}');
+  writeFileSync(join(root,'.gitignore'),'.frwf-checkout.lock/\n');
+  writeFileSync(join(root,'src/league.js'),'export const currentRules=39,fighters={chad:{},dale:{}},venues={dome:{}};\n');
+  writeFileSync(join(root,'src/simulation.js'),`export function createMatch(options){return {version:options.rules,options,tick:0,limit:2,result:null,events:[],players:options.ids.map((id,slot)=>({id,slot,x:slot,z:0,hp:100,stamina:50,mode:'ready'}))};}export function bot(){return {act:'kick'};}export function step(m){m.tick++;if(m.tick===2)m.result={winner:0,tick:2,method:'fixture'};}`);
+  // Run the genuine exporter, then emulate a hidden tracked mutation after its final checkout check.
+  writeFileSync(join(root,'tools/refinement-proxy-export.mjs'),`import {spawnSync,execFileSync} from 'node:child_process';import {appendFileSync} from 'node:fs';
+const child=spawnSync(process.execPath,['tools/fixture-export.mjs',...process.argv.slice(2)],{stdio:'inherit'});
+if(child.status!==0)process.exit(child.status??1);
+${mutateAfterExport?"execFileSync('git',['update-index','--assume-unchanged','src/simulation.js']);appendFileSync('src/simulation.js','\\n// hidden fixture mutation\\n');":""}`);
+  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'}).trim();
+  git('init','-q');git('config','user.name','test');git('config','user.email','test@example.invalid');git('add','.');git('commit','-qm','fixture');
+  const ledger=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>ledger.close());
+  const p=createProxyPlan({...config,revision:git('rev-parse','HEAD')}),id=ledger.register(p);
+  return {dir,root,out,git,ledger,id,options:{ledger,id,root,outputDir:out,timeoutMs:10000}};
+}
+for(const flag of ['assume-unchanged','skip-worktree'])test(`legacy dispatcher rejects ${flag} hidden tracked changes before consuming a lease`,t=>{
+  const f=identityFixture(t),file=join(f.root,'src/simulation.js'),original=readFileSync(file);
+  f.git('update-index','--'+flag,'src/simulation.js');writeFileSync(file,Buffer.concat([original,Buffer.from('\n// hidden fixture mutation\n')]));
+  assert.equal(f.git('status','--porcelain=v1'),'');
+  assert.throws(()=>dispatchNext(f.options),/Exact clean/);
+  assert.equal(f.ledger.db.prepare('SELECT count(*) AS n FROM attempts').get().n,0);
+  assert.equal(f.ledger.status(f.id).counts.pending,3);
+  writeFileSync(file,original);f.git('update-index','--no-'+flag,'src/simulation.js');
+  assert.equal(dispatchNext(f.options).status,'passed');
+});
+test('legacy dispatcher refuses settlement when a successful exporter is followed by hidden source mutation',t=>{
+  const f=identityFixture(t,{mutateAfterExport:true});
+  const result=dispatchNext(f.options),receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(f.git('status','--porcelain=v1'),'');assert.equal(receipt.exitCode,0);
+  assert.equal(result.status,'failed');assert.equal(receipt.artifact,false);assert.match(receipt.problem,/Source identity changed/);
+  assert.equal(f.ledger.status(f.id).counts.passed,0);
+  assert.equal(f.ledger.db.prepare('SELECT outcome FROM attempts').get().outcome,'failed');
+});
