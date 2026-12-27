@@ -9,7 +9,9 @@ export class FixedClock{
  frame(now,step){
   if(!Number.isFinite(now))return 0;
   if(this.previous===null){this.previous=now;return 0;}
-  const elapsed=Math.max(0,now-this.previous);this.previous=now;
+  // A stale callback must not move the accepted time backwards.
+  if(now<=this.previous)return 0;
+  const elapsed=now-this.previous;this.previous=now;
   const limit=this.dt*this.maxSteps;
   this.credit+=Math.min(elapsed,limit);
   this.dropped+=Math.max(0,elapsed-limit);
