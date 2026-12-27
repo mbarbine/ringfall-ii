@@ -97,3 +97,31 @@ test('authenticated terminal-before-submission delivery remains idempotent after
   assert.deepEqual(f.budget.status(),before);
   assert.equal(f.prepare({...job(0,2),leaseUntil:4000}).dispatch,false);
 });
+
+
+test('durable receipt identity is enforced by the direct dispatcher and legacy adapter alike',t=>{
+  const f=setup(t,{durableCommands:true}),j=job(),a=f.prepare(j);
+  const payload={...a.command.payload,revision:'d'.repeat(40)},alternate={payload,signature:sign(null,providerCommandMessage(payload),coordinator.privateKey).toString('base64url')};
+  const legacy=createSyntheticProviderDispatch({...f.options,durableCommands:false});
+  assert.throws(()=>f.dispatch.reconcile(alternate,receipt(alternate,'passed',0)),/differs from durable command/);
+  assert.throws(()=>legacy.reconcile(alternate,receipt(alternate,'not-submitted',0)),/differs from durable command/);
+  assert.equal(f.budget.status().inFlight,1);
+  assert(f.dispatch.reconcile(a.command,receipt(a.command,'passed',0)).recorded);
+  assert(legacy.reconcile(a.command,receipt(a.command,'submitted',null)).recorded);
+  assert.equal(f.budget.status().inFlight,0);
+});
+
+test('a corrupt journaled envelope fails closed before direct terminal settlement',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  const budget=createProviderBudget(db,{ceilingMicros:0,maxInFlight:1,providers:['test-provider']});
+  const d=createSyntheticProviderDispatch({budget,provider:'test-provider',commandPrivateKey:coordinator.privateKey,receiptPublicKey:provider.publicKey,isCurrentClaim:()=>true,verifyArtifact:()=>false,now:()=>1000,durableCommands:true});
+  const a=d.prepare({job:job(),revision,maxCostMicros:0}),bad={...a.command,signature:'A'.repeat(86)};
+  db.prepare('UPDATE provider_budget_command SET body=? WHERE key=?').run(JSON.stringify(bad),a.command.payload.key);
+  assert.throws(()=>d.reconcile(a.command,receipt(a.command,'not-submitted',0)),/signature/);assert.equal(budget.status().inFlight,1);
+});
+
+test('durable mode requires a journal reader; legacy receipts without a journal still reconcile',t=>{
+  const f=setup(t),a=f.prepare();const {commandForToken,...incomplete}=f.budget;
+  assert.throws(()=>createSyntheticProviderDispatch({...f.options,budget:incomplete,durableCommands:true}),/dependencies/);
+  const upgraded=createSyntheticProviderDispatch({...f.options,durableCommands:true});assert(upgraded.reconcile(a.command,receipt(a.command,'not-submitted',0)).recorded);
+});

@@ -79,7 +79,7 @@ export function authenticateSyntheticReceipt(command,receipt,{provider,commandPu
 // A failed reservation/receipt never grants another dispatch; ambiguous charges require independent reconciliation.
 export function createSyntheticProviderDispatch({budget,provider,commandPrivateKey,receiptPublicKey,isCurrentClaim,verifyArtifact,allowPaid=false,now=Date.now,durableCommands=false}) {
   if (!providerId(provider) || !['reserve','submitted','settle'].every(k=>typeof budget?.[k]==='function') ||
-      typeof isCurrentClaim !== 'function' || typeof verifyArtifact !== 'function' || typeof now !== 'function' || (durableCommands && typeof budget?.reserveCommand !== 'function')) throw Error('Trusted provider dispatch dependencies required');
+      typeof isCurrentClaim !== 'function' || typeof verifyArtifact !== 'function' || typeof now !== 'function' || (durableCommands && !['reserveCommand','commandForToken'].every(k=>typeof budget?.[k]==='function'))) throw Error('Trusted provider dispatch dependencies required');
   const privateKey = keyOf(commandPrivateKey,'private'), publicKey = createPublicKey(privateKey), receiptKey = keyOf(receiptPublicKey,'public');
   if (publicKey.export({type:'spki',format:'der'}).equals(receiptKey.export({type:'spki',format:'der'}))) throw Error('Separate command and receipt keys required');
   return {
@@ -108,6 +108,13 @@ export function createSyntheticProviderDispatch({budget,provider,commandPrivateK
       const verifiedReceipt = signedEnvelope(receipt,receiptKey,receiptOf,providerReceiptMessage);
       const r = verifiedReceipt.payload;
       if (p.provider !== provider || r.key !== p.key || r.commandSha256 !== hash(verifiedCommand)) throw Error('Provider receipt does not bind this command');
+      // Enforce the durable command identity here too, not only in the scheduler wrapper.
+      // Legacy reservations without a journal remain reconcilable with their original signed receipt.
+      const saved=typeof budget.commandForToken==='function'?budget.commandForToken(p.job.token):null;
+      if(saved!==null){
+        const prepared=authenticateSyntheticCommand(saved,{publicKey,provider});
+        if(JSON.stringify(prepared)!==JSON.stringify(verifiedCommand))throw Error('Receipt command differs from durable command');
+      }
       const receiptSha256 = hash(verifiedReceipt);
       if (r.outcome === 'submitted') return {recorded:budget.submitted(r.key,receiptSha256),outcome:r.outcome,artifactVerified:false,promotionAuthorized:false};
       // Preserve actual charges even when the claimed evaluation artifact fails independent validation.
