@@ -1,5 +1,5 @@
 // src/front-row.js
-import {crowdAttention,fanResponse} from './crowd.js';
+import {crowdAttention,fanResponse,crowdCueLimit,crowdHistoryLimit,observedEventEnd} from './crowd.js';
 import {crowdIdentity} from './crowd-personality.js';
 import {studio} from './ultra.js';
 
@@ -47,26 +47,37 @@ export function recoilFromSeat(seat,impact,tick){
   return clamp((8-distance)/5)*(1-(1-approach)**2)*(1-returning*returning*(3-2*returning));
 }
 
-export function ringsideImpact(m){
-  if(m.version<39)return;
+// Observe only the bounded played prefix, once per frame. Keep independent
+// impact zones so a distant later crash cannot reset a nearby spectator.
+export function ringsideImpacts(m,out=[]){
+  out.length=0;
+  if(m.version<39)return out;
   const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z);
   const oldTable=e=>m.table?.broken && point(m.table) &&
     (e.prop==="table" || e.prop==null &&
       (/^through the table$/i.test(e.label??"") || m.table.brokeAt===e.t));
-  const e=m.events.findLast(e=>Number.isFinite(e.t) && e.t<=m.tick && m.tick-e.t<116 &&
-    (e.type==="dive-miss" && e.contact?.surface==="floor" && point(e.contact) ||
-      e.type==="gear-break" && e.prop==="chair" && point(e.contact??e) ||
-      e.type==="break" && (point(e.contact??e) || oldTable(e))));
-  if(!e)return;
-  // Every fixture records its own landing. A previously broken table must
-  // not relocate a later chair, bin or scenery reaction to the old table.
-  return point(e.contact??e)?e.contact??e:{x:m.table.x,z:m.table.z,t:e.t};
+  const events=m.events??[],end=observedEventEnd(events,m.tick);
+  for(let i=end-1;i>=Math.max(0,end-crowdHistoryLimit)&&out.length<crowdCueLimit;i--){
+    const e=events[i];
+    if(!Number.isFinite(e.t)||e.t>m.tick||m.tick-e.t>=116)continue;
+    const recorded=e.contact??e;
+    if(!(e.type==="dive-miss" && e.contact?.surface==="floor" && point(e.contact) ||
+      e.type==="gear-break" && e.prop==="chair" && point(recorded) ||
+      e.type==="break" && (point(recorded) || oldTable(e))))continue;
+    // The parent receipt owns time; a nested contact may lack a clock.
+    // Only an actual legacy table break may fall back to the table center.
+    out.push(point(recorded)?recorded.t===e.t?recorded:{x:recorded.x,z:recorded.z,t:e.t}:
+      {x:m.table.x,z:m.table.z,t:e.t});
+  }
+  return out;
 }
+export function ringsideImpact(m){return ringsideImpacts(m)[0];}
 
 export function drawFrontRow(set,m,heat,reduced) {
   const frame=crowdAttention(m,set.frontAttention??={});
   const settled=reduced||studio.crowd===0;
-  const location=!settled && ringsideImpact(m);
+  const impacts=set.frontImpacts??=[];
+  if(settled)impacts.length=0;else ringsideImpacts(m,impacts);
   for(const [index,f] of set.fans.entries()) {
     const seed=m.options.seed,count=m.players.length;
     if(f.bookingSeed!==seed || f.bookingCount!==count) {
@@ -105,7 +116,13 @@ export function drawFrontRow(set,m,heat,reduced) {
     const focus=read.cue??frame;
     const direction=Math.atan2(focus.x-f.seat.x,focus.z-f.seat.z)-f.angle;
     const turn=Math.atan2(Math.sin(direction),Math.cos(direction));
-    const step=recoilFromSeat(f.seat,location,m.tick);
+    // Each spectator follows the strongest current local recoil envelope.
+    // The newest cue wins an exact tie; no extra displacement is accumulated.
+    let step=0,location;
+    for(const impact of impacts){
+      const amount=recoilFromSeat(f.seat,impact,m.tick);
+      if(amount>step){step=amount;location=impact;}
+    }
     const away=step?Math.atan2(f.seat.x-location.x,f.seat.z-location.z):0;
     f.group.position.x=f.seat.x+.64*step*Math.sin(away);
     f.group.position.z=f.seat.z+.64*step*Math.cos(away);

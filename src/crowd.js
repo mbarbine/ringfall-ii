@@ -91,7 +91,7 @@ const receivingSlot=event=>event.defender??(defensiveEvent(event)?event.slot:eve
 // Native receipts are tick ordered. Locate the displayed prefix before
 // applying the fixed history budget, so a rewind keeps its own recent cues.
 // Live frames take the constant-time path; cold seeks use logarithmic reads.
-function observedEventEnd(events,tick) {
+export function observedEventEnd(events,tick) {
   let low=0,high=events.length;
   if(!high || events[high-1].t<=tick)return high;
   while(low<high) {
