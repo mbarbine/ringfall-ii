@@ -112,3 +112,26 @@ test('failed nested reads and malformed enabled execute references prevent compl
  const coverage=r.observations['zone.nestedCoverage'];assert.equal(coverage.status,'partial');assert.equal(coverage.data.attempted,2);assert.equal(coverage.data.read,1);assert.equal(coverage.data.unobserved,1);assert.equal(coverage.data.incompletePhases,13);
  assert.equal(r.observations['zone.phase.http_request_cache_settings'].data.unresolvedExecuteReferences,1);
 });
+
+// Unique coverage remains accurate when a bounded traversal encounters repeated references.
+test('case variants of an execute reference and cycles consume only one read',async()=>{
+ const f=mock(path=>path.includes('/rulesets/phases/')?response({rules:[{enabled:true,action:'execute',action_parameters:{id:child}},{enabled:true,action:'execute',action_parameters:{id:child.toUpperCase()}}]}):path.includes('/rulesets/')?response({rules:[{enabled:true,action:'execute',action_parameters:{id:child}}]}):zoneFallback(path));
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl}),c=r.observations['zone.nestedCoverage'];
+ assert.equal(c.status,'observed');assert.equal(c.data.attempted,1);assert.equal(c.data.read,1);assert.equal(c.data.omitted,0);
+ assert.equal(r.observations['zone.phase.http_request_cache_settings'].data.executeReferences,1);
+});
+test('omitted reference counts do not double count IDs encountered across depth',async()=>{
+ const ids=Array.from({length:13},(_,i)=>i.toString(16).padStart(32,'0'));
+ const execute=id=>({enabled:true,action:'execute',action_parameters:{id}});
+ const f=mock(path=>path.includes('/rulesets/phases/')?response({rules:ids.map(execute)}):path.includes('/rulesets/')?response({rules:[execute(ids[12]),execute(ids[12].toUpperCase()),execute(ids[0])]}):zoneFallback(path));
+ const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl}),c=r.observations['zone.nestedCoverage'];
+ assert.equal(c.status,'partial');assert.equal(c.data.attempted,12);assert.equal(c.data.read,12);assert.equal(c.data.omitted,1);
+ assert.equal(f.calls.filter(p=>p.includes('/rulesets/')&&!p.includes('/phases/')).length,12);
+});
+test('all inaccessible phases are unobserved; mixed phases remain partial',async()=>{
+ for(const all of [true,false]){
+  const f=mock(path=>path.includes('/rulesets/phases/')&&(all||path.includes('/http_request_cache_settings/'))?response({},403):zoneFallback(path));
+  const r=await observePlatform({env:{...base,FRWF_CF_ZONE_ID:zone},fetchImpl:f.fetchImpl}),c=r.observations['zone.nestedCoverage'];
+  assert.equal(c.status,all?'unobserved':'partial');assert.equal(c.data.incompletePhases,all?13:1);assert.equal(c.data.phaseUnobserved,all?13:1);
+ }
+});

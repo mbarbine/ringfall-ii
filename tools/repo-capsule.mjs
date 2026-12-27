@@ -26,8 +26,8 @@ const repository = join(staging, '.git');
 let archiveHandle, receiptHandle, archiveCreated = false, receiptCreated = false;
 try {
   // A fresh local fetch isolates committed objects from dirty files, remotes and hooks.
-  archiveHandle = await open(output, 'wx'); archiveCreated = true;
-  receiptHandle = await open(receiptPath, 'wx'); receiptCreated = true;
+  archiveHandle = await open(output, 'wx', 0o600); archiveCreated = true;
+  receiptHandle = await open(receiptPath, 'wx', 0o600); receiptCreated = true;
   git(staging, 'init', '--bare', '--template=', `--object-format=${objectFormat}`, repository);
   git(repository, '-c', 'fetch.unpackLimit=1', 'fetch', '--depth=1', '--no-tags',
     '--no-recurse-submodules', '--no-write-fetch-head', '--no-auto-gc', root, `${revision}:refs/heads/snapshot`);

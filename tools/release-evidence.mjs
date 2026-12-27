@@ -4,6 +4,7 @@ import {createReadStream} from "node:fs";
 import {lstat,readdir,readFile} from "node:fs/promises";
 import {extname,join,relative,sep} from "node:path";
 import {extendStaticCacheHeaders} from "./static-cache-policy.mjs";
+import {readReleaseMetadata} from "./release-response.mjs";
 
 export const entryPages = Object.freeze({"/":"index.html","/exhibition.html":"exhibition.html"});
 const assetPath = /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(js|css)$/;
@@ -197,12 +198,7 @@ export async function qualifyRollout({site,workerVersion,version,rules,manifest,
     if (response.url && response.url!==url.href) throw Error("Unexpected release URL for "+path);
     return response;
   }
-  async function readMetadata() {
-    const response = await get("/api/release");
-    if (!/(?:^|,)\s*no-store\b/i.test(response.headers.get("cache-control")??""))
-      throw Error("Release metadata is not marked no-store");
-    return response.json();
-  }
+  const readMetadata = async () => readReleaseMetadata(await get("/api/release"));
   const isExpected = (release) =>
     release?.workerVersion===workerVersion && release.version===version && release.rules===rules;
   const initial = await readMetadata();

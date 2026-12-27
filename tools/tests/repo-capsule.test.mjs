@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, statSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,4 +80,15 @@ test('preserves existing outputs and leaves no partial files on invalid revision
   assert.equal(existsSync(other), false);
   const bad = join(f.base, 'bad.git.tar.gz'); assert.notEqual(f.run(bad, 'does-not-exist').status, 0);
   assert.equal(existsSync(bad), false); assert.equal(existsSync(`${bad}.json`), false);
+});
+
+test('private source archive and receipt remain owner-only under a permissive umask', {skip: process.platform === 'win32'}, t => {
+  const f = fixture(t), output = join(f.base, 'source.git.tar.gz');
+  const previous = process.umask(0);
+  let result;
+  try { result = f.run(output); } finally { process.umask(previous); }
+  assert.equal(result.status, 0, result.stderr);
+  for (const path of [output, `${output}.json`]) {
+    assert.equal(statSync(path).mode & 0o777, 0o600, path);
+  }
 });

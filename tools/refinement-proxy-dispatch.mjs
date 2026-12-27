@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createPublicKey, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { openSync, closeSync, chmodSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, constants } from 'node:fs';
+import { openSync, closeSync, chmodSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, readSync, constants } from 'node:fs';
 import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -30,12 +30,18 @@ function authorityOf({provider,commandPublicKey,receiptPublicKey}){
   return JSON.stringify({provider,command:c,receipt:r});
 }
 const sameClaim=(row,job)=>row&&row.plan===job.plan&&row.start===job.start&&row.count===job.count&&row.attempt===job.attempt&&row.token===job.token&&row.leaseUntil===job.leaseUntil;
-export function verifyPrivateProviderArtifact(plan,job,path,expected){
+function readPrivateProviderArtifact(path,expected){
   if(typeof path!=='string'||!isAbsolute(path)||!hex(expected))throw Error('Absolute provider artifact and digest required');
-  const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);
+  const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>MAX_SHARD)throw Error('Invalid private provider artifact');
-    const bytes=readFileSync(fd);if(bytes.length>MAX_SHARD||sha(bytes)!==expected)throw Error('Provider artifact digest mismatch');verifiedShard(plan,job,bytes);return true;
+    // Bound the actual read as well as the initial file size; never follow a replaced final symlink.
+    const buffer=Buffer.allocUnsafe(MAX_SHARD+1);let size=0;
+    while(size<buffer.length){const n=readSync(fd,buffer,size,buffer.length-size,null);if(n===0)break;size+=n;}
+    const bytes=buffer.subarray(0,size);if(bytes.length>MAX_SHARD||sha(bytes)!==expected)throw Error('Provider artifact digest mismatch');return bytes;
   }finally{closeSync(fd);}
+}
+export function verifyPrivateProviderArtifact(plan,job,path,expected){
+  verifiedShard(plan,job,readPrivateProviderArtifact(path,expected));return true;
 }
 export function verifiedShard(plan,job,bytes){
   if(bytes.length>MAX_SHARD)throw Error('Shard exceeds budget');
@@ -167,7 +173,7 @@ export class ProxyDispatch {
   }
   status(id){const p=this.getPlan(id);const counts={pending:0,running:0,passed:0,'dead-letter':0};for(const row of this.db.prepare('SELECT status,count(*) AS n FROM jobs WHERE plan=? GROUP BY status').all(id))counts[row.status]=row.n;return {plan:id,revision:p.revision,capacity:this.capacity,counts,plannedBouts:p.pairs.length*2,complete:counts.passed===Math.ceil(p.pairs.length/maxShardPairs),promotionAuthorized:false};}
   assemble(id){const p=this.getPlan(id);if(!this.status(id).complete)throw Error('Incomplete shard dispatch');let total=0;
-    const shards=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id).map(row=>{const bytes=readBounded(row.artifact,MAX_SHARD);total+=bytes.length;if(total>2*MAX_PLAN||sha(bytes)!==row.digest)throw Error('Stored artifact changed or exceeds budget');return verifiedShard(p,row,bytes);});
+    const shards=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id).map(row=>{const bytes=this.mode==='provider'?readPrivateProviderArtifact(row.artifact,row.digest):readBounded(row.artifact,MAX_SHARD);total+=bytes.length;if(total>2*MAX_PLAN||sha(bytes)!==row.digest)throw Error('Stored artifact changed or exceeds budget');return verifiedShard(p,row,bytes);});
     return assembleProxyDataset(p,shards);
   }
 }
