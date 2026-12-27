@@ -19,7 +19,9 @@ export function seedBaseForSlot(slot) {
   // Reserve 20,000 seeds per UTC slot; retries and paired revisions reuse the same slice.
   return 1000000+(slot/interval%100000)*20000;
 }
-const git = (cwd,...args)=>execFileSync('git',['--no-replace-objects','-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
+// Inspect Git under the same bounded environment as the native child so ambient
+// repository, ref-namespace and config overrides cannot change provenance checks.
+const git = (cwd,...args)=>execFileSync('git',['--no-replace-objects','-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024,env:nativeEvaluationEnv()}).trim();
 const digest=async file=>{const h=createHash('sha256');let bytes=0;for await(const chunk of createReadStream(file)){h.update(chunk);bytes+=chunk.length;}return {sha256:h.digest('hex'),bytes};};
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 // Resolve the nearest existing ancestor as well as existing leaves; a lexical
