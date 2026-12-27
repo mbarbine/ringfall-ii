@@ -14,10 +14,12 @@ async function limitedBody(request,limit) {
       if(done)break;
       size+=value.byteLength;
       if(size>limit) {
-        await reader.cancel();
+        // A known oversized body must not wait for underlying transport cleanup.
+        // Cancellation can remain pending (e.g. a tee) or reject after disconnect.
+        void reader.cancel().catch(()=>{});
         return {error:reject("Request too large",413)};
       }
-      chunks.push(value);
+      if(value.byteLength)chunks.push(value);
     }
     const body=new Blob(chunks);
     const headers=new Headers(request.headers);

@@ -1,5 +1,9 @@
 # FRWF2 Cloudflare modernization and headroom
 
+## Edge workstream: reversible R2 cache V2 candidate
+
+See [R2 cache controls and receipts](UNLEASHED-R2-MEDIA.md#opt-in-v2-cache-delivery-candidate--december-26-2026) and [measured component evidence](evidence/edge-media-cache-v2-2026-12-26.md). This separate branch has no authority or ordinary Worker configuration changes. Under synthetic pressure, two concurrent whole-object cache fills instead of twelve reduced admitted bytes from 49152 to 8192; this does not establish an actual isolate RSS reduction or fewer cold R2 reads. Warm cache reuse can avoid range/HEAD/conditional origin operations, subject to provider qualification. Keep the 0.5.1 stabilization gates independent.
+
 ## Consolidation and full-scope continuation
 
 December 26 owner authorization opens full-scope development, including experimental infrastructure and streaming. The read-only platform auditor and offline [AI refinement scheduler](AI-REFINEMENT-AND-SCHEDULING.md) are independently tested tooling. The broader headroom runtime changes described below are preserved on the integrated branch pending their required tests and real deployment. In main, run `npm run test:platform-audit` and `npm run test:refinement`; the combined `test:infra` script belongs to the integrated candidate until qualified. The latest scoped reruns were 39/39 infrastructure and 9/9 refinement; an exact PWA serial rerun retained one failure (204/205) and a diagnostic-only 205/205 repeat. No account settings, billing, actual image bytes or live model were changed. All dated historical benchmark claims below retain their original scope.
@@ -42,3 +46,19 @@ The inventory covers 20 zone settings, 13 ruleset phases, smart tiered cache and
 ## Acceptance
 
 Current scoped tests use real Node/SQLite and controlled provider/media fixtures; they are not a full build or actual Cloudflare, browser, GPU, physical-device or native match qualification. Before live rollout, verify the exact candidate and build, observe current active settings, preserve previous configuration for rollback, deploy through the existing approved path, confirm served bytes and headers, measure cold/warm startup and unchanged-quality sustained combat, and retain every failure. Keep ordinary 0.5.1 stabilization gates intact. No new billing, provisioning, account-wide settings mutation or policy promotion occurred.
+
+
+## Follow-through: bounded concurrent stream admission
+
+The complete V2 candidate remains opt-in (FRWF_MEDIA_CACHE_V2=1); no live setting has been activated. Independently re-executed the two complete media test files on Node 24.11.1: baseline 4/14, final candidate 14/14, with no candidate failures, skips or cancellations. The additional tests verify that rejection of waitUntil registration cannot cause an unwanted cache write, consume fill capacity indefinitely or replace a valid origin response, and that media larger than 8 MiB bypasses cache lookup/cloning and preserves full and ranged bytes.
+
+A new reproducible benchmark, tools/benchmark-media-cache.mjs, compares off/on using twelve concurrent 8 MiB responses with deliberately delayed cache consumption. All 100,663,296 delivered client bytes are SHA-256 verified in each run. The baseline admits 12 fills (96 MiB); V2 admits 2 fills (16 MiB), an 83.3% reduction in admitted cache-fill payload bytes. Both have 12 origin GETs. The fresh Node process observed peak RSS 143,216,640 bytes off and 100,225,024 bytes on; sampled RSS includes the entire Node process, is workload-specific and is not the Cloudflare isolate's memory metric. Do not extrapolate actual cost, cache hit rate or production latency. Earlier repeated runs and raw failure logs are retained in the evidence archive.
+
+Execute from an authorized candidate checkout:
+```sh
+node --test --test-concurrency=1 tests/media-cache-budget.test.js tests/media-cache-v2.test.js
+node tools/benchmark-media-cache.mjs off
+node tools/benchmark-media-cache.mjs on
+```
+
+Cloudflare's documented memory limit is 128 MB per isolate (https://developers.cloudflare.com/workers/platform/limits/), not per request. Verify actual Worker memory/CPU, request cancellation, cache ranges and validators, R2 metadata/checksums, edge-cache reads, streaming and rollback before activating V2. Do not reduce asset quality or retain private replay data in the public media cache.

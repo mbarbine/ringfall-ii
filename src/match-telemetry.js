@@ -8,6 +8,7 @@
 // this exact schema. Schema compatibility does not establish provenance:
 // public client records remain separate from scheduled evaluation evidence.
 import { archetypeOf } from "./cpu-personalities.js";
+import { mergeProxyTier } from "./proxy-evidence.js";
 
 export const TELEMETRY_SCHEMA = "frwf2.match-telemetry";
 export const TELEMETRY_VERSION = 1;
@@ -130,9 +131,14 @@ export function mergeAggregate(agg, other) {
     into.matches += a.matches ?? 0;
     into.wins += a.wins ?? 0;
   }
-  agg.proxy.matches += other.proxy?.matches ?? 0;
+  const incoming = other.proxy?.matches ?? 0;
+  if (incoming) {
+    const source = mergeProxyTier(agg.proxy.matches, agg.proxyTier, incoming, other.proxyTier);
+    if (source) agg.proxyTier = source;
+    else delete agg.proxyTier;
+  }
+  agg.proxy.matches += incoming;
   agg.proxy.proxyWins += other.proxy?.proxyWins ?? 0;
-  if (other.proxyTier) agg.proxyTier = other.proxyTier;
   return agg;
 }
 
@@ -161,6 +167,9 @@ export function absorbRecord(agg, record) {
   const proxy = record.fighters.find((f) => f.control === "proxy");
   const cpu = record.fighters.find((f) => f.control === "cpu");
   if (proxy && cpu && record.result) {
+    const source = mergeProxyTier(agg.proxy.matches, agg.proxyTier, 1, record.difficulty);
+    if (source) agg.proxyTier = source;
+    else delete agg.proxyTier;
     agg.proxy.matches++;
     if (record.result.winner === proxy.slot) agg.proxy.proxyWins++;
   }

@@ -41,9 +41,9 @@
 
   async function checkedCached(response,entry) {
     if(!validCached(response,entry))return null;
-    // Documents select the executable generation. Do not trust their stored
-    // integrity metadata alone; keep large models/media off this digest path.
-    if(entry.url.endsWith(".html")) {
+    // Verify the executable graph, not just document identity, before trusting
+    // cached readiness or serving code. Keep large models/media off this path.
+    if(/\.(?:html|js|css)$/.test(entry.url)) {
       try {
         const bytes=await response.clone().arrayBuffer();
         if(bytes.byteLength!==entry.bytes||await digestBytes(bytes)!==entry.integrity)return null;

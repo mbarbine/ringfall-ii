@@ -2,6 +2,7 @@
 import {fighters,currentRules} from "../src/league.js";
 import {adrenalineDefaults} from "../src/adrenaline.js";
 import {AdmissionLedger,admission,admissionName} from "./admission.js";
+import {ensureSqlIndexes} from "./sql-indexes.js";
 const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const keyFor=async token=>{
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
@@ -23,6 +24,7 @@ export class FederationLadder{
       this.db.exec("ALTER TABLE entrants ADD COLUMN rules INTEGER");
     this.db.exec("CREATE INDEX IF NOT EXISTS entrants_age ON entrants(expires)");
     this.db.exec("CREATE TABLE IF NOT EXISTS decisions(room TEXT PRIMARY KEY,ended INTEGER,a INTEGER,b INTEGER)");
+    ensureSqlIndexes(this.db,"ladder");
   }
   row(sql,...values){return this.db.exec(sql,...values).toArray()[0];}
   async fetch(request){
