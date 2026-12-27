@@ -129,6 +129,9 @@ export function verifyReplayStep(tape,match,priorTick){
 // Reconstruct an observed highlight without retaining every frame of a match.
 export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()=>true,yieldWork=()=>new Promise(r=>setTimeout(r,0)),sliceTicks=60,now=Date.now}){
   validateReplayTape(tape,match.version);
+  // Own the admitted tape and trim before yielding; caller edits cannot renew
+  // retention or change the authority commands of an in-flight reconstruction.
+  tape=structuredClone(tape);mark=structuredClone(mark);
   const checkRetention=()=>{if(!replayAvailable(tape,now()))throw Error('Replay retention has expired');};
   checkRetention();verifyReplayStart(tape,match);
   if(tape.kind!=='command-replay'||!tape.highlights.some(m=>signature(m)===signature(mark))||!validMark(mark,tape.through)||!integer(sliceTicks,1,120))throw Error('Unknown replay highlight');
@@ -137,6 +140,7 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
     if(!active())return null;
     checkRetention();
     if(match.tick>=mark.start)frames.push(snapshot(match));
+    if(!active())return null;
     if(match.tick===mark.tick){
       event=mark.serial===0&&match.result?{t:match.tick,n:0,type:'finish',label:match.result.method}:
         match.events.find(e=>e.n===mark.serial&&e.t===mark.tick);
