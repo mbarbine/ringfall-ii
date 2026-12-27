@@ -1,0 +1,143 @@
+// tools/refinement-proxy-export.mjs — Sharded, reciprocal native evaluation datasets.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { openSync, closeSync, readFileSync, writeFileSync, statSync, mkdirSync, rmdirSync, realpathSync } from 'node:fs';
+import { dirname, basename, join, resolve, relative, isAbsolute } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { seedBaseForSlot } from './refinement-runner.mjs';
+import { DIFFICULTY_TABLES, currentDifficultyTableVersion } from '../src/cpu-difficulty-table.js';
+
+const tiers=['rookie','normal','hard'], splits=['development','holdout'], styles=['veteran','repeater'];
+const interval=6*60*60*1000, maxBytes=16*1024*1024, maxShardBytes=1024*1024;
+export const maxShardPairs=8;
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const integer=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+const id=x=>typeof x==='string'&&/^[a-z][a-z0-9_]{0,63}$/.test(x);
+function ids(values,min,max){
+  if(!Array.isArray(values)||values.length<min||values.length>max||!values.every(id)||new Set(values).size!==values.length)throw Error('Invalid fixture catalog');
+  return [...values].sort();
+}
+export function createProxyPlan({revision,rules,tableVersion,slot,rosterIds,venueIds}){
+  if(!/^[a-f0-9]{40}$/.test(revision??'')||!integer(rules,100000)||rules===0||!Object.hasOwn(DIFFICULTY_TABLES,tableVersion))throw Error('Invalid source or table identity');
+  const roster=ids(rosterIds,2,64),venues=ids(venueIds,1,8),base=seedBaseForSlot(slot),cycle=slot/interval;
+  const pairs=[];
+  for(const [s,split] of splits.entries()){
+    let offset=0;
+    for(const [t,tier] of tiers.entries())for(const [v,venue] of venues.entries())for(const [a,proxy] of roster.entries())for(const [p,style] of styles.entries()){
+      const cpu=roster[(a+1+(cycle+v+t+p+s)%(roster.length-1))%roster.length];
+      pairs.push({index:pairs.length,split,tier,venue,proxy,cpu,style,seed:base+(s===0?8000:16000)+offset++});
+    }
+    if(offset>4000)throw Error('Seed block exhausted');
+  }
+  const plan={schema:1,kind:'reciprocal-proxy-plan',revision,rules,tableVersion,slot,rosterIds:roster,venueIds:venues,pairs};
+  return {...plan,planSha256:hash(plan)};
+}
+function validatePlan(plan){
+  if(!object(plan))throw Error('Invalid plan');
+  const expected=createProxyPlan(plan);
+  if(JSON.stringify(plan)!==JSON.stringify(expected))throw Error('Plan identity mismatch');
+  return expected;
+}
+function sampleId(plan,pair,seat){return hash([plan.planSha256,pair.index,seat]);}
+function projectedRecord(plan,pair,seat,r){
+  if(!object(r)||r.schema!=='frwf2.match-telemetry'||r.v!==1||r.rules!==plan.rules||r.seed!==pair.seed||r.venue!==pair.venue||r.difficulty!==pair.tier||r.mode!=='singles'||r.format!=='standard'||r.cpuPolicy!=='brain-v1'||r.difficultyTable!==plan.tableVersion||!integer(r.lengthTicks,36000)||r.lengthTicks===0||!object(r.result)||!(r.result.winner===null||[0,1].includes(r.result.winner))||!Array.isArray(r.fighters)||r.fighters.length!==2)throw Error('Native record identity or result mismatch');
+  const fighters=[0,1].map(slot=>{
+    const f=r.fighters.find(x=>x?.slot===slot),control=slot===seat?'proxy':'cpu',fighter=slot===seat?pair.proxy:pair.cpu;
+    if(!f||f.id!==fighter||f.control!==control||!object(f.stats?.attempts))throw Error('Native seat identity mismatch');
+    const attempts=Object.entries(f.stats.attempts);
+    if(attempts.length>240||attempts.some(([k,n])=>!/^[a-z][a-z0-9_]{0,95}$/.test(k)||['constructor','prototype'].includes(k)||!integer(n,36000)))throw Error('Invalid native attempts');
+    return {slot,id:fighter,control,stats:{attempts:Object.fromEntries(attempts.sort(([a],[b])=>a<b?-1:a>b?1:0))}};
+  });
+  return {schema:r.schema,v:r.v,rules:r.rules,seed:r.seed,venue:r.venue,difficulty:r.difficulty,mode:r.mode,format:r.format,cpuPolicy:r.cpuPolicy,difficultyTable:r.difficultyTable,lengthTicks:r.lengthTicks,result:{winner:r.result.winner},fighters};
+}
+function rowFor(plan,pair,seat,record){return {sampleId:sampleId(plan,pair,seat),source:'scheduled-proxy',split:pair.split,record:projectedRecord(plan,pair,seat,record)};}
+const seal=shard=>({...shard,shardSha256:hash(shard)});
+function verifySeal(shard){if(!object(shard))return false;const {shardSha256,...body}=shard;return shardSha256===hash(body);}
+export function runProxyShard(input,{start,count,execute}){
+  const plan=validatePlan(input);
+  if(!integer(start)||!integer(count,maxShardPairs)||count<1||start+count>plan.pairs.length||typeof execute!=='function')throw Error('Invalid shard bounds');
+  const shard={schema:1,kind:'reciprocal-proxy-shard',planSha256:plan.planSha256,revision:plan.revision,start,count,status:'failed',rows:[],failure:null,promotionAuthorized:false};
+  for(const pair of plan.pairs.slice(start,start+count))for(const seat of [0,1]){
+    try{shard.rows.push(rowFor(plan,pair,seat,execute(plan,pair,seat)));}
+    catch(error){shard.failure={index:pair.index,seat,message:String(error?.message??error).slice(0,500)};return seal(shard);}
+  }
+  shard.status='passed';return seal(shard);
+}
+export function assembleProxyDataset(input,shards){
+  const plan=validatePlan(input),rows=[],covered=new Set(),receipts=[];
+  if(!Array.isArray(shards)||shards.length>plan.pairs.length)throw Error('Invalid shard collection');
+  for(const shard of [...shards].sort((a,b)=>a.start-b.start)){
+    if(!verifySeal(shard)||shard?.schema!==1||shard.kind!=='reciprocal-proxy-shard'||shard.planSha256!==plan.planSha256||shard.revision!==plan.revision||shard.status!=='passed'||shard.failure!==null||shard.promotionAuthorized!==false||!integer(shard.start)||!integer(shard.count,maxShardPairs)||shard.count<1||shard.start+shard.count>plan.pairs.length||!Array.isArray(shard.rows)||shard.rows.length!==2*shard.count)throw Error('Invalid or failed shard');
+    receipts.push({start:shard.start,count:shard.count,sha256:shard.shardSha256});
+    for(let i=0;i<shard.count;i++){
+      const pair=plan.pairs[shard.start+i];if(covered.has(pair.index))throw Error('Overlapping shard');covered.add(pair.index);
+      for(const seat of [0,1]){
+        const actual=shard.rows[2*i+seat],expected=rowFor(plan,pair,seat,actual?.record);
+        if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Shard row identity mismatch');rows.push(expected);
+      }
+    }
+  }
+  if(covered.size!==plan.pairs.length)throw Error('Incomplete dataset: '+covered.size+'/'+plan.pairs.length+' mirrored pairs');
+  const result={schema:1,revision:plan.revision,rules:plan.rules,tableVersion:plan.tableVersion,rows,provenance:{planSha256:plan.planSha256,shards:receipts,boundary:'Completeness and content hashes only; execution provenance requires a trusted runner.',promotionAuthorized:false}};
+  if(rows.length>20000||Buffer.byteLength(JSON.stringify(result,null,2)+'\n')>maxBytes)throw Error('Dataset exceeds refinement limits');
+  return result;
+}
+export function nativeExecutor(authority,telemetry){
+  return (plan,pair,seat)=>{
+    const ids=seat===0?[pair.proxy,pair.cpu]:[pair.cpu,pair.proxy];
+    const m=authority.createMatch({ids,rules:plan.rules,mode:'singles',format:'standard',venue:pair.venue,seed:pair.seed,difficulty:pair.tier,cpuPolicy:'brain-v1',difficultyTable:plan.tableVersion});
+    if(m.version!==plan.rules||m.options?.venue!==pair.venue||m.options?.seed!==pair.seed||m.options?.difficultyTable!==plan.tableVersion||m.options?.difficulty!==pair.tier||m.options?.cpuPolicy!=='brain-v1'||m.options?.mode!=='singles'||m.options?.format!=='standard'||m.tick!==0||JSON.stringify(m.options?.ids)!==JSON.stringify(ids)||JSON.stringify(m.players?.map(f=>f.id))!==JSON.stringify(ids))throw Error('Authority silently changed fixture');
+    if(!integer(m.limit,36000)||m.limit===0)throw Error('Invalid native match limit');
+    const observations=telemetry.createMatchTelemetry(),cap=Math.min(36000,m.limit+3600);
+    while(!m.result&&m.tick<cap){
+      const f=m.players[seat],p=m.players[1-seat],d=Math.hypot(p.x-f.x,p.z-f.z)||1;
+      const command=pair.style==='veteran'?authority.bot(m,f):f.mode!=='ready'?{}:d>1.25?{x:(p.x-f.x)/d,z:(p.z-f.z)/d,run:d>3}:{act:'punch'};
+      const before=m.tick;authority.step(m,{[seat]:command});telemetry.observeMatch(observations,m);
+      if(!m.result&&m.tick<=before)throw Error('Native tick did not advance');
+    }
+    if(!m.result||!m.players.every(p=>[p.x,p.z,p.hp,p.stamina].every(Number.isFinite)))throw Error('Unfinished or nonfinite native match');
+    return telemetry.finishMatchRecord(observations,m,seat===0?['proxy','cpu']:['cpu','proxy']);
+  };
+}
+const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
+const clean=(root,revision)=>git(root,'rev-parse','HEAD')===revision&&git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
+function readJson(file,limit=maxBytes){const info=statSync(file);if(!info.isFile()||info.size>limit)throw Error('Invalid or oversized input');const bytes=readFileSync(file);if(bytes.length>limit)throw Error('Input exceeds byte budget');return JSON.parse(bytes);}
+function readShards(plan,paths){
+  if(paths.length>plan.pairs.length)throw Error('Too many shards');
+  let remaining=2*maxBytes;
+  return paths.map(file=>{const info=statSync(file);if(!info.isFile()||info.size>maxShardBytes||info.size>remaining)throw Error('Shard input exceeds byte budget');remaining-=info.size;return readJson(file,Math.min(info.size,maxShardBytes));});
+}
+function number(value){if(!/^\d+$/.test(value??''))throw Error('Explicit integer required');return Number(value);}
+async function cli(){
+  const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},slot:{type:'string'},plan:{type:'string'},shard:{type:'string',multiple:true},start:{type:'string'},count:{type:'string'},output:{type:'string'}}});
+  if(!['plan','run','assemble'].includes(v.action)||!v.output)throw Error('Usage: --action plan|run|assemble --output FILE');
+  const root=realpathSync(fileURLToPath(new URL('../',import.meta.url))),output=join(realpathSync(dirname(resolve(v.output))),basename(v.output));
+  if(!outside(root,output))throw Error('Private output must be outside checkout');
+  const out=openSync(output,'wx',0o600);let lock;
+  try{
+    let result;
+    if(v.action==='assemble'){if(!v.plan||!v.shard?.length)throw Error('Plan and shards required');const plan=validatePlan(readJson(v.plan));result=assembleProxyDataset(plan,readShards(plan,v.shard));}
+    else{
+      if(git(root,'rev-parse','--show-toplevel')!==root)throw Error('Exact checkout required');
+      const revision=git(root,'rev-parse','HEAD'),lockPath=join(root,'.frwf-checkout.lock');mkdirSync(lockPath);lock=lockPath;
+      if(!clean(root,revision))throw Error('Dirty checkout');
+      const league=await import('../src/league.js');
+      if(v.action==='plan'&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v.slot??''))throw Error('Explicit UTC slot required');
+      const slot=v.action==='plan'?Date.parse(v.slot):validatePlan(readJson(v.plan)).slot;
+      const plan=createProxyPlan({revision,rules:league.currentRules,tableVersion:currentDifficultyTableVersion,slot,rosterIds:Object.keys(league.fighters),venueIds:Object.keys(league.venues)});
+      if(v.action==='plan')result=plan;
+      else{
+        if(JSON.stringify(readJson(v.plan))!==JSON.stringify(plan))throw Error('Plan does not match checkout');
+        result=runProxyShard(plan,{start:number(v.start),count:number(v.count),execute:nativeExecutor(await import('../src/simulation.js'),await import('../src/match-telemetry.js'))});
+        if(result.status!=='passed')process.exitCode=1;
+      }
+      if(!clean(root,revision))throw Error('Checkout identity changed during evaluation');
+    }
+    const bytes=JSON.stringify(result,null,2)+'\n';if(Buffer.byteLength(bytes)>(v.action==='run'?maxShardBytes:maxBytes))throw Error('Output exceeds byte budget');writeFileSync(out,bytes);
+    console.log(JSON.stringify({action:v.action,status:result.status??'written',output,promotionAuthorized:false}));
+  }finally{closeSync(out);if(lock)rmdirSync(lock);}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await cli();
