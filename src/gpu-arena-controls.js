@@ -48,7 +48,8 @@ export function arenaControls(root,active){
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
- on(window,"keyup",e=>{if(accepting())held.delete(e.code);});
+ // Release owned holds before a descendant can consume keyup; never claim the event.
+ on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
