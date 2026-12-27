@@ -1,0 +1,9 @@
+# Mouse chord primary-button ownership — December 27, 2026 UTC
+
+Baseline main d9bcf2a767481505a24d23c3e9035e59d85ed49a; reconciled parent 9478a6057e7513b994d4947d87805f7e79954c83. Exact local archive baseline source and test Git blobs match both revisions: 8d2ac6497b7ba16a26ff37e04b41a10338f0ec74 and b3cc3aa2e295a9180c3a1d868a53ee23023e5dc7. Concurrent AI balance-harness changes are retained.
+
+Pointerup occurs when the last mouse button is released, not necessarily when the initiating primary button is released during a chord. The old buttons===0 guard allowed secondary-only movement to retain steering. Check the initiating pointer type and primary-button bit instead. Two new controlled EventTarget cases exercise capture and outside-pad fallback, retention with both buttons, primary release, no movement-only reacquisition and fresh pointerdown recovery. No authority, rules, rendering, deployment configuration or qualification thresholds changed.
+
+Actual Node 24.11.1: node --test tests/thumbstick-release.test.js. Expanded baseline 14/16, two reproduced failures; corrected 16/16 twice, zero skips or cancellations. Tested blobs src/thumbstick.js 5f311551dc06686d1563ec28d22e7ea5afbbde94; tests/thumbstick-release.test.js 6bbb10ccc9f217dd81f66bbaa69656a57d724415. Log SHA-256 before 28f94f803cee99f73c6a9ccf9fc8ec2ed11107161e818474e2740a40bd931169; after b16f2f807b30ae8bc76d5b434aa63f61707a7e41703150d4497ca46892a07b2a; repeat bd8163329401372b0a915446dcfeefff6b2facf3262e304f7738293fc2dd6432.
+
+This is component-level regression evidence, not a physical-device/browser trace, native multiplayer host failure or combat freeze reproduction. Full Git checkout was unavailable (GitHub DNS resolution failure); full-suite, F00–F10, 539-ID, browser/device and soak gates remain unqualified. Owner source-integration and production authorization do not waive runtime acceptance.

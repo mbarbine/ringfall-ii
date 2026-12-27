@@ -119,3 +119,24 @@ test("window capture does not double-sample movement destined for the pad",()=>{
     assert.equal(f.aims(),2);
   } finally { f.restore(); }
 });
+
+for (const captureFails of [false,true]) {
+  test(`releasing the primary mouse button during a chord clears steering (${captureFails?"outside":"captured"})`,()=>{
+    const f=fixture({captureFails});
+    const target=captureFails?f.host:f.pad;
+    const move=buttons=>f.send(target,"pointermove",{pointerId:1,pointerType:"mouse",buttons,clientX:-10,clientY:50});
+    try {
+      start(f,"mouse");
+      move(3);
+      assert.deepEqual(f.stick,{x:-1,z:0,run:true},"primary plus secondary still steers");
+      move(2);
+      cleared(f);
+      const releasedAims=f.aims();
+      move(3);
+      cleared(f);
+      assert.equal(f.aims(),releasedAims,"movement cannot reacquire an ended drag");
+      start(f,"mouse");
+      assert.equal(f.stick.run,true,"fresh primary down reacquires steering");
+    } finally { f.restore(); }
+  });
+}
