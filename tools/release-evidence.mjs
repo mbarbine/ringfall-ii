@@ -135,7 +135,7 @@ async function verifyStaticHeaders(dist,source,files) {
 async function hashBody(response, expected, path) {
   const mime=(response.headers.get("content-type")??"").split(";")[0].trim().toLowerCase();
   if(!types[extname(path)]?.includes(mime)){
-    await response.body?.cancel();
+    void response.body?.cancel().catch(()=>{});
     throw Error("Unexpected content type for "+path+" ("+mime+")");
   }
   const reader = response.body?.getReader();
@@ -151,7 +151,8 @@ async function hashBody(response, expected, path) {
       hash.update(value);
     }
   } finally {
-    await reader.cancel().catch(()=>{});
+    // A tee sibling can keep cancellation pending; release our reader promptly.
+    void reader.cancel().catch(()=>{});
     reader.releaseLock();
   }
   if (size!==expected.bytes || hash.digest("hex")!==expected.sha256)
@@ -183,19 +184,22 @@ export async function qualifyRollout({site,workerVersion,version,rules,manifest,
     if (path==="/exhibition.html" && [301,302,307,308].includes(response.status)) {
       const location=response.headers.get("location");
       const canonical=new URL("/exhibition",origin);
-      await response.body?.cancel();
+      void response.body?.cancel().catch(()=>{});
       if (!location || new URL(location,url).href!==canonical.href)
         throw Error("Unexpected exhibition redirect");
       url=canonical;
       response=await fetchImpl(url,options);
     }
     if (response.status!==200) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(()=>{});
       if (response.status===403 && response.headers.get("cf-mitigated")==="challenge")
         throw new CloudflareChallenge(path+" HTTP 403 (Cloudflare challenge)");
       throw Error(path+" HTTP "+response.status);
     }
-    if (response.url && response.url!==url.href) throw Error("Unexpected release URL for "+path);
+    if (response.url && response.url!==url.href) {
+      void response.body?.cancel().catch(()=>{});
+      throw Error("Unexpected release URL for "+path);
+    }
     return response;
   }
   const readMetadata = async () => readReleaseMetadata(await get("/api/release"));
