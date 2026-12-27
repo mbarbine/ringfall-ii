@@ -1,0 +1,44 @@
+# FRWF2 Cloudflare modernization and headroom
+
+## Consolidation and full-scope continuation
+
+December 26 owner authorization opens full-scope development, including experimental infrastructure and streaming. The read-only platform auditor and offline [AI refinement scheduler](AI-REFINEMENT-AND-SCHEDULING.md) are independently tested tooling. The broader headroom runtime changes described below are preserved on the integrated branch pending their required tests and real deployment. In main, run `npm run test:platform-audit` and `npm run test:refinement`; the combined `test:infra` script belongs to the integrated candidate until qualified. The latest scoped reruns were 39/39 infrastructure and 9/9 refinement; an exact PWA serial rerun retained one failure (204/205) and a diagnostic-only 205/205 repeat. No account settings, billing, actual image bytes or live model were changed. All dated historical benchmark claims below retain their original scope.
+
+## Current scope
+
+Version 0.5.3, rules 39. This workstream is owner-authorized infrastructure modernization and offline AI experimentation. The approved gameplay stabilization and release gates remain independent. Do not substitute component checks for native gameplay, browser, physical-device or production qualification.
+
+## Executed engineering work
+
+Integrated checkpoint 294ea93cc093104a90df513dbe11c872e967abca includes four independent implementation tracks: stream the PWA build inventory, extend immutable caching only to byte-verified public media, add SQLite indexes for existing request predicates, bound optional R2 whole-response cache writes, and prevent mixed proxy-tier evidence from authorizing a difficulty-table proposal. The four parallel scoped test jobs passed 33/33 on Node 24.11.1; the additional platform scanner's six fixtures bring the combined suite to 39/39. Ladder/registry constructor wiring was source-reviewed; real Durable Object integration is still required.
+
+The matched 246-file synthetic inventory benchmarks retained identical manifest SHA-256 values. At 130 MiB median peak RSS fell from 169828 to 86384 KiB (49.1%); at 512 MiB from 561232 to 105076 KiB (81.3%). These are build-tool measurements, not actual browser memory or FPS. The R2 change caps whole-object Cache API population at 8 MiB; range and large responses remain streamed. Measure the R2 origin-read tradeoff before choosing a production cap.
+
+## Read-only Cloudflare inventory
+
+Run these on an authorized checkout with least-privilege read credentials, supplied through the runner's secret store or shell environment (never committed, logged or pasted into chat):
+
+~~~sh
+npm run test:platform-audit
+# On the integrated runtime candidate only: npm run test:infra
+npm run audit:cloudflare
+npm run audit:cloudflare:platform -- --output test-results/frwf2-platform.json
+~~~
+
+The platform audit requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN. Set FRWF_CF_ZONE_ID to the verified ja1.io or frwf2.ja1.io zone. Supply FRWF_R2_BUCKET, FRWF_D1_DATABASE_ID, FRWF_AI_GATEWAY_ID, FRWF_WORKFLOW_NAME and FRWF_QUEUE_ID only for known FRWF2 resources. Named resources are restricted to FRWF2 naming or validated identity. Set FRWF_CF_ACCOUNT_MEDIA_SUMMARY=1 only if account-wide Images variant counts and Stream storage totals are intentionally requested; those totals are not FRWF2-specific.
+
+The inventory covers 20 zone settings, 13 ruleset phases, smart tiered cache and Cache Reserve, plus up to 12 unique nested execute references across two levels. It also inspects selected R2 metadata (storage class, lifecycle, lock, CORS, managed domain and local uploads), D1 metadata/read-replication mode, AI Gateway caching/rate/retry/logging/authentication/spend-policy metadata, an explicitly named Workflow and Queue, and optional account media summaries. The existing audit handles Worker metadata. It does not enumerate unrelated named resources, export raw rule expressions or provider error messages, query database rows, or modify provider state. A hostname mention is not an evaluation of rule applicability; nested failures and omitted references remain visible. Timeouts, authorization errors, unavailable fields, and missing targets are not success. The live attempt in the current execution environment returned not-run because credentials were absent.
+
+## Delivery and AI architecture: decisions to qualify
+
+- Worker: preserve fixed-step authoritative combat and asset-first delivery. Measure CPU/wall time, subrequests, memory, room concurrency, and reconnect. Isolate telemetry, show scheduling and optional inference from the combat path.
+- Database: retain SQLite-backed Durable Objects as authority. Use D1 only for independently justified read models and training metadata; compare query plans, read/write amplification and migration cold starts before promotion.
+- R2: existing opt-in overlay only; retain content-addressed keys and static fallback until real ranged reads, cache hits, missing/corrupt object recovery and rollback pass. Never route mutable APIs through media caching.
+- Image/texture: preserve original sources and current visual quality; evaluate lossless or perceptually matched derivatives at original render settings. Verify format negotiation, decoded pixels, texture memory and generation digests before replacement. No asset recompression performed in this batch.
+- Edge/application cache: immutable only for proven fingerprints; revalidate documents, service workers and generation manifests. Preserve explicit offline generation identity. Examine rule order, compression, image transforms, cache keys and bypasses before changes; prevent global rules from mutating API responses or invalidating PWA digests.
+- AI: separate unverified submitted telemetry from reproducible evaluation cohorts. Keep offline training and model registry separate from real-time authority. Next implement versioned dataset/model provenance and disjoint development/holdout fixtures; compare reciprocal seats, legality, diversity, fairness, decision latency and deterministic replay. AI Gateway may support inference monitoring, cache/rate/retry controls and spend limits, not model training by itself. Queues/Workflows can coordinate offline evaluation with bounded retries and idempotent checkpoints; no new resources or experimental live model promotion is established.
+- Observability/security: compare effective hostname-scoped rules with actual request receipts; preserve WAF, rate limits, privacy, access and no-store boundaries. Enable tracing or additional products only after measuring overhead and verifying plan/usage implications. Do not infer configuration or savings from source.
+
+## Acceptance
+
+Current scoped tests use real Node/SQLite and controlled provider/media fixtures; they are not a full build or actual Cloudflare, browser, GPU, physical-device or native match qualification. Before live rollout, verify the exact candidate and build, observe current active settings, preserve previous configuration for rollback, deploy through the existing approved path, confirm served bytes and headers, measure cold/warm startup and unchanged-quality sustained combat, and retain every failure. Keep ordinary 0.5.1 stabilization gates intact. No new billing, provisioning, account-wide settings mutation or policy promotion occurred.

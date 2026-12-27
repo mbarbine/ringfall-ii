@@ -1,5 +1,9 @@
 # Testing, Playwright and release evidence
 
+## December 26 modernization checks
+
+Run `npm run test:refinement` (offline cohort analysis, transactional scheduling, exact-checkout runner) and `npm run test:platform-audit` (read-only provider fixtures). On the integrated runtime branch additionally run `npm run test:infra` and the original mandatory build, native, browser, visual, room, replay, device and soak commands. The scoped reruns passed 9/9 refinement and 39/39 infrastructure; the most recent exact PWA component rerun was 204/205, with one prior-pack preparation failure and a diagnostic-only 205/205 repeat. Keep both results. Neither fixture coverage nor provider builds establish full release acceptance. The six-hour ledger, evidence schema and promotion boundary are in [AI refinement and scheduling](AI-REFINEMENT-AND-SCHEDULING.md). Full-scope development is approved, but F00–F10 user invitation and independent runtime promotion remain gated.
+
 ## Engineering acceptance before user testing
 
 The [user testing guide](USER-TESTING-EXPECTATIONS.md) specifies setup, input, repetition, visible result and failure conditions for U01–U20. Before inviting the full pass, all F00–F10 engineering batches must reach **accepted, pending user testing**. Physical-device results, the user's judgment and final release authorization remain distinct pending gates; this does not close or replace the original charter/program qualification.

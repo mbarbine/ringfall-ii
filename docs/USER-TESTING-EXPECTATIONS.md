@@ -1,5 +1,9 @@
 # FRWF2 acceptance and user testing guide
 
+## Current application checkpoint
+
+Package 0.5.3, rules 39. The December 26 full-scope development approval does not turn this specification into a test invitation or waive the original U01–U20/F00–F10 acceptance requirements. Retain the historical reference source below. At handoff, refresh the candidate-specific guide and actual build/served-asset evidence; append qualified new-feature tests rather than deleting or weakening existing cases. See [current state](CURRENT-STATE.md) and [AI/infrastructure qualification](AI-REFINEMENT-AND-SCHEDULING.md).
+
 Prepared for Michael Barbine, December 22, 2026; revised December 24, 2026. Reference source: `8db1a4735285e61f1b13c84ad4c411278d6f1882`, package 0.5.1, rules 39. This is the test specification, not a record that these tests have passed. The eventual test invitation must identify the exact candidate and deployed build.
 
 The December 23 PWA addendum is U18. Its final candidate SHA and offline build identity must be supplied with the engineering handoff; the earlier reference above does not claim to contain or qualify that addition.

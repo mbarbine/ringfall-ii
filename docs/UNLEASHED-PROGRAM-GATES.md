@@ -1,5 +1,9 @@
 # Expanded program evidence accounting
 
+## Full-scope development authorization
+
+The December 26 owner directive allows development of the full program now. The original 38/62-group contracts and independent F00–F10, user, physical, production and policy-promotion requirements remain intact; no component receipt is substituted for the actual required evidence. See [AI refinement and schedule engineering](AI-REFINEMENT-AND-SCHEDULING.md).
+
 Base 6f526d8fb00c66788e1320a41f8b9b1708d21149. Original 38 charter groups unchanged. [Supplemental matrix](evidence/unleashed-program-gates.json) adds 24 groups for 11–20, 62 combined. Explicit program scope is not a 0.5.1 freeze exit requirement or release authorization.
 
 The December 24 source audit at `b1f125d7` confirms that program scope and detached receipt forwarding are implemented in the checker and local wrapper. The base above identifies the original implementation record. Current-source execution and acceptance require their own receipt.

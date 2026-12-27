@@ -1,5 +1,9 @@
 # FRWF2 RINGFALL — UNLEASHED · 1.0 execution overlay
 
+## December 26 — full-scope development
+
+The owner has opened the complete six-workstream development scope, including validated future move families, realism, streaming, infrastructure and experimental AI. Earlier development-only freeze language below is historical. Continue the F00–F10 stabilization track and expanded roadmap concurrently where resources permit; prioritize actual launch/freeze, control and gameplay evidence, and qualify each candidate before production. The new [AI refinement and scheduling](AI-REFINEMENT-AND-SCHEDULING.md) and [Cloudflare headroom](CLOUDFLARE-HEADROOM.md) workstreams use bounded evaluation schedules, explicit privacy/rights constraints, resource budgets and rollback. No quality reduction or automatic experimental promotion.
+
 **December 22, 2026** · [Paired falls, garment sweeps and stage routes](evidence/paired-physics.md) extend [mesh climbing and impact physics](evidence/mesh-physics.md). Remaining checks include third-party interference, continuous contact between separate garments, live rooms and physical controllers.
 
 **Expanded north star companion:** [portable combat platform](COMBAT-SIMULATION-PLATFORM.md), [cinematic quality rubric](CINEMATIC-QUALITY-BAR.md), [complete fighting categories](COMBAT-REPERTOIRE-STRATEGY.md), [living world and vertical combat](LIVING-WORLD-AND-TRAVERSAL.md), [AR](SPATIAL-AR-ARCHITECTURE.md), [supplemental diagrams](architecture/platform/README.md). The 1.0 flagship schedule remains conditional; SDK, broader aerial/world expansion and AR have distinct future gates. No freeze expansion by implication.

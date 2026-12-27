@@ -1,5 +1,16 @@
 # Tool catalog
 
+## Player-informed evaluation and full-platform audit
+
+- `npm run test:refinement` — cohort/consent/provenance, schedule/lease, SQLite and runner fixtures.
+- `npm run refine:cycle -- --input FILE --output RECEIPT --slot UTC_ISO` — private, bounded analysis and cycle receipt.
+- `npm run refine:ledger -- --db FILE --action register|claim|settle|attest|status` — persistent local job ledger; pass cycle/job/receipt arguments as documented.
+- `npm run refine:run -- --root CHECKOUT --db FILE --cycle ID --output PRIVATE_DIR` — claim and execute a supported evaluation in the exact clean checkout. Keep database and artifacts outside the source tree. Does not apply a model or grant acceptance.
+- `npm run test:platform-audit` and `npm run audit:cloudflare:platform` — scoped nested provider settings; no writes, no real credentials in Git.
+- Integrated runtime only: `npm run test:infra` — build inventory, static cache, SQL, media budget and proxy attribution checks, plus platform audit.
+
+See [AI and scheduling](../docs/AI-REFINEMENT-AND-SCHEDULING.md) and [Cloudflare headroom](../docs/CLOUDFLARE-HEADROOM.md) for the exact commands, required environment and limitations.
+
 ## Read-only Cloudflare metadata audit
 
 Run `npm run audit:cloudflare` with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` supplied by the authorized shell. The tool uses only those two credential variables and does not load dotenv files, global API keys, browser sessions or Wrangler credentials. The target is fixed to `plathorm-frwf-2` and `frwf2.ja1.io`; an optional `--worker` argument must name that exact Worker. `--output <path>` chooses the receipt destination. The default is a new timestamped JSON file under `test-results/`; existing output files are refused before network work starts.

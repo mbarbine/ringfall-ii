@@ -1,6 +1,10 @@
 # Unleashed — adaptive wrestler personalities
 
-**Scope boundary:** offline evaluation only; no experimental policy promotion during feature freeze. [Agentic development](AGENTIC-DEVELOPMENT.md) · [gameplay coverage](GAMEPLAY-COVERAGE.md) · [1.0 milestone sequencing](UNLEASHED-1.0-EXECUTION-ROADMAP.md). Existing CPU quality remains in scope; preserve deterministic authority and visible-state legality.
+## Player-informed refinement continuation
+
+Full-scope experimental development is authorized. The [offline refinement toolkit](AI-REFINEMENT-AND-SCHEDULING.md) consumes bounded consent-attested player observations and independently scheduled proxies, separates development/holdout, and schedules evidence-pinned native evaluations. Actual player collection, candidate trials and promotion are still separate gates. Preserve the shipped deterministic policy, table versions and replay semantics until a qualified replacement is approved.
+
+**Historical scope boundary:** offline evaluation only; experimental policy promotion was not authorized during the earlier freeze. [Agentic development](AGENTIC-DEVELOPMENT.md) · [gameplay coverage](GAMEPLAY-COVERAGE.md) · [1.0 milestone sequencing](UNLEASHED-1.0-EXECUTION-ROADMAP.md). Existing CPU quality remains in scope; preserve deterministic authority and visible-state legality.
 
 Base: `fa1908f541fb4e4c49c4bd4d78fda6f566f05a41`. This increment adds an offline personality candidate to the existing match-local Cadence probe. It does not add a public match option, replay field, ranked policy, Worker promotion or new rules epoch.
 

@@ -1,5 +1,9 @@
 # AI Combat Pass — human-vs-computer single-player (Dec 19, 2026)
 
+## December 26 — player-informed refinement
+
+Full-scope AI development is authorized. The [refinement toolkit and schedule engineering](AI-REFINEMENT-AND-SCHEDULING.md) implement consent-attested offline player cohorts, separate reproducible proxy evidence, both-seat tier-specific proposals, development/holdout separation, bounded scheduling and receipt retention. Existing anonymous submitted telemetry is not reclassified as training data. Actual consent-aware collection, native evaluation, candidate training and deployment remain separate execution and evidence obligations. Preserve the pinned difficulty-table versions, deterministic authority, fairness invariants and no automatic model promotion.
+
 Michael's directive: laser focus on human-vs-computer AI combat. Three
 requirements, in priority order: **(1) no unfair advantage for the
 computer, (2) every fight unique, (3) a metrics loop that feeds ongoing

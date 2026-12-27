@@ -1,5 +1,9 @@
 # Cloudflare infrastructure, deployment and media
 
+## December 26 full-scope infrastructure continuation
+
+The [nested platform audit and headroom runbook](CLOUDFLARE-HEADROOM.md) covers Worker metadata, verified zone settings/rules, named R2/D1/AI Gateway/Workflow/Queue resources and optional account media summaries. [AI refinement and scheduling](AI-REFINEMENT-AND-SCHEDULING.md) documents the local scheduler and future provider adapters. Production remains the standard Worker, five SQLite DO classes and static assets until actual qualified deployment evidence establishes a change. Audit tooling does not provision or mutate resources. Do not equate checked-in configuration with active Cloudflare settings.
+
 ## December 24 audit and reliability batch
 
 [The consolidated audit](evidence/infrastructure-realism-2026-12-24.md) records the baseline at `b1f125d7`, actual repository/build observations, implemented telemetry and persistence corrections, optional-AI waiting limits, and the ordered continuation work. The read-only `npm run audit:cloudflare` command observes only this application's metadata with scoped token credentials, redacts values, and records missing access as not run. See the [tool catalog](../tools/README.md) for scope and limitations. It does not inspect usage/billing or Worker Builds settings, change configuration, verify served assets or replace release approval.

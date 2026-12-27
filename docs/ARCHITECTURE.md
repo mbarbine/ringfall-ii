@@ -1,5 +1,9 @@
 # FRWF2 architecture · current and target
 
+## Control plane and learning plane
+
+Keep the existing deterministic match authority isolated from optional AI, media, telemetry and scheduling. The implemented local refinement plane consumes consent-attested private exports, separates player observations from scheduled proxy fixtures, and schedules pinned native evaluations with durable receipts. Cloudflare Workflows, Queues, private R2 artifacts, D1 read models and AI Gateway are target adapters, not claims of provisioned services. See [the full architecture and operational contracts](AI-REFINEMENT-AND-SCHEDULING.md) and [headroom](CLOUDFLARE-HEADROOM.md).
+
 ## Portable engine and spatial extensions (proposed)
 
 ![Proposed portable combat runtime](architecture/platform/png/A0-combat-platform.png)

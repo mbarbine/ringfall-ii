@@ -1,5 +1,9 @@
 # Ringfall: Unleashed implementation
 
+## December 26 integrated modernization
+
+Full-scope development is authorized. The [headroom batch](CLOUDFLARE-HEADROOM.md) preserves cache, SQLite, R2 and build candidates and their scoped evidence. [AI refinement and scheduling](AI-REFINEMENT-AND-SCHEDULING.md) adds offline cohort analysis, resumable transactional jobs and a native runner. These are not new live game features or accepted F00–F10 batches. Use the current-state ledger for exact blockers and continue the approved roadmap without unqualified promotion.
+
 See the adopted [program charter](ringfall-unleashed-plan.md) for the full scope.
 
 This is the first combat-first candidate for the **Impact** milestone, not a 1.0 release. Keep the existing rule-39 match authority, old authorities, recorder and deployed Worker intact. Validate a complete Chad/Dale card in the Dome before increasing the number of fighters and venues being changed at once.

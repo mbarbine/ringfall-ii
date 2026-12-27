@@ -1,6 +1,10 @@
 # Unleashed — R2 media delivery
 
-**Scope boundary:** existing opt-in media configuration only. No production R2 migration during the feature freeze. [Cloudflare infrastructure and future asset flow](CLOUDFLARE-ARCHITECTURE.md) · [FRWF capture production](FRWF-CAPTURE-PRODUCTION.md). Provisioning, billing, byte verification and rollout require separate authorization and acceptance.
+## December 26 scope update
+
+R2 and streaming development are now approved; a real migration still requires measured readiness, exact-byte manifests, private named resources, verified account scope, range/HEAD/ETag and fallback/rollback tests. The integration candidate bounds whole-response Cache API fills to 8 MiB without changing the large-stream path. See [headroom](CLOUDFLARE-HEADROOM.md) and [platform architecture](AI-REFINEMENT-AND-SCHEDULING.md). No bucket or live serving change has been observed.
+
+**Historical scope boundary:** existing opt-in media configuration only; the earlier freeze prohibited production R2 migration. [Cloudflare infrastructure and future asset flow](CLOUDFLARE-ARCHITECTURE.md) · [FRWF capture production](FRWF-CAPTURE-PRODUCTION.md). Provisioning, billing, byte verification and rollout require separate authorization and acceptance.
 
 This is an opt-in deployment configuration, not a live bucket receipt. The regular Worker and static assets remain unchanged. The same immutable media paths resolve through an allowlisted, SHA-256-keyed private bucket, with full/partial responses, HEAD, conditional requests, edge caching for unconditional full GETs, and static fallback. Unknown paths, APIs, mutable assets and historical source bytes are unchanged. No public bucket or write API is required.
 
