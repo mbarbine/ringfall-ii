@@ -52,8 +52,13 @@ export function arenaControls(root,active){
   if(!btn||!enabled()||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
   const code=btn.dataset.control;
   if(!movement.has(code)&&!Object.hasOwn(actions,code))return;
-  e.preventDefault();btn.setPointerCapture?.(e.pointerId);
-  touch.set(e.pointerId,code);
+  e.preventDefault();
+  // Capture is auxiliary to a physical down. An already inactive pointer
+  // cannot own a continuous hold, but its action edge is still valid.
+  let canHold=true;
+  try{btn.setPointerCapture?.(e.pointerId);}
+  catch(error){if(error?.name!=="NotFoundError")throw error;canHold=false;}
+  if(canHold)touch.set(e.pointerId,code);
   if(Object.hasOwn(actions,code))edges.press(actions[code],captureAim());
  });
  const releasePointer=e=>touch.delete(e.pointerId);
