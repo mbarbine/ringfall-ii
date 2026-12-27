@@ -52,6 +52,15 @@ export function arenaControls(root,active){
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
+ // A connection into the selected slot establishes a new ownership epoch.
+ on(window,"gamepadconnected",e=>{
+  if(!accepting()||!lastPad)return;
+  if(lastPad.index===e.gamepad?.index){resetPad();return;}
+  // A new lower slot can temporarily replace the selected pad between polls.
+  // Observe ownership only; poll() still exclusively claims action edges.
+  const selected=readPad();
+  if(!selected||selected.index!==lastPad.index||selected.id!==lastPad.id)resetPad();
+ });
  on(window,"gamepaddisconnected",e=>{if(!accepting())return;if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id)resetPad();});
  on(root,"pointerdown",e=>{
   if(!accepting())return;
