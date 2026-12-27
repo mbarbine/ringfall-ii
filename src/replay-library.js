@@ -45,6 +45,11 @@ export function indexedReplayStore(factory){
     get(id,now){return transaction((store,done)=>{const r=store.get(id);r.onsuccess=()=>{
       if(r.result&&replayAvailable(r.result,now))done(r.result);else{if(r.result&&prunable(r.result,now))store.delete(id);done(null);}
     };});},
+    prune(now){return transaction((store,done)=>{const deadlines=new Set(),r=store.openCursor();r.onsuccess=()=>{
+      const c=r.result;if(!c){done([...deadlines]);return;}
+      if(prunable(c.value,now))c.delete();else deadlines.add(c.value.expiresAt);
+      c.continue();
+    };});},
     list(now){return transaction((store,done)=>{const rows=[],r=store.openCursor();r.onsuccess=()=>{
       const c=r.result;if(!c){done(rows.sort(newest));return;}
       try{if(replayAvailable(c.value,now))rows.push(replayDescriptor(c.value));else if(prunable(c.value,now))c.delete();}catch{c.delete();}
@@ -65,6 +70,18 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     // The storage adapter checks the current row against the cutoff before
     // deleting it. A newer, unexpired row must not be removed.
     try{await store.get(id,at);}catch{/* Retry cleanup on later access. */}
+  }
+  // Sweep after a completed write, without building replay descriptors or
+  // reopening an unavailable store. Bound follow-ups by the first snapshot.
+  async function pruneAfterWrite(){
+    if(typeof store.prune!=='function')return;
+    let sweptAt=retentionTime();
+    try{
+      const deadlines=await store.prune(sweptAt);let cutoff=retentionTime();
+      while(deadlines.some(at=>at>sweptAt&&at<=cutoff)){
+        sweptAt=cutoff;await store.prune(sweptAt);cutoff=retentionTime();
+      }
+    }catch{/* Retry cleanup on later access. */}
   }
   const readLegacy=()=>{try{return legacyStorage?.getItem(LEGACY_KEY)??null;}catch{return null;}};
   function discardLegacy(raw){try{if(readLegacy()===raw)legacyStorage.removeItem(LEGACY_KEY);}catch{}}
@@ -98,6 +115,7 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
         if(replayAvailable(snapshot,retentionTime())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
         return {durable:false};
       }
+      await pruneAfterWrite();
       const current=memory();
       if(accepted!==true){if(current?.id===snapshot.id)volatile=null;throw Error('Replay identity conflict');}
       const at=retentionTime();
