@@ -8,7 +8,10 @@ export function responsiveCombat(match,replay,network,tuning){
 }
 export function impactPaintGate(pending,match,network,now,singleStep,realTime,painting=false){
  if(!pending||network||pending.game!==match||pending.tick!==match?.tick)return "clear";
- const elapsed=now-pending.at;
+ // A malformed clock sample cannot make a timer-owned latch permanent.
+ // A current strike can still be drawn without trusting its timestamp.
+ const elapsed=Number.isFinite(now)&&Number.isFinite(pending.at)?now-pending.at:NaN;
+ if(!Number.isFinite(elapsed))return painting&&pending.strikePose?"wait":"clear";
  // When drawing, submit the still-current strike pose even if the timer's
  // deadline passed. Timer-only service can expire it so input never waits
  // indefinitely for frames. Match/tick identity above rejects stale poses.
@@ -23,7 +26,7 @@ export function combatCredit(credit,elapsed,rate,singleStep=false){
 }
 // When an impact needs a paint, retain bounded due ticks in responsive mode.
 export function impactCredit(credit,realTime){
- return Math.min(Math.max(0,credit),realTime?maximumCombatCredit:.95/60);
+ return Math.min(Number.isFinite(credit)?Math.max(0,credit):0,realTime?maximumCombatCredit:.95/60);
 }
 
 export function localMovingStrike(match,replay,network,seat=0){
