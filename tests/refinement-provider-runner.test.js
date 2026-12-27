@@ -17,6 +17,7 @@ const fixtureExport=`import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {parseArgs} from 'node:util';
 import {pathToFileURL} from 'node:url';
+export {isExactSyntheticCheckout} from './real-refinement-proxy-export.mjs';
 export function createProxyPlan({revision,slot}){const plan={revision,slot,pairs:Array.from({length:1380},(_,index)=>({index}))};return {...plan,planSha256:createHash('sha256').update(JSON.stringify(plan)).digest('hex')};}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const {values:v}=parseArgs({options:{action:{type:'string'},plan:{type:'string'},start:{type:'string'},count:{type:'string'},output:{type:'string'}}});if(v.action!=='run')throw Error('Unexpected action');const p=JSON.parse(readFileSync(v.plan)),start=Number(v.start),count=Number(v.count);
 const result={status:'passed',planSha256:p.planSha256,revision:p.revision,start,count,rows:Array.from({length:count*2},()=>({fixture:true}))};
@@ -29,6 +30,10 @@ async function setup(t,{behavior='',now=1000}={}){
   const dir=mkdtempSync(join(tmpdir(),'frwf-provider-runner-')),root=join(dir,'repo'),output=join(dir,'output');mkdirSync(root);mkdirSync(output,{mode:0o700});mkdirSync(join(root,'tools'));
   const db=new DatabaseSync(':memory:'),billingDb=new DatabaseSync(':memory:');t.after(()=>{db.close();billingDb.close();rmSync(dir,{recursive:true,force:true});});
   for(const name of ['refinement-provider-runner.mjs','refinement-provider-dispatch.mjs'])copyFileSync(new URL('../tools/'+name,import.meta.url),join(root,'tools',name));
+  // Keep the exact production checkout guard in the committed fixture; only plan and match execution are controlled.
+  copyFileSync(new URL('../tools/refinement-proxy-export.mjs',import.meta.url),join(root,'tools','real-refinement-proxy-export.mjs'));
+  for(const name of ['refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync(new URL('../tools/'+name,import.meta.url),join(root,'tools',name));
+  mkdirSync(join(root,'src'));copyFileSync(new URL('../src/cpu-difficulty-table.js',import.meta.url),join(root,'src','cpu-difficulty-table.js'));
   writeFileSync(join(root,'tools/refinement-proxy-export.mjs'),fixtureExport.replace('/* FIXTURE */',behavior));writeFileSync(join(root,'tools/refinement-proxy-dispatch.mjs'),fixtureVerify);
   const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();git('init');git('add','.');git('-c','user.name=FRWF Fixture','-c','user.email=fixture@example.invalid','commit','-m','Controlled test checkout');const revision=git('rev-parse','HEAD');
   const {runSyntheticProviderShard,recoverSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href),{createProxyPlan}=await import(pathToFileURL(join(root,'tools/refinement-proxy-export.mjs')).href);
@@ -93,4 +98,21 @@ test('cannot recover ambiguous timeout or override a conflicting published recei
 });
 test('verification reaching the original deadline cannot produce a passing shard',async t=>{
   const f=await setup(t),times=[1000,1000,1999,2000],result=f.run({now:()=>times.shift()??2000});assert.equal(result.status,'failed');assert.equal(result.artifact,null);assert.equal(JSON.parse(readFileSync(join(f.attempt,'result.json'))).verifiedAt,2000);
+});
+
+test('provider fixture uses the real checkout guard to reject hidden tracked changes before admission',async t=>{
+  for(const flag of ['--assume-unchanged','--skip-worktree']){
+    const f=await setup(t),path='tools/real-refinement-proxy-export.mjs';
+    const git=(...args)=>execFileSync('git',['-C',f.root,...args],{encoding:'utf8'}).trim();
+    git('update-index',flag,path);
+    const file=join(f.root,path);writeFileSync(file,readFileSync(file,'utf8')+'\n// hidden fixture edit\n');
+    assert.equal(git('status','--porcelain=v1'),'');
+    assert.throws(()=>f.run(),/Exact clean checkout/);
+    assert.equal(f.ledger.lookup(f.command),null);assert.equal(readdirSync(f.output).length,0);
+  }
+});
+test('a child hiding a tracked mutation cannot produce a passing receipt',async t=>{
+  const f=await setup(t,{behavior:'const {execFileSync}=await import("node:child_process");execFileSync("git",["update-index","--assume-unchanged","tools/real-refinement-proxy-export.mjs"]);writeFileSync("tools/real-refinement-proxy-export.mjs","// hidden fixture edit");'});
+  const result=f.run();assert.equal(result.status,'failed');assert.equal(result.artifact,null);
+  assert.equal(result.receipt.payload.outcome,'failed');assert.equal(f.ledger.status().inFlight,0);
 });
