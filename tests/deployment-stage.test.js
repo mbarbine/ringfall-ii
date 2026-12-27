@@ -28,10 +28,18 @@ function fixture(t){
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   copyFileSync(script,join(dir,'cloudflare-deploy.sh'));mkdirSync(temp);
   for(const path of ['bin/node','bin/npm','node_modules/.bin/wrangler']){const p=join(dir,path);mkdirSync(dirname(p),{recursive:true});writeFileSync(p,stub,{mode:0o755});}
-  return {run(args=[],fail=''){
+  // Test-only command failures outside Wrangler must not be reported as provider failures.
+  return {dir,temp,run(args=[],fail='',options={}){
+    if(options.teeExit){
+      const target=join(dir,'bin/tee');
+      writeFileSync(target,'#!/usr/bin/env bash\ncat >/dev/null\nexit '+options.teeExit+'\n',{mode:0o755});
+    }
+    if(options.locked){mkdirSync(join(dir,'.frwf-checkout.lock'));writeFileSync(join(dir,'.frwf-checkout.lock/owner'),'other-process');}
     const r=spawnSync('bash',[join(dir,'cloudflare-deploy.sh'),...args],{cwd:dir,encoding:'utf8',timeout:20000,env:{...process.env,PATH:join(dir,'bin')+':'+process.env.PATH,TMPDIR:temp,EVENTS:events,FAIL:fail,CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:token}});
     assert.ifError(r.error);assert.equal(r.signal,null);assert(!`${r.stdout}${r.stderr}`.includes(token));
-    assert.equal(existsSync(join(dir,'.frwf-checkout.lock')),false);assert.deepEqual(readdirSync(temp),[]);
+    if(options.locked)assert.equal(readFileSync(join(dir,'.frwf-checkout.lock/owner'),'utf8'),'other-process');
+    else assert.equal(existsSync(join(dir,'.frwf-checkout.lock')),false);
+    assert.deepEqual(readdirSync(temp),[]);
     return {...r,events:readFileSync(events,'utf8').trim().split('\n').map(JSON.parse)};
   }};
 }
@@ -62,4 +70,24 @@ test('full deployment retains acceptance and nested lock ownership', {skip:proce
   assert.equal(r.events.find(e=>e.phase==='acceptance').suiteLock,'held');
   for(const e of r.events.filter(e=>!['runtime','upload'].includes(e.phase)))assert.equal(e.token,false);
   assert(r.events.filter(e=>e.phase!=='runtime').every(e=>e.lock));
+});
+
+
+test('a failed local log sink after a successful upload identifies log-write, not provider failure', {skip:process.platform==='win32'},t=>{
+  const r=fixture(t).run(['--fast'],'',{teeExit:28});
+  assert.equal(r.status,28);assert.match(r.stderr,/FRWF_DEPLOY_FAILURE stage=log-write exit=28/);
+  assert.match(r.stdout,/FRWF_DEPLOY_STAGE stage=upload status=passed/);
+  assert(!r.stderr.includes('FRWF_DEPLOY_FAILURE stage=upload'));
+  assert.equal(r.events.at(-1).phase,'upload');
+});
+test('simultaneous provider and local log failures preserve both exit codes and the provider exit', {skip:process.platform==='win32'},t=>{
+  const r=fixture(t).run(['--fast'],'upload',{teeExit:28});
+  assert.equal(r.status,23);assert.match(r.stderr,/FRWF_DEPLOY_FAILURE stage=upload exit=23/);
+  assert.match(r.stderr,/FRWF_DEPLOY_FAILURE stage=log-write exit=28/);
+  assert.equal(r.events.at(-1).phase,'upload');
+});
+test('an occupied checkout reports the lock stage and preserves the existing owner', {skip:process.platform==='win32'},t=>{
+  const r=fixture(t).run(['--fast'],'',{locked:true});
+  assert.equal(r.status,1);assert.match(r.stderr,/FRWF_DEPLOY_FAILURE stage=lock exit=1/);
+  assert.deepEqual(r.events.map(e=>e.phase),['runtime']);
 });

@@ -67,9 +67,14 @@ unset WRANGLER_ENV CLOUDFLARE_ENV CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE
 run_stage runtime node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major<22||major===22&&minor<19)throw Error("Node 22.19 or later required")'
 
 # npm ci replaces node_modules, including Three.js used late in the test suite.
-if ! mkdir .frwf-checkout.lock; then
+printf 'FRWF_DEPLOY_STAGE stage=lock status=started\n'
+if mkdir .frwf-checkout.lock; then
+  stage_passed lock
+else
+  status=$?
   echo "Cannot lock checkout. Wait for tests or deployment to finish. See docs/TESTING.md." >&2
-  exit 1
+  stage_failed lock "$status"
+  exit "$status"
 fi
 trap 'rmdir .frwf-checkout.lock' EXIT
 
@@ -122,10 +127,25 @@ trap 'rm -f -- "$log"; rmdir .frwf-checkout.lock' EXIT
 printf 'FRWF_DEPLOY_STAGE stage=upload status=started\n'
 if "${deploy[@]}" </dev/null 2>&1 | tee "$log"; then
   stage_passed upload
+  stage_passed log-write
 else
-  status=$?
-  stage_failed upload "$status"
-  exit "$status"
+  # Capture both pipeline statuses before any other command overwrites them.
+  pipeline_status=("${PIPESTATUS[@]}")
+  upload_status=${pipeline_status[0]}
+  log_status=${pipeline_status[1]}
+  if (( upload_status == 0 )); then
+    stage_passed upload
+  else
+    stage_failed upload "$upload_status"
+  fi
+  if (( log_status == 0 )); then
+    stage_passed log-write
+  else
+    stage_failed log-write "$log_status"
+  fi
+  # Never confirm with an incomplete log, and retain Wrangler's error if both fail.
+  if (( upload_status != 0 )); then exit "$upload_status"; fi
+  exit "$log_status"
 fi
 unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
 run_stage confirm node tools/confirm-cloudflare.mjs "$log" "$checks"
