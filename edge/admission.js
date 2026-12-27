@@ -1,4 +1,5 @@
 // edge/admission.js
+import {ensureSqlIndexes} from "./sql-indexes.js";
 // Reuse the existing binding in a separate named object: no account settings or
 // new class migration are needed for this application-owned admission budget.
 export const admissionName="admission-v1";
@@ -27,6 +28,7 @@ export class AdmissionLedger {
     this.sql.exec("CREATE TABLE IF NOT EXISTS admission_windows(source TEXT,kind TEXT,slot INTEGER,hits INTEGER,expires INTEGER,PRIMARY KEY(source,kind))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS room_leases(room TEXT PRIMARY KEY,source TEXT,expires INTEGER)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS room_leases_expiry ON room_leases(expires)");
+    ensureSqlIndexes(this.sql,"admission");
   }
   row(sql,...values){return this.sql.exec(sql,...values).toArray()[0];}
   apply(value,now=Date.now()) {

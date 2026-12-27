@@ -1,4 +1,5 @@
 import { design } from "../src/creations.js";
+import {ensureSqlIndexes} from "./sql-indexes.js";
 const reply = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),n=>n.toString(16).padStart(2,"0")).join("");
@@ -15,6 +16,7 @@ export class WrestlerRegistry {
     this.db.exec(
       "CREATE TABLE IF NOT EXISTS publish_limits (source TEXT PRIMARY KEY, window INTEGER NOT NULL, tally INTEGER NOT NULL)",
     );
+    ensureSqlIndexes(this.db,"registry");
   }
   row(sql,...args){return this.db.exec(sql,...args).toArray()[0];}
   limit(source,window,cap){

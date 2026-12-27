@@ -1,5 +1,6 @@
 // edge/media-delivery.js
 import {byteRange,mediaPath,matchETag} from "./media-policy.js";
+import {mayCacheWholeMedia} from "./media-cache-budget.js";
 const immutable="public, max-age=31536000, immutable";
 const validEntry=e=>e&&/^[a-f0-9]{64}$/.test(e.sha256)&&Number.isSafeInteger(e.size)&&e.size>0&&
   e.key==="media/v1/"+e.sha256&&typeof e.type==="string"&&/^(?:image|audio|video|model)\/[a-z0-9.+-]+$/.test(e.type);
@@ -27,7 +28,7 @@ export async function deliverMedia(request,env,ctx,manifest,cache){
  const range=byteRange(rangeHeader,entry.size);
  if(range===false)return fallback();
  const conditional=request.headers.has("if-none-match");
- const cacheable=request.method==="GET"&&!rangeHeader&&!conditional;
+ const cacheable=mayCacheWholeMedia(entry.size,request.method,rangeHeader,conditional);
  const key=new Request(url.origin+"/__frwf_media_cache/v1/"+entry.sha256+"?type="+encodeURIComponent(entry.type));
  try{
   if(cacheable&&cache){const cached=await cache.match(key).catch(()=>null);if(cached&&cached.status===200&&cached.headers.get("etag")===etag&&cached.headers.get("content-length")===String(entry.size))return withSource(cached,"r2-cache");}

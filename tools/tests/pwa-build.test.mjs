@@ -5,6 +5,7 @@ import {mkdtemp,mkdir,writeFile,readFile,rm,symlink} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {createHash} from "node:crypto";
+import {writeFileSync} from "node:fs";
 import {createPwaInventory,pwaBuild} from "../pwa-build.mjs";
 
 async function fixture(t) {
@@ -151,4 +152,57 @@ test('complete lazy graph is inventoried but remains outside mandatory shell',as
  for(const file of ['assets/lazy.js','assets/nested.js','assets/optional.css','assets/optional.png','assets/orphan.js','characters/example.glb']){
   assert(manifest.assets.some(a=>a.url==='/'+file));assert(!manifest.shell.includes('/'+file));
  }
+});
+
+
+test("inventory hashes empty and multi-chunk media without modifying bytes",async t=>{
+  const setup=await fixture(t);
+  for(const length of [0,256*1024-1,256*1024,256*1024+1,3*1024*1024+17]) {
+    const content=Buffer.alloc(length,0xa5),file=`characters/media-${length}.glb`;
+    if(length)content[length-1]=0x5a;
+    await writeFile(path.join(setup.directory,file),content);
+  }
+  const result=await createPwaInventory(setup);
+  for(const entry of result.assets.filter(item=>item.url.startsWith("/characters/media-"))) {
+    const bytes=await readFile(path.join(setup.directory,entry.url));
+    assert.equal(entry.bytes,bytes.length);
+    assert.equal(entry.integrity,"sha256-"+createHash("sha256").update(bytes).digest("base64"));
+    assert(!result.shell.includes(entry.url));
+  }
+  assert.equal(result.assets.filter(item=>item.url.startsWith("/characters/media-")).length,5);
+});
+
+test("reject dependency-bearing text changed after fingerprinting",async t=>{
+  const setup=await fixture(t);
+  // Bundle enumeration happens after fingerprinting and before shell traversal.
+  // Inject the concurrent write at that boundary without timing-dependent sleeps.
+  Object.defineProperty(setup.bundle,"assets/main.js",{enumerable:true,get(){
+    writeFileSync(path.join(setup.directory,"assets/main.css"),'body { color: red }');
+    return {imports:["assets/shared.js"],dynamicImports:["assets/lazy.js"]};
+  }});
+  await assert.rejects(createPwaInventory(setup),/PWA output changed during inventory: \/assets\/main.css/);
+});
+
+
+test("writeBundle emits immutable headers only for newly verified fingerprinted media",async t=>{
+  const setup=await fixture(t);
+  const bytes=Buffer.from("unchanged portrait bytes"),pin=createHash("sha256").update(bytes).digest("hex").slice(0,12);
+  const file="portraits/sample."+pin+".avif";
+  await mkdir(path.join(setup.directory,"portraits"),{recursive:true});
+  await writeFile(path.join(setup.directory,file),bytes);
+  await writeFile(path.join(setup.directory,"portraits/stable.avif"),bytes);
+  await mkdir(path.join(setup.root,"src"));
+  await writeFile(path.join(setup.root,"src/pwa-worker.js"),setup.workerSource);
+  const before=await createPwaInventory(setup);
+  const plugin=pwaBuild();
+  plugin.configResolved({root:setup.root,base:"/",build:{outDir:"dist"},logger:{info:()=>{}}});
+  await plugin.writeBundle({},setup.bundle);
+  const headers=await readFile(path.join(setup.directory,"_headers"),"utf8");
+  assert(headers.includes("/"+file+"\n  Cache-Control: public, max-age=31536000, immutable"));
+  assert(!headers.includes("/portraits/stable.avif"));
+  assert(headers.includes("/api/*\n  Cache-Control: no-store"));
+  assert.deepEqual(JSON.parse(await readFile(path.join(setup.directory,"pwa-assets.json"),"utf8")),before);
+  await plugin.writeBundle({},setup.bundle);
+  assert.equal(await readFile(path.join(setup.directory,"_headers"),"utf8"),headers);
+  assert.deepEqual(await readFile(path.join(setup.directory,file)),bytes);
 });
