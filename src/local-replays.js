@@ -51,9 +51,22 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
   const check=()=>{if(expired())throw Error('Replay retention has expired');};
   check();verifyReplayStart(admitted,match);
   const cursor=createReplayCursor(tape);
+  let nextTick=0,awaiting=false,closed=false;
+  const requireSequence=valid=>{
+    if(!valid){closed=true;throw Error('Replay authority sequence mismatch');}
+  };
   return {
     expired,
-    command(tick){check();return cursor(tick);},
-    advanced(game,priorTick){check();return verifyReplayStep(admitted,game,priorTick);},
+    command(tick){
+      check();requireSequence(!closed&&!awaiting&&tick===nextTick);
+      const command=cursor(tick);awaiting=true;return command;
+    },
+    advanced(game,priorTick){
+      check();requireSequence(!closed&&awaiting&&priorTick===nextTick);
+      try{
+        const finished=verifyReplayStep(admitted,game,nextTick);
+        nextTick++;awaiting=false;closed=finished;return finished;
+      }catch(error){closed=true;throw error;}
+    },
   };
 }
