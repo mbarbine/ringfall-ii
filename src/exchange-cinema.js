@@ -25,7 +25,12 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   // between them all stay in frame, portrait included. Live play
   // only — close angles and slow motion remain replay-only.
   if(live.some(f=>f.mode==='perched')){cue.kind='perch';cue.dolly=.12;cue.focusY=.14;}
-  else if(lift||latest?.type==='throw') {cue.kind='slam';cue.dolly=-.12;cue.focusY=.12;}
+  else if(lift||latest?.type==='throw') {
+    // Hold the authored lift through contact, then ease the recorded throw
+    // into live framing before its 30-tick evidence window expires.
+    const release=lift?1:1-smooth((age-5)/25);
+    cue.kind='slam';cue.dolly=-.12*release;cue.focusY=.12*release;
+  }
   else if(contactEvent?.contact.kind==='splash'&&contactEvent.contact.outcome==='hit'){cue.kind='slam';cue.dolly=-.12*contactBeat;cue.focusY=.10*contactBeat;}
   else if(contactEvent?.contact.kind==='splash'){cue.kind='miss';cue.dolly=-.09*contactBeat;}
   else if(['reversal','switch','escape'].includes(latest?.type)){cue.kind='reversal';cue.dolly=-.07*beat;}
