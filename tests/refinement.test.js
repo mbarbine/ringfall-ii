@@ -9,7 +9,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { analyzeRefinement } from '../tools/refinement-cohorts.mjs';
 import { createCycle, claimJobs, settleJob, attestManual, scheduleBudget } from '../tools/refinement-schedule.mjs';
 import { RefinementLedger } from '../tools/refinement-ledger.mjs';
-import { runNext } from '../tools/refinement-runner.mjs';
+import { runNext, seedBaseForSlot } from '../tools/refinement-runner.mjs';
 
 const hash=v=>createHash('sha256').update(String(v)).digest('hex');
 const revision='a'.repeat(40), tableVersion='cpu-diff-v1';
@@ -18,10 +18,10 @@ function row(id,{source='player',split='development',consent=true,tier='normal',
   const proxy=source==='scheduled-proxy',n=mode==='tag'?4:2;
   return {sampleId:hash(id),source,split,consent,context:{input:'touch',device:'phone',private:'omit-me'},
     record:{schema:'frwf2.match-telemetry',v:1,rules:39,difficulty:tier,lengthTicks:200,cpuPolicy:'brain-v1',difficultyTable:tableVersion,seed,mode,venue:'dome',
-      fighters:Array.from({length:n},(_,slot)=>({slot,control:proxy?(slot===seat?'proxy':'cpu'):(slot<humans?'human':'cpu'),stats:{attempts:{jab:3}}})),result:unfinished?null:{winner},privateText:'omit-me'}};
+      fighters:Array.from({length:n},(_,slot)=>({slot,id:proxy?(slot===seat?'chad':'dale'):'chad',control:proxy?(slot===seat?'proxy':'cpu'):(slot<humans?'human':'cpu'),stats:{attempts:{jab:3}}})),result:unfinished?null:{winner},privateText:'omit-me'}};
 }
 const cohort=(count,opts={})=>Array.from({length:count},(_,i)=>row(100+i,opts));
-function proxyRows(tier='normal',split='development',start=1000,win=false){return Array.from({length:40},(_,i)=>row(start+i,{source:'scheduled-proxy',tier,split,seat:i%2,winner:win?i%2:1-i%2,seed:start+i}));}
+function proxyRows(tier='normal',split='development',start=1000,win=false){return Array.from({length:40},(_,i)=>row(start+i,{source:'scheduled-proxy',tier,split,seat:i%2,winner:win?i%2:1-i%2,seed:start+Math.floor(i/2)}));}
 test('player cohorts count all consent-attested human seats, suppress sparse groups, and never emit raw private fields or tune directly',()=>{
   const rows=[...cohort(20,{humans:2,unfinished:true}),row(801,{mode:'tag',humans:4}),row(802,{consent:false}),row(803,{source:'unverified-client'})];
   const report=analyzeRefinement(dataset(rows));
@@ -36,11 +36,17 @@ test('development proxy parity must be supported in both seats; holdout and mixe
   const r=analyzeRefinement(dataset([...proxyRows(),...proxyRows('rookie','holdout',2000,true)]));
   assert.deepEqual(r.hypotheses.map(x=>x.tier),['normal']);assert(r.proposal.tiers.normal.errorRate>.18);
   assert.equal(r.proposal.tiers.rookie.errorRate,.3);assert.equal(r.proposal.tiers.hard.errorRate,.1);
-  assert.equal(r.holdoutUsedForTuning,false);
+  assert.equal(r.holdoutUsedForTuning,false);assert.equal(r.mirrored.development.normal.pairs,20);
   const oneSeat=Array.from({length:40},(_,i)=>row(i,{source:'scheduled-proxy',winner:1,seed:i}));
   assert.equal(analyzeRefinement(dataset(oneSeat)).proposal,null);
   const conflicting=proxyRows();for(const x of conflicting)if(x.record.fighters[1].control==='proxy')x.record.result.winner=1;
   assert.equal(analyzeRefinement(dataset(conflicting)).proposal,null);
+  const unpaired=proxyRows();for(const [i,x] of unpaired.entries())x.record.seed=i+10000;
+  const separate=analyzeRefinement(dataset(unpaired));assert.equal(separate.mirrored.development.normal.pairs,0);assert.equal(separate.proposal,null);
+  const wrongVenue=proxyRows();for(const x of wrongVenue)if(x.record.fighters[1].control==='proxy')x.record.venue='yard';
+  assert.equal(analyzeRefinement(dataset(wrongVenue)).proposal,null);
+  const wrongFighter=proxyRows();for(const x of wrongFighter)if(x.record.fighters[1].control==='proxy')x.record.fighters[1].id='nova';
+  assert.equal(analyzeRefinement(dataset(wrongFighter)).proposal,null);
 });
 test('sample duplicates, renamed proxy fixtures, conflicts and holdout leakage are accounted for',()=>{
   const a=row(12,{source:'scheduled-proxy',seed:42});
@@ -52,7 +58,7 @@ test('sample duplicates, renamed proxy fixtures, conflicts and holdout leakage a
   assert.throws(()=>analyzeRefinement(dataset([a,leaked])),/crosses development and holdout/);
 });
 test('malformed, stale, unsupported or mislabeled proxy records fail closed',()=>{
-  for(const mutate of [r=>r.record.rules++,r=>r.record.difficultyTable='unknown',r=>r.record.mode='tag',r=>r.record.fighters[1].slot=0,r=>r.record.fighters[0].stats.attempts={constructor:1},r=>r.record.result.winner=8,r=>r.record.cpuPolicy='classic']){
+  for(const mutate of [r=>r.record.rules++,r=>r.record.difficultyTable='unknown',r=>r.record.mode='tag',r=>r.record.fighters[1].slot=0,r=>r.record.fighters[0].stats.attempts={constructor:1},r=>r.record.result.winner=8,r=>r.record.cpuPolicy='classic',r=>delete r.record.fighters[0].id]){
     const x=row(9,{source:'scheduled-proxy'});mutate(x);assert.throws(()=>analyzeRefinement(dataset([x])));
   }
 });
@@ -110,7 +116,12 @@ test('native runner checks revision and dirtiness, executes allowlisted commands
   const options={root,db,cycle:schedule.id,outputDir,timeoutMs:10000};
   writeFileSync(join(root,'dirty.txt'),'dirty');await assert.rejects(runNext(options),/dirty\/mismatched/);rmSync(join(root,'dirty.txt'));
   const pass=await runNext(options);assert.equal(pass.status,'pass');const r=JSON.parse(readFileSync(pass.receipt,'utf8'));
-  assert.equal(r.revision,pin);assert.equal(r.stdout.sha256,hash('fixture balance\n'));assert.equal(r.identityPreserved,true);
+  assert.equal(r.revision,pin);assert.equal(r.stdout.sha256,hash('fixture balance\n'));assert.equal(r.identityPreserved,true);assert.deepEqual(r.args.slice(-2),['--seed-base',String(seedBaseForSlot(0))]);
   const fail=await runNext(options);assert.equal(fail.status,'fail');const bad=JSON.parse(readFileSync(fail.receipt,'utf8'));assert.equal(bad.exitCode,3);assert.equal(bad.stderr.sha256,hash('fixture failed evaluation\n'));assert.equal(bad.promotionAuthorized,false);
   assert.equal(git('status','--porcelain=v1'),'');
+});
+
+test('six-hour scheduling reserves distinct deterministic development seed blocks',()=>{
+  const slot=6*60*60*1000;assert.equal(seedBaseForSlot(slot),seedBaseForSlot(slot));
+  assert.equal(seedBaseForSlot(slot*2)-seedBaseForSlot(slot),20000);assert.throws(()=>seedBaseForSlot(slot+1));
 });

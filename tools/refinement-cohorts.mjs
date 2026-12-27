@@ -5,6 +5,7 @@ import { proposeTable } from '../src/telemetry-analysis.js';
 const tiers = ['rookie', 'normal', 'hard'];
 const splits = ['development', 'holdout'];
 const roles = ['human', 'cpu', 'proxy'];
+const rosterId = value => typeof value === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(value);
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const count = (n, max = 36000) => Number.isSafeInteger(n) && n >= 0 && n <= max;
@@ -34,12 +35,13 @@ function normalize(row, dataset) {
     slots.add(f.slot);
     const attempts = Object.entries(f.stats.attempts);
     if (attempts.length > 240 || attempts.some(([k,v]) => !/^[a-z][a-z0-9_]{0,95}$/.test(k) || ['constructor','prototype'].includes(k) || !count(v))) throw Error('Invalid attempt counters');
-    return { slot: f.slot, control: f.control, attempts: attempts.reduce((n, [,v]) => n + v, 0) };
+    if (row.source === 'scheduled-proxy' && !rosterId(f.id)) throw Error('Proxy fighter identity required');
+    return { slot: f.slot, control: f.control, ...(row.source === 'scheduled-proxy' ? { id: f.id } : {}), attempts: attempts.reduce((n, [,v]) => n + v, 0) };
   }).sort((a,b) => a.slot-b.slot);
   if (r.result !== null && (!object(r.result) || (r.result.winner !== null && !slots.has(r.result.winner)))) throw Error('Invalid outcome');
   const human = fighters.filter(f => f.control === 'human'), proxy = fighters.filter(f => f.control === 'proxy');
   if (row.source === 'player' && (!human.length || proxy.length)) throw Error('Player evidence must contain human seats and no proxy seats');
-  if (row.source === 'scheduled-proxy' && (human.length || proxy.length !== 1 || fighters.length !== 2 || r.result === null || r.mode !== 'singles' || r.cpuPolicy !== 'brain-v1' || r.difficultyTable !== dataset.tableVersion || !count(r.seed, 0xffffffff))) throw Error('Proxy evidence requires a completed pinned-table singles fixture');
+  if (row.source === 'scheduled-proxy' && (human.length || proxy.length !== 1 || fighters.length !== 2 || r.result === null || r.mode !== 'singles' || !axes.venue.includes(r.venue) || r.cpuPolicy !== 'brain-v1' || r.difficultyTable !== dataset.tableVersion || !count(r.seed, 0xffffffff))) throw Error('Proxy evidence requires a completed pinned-table singles fixture');
   return { source: row.source, split: row.split, tier: r.difficulty, seed: row.source === 'scheduled-proxy' ? r.seed : null,
     fighters, winner: r.result?.winner ?? null, finished: r.result !== null,
     axes: Object.fromEntries(Object.entries(axes).map(([k, options]) => [k, choice(k === 'venue' || k === 'mode' ? r[k] : row.context?.[k], options)])) };
@@ -61,7 +63,7 @@ const rate = cell => cell.wins + cell.losses ? cell.wins / (cell.wins + cell.los
 
 export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
   if (!object(dataset) || dataset.schema !== 1 || !/^[a-f0-9]{40}$/.test(dataset.revision ?? '') || !count(dataset.rules, 100000) || dataset.rules === 0 || !Object.hasOwn(DIFFICULTY_TABLES, dataset.tableVersion) || !Array.isArray(dataset.rows) || dataset.rows.length > 20000 || !count(minimumPlayerMatches, 10000) || minimumPlayerMatches < 20) throw Error('Invalid refinement dataset');
-  const seen = new Map(), seeds = new Map(), fixtures = new Map();
+  const seen = new Map(), seeds = new Map(), fixtures = new Map(), pairs = new Map();
   const player = Object.fromEntries(splits.map(s => [s, { total: blank(), groups: new Map() }]));
   const proxy = Object.fromEntries(splits.map(s => [s, Object.fromEntries(tiers.map(t => [t, [proxyCell(), proxyCell()]]))]));
   let excluded = 0, duplicates = 0;
@@ -85,6 +87,10 @@ export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
         duplicates++; continue;
       }
       fixtures.set(fixtureKey,signature);
+      const proxyId = n.fighters.find(f => f.control === 'proxy').id, cpuId = n.fighters.find(f => f.control === 'cpu').id;
+      const pairKey = JSON.stringify([n.split,n.tier,n.seed,n.axes.venue,proxyId,cpuId]);
+      if (!pairs.has(pairKey)) pairs.set(pairKey,{split:n.split,tier:n.tier,seats:[null,null]});
+      pairs.get(pairKey).seats[seat] = n.winner === null ? 'draws' : n.winner === seat ? 'wins' : 'losses';
       if (n.winner === null) cell.draws++; else if (n.winner === seat) cell.wins++; else cell.losses++;
     } else {
       const p = player[n.split]; addPlayer(p.total,n);
@@ -96,10 +102,16 @@ export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
       }
     }
   }
+  const mirrored = Object.fromEntries(splits.map(s => [s,Object.fromEntries(tiers.map(t => [t,{pairs:0,unpaired:0,seats:[proxyCell(),proxyCell()]}]))]));
+  for (const pair of pairs.values()) {
+    const cell = mirrored[pair.split][pair.tier];
+    if (pair.seats.some(x => x === null)) { cell.unpaired++; continue; }
+    cell.pairs++; pair.seats.forEach((outcome,seat) => cell.seats[seat][outcome]++);
+  }
   const table = DIFFICULTY_TABLES[dataset.tableVersion], next = { ...table, tiers: structuredClone(table.tiers) }, hypotheses = [];
   for (const tier of tiers) {
-    const seats = proxy.development[tier], rates = seats.map(rate);
-    // Both seats need independent decisive evidence in the same direction. Draws are reported, not silently losses.
+    const seats = mirrored.development[tier].seats, rates = seats.map(rate);
+    // Tune only reciprocal fixtures with the same seed, venue and fighter roles. Draws are not silently losses.
     if (seats.some(x => x.wins+x.losses < 20) || !(rates.every(x => x < .45) || rates.every(x => x > .55))) continue;
     const matches = seats.reduce((n,x) => n+x.wins+x.losses,0), proxyWins = seats.reduce((n,x) => n+x.wins,0);
     const proposal = proposeTable(table,{proxyTier:tier,proxy:{matches,proxyWins}},dataset.tableVersion+'-proposal');
@@ -117,5 +129,5 @@ export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
     evaluationFocus:[...player.development.groups].filter(([,c])=>c.matches>=minimumPlayerMatches)
       .map(([cohort,c])=>({cohort,matches:c.matches,unfinishedRate:c.unfinished/c.matches,reason:'reproduce unfinished journeys; cause unverified'}))
       .filter(c=>c.unfinishedRate>0).sort((a,b)=>b.unfinishedRate-a.unfinishedRate||b.matches-a.matches||a.cohort.localeCompare(b.cohort)).slice(0,12),
-    hypotheses,proposal,holdoutUsedForTuning:false,requiresIndependentCandidateEvaluation:true,promotionAuthorized:false };
+    mirrored, hypotheses,proposal,holdoutUsedForTuning:false,requiresIndependentCandidateEvaluation:true,promotionAuthorized:false };
 }

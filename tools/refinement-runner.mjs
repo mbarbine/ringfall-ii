@@ -9,9 +9,16 @@ import { pathToFileURL } from 'node:url';
 import { RefinementLedger } from './refinement-ledger.mjs';
 
 const commands = Object.freeze({
-  'baseline-balance': ['tools/balance-harness.mjs', '--gate'],
-  'baseline-reciprocal': ['tools/fight-lab-reciprocal.mjs', '--policy', 'variety', '--gate'],
+  'baseline-balance': slot => ['tools/balance-harness.mjs', '--gate', '--seed-base', String(seedBaseForSlot(slot))],
+  // Preserve the established reciprocal regression matrix; it is not a fresh holdout.
+  'baseline-reciprocal': () => ['tools/fight-lab-reciprocal.mjs', '--policy', 'variety', '--gate'],
 });
+export function seedBaseForSlot(slot) {
+  const interval=6*60*60*1000;
+  if(!Number.isSafeInteger(slot)||slot<0||slot%interval!==0)throw Error('Invalid seed slot');
+  // Reserve 20,000 seeds per UTC slot; retries and paired revisions reuse the same slice.
+  return 1000000+(slot/interval%100000)*20000;
+}
 const git = (cwd,...args)=>execFileSync('git',['-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const digest=async file=>{const h=createHash('sha256');let bytes=0;for await(const chunk of createReadStream(file)){h.update(chunk);bytes+=chunk.length;}return {sha256:h.digest('hex'),bytes};};
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
@@ -34,7 +41,7 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
     const claims=ledger.claim(cycle);
     if(!claims.length)return {status:'idle',cycle,promotionAuthorized:false};
     if(claims.length!==1||!Object.hasOwn(commands,claims[0].id))throw Error('Unexpected claim; preserve lease for investigation');
-    const job=claims[0],args=commands[job.id],dir=join(outputDir,createHash('sha256').update(cycle).digest('hex'),job.id+'-'+job.attempt+'-'+job.token);
+    const job=claims[0],args=commands[job.id](state.slot),dir=join(outputDir,createHash('sha256').update(cycle).digest('hex'),job.id+'-'+job.attempt+'-'+job.token);
     mkdirSync(dirname(dir),{recursive:true,mode:0o700});mkdirSync(dir,{mode:0o700});
     const stdout=join(dir,'stdout.log'),stderr=join(dir,'stderr.log'),receiptPath=join(dir,'receipt.json');
     const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);
