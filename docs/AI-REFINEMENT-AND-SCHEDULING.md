@@ -202,3 +202,17 @@ The component receipt records a real exporter subprocess against a deliberately 
 ## Full local assembly evidence binding
 
 The local driver now reauthenticates the exact command and both signed receipts for each successful shard, checks the execution permit and private terminal journal/log/artifact digests against persisted scheduler and billing records, and assembles within one consistent SQLite snapshot. The deterministic local execution manifest digest is not independent native provenance or authorization to promote. A missing or altered journal or settlement blocks assembly; it is not silently repaired. Keep state private and preserve original deadlines. Full controlled 173-shard exporter subprocess regression: 2760 distinct fixture rows, balanced development and holdout. No actual native bouts implied. See [assembly provenance evidence](evidence/ai-local-assembly-provenance-2026-12-27.md).
+
+
+## Matched independent holdout comparison
+
+Use the new offline `refine:compare` command only after the candidate is fixed independently of the holdout. Generate complete baseline and candidate plans at the same UTC slot, with identical rules, catalog, mirrored pair fixtures and seed schedule. The evaluator checkout must retain both difficulty table versions. Retain a separate private, independently timestamped pre-observation commitment; the pin's content hash does not prove when it was made. Do not expose holdout outcomes to the tuning process or reuse a viewed holdout for a subsequent candidate.
+
+```sh
+npm run refine:compare -- --action pin --baseline-plan /private/baseline-plan.json --candidate-plan /private/candidate-plan.json --output /private/comparison-pin.json
+npm run refine:compare -- --action compare --baseline-plan /private/baseline-plan.json --candidate-plan /private/candidate-plan.json --spec /private/comparison-pin.json --baseline-dataset /private/baseline-data.json --candidate-dataset /private/candidate-data.json --output /private/holdout-report.json
+```
+
+The comparator validates each full synthetic matrix against the canonical plan, reconstructs every shard projection and checks its recorded digest and sample identity, and requires distinct local execution manifest identifiers. The descriptive comparison uses only 690 matched holdout pairs (1,380 bouts per run), preserves separate seat outcomes, draws, paired proxy-score changes, duration and attempts, and breaks out tiers, venues and styles. Development outcomes are not used for comparison metrics. The supplied dataset hashes and local execution manifest identifiers remain subject to independent verification against the private original runner evidence. A stronger proxy score is not inherently better balance or player experience. No automatic candidate selection or promotion, native provenance or release qualification is implied. See [component evidence](evidence/ai-holdout-comparison-2026-12-27.md).
+
+For the first actual native pilot, use only development fixtures on an authorized exact clean checkout, for example the first eight pairs through `refine:proxy`. Keep this pilot separate from the signed full plan and preserve its receipt. Do not inspect holdout results until the candidate is pinned. If the full checkout is unavailable, generate the exact commit capsule from a trusted existing checkout following [repository snapshots](REPOSITORY-SNAPSHOTS.md) and transfer it privately. Do not substitute a fixture engine or treat a source export as a complete release runner.
