@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { createProxyPlan, runProxyShard, assembleProxyDataset, maxShardPairs, isExactSyntheticCheckout } from './refinement-proxy-export.mjs';
 import { authenticateSyntheticReceipt } from './refinement-provider-dispatch.mjs';
 import { privateLedgerPath } from './refinement-ledger.mjs';
+import { nativeEvaluationEnv } from './refinement-runner.mjs';
 
 const MAX_PLAN=16*1024*1024, MAX_SHARD=1024*1024, LEASE=30*60*1000, ATTEMPTS=3;
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -245,7 +246,7 @@ export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   const planFile=join(dir,'plan.json'),shardFile=join(dir,'shard.json'),logFile=join(dir,'runner.log'),receiptFile=join(dir,'receipt.json');
   writeFileSync(planFile,JSON.stringify(p)+'\n',{flag:'wx',mode:0o600});const fd=openSync(logFile,'wx',0o600);
   const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r;
-  try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});}finally{closeSync(fd);}
+  try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,env:nativeEvaluationEnv(),stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});}finally{closeSync(fd);}
   let artifact=null,problem=null;
   try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');verifiedShard(p,job,readPrivateLocalArtifact(shardFile));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
   const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,artifact:artifact!==null,problem,promotionAuthorized:false};

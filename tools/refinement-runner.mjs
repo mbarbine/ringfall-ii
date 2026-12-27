@@ -74,6 +74,13 @@ export function isExactSyntheticCheckout(root,revision){
   if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
   return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')===''&&nativeSourceBytesMatch(root,revision);
 }
+// Match the signed provider runner's minimal native child environment. Do not
+// inherit preload/loader options, module lookup overrides or ambient secrets.
+export function nativeEvaluationEnv(){
+  const env={PATH:process.env.PATH??'',LANG:'C',TZ:'UTC'};
+  if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
+  return env;
+}
 export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
   root=realpathSync(resolve(root));db=resolve(db);outputDir=resolve(outputDir);
   const [major,minor]=process.versions.node.split('.').map(Number);
@@ -98,7 +105,7 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
     const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);
     if(limit<=0)throw Error('Insufficient remaining lease');
     const out=openSync(stdout,'wx',0o600),err=openSync(stderr,'wx',0o600);
-    let result;try{result=spawnSync(process.execPath,args,{cwd:root,stdio:['ignore',out,err],timeout:limit,killSignal:'SIGKILL',env:{...process.env,FRWF_DEPLOY_LOCK:'held'}});}finally{closeSync(out);closeSync(err);}
+    let result;try{result=spawnSync(process.execPath,args,{cwd:root,stdio:['ignore',out,err],timeout:limit,killSignal:'SIGKILL',env:{...nativeEvaluationEnv(),FRWF_DEPLOY_LOCK:'held'}});}finally{closeSync(out);closeSync(err);}
     const finishedAt=Date.now(),identityPreserved=isExactSyntheticCheckout(root,state.revision),pass=result.status===0&&!result.error&&identityPreserved&&finishedAt<job.leaseUntil;
     const receipt={schema:1,kind:'native-refinement-baseline',cycle,revision:state.revision,job:job.id,attempt:job.attempt,args,node:process.version,startedAt,finishedAt,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,identityPreserved,outcome:pass?'pass':'fail',stdout:await digest(stdout),stderr:await digest(stderr),promotionAuthorized:false};
     await writeFile(receiptPath,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});

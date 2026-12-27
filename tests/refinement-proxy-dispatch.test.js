@@ -55,7 +55,7 @@ test('dispatcher executes allowlisted exporter on exact clean checkout and retai
 });
 
 
-function identityFixture(t,{mutateAfterExport=false}={}){
+function identityFixture(t,{mutateAfterExport=false,requireIsolatedEnv=false}={}){
   const dir=fixture(t),root=join(dir,'repo'),out=join(dir,'evidence');
   mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(out,{mode:0o700});
   for(const f of ['refinement-proxy-export.mjs','refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync('tools/'+f,join(root,'tools',f==='refinement-proxy-export.mjs'?'fixture-export.mjs':f));
@@ -66,6 +66,7 @@ function identityFixture(t,{mutateAfterExport=false}={}){
   writeFileSync(join(root,'src/simulation.js'),`export function createMatch(options){return {version:options.rules,options,tick:0,limit:2,result:null,events:[],players:options.ids.map((id,slot)=>({id,slot,x:slot,z:0,hp:100,stamina:50,mode:'ready'}))};}export function bot(){return {act:'kick'};}export function step(m){m.tick++;if(m.tick===2)m.result={winner:0,tick:2,method:'fixture'};}`);
   // Run the genuine exporter, then emulate a hidden tracked mutation after its final checkout check.
   writeFileSync(join(root,'tools/refinement-proxy-export.mjs'),`import {spawnSync,execFileSync} from 'node:child_process';import {appendFileSync} from 'node:fs';
+${requireIsolatedEnv?"if(process.env.NODE_OPTIONS!==undefined||process.env.NODE_PATH!==undefined||process.env.FRWF_FIXTURE_AMBIENT_SENTINEL!==undefined||process.env.LANG!=='C'||process.env.TZ!=='UTC')process.exit(23);":""}
 const child=spawnSync(process.execPath,['tools/fixture-export.mjs',...process.argv.slice(2)],{stdio:'inherit'});
 if(child.status!==0)process.exit(child.status??1);
 ${mutateAfterExport?"execFileSync('git',['update-index','--assume-unchanged','src/simulation.js']);appendFileSync('src/simulation.js','\\n// hidden fixture mutation\\n');":""}`);
@@ -190,4 +191,16 @@ test('local settlement requires the exact original lease deadline',t=>{
   const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job),receipt=hash('fixture');
   assert.equal(l.settle({...job,leaseUntil:job.leaseUntil+1},{now:2,artifact:file,receipt}),false);
   assert.equal(l.status(id).counts.running,1);assert(l.settle(job,{now:2,artifact:file,receipt}));
+});
+
+test('legacy local exporter uses bounded environment and never executes ambient preload',t=>{
+  const f=identityFixture(t,{requireIsolatedEnv:true}),preload=join(f.dir,'ambient.cjs'),marker=join(f.dir,'preload-ran');
+  writeFileSync(preload,`require('node:fs').writeFileSync(${JSON.stringify(marker)},'fixture preload');process.exit(0);\n`);
+  const values={NODE_OPTIONS:`--require=${preload}`,NODE_PATH:f.dir,FRWF_FIXTURE_AMBIENT_SENTINEL:'synthetic-only',LANG:'fr_FR.UTF-8',TZ:'Pacific/Honolulu'};
+  const previous=Object.fromEntries(Object.keys(values).map(k=>[k,process.env[k]]));
+  let result;try{Object.assign(process.env,values);result=dispatchNext(f.options);}
+  finally{for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+  assert.equal(result.status,'passed');assert.equal(existsSync(marker),false);
+  assert.equal(f.ledger.status(f.id).counts.passed,1);
+  assert.equal(JSON.parse(readFileSync(result.receipt,'utf8')).promotionAuthorized,false);
 });

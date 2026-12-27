@@ -193,3 +193,38 @@ console.log('controlled exit zero');
   assert.equal(receipt.identityPreserved,false);assert.equal(result.status,'fail');
   assert.equal(receipt.promotionAuthorized,false);assert.equal(f.attempts(),1);
 });
+
+// The parent is already running when these synthetic ambient values are set.
+// Restore them even if a fixture assertion or subprocess fails.
+async function withAmbientNodeEnv(values,fn){
+  const previous=Object.fromEntries(Object.keys(values).map(k=>[k,process.env[k]]));
+  try{Object.assign(process.env,values);return await fn();}
+  finally{for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+}
+
+test('native baseline must execute the pinned failing harness despite ambient Node preload',async t=>{
+  const f=fixture(t,"console.error('pinned harness failed');process.exitCode=7;\n");
+  const preload=join(f.base,'ambient.cjs'),marker=join(f.base,'preload-ran');
+  writeFileSync(preload,`require('node:fs').writeFileSync(${JSON.stringify(marker)},'fixture preload');process.exit(0);\n`);
+  const result=await withAmbientNodeEnv({NODE_OPTIONS:`--require=${preload}`},()=>runNext(f.options));
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(result.status,'fail');assert.equal(receipt.exitCode,7);
+  assert.equal(receipt.stderr.sha256,hash('pinned harness failed\n'));
+  assert.equal(existsSync(marker),false);assert.equal(receipt.identityPreserved,true);
+  assert.equal(receipt.promotionAuthorized,false);
+});
+
+test('native baseline child uses the bounded provider-compatible environment',async t=>{
+  const f=fixture(t,`import assert from 'node:assert/strict';
+assert.equal(process.env.NODE_OPTIONS,undefined);
+assert.equal(process.env.NODE_PATH,undefined);
+assert.equal(process.env.FRWF_FIXTURE_AMBIENT_SENTINEL,undefined);
+assert.equal(process.env.FRWF_DEPLOY_LOCK,'held');
+assert.equal(process.env.LANG,'C');assert.equal(process.env.TZ,'UTC');
+console.log('environment isolated');
+`);
+  const result=await withAmbientNodeEnv({NODE_OPTIONS:'--no-warnings',NODE_PATH:f.base,FRWF_FIXTURE_AMBIENT_SENTINEL:'synthetic-only',LANG:'fr_FR.UTF-8',TZ:'Pacific/Honolulu'},()=>runNext(f.options));
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(result.status,'pass');assert.equal(receipt.stdout.sha256,hash('environment isolated\n'));
+  assert.equal(receipt.promotionAuthorized,false);
+});
