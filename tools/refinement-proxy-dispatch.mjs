@@ -2,12 +2,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createPublicKey, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { openSync, closeSync, chmodSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, readSync, constants } from 'node:fs';
+import { openSync, closeSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, readSync, constants } from 'node:fs';
 import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createProxyPlan, runProxyShard, assembleProxyDataset, maxShardPairs } from './refinement-proxy-export.mjs';
 import { authenticateSyntheticReceipt } from './refinement-provider-dispatch.mjs';
+import { privateLedgerPath } from './refinement-ledger.mjs';
 
 const MAX_PLAN=16*1024*1024, MAX_SHARD=1024*1024, LEASE=30*60*1000, ATTEMPTS=3;
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -55,8 +56,7 @@ export class ProxyDispatch {
   constructor(file,capacity,{mode='local'}={}){
     if(!['local','provider'].includes(mode))throw Error('Invalid dispatch mode');
     if(capacity!==undefined&&!int(capacity,1,8))throw Error('Capacity must be 1–8');
-    if(file!==':memory:'){const fd=openSync(file,'a',0o600);closeSync(fd);chmodSync(file,0o600);}
-    this.db=new DatabaseSync(file);
+    this.db=new DatabaseSync(privateLedgerPath(file));
     try{
       this.db.exec(`PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY CHECK(id=1),capacity INTEGER NOT NULL);
@@ -203,7 +203,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},db:{type:'string'},capacity:{type:'string'},plan:{type:'string'},id:{type:'string'},root:{type:'string'},output:{type:'string'},'max-jobs':{type:'string'}}});
   if(!v.db||!['register','run','status','assemble'].includes(v.action))throw Error('Usage: --action register|run|status|assemble --db FILE');
   const db=canonical(v.db);if(v.action==='run'&&(!v.root||!outside(realpathSync(v.root),db)))throw Error('External ledger required');
-  const ledger=new ProxyDispatch(db,v.capacity===undefined?undefined:Number(v.capacity));
+  const ledger=new ProxyDispatch(resolve(v.db),v.capacity===undefined?undefined:Number(v.capacity));
   try{let result;
     if(v.action==='register'){if(!v.plan)throw Error('Plan required');const id=ledger.register(JSON.parse(readBounded(v.plan,MAX_PLAN)));result=ledger.status(id);}
     else if(v.action==='status')result=ledger.status(v.id);

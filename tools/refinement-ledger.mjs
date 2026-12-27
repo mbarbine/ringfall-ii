@@ -13,7 +13,7 @@ function entry(file){try{return lstatSync(file);}catch(error){if(error.code!=='E
 function privateRegular(info){return info?.isFile()&&info.nlink===1&&(info.mode&0o077)===0;}
 // Require trusted private local state before SQLite can open a database or its sidecars.
 // This is a path/mode preflight, not isolation from concurrent same-user filesystem mutation.
-function privateLedgerPath(file){
+export function privateLedgerPath(file){
   if(file===':memory:')return file;
   const requested=resolve(file),parent=realpathSync(dirname(requested)),target=join(parent,basename(requested));
   const dir=lstatSync(parent);

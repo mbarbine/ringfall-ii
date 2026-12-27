@@ -49,3 +49,14 @@ test('telemetry must describe the actual terminal result and duration',()=>{
   for(const patch of [{lengthTicks:1},{result:{winner:1}}])reject((_a,t)=>{const finish=t.finishMatchRecord;t.finishMatchRecord=(...args)=>({...finish(...args),...patch});},/Native telemetry terminal mismatch/);
 });
 test('fighter identity cannot drift during a native bout',()=>reject(a=>{a.step=m=>{m.tick++;if(m.tick===1)m.players[0].id='other';else{m.players[0].id=m.options.ids[0];finish(m);}};},/Native fighter identity changed/));
+test('authority cannot change the requested roster through the supplied options array',()=>{
+  reject(a=>{const create=a.createMatch;a.createMatch=options=>{options.ids[0]='other';return create(options);};},/silently changed fixture/);
+});
+test('transient fixture identity drift cannot pass through restored terminal metadata',()=>{
+  for(const [change,restore] of [[m=>m.version=38,m=>m.version=39],[m=>m.options.seed++,m=>m.options.seed--],[m=>m.options.cpuPolicy='other',m=>m.options.cpuPolicy='brain-v1'],[m=>m.options.ids[0]='other',m=>m.options.ids[0]=m.players[0].id]]){
+    reject(a=>{a.step=m=>{m.tick++;if(m.tick===1)change(m);else{restore(m);finish(m);}};},/Native fixture identity changed/);
+  }
+});
+test('authority cannot change the regulation limit during a measured bout',()=>{
+  reject(a=>{a.step=m=>{m.tick++;m.limit=m.tick===1?3:2;if(m.tick===2)finish(m);};},/Native fixture identity changed/);
+});
