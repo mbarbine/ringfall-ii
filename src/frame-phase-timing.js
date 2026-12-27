@@ -6,13 +6,14 @@ const empty=()=>Object.fromEntries(phases.map(name=>[name,{ms:0,calls:0}]));
 export class FramePhaseSamples {
   #limit;
   #frames=[];
+  #next=0;
   #pending=empty();
   #unavailable=0;
   constructor(limit=180){
     if(!Number.isSafeInteger(limit)||limit<1||limit>180)throw new RangeError('invalid frame phase limit');
     this.#limit=limit;
   }
-  reset(){this.#frames=[];this.#pending=empty();this.#unavailable=0;}
+  reset(){this.#frames=[];this.#next=0;this.#pending=empty();this.#unavailable=0;}
   noteUnavailable(){this.#unavailable=Math.min(Number.MAX_SAFE_INTEGER,this.#unavailable+1);}
   record(phase,ms){
     if(!phases.includes(phase)||!Number.isFinite(ms)||ms<0)return false;
@@ -24,9 +25,18 @@ export class FramePhaseSamples {
   }
   frame(){
     // Timer work belongs to the next sampled frame; never clear it at rAF entry.
-    this.#frames.push(this.#pending);
-    if(this.#frames.length>this.#limit)this.#frames.shift();
-    this.#pending=empty();
+    if(this.#frames.length<this.#limit){
+      this.#frames.push(this.#pending);
+      this.#pending=empty();
+      return;
+    }
+    // Reuse the evicted bucket: avoid moving the rolling window and allocating
+    // new phase records on every measured frame once the window is full.
+    const evicted=this.#frames[this.#next];
+    this.#frames[this.#next]=this.#pending;
+    this.#next=(this.#next+1)%this.#limit;
+    this.#pending=evicted;
+    for(const phase of phases){evicted[phase].ms=0;evicted[phase].calls=0;}
   }
   summary(){
     const frames=this.#frames.length;
