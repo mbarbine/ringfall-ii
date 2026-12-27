@@ -253,3 +253,41 @@ console.log('controlled exit zero');
   } finally {ledger.close();}
   assert.equal(existsSync(join(f.root,'.frwf-checkout.lock')),false);
 });
+
+// Parent Git provenance and the bounded evaluation child must see the same refs.
+test('ambient replacement-ref namespace cannot hide active replacement refs before a claim',async t=>{
+  const f=fixture(t),original=f.git('rev-parse','HEAD');
+  f.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','same tree replacement');
+  const replacement=f.git('rev-parse','HEAD');
+  f.git('replace',original,replacement);f.git('reset','--hard',original);
+  assert.equal(f.git('replace','-l'),original);
+  await withAmbientNodeEnv({GIT_REPLACE_REF_BASE:'refs/fixture-hidden/'},async()=>{
+    assert.equal(f.git('--no-replace-objects','replace','-l'),'');
+    await assert.rejects(runNext(f.options),/dirty\/mismatched checkout/i);
+  });
+  assert.equal(f.attempts(),0);assert.equal(existsSync(f.outputDir),false);
+});
+
+test('ambient replacement-ref namespace cannot conceal child-created refs in postflight',async t=>{
+  const f=fixture(t,`import { execFileSync } from 'node:child_process';
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+const original=git('rev-parse','HEAD');
+git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','same tree replacement');
+const replacement=git('rev-parse','HEAD');git('replace',original,replacement);git('reset','--hard',original);
+console.log('controlled exit zero');
+`);
+  const result=await withAmbientNodeEnv({GIT_REPLACE_REF_BASE:'refs/fixture-hidden/'},()=>runNext(f.options));
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(f.git('replace','-l'),f.git('rev-parse','HEAD'));
+  assert.equal(receipt.exitCode,0);assert.equal(receipt.identityPreserved,false);
+  assert.equal(receipt.identityInspectionFailed,false);assert.equal(result.status,'fail');
+  assert.equal(receipt.promotionAuthorized,false);
+});
+
+test('ambient Git config override cannot break otherwise exact native preflight',async t=>{
+  const f=fixture(t);
+  const result=await withAmbientNodeEnv({GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.bare',GIT_CONFIG_VALUE_0:'true'},()=>runNext(f.options));
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(result.status,'pass');assert.equal(receipt.identityPreserved,true);
+  assert.equal(f.attempts(),1);assert.equal(receipt.promotionAuthorized,false);
+});
