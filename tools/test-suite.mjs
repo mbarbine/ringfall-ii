@@ -7,7 +7,7 @@ const lock = ".frwf-checkout.lock";
 const requiredToolTests = [
   "tools/tests/pwa-build.test.mjs", "tools/tests/static-cache-policy.test.mjs",
   "tools/tests/repo-snapshot.test.mjs", "tools/tests/repo-capsule.test.mjs",
-  "tools/tests/test-suite.test.mjs",
+  "tools/tests/test-suite.test.mjs", "tests/build-observe.test.mjs",
 ];
 const nested = process.env.FRWF_DEPLOY_LOCK === "held";
 if (!nested) {

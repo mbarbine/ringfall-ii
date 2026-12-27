@@ -18,6 +18,7 @@ function fixture(t) {
   const marker = name => `import {appendFileSync} from 'node:fs';\nappendFileSync('executed', ${JSON.stringify(name+'\n')});\n`;
   writeFileSync(join(cwd, 'tests/root.test.js'), marker('root'));
   for (const name of toolTests) writeFileSync(join(cwd, `tools/tests/${name}.test.mjs`), marker(name));
+  writeFileSync(join(cwd, 'tests/build-observe.test.mjs'), marker('build-observe'));
   writeFileSync(join(cwd, 'npm.mjs'), marker('card'));
   const run = (env = {}) => {
     const clean = {...process.env, npm_execpath:join(cwd,'npm.mjs')};
@@ -32,7 +33,7 @@ function fixture(t) {
 test('runs all mandatory tool suites before the fight card', t => {
   const f=fixture(t),r=f.run();
   assert.equal(r.status,0,r.stderr);
-  assert.deepEqual(f.seen().sort(), ['root','card',...toolTests].sort());
+  assert.deepEqual(f.seen().sort(), ['root','card','build-observe',...toolTests].sort());
   assert.equal(f.seen().at(-1),'card');assert.equal(f.locked(),false);
 });
 for (const missing of ['repo-snapshot','repo-capsule','test-suite']) test(`refuses to qualify when ${missing} is absent`,t=>{
@@ -50,4 +51,11 @@ test('a foreign checkout lock is preserved and no tests are run',t=>{
 test('a nested test run preserves the deploy wrapper lock',t=>{
   const f=fixture(t);mkdirSync(join(f.cwd,'.frwf-checkout.lock'));
   assert.equal(f.run({FRWF_DEPLOY_LOCK:'held'}).status,0);assert.equal(f.locked(),true);
+});
+
+test('build-observer suite is mandatory and a failure prevents the fight card',t=>{
+  const missing=fixture(t);rmSync(join(missing.cwd,'tests/build-observe.test.mjs'));
+  assert.notEqual(missing.run().status,0);assert.deepEqual(missing.seen(),[]);assert.equal(missing.locked(),false);
+  const failed=fixture(t);writeFileSync(join(failed.cwd,'tests/build-observe.test.mjs'),"throw Error('observer regression');\n");
+  assert.notEqual(failed.run().status,0);assert(!failed.seen().includes('card'));assert.equal(failed.locked(),false);
 });
