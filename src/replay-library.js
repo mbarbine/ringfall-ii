@@ -144,10 +144,12 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
         // undated legacy bytes untouched and unavailable, not freshly retained.
         if(!stamped){
           try{
-            if(await store.put(tape)===true){
-              discardLegacy(raw);
-              // The unstamped migration bypasses save(); enforce the same
-              // original deadline after a queued durable write completes.
+            const accepted=await store.put(tape);
+            if(accepted===true)discardLegacy(raw);
+            // The unstamped path bypasses save(); apply its bounded sweep
+            // after any completed put, even if the following read fails.
+            await pruneDurableRows();
+            if(accepted===true){
               const at=retentionTime();
               if(at>=tape.expiresAt)await pruneDurable(tape.id,at);
             }
