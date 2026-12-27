@@ -1,8 +1,12 @@
-# Ringfall II release notes and 0.5.1
+# Ringfall II release history
 
 [Current controls](controls.md) · [Play guide](../README.md) · [Release evidence](evidence/0.5.1-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
+
+## 0.5.3 · stabilization version checkpoint · December 26, 2026
+
+Synchronizes the npm package and lockfile with the owner's externally managed release sequence (latest prior published tag: `0.5.2.2`). Source checkpoint follows [`c293852f1c0e`](https://github.com/mbarbine/plathorm-FRWF-2/commit/c293852f1c0eae96126ed4134dd925e266704473). No combat rule, dependency, asset, gameplay or acceptance change is included in this metadata bump. Rules remain 39; the existing 0.5.1 stabilization scope and F00–F10 acceptance criteria remain binding. This entry does not assert that the 0.5.3 tag has been published, that the build has deployed, or that engineering or user qualification has passed.
 
 ## 0.7 Kinetic candidate · unreleased
 

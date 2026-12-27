@@ -44,7 +44,7 @@ These are future-state recommendations, not shipped capabilities. The gallery, m
 
 ![Existing Ringfall II match desk](docs/media/match-desk.jpg)
 
-Open the [per-move review library](docs/evidence/quality.html) from a full checkout. Current package 0.5.1 / rules 39; this is not verified live deployment or 1.0 visual quality. New features deferred until existing gameplay is qualified and owner approves. Earlier versioned guide is retained below.
+Open the [per-move review library](docs/evidence/quality.html) from a full checkout. Current package 0.5.3 / rules 39; the existing 0.5.1 stabilization scope remains binding; this is not verified live deployment or 1.0 visual quality. New features deferred until existing gameplay is qualified and owner approves. Earlier versioned guide is retained below.
 
 **Unleashed development:** [current changes, gates and remaining work](docs/UNLEASHED-IMPLEMENTATION.md).
 
