@@ -6,13 +6,26 @@ export function indexedReplayStore(factory){
   let opening=null;
   function db(){
     if(!factory)return Promise.reject(Error('IndexedDB unavailable'));
-    if(!opening)opening=new Promise((resolve,reject)=>{
-      const request=factory.open('ringfall2-replays',1);
-      request.onupgradeneeded=()=>{request.result.createObjectStore('tapes',{keyPath:'id'});};
-      request.onerror=()=>reject(request.error??Error('Replay database unavailable'));
-      request.onblocked=()=>reject(Error('Replay database upgrade blocked'));
-      request.onsuccess=()=>{const database=request.result;database.onversionchange=()=>{database.close();opening=null;};resolve(database);};
-    }).catch(error=>{opening=null;throw error;});
+    if(!opening){
+      let abandoned=false;
+      const attempt=new Promise((resolve,reject)=>{
+        const request=factory.open('ringfall2-replays',1);
+        const fail=error=>{abandoned=true;reject(error);};
+        request.onupgradeneeded=()=>{request.result.createObjectStore('tapes',{keyPath:'id'});};
+        request.onerror=()=>fail(request.error??Error('Replay database unavailable'));
+        request.onblocked=()=>fail(Error('Replay database upgrade blocked'));
+        request.onsuccess=()=>{
+          const database=request.result;
+          // IndexedDB cannot cancel an open that was abandoned while blocked.
+          if(abandoned){database.close();return;}
+          const invalidate=()=>{if(opening===attempt)opening=null;};
+          database.onversionchange=()=>{database.close();invalidate();};
+          database.onclose=invalidate;
+          resolve(database);
+        };
+      }).catch(error=>{if(opening===attempt)opening=null;throw error;});
+      opening=attempt;
+    }
     return opening;
   }
   async function transaction(work){
