@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createPublicKey, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { openSync, closeSync, readFileSync, writeFileSync, statSync, mkdirSync, realpathSync, fstatSync, readSync, constants } from 'node:fs';
+import { openSync, closeSync, readFileSync, writeFileSync, statSync, lstatSync, mkdirSync, realpathSync, fstatSync, readSync, constants } from 'node:fs';
 import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -183,11 +183,39 @@ export class ProxyDispatch {
     return assembleProxyDataset(p,shards);
   }
 }
+// Validate existing evidence paths before consuming a lease. Never traverse a
+// redirected or group/other-accessible plan/shard directory. A trusted private
+// directory is still required; this preflight is not a same-user race lock.
+function privateEvidenceDirectory(root,file,{create=false,optional=false,canonicalize=false}={}){
+  const fail=()=>{throw Error('Private nonsymlink evidence directory required');};
+  if(!outside(root,file))fail();
+  let info;
+  try{info=lstatSync(file);}catch(e){
+    if(e.code!=='ENOENT')throw e;
+    if(create){
+      try{mkdirSync(file,{mode:0o700});}catch(error){if(error.code!=='EEXIST')throw error;}
+      info=lstatSync(file);
+    }else if(optional)return;else fail();
+  }
+  if(!info.isDirectory()||(info.mode&0o077)!==0)fail();
+  const actual=realpathSync(file);
+  if(!outside(root,actual)||(!canonicalize&&actual!==file))fail();
+  return actual;
+}
 export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
-  const p=ledger.getPlan(id);root=realpathSync(root);outputDir=realpathSync(outputDir);
+  const p=ledger.getPlan(id);root=realpathSync(root);outputDir=resolve(outputDir);
   if(!int(timeoutMs,1,25*60*1000)||!outside(root,outputDir)||!isExactSyntheticCheckout(root,p.revision))throw Error('Exact clean checkout and external evidence directory required');
+  outputDir=privateEvidenceDirectory(root,outputDir,{canonicalize:true});
+  const planDir=join(outputDir,id);
+  privateEvidenceDirectory(root,planDir,{create:true});
+  // Check every eligible existing shard parent, not only the first pending job:
+  // the transactional claim may pick a different shard under concurrent use.
+  for(let start=0;start<p.pairs.length;start+=maxShardPairs)privateEvidenceDirectory(root,join(planDir,String(start)),{optional:true});
   const job=ledger.claim(id);if(!job)return {status:'idle',...ledger.status(id)};
-  const dir=join(outputDir,id,String(job.start),String(job.attempt)+'-'+job.token);mkdirSync(dirname(dir),{recursive:true,mode:0o700});mkdirSync(dir,{mode:0o700});
+  const shardDir=join(planDir,String(job.start));
+  privateEvidenceDirectory(root,shardDir,{create:true});
+  const dir=join(shardDir,String(job.attempt)+'-'+job.token);mkdirSync(dir,{mode:0o700});
+  privateEvidenceDirectory(root,dir);
   const planFile=join(dir,'plan.json'),shardFile=join(dir,'shard.json'),logFile=join(dir,'runner.log'),receiptFile=join(dir,'receipt.json');
   writeFileSync(planFile,JSON.stringify(p)+'\n',{flag:'wx',mode:0o600});const fd=openSync(logFile,'wx',0o600);
   const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r;

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -39,7 +39,7 @@ test('complete assembly requires every verified immutable shard, refuses mutatio
   assert(l.status(id).complete);assert.equal(l.assemble(id).rows.length,48);writeFileSync(first,'{}');assert.throws(()=>l.assemble(id),/Stored artifact changed/);
 });
 test('dispatcher executes allowlisted exporter on exact clean checkout and retains success and failure',t=>{
-  const dir=fixture(t),root=join(dir,'repo'),out=join(dir,'evidence');mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(out);
+  const dir=fixture(t),root=join(dir,'repo'),out=join(dir,'evidence');mkdirSync(join(root,'tools'),{recursive:true});mkdirSync(join(root,'src'));mkdirSync(out,{mode:0o700});
   for(const f of ['refinement-proxy-export.mjs','refinement-runner.mjs','refinement-ledger.mjs','refinement-schedule.mjs'])copyFileSync('tools/'+f,join(root,'tools',f));
   for(const f of ['cpu-difficulty-table.js','match-telemetry.js','cpu-personalities.js','proxy-evidence.js'])if(existsSync('src/'+f))copyFileSync('src/'+f,join(root,'src',f));
   writeFileSync(join(root,'package.json'),'{"type":"module"}');writeFileSync(join(root,'.gitignore'),'.frwf-checkout.lock/\n');
@@ -92,4 +92,32 @@ test('legacy dispatcher refuses settlement when a successful exporter is followe
   assert.equal(result.status,'failed');assert.equal(receipt.artifact,false);assert.match(receipt.problem,/Source identity changed/);
   assert.equal(f.ledger.status(f.id).counts.passed,0);
   assert.equal(f.ledger.db.prepare('SELECT outcome FROM attempts').get().outcome,'failed');
+});
+
+// Local evidence paths must fail closed before consuming a lease or writing a shard.
+for (const kind of ['public-root','symlink-root','symlink-plan','public-plan','symlink-shard','public-shard','blocked-shard','later-shard']) test(`legacy dispatch refuses ${kind} evidence paths before claiming`, t=>{
+  const f=identityFixture(t), plan=join(f.out,f.id), shard=join(plan,'0'), diverted=join(f.dir,'diverted');
+  mkdirSync(diverted,{mode:0o700});
+  let options=f.options;
+  if(kind==='public-root')chmodSync(f.out,0o755);
+  if(kind==='symlink-root'){const alias=join(f.dir,'alias');symlinkSync(f.out,alias,'dir');options={...options,outputDir:alias};}
+  if(kind==='symlink-plan')symlinkSync(diverted,plan,'dir');
+  if(kind==='public-plan'){mkdirSync(plan,{mode:0o700});chmodSync(plan,0o755);}
+  if(kind.endsWith('shard')){mkdirSync(plan,{mode:0o700});
+    if(kind==='symlink-shard')symlinkSync(diverted,shard,'dir');
+    if(kind==='public-shard'){mkdirSync(shard,{mode:0o700});chmodSync(shard,0o755);}
+    if(kind==='blocked-shard')writeFileSync(shard,'not a directory',{mode:0o600});
+    if(kind==='later-shard')symlinkSync(diverted,join(plan,'8'),'dir');
+  }
+  assert.throws(()=>dispatchNext(options),/Private nonsymlink evidence directory required/);
+  assert.equal(f.ledger.db.prepare('SELECT count(*) AS n FROM attempts').get().n,0);
+  assert.equal(f.ledger.status(f.id).counts.pending,3);
+});
+
+test('legacy dispatch accepts a canonical private output directory through a parent alias',t=>{
+  const f=identityFixture(t),alias=join(f.dir,'parent-alias');
+  symlinkSync(f.dir,alias,'dir');
+  const result=dispatchNext({...f.options,outputDir:join(alias,'evidence')});
+  assert.equal(result.status,'passed');
+  assert.ok(result.receipt.startsWith(f.out+'/'));
 });
