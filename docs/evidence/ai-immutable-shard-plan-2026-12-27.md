@@ -1,0 +1,13 @@
+# A01/R03–R04 — immutable reciprocal shard plans
+
+Exact main cb4455113d413d5adb45f664d9b4422129a37e70, tree 8625f1dc25b817c343de06ba138c7e5511817520, 4150 entries, nontruncated. Intelligence ref bc20085270720141dce1fb068d3beff16ee2f92b is ancestor-only, 77 behind; recovery ref e9026977f06943f228480c83b68b5797aaef08b4 is 76 behind, PR #154 merged. D01 remains active; no ref changes or additional builds. Pending detached candidates c43d17fc94390a6892504fd8371ff9a7779c8140, c60c9b2cc29e36ec22abe54017ddd2e5edd4005d and a92dcd9ace994ac465303f35b28f69e93835237f have no overlapping changed paths with this increment.
+
+The validated plan was reconstructed but mutable when passed to the injected executor. Six independent regressions show the original runner returned a passed shard despite changes to the current seed, later pair, plan digest, roster, venues or pair order. Assembly already independently validates canonical identity; this change prevents false local pass receipts earlier, not proof of trusted native execution. Freeze the validated plan, pair objects and catalog/pair arrays before invoking the executor. Existing successful reciprocal fixtures remain valid. This protects ordinary mutation, not a hostile process or fabricated telemetry. No gameplay, provider or promotion changes.
+
+Actual Node 24.11.1 Linux x64 (Playwright driver), SQLite 3.50.4, Git 2.47.3, umask 077. Exact 15-file source/test corpus verified against main; minimal ESM package fixture rather than complete locked checkout. Expanded matched command: node --test --test-concurrency=1 --test-reporter=tap tests/*.test.js. Baseline 96/102, six failures; candidate 102/102 twice, zero skips/cancellations/TODOs. Raw TAP SHA256 baseline 1e9301890b59b42cd10e58b363991a199769e0bdaf9224335b8a6aaedc48146d, candidate 3759467619f388e83b4406813bd6fa39e7b7cb635a8bc6b49f0fef04a121f7cc, repeat 0516379556a48caa5d66351194baa33133cb24f99be5bca213f90b848e975ee4.
+
+Exact changed blobs:
+- tools/refinement-proxy-export.mjs: f31765cdbc1d81aff2cc211594463299acdf9beb -> bbb5d01b99d65c1d32eca3cf239685dfe2645ed3
+- tests/refinement-native-authority.test.js: 70d1f9a9251dffc2ec1ddc0e5282f70ddcabd85e -> 6e3adae7157371e74b0e7e47f5a0c3a361b94161
+
+Trusted ownership ecc69367ef31207291a6d058d0ba96bc7d1d3485. Package/lock unchanged ac117fb72594e323c1e29337191ca2848ed9accb / 52d1157dfcc367b62a9bea0b719d01c87103e583. Base Workers Builds check 161350536845 completed success; candidate not built and production serving unverified. No complete authorized native checkout, 173 native shards / 2760 genuine bouts, consent or independent holdout qualification. Coordinator to reconcile latest head and retest before serialized integration; isolated revert rollback.

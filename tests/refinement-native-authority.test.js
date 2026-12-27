@@ -60,3 +60,27 @@ test('transient fixture identity drift cannot pass through restored terminal met
 test('authority cannot change the regulation limit during a measured bout',()=>{
   reject(a=>{a.step=m=>{m.tick++;m.limit=m.tick===1?3:2;if(m.tick===2)finish(m);};},/Native fixture identity changed/);
 });
+
+test('executor cannot mutate the canonical pair or relabel its seed',()=>{
+  const {authority,telemetry}=fixture(),execute=nativeExecutor(authority,telemetry);
+  const shard=runProxyShard(plan,{start:0,count:1,execute:(p,f,seat)=>{
+    f.seed+=1;
+    return execute(p,f,seat);
+  }});
+  assert.equal(shard.status,'failed');assert.equal(shard.rows.length,0);assert.equal(shard.failure.index,0);
+  assert.equal(shard.promotionAuthorized,false);
+});
+for(const [label,mutate] of [
+  ['a later reciprocal pair',p=>{p.pairs[1].seed+=1;}],
+  ['the plan digest',p=>{p.planSha256='b'.repeat(64);}],
+  ['the roster catalog',p=>{p.rosterIds.push('other');}],
+  ['the venue catalog',p=>{p.venueIds.push('yard');}],
+  ['the pair order',p=>{p.pairs.reverse();}],
+])test('executor cannot change '+label,()=>{
+  const {authority,telemetry}=fixture(),execute=nativeExecutor(authority,telemetry);
+  const shard=runProxyShard(plan,{start:0,count:2,execute:(p,f,seat)=>{
+    if(f.index===0&&seat===0)mutate(p);
+    return execute(p,f,seat);
+  }});
+  assert.equal(shard.status,'failed');assert.equal(shard.rows.length,0);assert.equal(shard.promotionAuthorized,false);
+});

@@ -58,6 +58,9 @@ const seal=shard=>({...shard,shardSha256:hash(shard)});
 function verifySeal(shard){if(!object(shard))return false;const {shardSha256,...body}=shard;return shardSha256===hash(body);}
 export function runProxyShard(input,{start,count,execute}){
   const plan=validatePlan(input);
+  // An executor may observe, but must not rewrite the canonical fixture or later pairs.
+  for(const pair of plan.pairs)Object.freeze(pair);
+  Object.freeze(plan.pairs);Object.freeze(plan.rosterIds);Object.freeze(plan.venueIds);Object.freeze(plan);
   if(!integer(start)||!integer(count,maxShardPairs)||count<1||start+count>plan.pairs.length||typeof execute!=='function')throw Error('Invalid shard bounds');
   const shard={schema:1,kind:'reciprocal-proxy-shard',planSha256:plan.planSha256,revision:plan.revision,start,count,status:'failed',rows:[],failure:null,promotionAuthorized:false};
   for(const pair of plan.pairs.slice(start,start+count))for(const seat of [0,1]){
