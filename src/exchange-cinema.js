@@ -2,6 +2,9 @@
 // Continuous framing from recorded action state; no input or time ownership.
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const smooth=n=>{const t=clamp(n);return t*t*(3-2*t);};
+const gripping=mode=>mode==='grip'||mode==='held'||mode==='trapped'||mode==='carrier'||mode==='carried';
+const lifting=mode=>mode==='throw'||mode==='thrown';
+const travelling=(f,mode)=>mode==='jump'||mode==='whipped'||mode==='attack'&&(f.flight||f.airFrom||f.runTicks>=9);
 export function exchangeCinema(m,live,phone=false,venue=null){
   if(m.version<39||live.length!==2||m.pin||m.lock||m.result||live[0].outside!==live[1].outside)return null;
   const [a,b]=live,scale=phone?.55:1;
@@ -24,16 +27,19 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   const contactBeat=contactEvent?smooth(contactAge/5)*(1-smooth((contactAge-5)/25)):0;
   const age=latest?m.tick-latest.t:0;
   const beat=latest?smooth(age/5)*(1-smooth((age-5)/25)):0;
-  const strike=live.find(f=>f.mode==='attack');
-  const grip=live.some(f=>['grip','held','trapped','carrier','carried'].includes(f.mode));
-  const lift=live.some(f=>['throw','thrown'].includes(f.mode));
-  const rapid=!!(latest?.flurry||live.some(f=>f.combo?.until>=m.tick&&f.mode==='attack'));
+  // Exactly two fighters are admitted above. Read each mode once and keep
+  // the same first-seat selection and simultaneous-attack lens precedence.
+  const am=a.mode,bm=b.mode,aAttack=am==='attack',bAttack=bm==='attack';
+  const strike=aAttack?a:bAttack?b:undefined;
+  const grip=gripping(am)||gripping(bm),lift=lifting(am)||lifting(bm);
+  const perch=am==='perched'||bm==='perched';
+  const rapid=!!(latest?.flurry||aAttack&&a.combo?.until>=tick||bAttack&&b.combo?.until>=tick);
   const cue={kind:'neutral',focusY:0,eyeY:0,dolly:0,trackX:0,trackZ:0,stable:rapid};
   // A perch is the story while it lasts: pull back and lift the
   // frame so the climber, the challenger and the landing lane
   // between them all stay in frame, portrait included. Live play
   // only — close angles and slow motion remain replay-only.
-  if(live.some(f=>f.mode==='perched')){cue.kind='perch';cue.dolly=.12;cue.focusY=.14;}
+  if(perch){cue.kind='perch';cue.dolly=.12;cue.focusY=.14;}
   else if(lift||latest?.type==='throw') {
     // Hold the authored lift through contact, then ease the recorded throw
     // into live framing before its 30-tick evidence window expires.
@@ -50,19 +56,18 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   else if(strike&&(strike.flight||strike.runTicks>=9||strike.rebound>0)&&Number.isFinite(strike.angle)){
     const arc=Math.sin(Math.PI*clamp(strike.age/Math.max(1,strike.duration)));
     cue.kind='running';cue.trackX=Math.sin(strike.angle)*.22*arc;cue.trackZ=Math.cos(strike.angle)*.22*arc;
-  }else if(latest?.outcome==='hit'&&live.some(f=>f.hp<=15)){cue.kind='near-ko';cue.dolly=.055*beat;cue.focusY=.07*beat;}
+  }else if(latest?.outcome==='hit'&&(a.hp<=15||b.hp<=15)){cue.kind='near-ko';cue.dolly=.055*beat;cue.focusY=.07*beat;}
   else if(rapid){cue.kind='combination';cue.dolly=-.045;}
   // Widen during travel, close on a committed clean hit, then release.
   // Keep simultaneous attacks and fast strings on one stable lens.
-  if(!rapid && !lift && !grip && !live.some(f=>f.mode==='perched')){
-    const travel=live.find(f=>f.mode==='jump'||f.mode==='whipped'||
-      f.mode==='attack'&&(f.flight||f.airFrom||f.runTicks>=9));
+  if(!rapid && !lift && !grip && !perch){
+    const travel=travelling(a,am)?a:travelling(b,bm)?b:undefined;
     if(travel && !['slam','miss','reversal'].includes(cue.kind)){
       const progress=clamp((travel.age??0)/Math.max(1,travel.duration||36));
       cue.dolly=-.135*Math.sin(Math.PI*progress);
     }else if(latest?.outcome==='hit' && range<1.95 &&
       ['neutral','uppercut','sweep','near-ko'].includes(cue.kind) &&
-      live.filter(f=>f.mode==='attack').length<=1){
+      !(aAttack&&bAttack)){
       const strength=cue.kind==='uppercut'||cue.kind==='near-ko' ? .095 : .055;
       cue.dolly=strength*beat*clamp((1.95-range)/.72);
     }
