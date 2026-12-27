@@ -84,3 +84,52 @@ test('zero-cost policy is allowed only for explicit zero-cost reservations; prov
   assert(b.reserve(job(0,2),'remote-provider',0).dispatch);
   assert.equal(b.status().promotionAuthorized,false);
 });
+
+test('budget accepts only canonical eight-pair shards and the final four-pair shard',t=>{
+  const b=setup(t);
+  for(const [start,count] of [[0,1],[8,7],[1376,1],[1376,5]]) {
+    assert.throws(()=>b.reserve({...job(start),count},'local-provider',0),/Invalid/);
+  }
+  assert.equal(b.status().inFlight,0);
+  assert(b.reserve(job(),'local-provider',0).dispatch);
+  assert(b.reserve({...job(1376),count:4},'local-provider',0).dispatch);
+});
+test('delayed or duplicate submission receipts cannot reopen a completed charge',t=>{
+  for(const outcome of ['passed','failed']) {
+    for(const submissionFirst of [true,false]) {
+      const b=setup(t),a=b.reserve(job(),'local-provider',40),submission='c'.repeat(64);
+      if(submissionFirst)assert(b.submitted(a.key,submission));
+      assert(b.settle(a.key,{outcome,actualMicros:20,receiptSha256:receipt}));
+      const before=b.status();
+      assert.equal(b.submitted(a.key,submission),!submissionFirst);
+      assert.equal(b.submitted(a.key,submission),false);
+      assert.throws(()=>b.submitted(a.key,'d'.repeat(64)),/transition/);
+      assert.deepEqual(b.status(),before);
+      assert.equal(b.settle(a.key,{outcome,actualMicros:20,receiptSha256:receipt}),false);
+    }
+  }
+});
+test('a proven no-submission remains terminal even if a later submission is asserted',t=>{
+  const b=setup(t),a=b.reserve(job(),'local-provider',0);
+  assert(b.settle(a.key,{outcome:'not-submitted',actualMicros:0,receiptSha256:receipt}));
+  const before=b.status();
+  assert.throws(()=>b.submitted(a.key,'c'.repeat(64)),/transition/);
+  assert.deepEqual(b.status(),before);
+  assert(b.reserve(job(0,2),'remote-provider',0).dispatch);
+});
+test('out-of-order receipt after restart preserves overrun halt and independent capacity',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'frwf-provider-order-')),path=join(dir,'guard.sqlite');
+  let a=new DatabaseSync(path),b=new DatabaseSync(path);
+  t.after(()=>{a.close();b.close();rmSync(dir,{recursive:true,force:true});});
+  const first=createProviderBudget(a,policy),second=createProviderBudget(b,policy);
+  const x=first.reserve(job(),'local-provider',10),y=second.reserve(job(8),'remote-provider',40);
+  assert(x.dispatch&&y.dispatch);
+  assert(second.settle(x.key,{outcome:'failed',actualMicros:11,receiptSha256:receipt}));
+  a.close();a=new DatabaseSync(path);const restarted=createProviderBudget(a,policy);
+  const before=second.status();
+  assert(restarted.submitted(x.key,'c'.repeat(64)));
+  assert.equal(second.submitted(x.key,'c'.repeat(64)),false);
+  assert.deepEqual(restarted.status(),before);
+  assert.equal(before.halted,true);assert.equal(before.inFlight,1);assert.equal(before.spentMicros,11);
+  assert.equal(restarted.reserve(job(16),'local-provider',0).reason,'budget');
+});

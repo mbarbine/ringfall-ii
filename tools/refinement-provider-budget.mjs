@@ -53,7 +53,7 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
     status,
     reserve(job, provider, maxCostMicros) {
       const {plan, start, count, attempt, token: lease} = job ?? {};
-      if (!digest(plan) || !int(start, 0, 1379) || start % 8 !== 0 || !int(count, 1, 8) || start + count > 1380 ||
+      if (!digest(plan) || !int(start, 0, 1379) || start % 8 !== 0 || count !== Math.min(8, 1380 - start) ||
           !int(attempt, 1, 3) || !tokenId(lease) || !allowed.has(provider) || !money(maxCostMicros)) {
         throw Error('Invalid synthetic shard reservation');
       }
@@ -80,11 +80,12 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
       });
     },
     // Record only the digest of a trusted submission receipt, never provider credentials or raw player data.
+    // Delayed authenticated submissions may follow passed/failed terminal receipts without reopening them.
     submitted(key, receiptSha256) {
       if (!digest(key) || !digest(receiptSha256)) throw Error('Invalid submission identity');
       return tx(() => {
         const row = byKey.get(key);
-        if (!row || row.outcome || (row.submission && row.submission !== receiptSha256)) throw Error('Invalid submission transition');
+        if (!row || row.outcome === 'not-submitted' || (row.submission && row.submission !== receiptSha256)) throw Error('Invalid submission transition');
         if (row.submission) return false;
         db.prepare('UPDATE provider_budget_job SET submission=? WHERE key=?').run(receiptSha256,key);
         return true;
