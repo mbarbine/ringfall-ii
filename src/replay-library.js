@@ -82,28 +82,32 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     // Own the exact validated bytes before yielding to browser storage. The
     // caller and later playback sessions cannot mutate the retained copy.
     const snapshot=structuredClone(tape);validateReplayTape(snapshot,maxRules);
-    if(!replayAvailable(snapshot,retentionTime()))throw Error('Replay is expired');
-    const compatible=current=>{
-      if(current?.id===snapshot.id&&JSON.stringify(current)!==JSON.stringify(snapshot))throw Error('Replay identity conflict');
-    };
-    compatible(memory());
-    let accepted;
-    try{accepted=await store.put(snapshot);}catch{
-      // A storage outage may preserve the latest recording in memory, but a
-      // rejected identity or an expired in-flight recording is not a fallback.
-      const current=memory();compatible(current);
-      if(replayAvailable(snapshot,retentionTime())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
-      return {durable:false};
-    }
-    const current=memory();
-    if(accepted!==true){if(current?.id===snapshot.id)volatile=null;throw Error('Replay identity conflict');}
-    const at=retentionTime();
-    if(!replayAvailable(snapshot,at)){
-      if(current?.id===snapshot.id)volatile=null;
-      await pruneDurable(snapshot.id,at);return {durable:false};
-    }
-    if(current&&newest(snapshot,current)<=0)volatile=null;
-    return {durable:true};
+    const startedAt=retentionTime();pruneLegacy(startedAt);
+    // A save is also a retention boundary, including delayed or failed writes.
+    try{
+      if(!replayAvailable(snapshot,startedAt))throw Error('Replay is expired');
+      const compatible=current=>{
+        if(current?.id===snapshot.id&&JSON.stringify(current)!==JSON.stringify(snapshot))throw Error('Replay identity conflict');
+      };
+      compatible(memory());
+      let accepted;
+      try{accepted=await store.put(snapshot);}catch{
+        // A storage outage may preserve the latest recording in memory, but a
+        // rejected identity or an expired in-flight recording is not a fallback.
+        const current=memory();compatible(current);
+        if(replayAvailable(snapshot,retentionTime())&&(!current||newest(snapshot,current)<=0))volatile=snapshot;
+        return {durable:false};
+      }
+      const current=memory();
+      if(accepted!==true){if(current?.id===snapshot.id)volatile=null;throw Error('Replay identity conflict');}
+      const at=retentionTime();
+      if(!replayAvailable(snapshot,at)){
+        if(current?.id===snapshot.id)volatile=null;
+        await pruneDurable(snapshot.id,at);return {durable:false};
+      }
+      if(current&&newest(snapshot,current)<=0)volatile=null;
+      return {durable:true};
+    }finally{pruneLegacy(retentionTime());}
   }
   async function migrate(){
     if(migrated)return migrated;
