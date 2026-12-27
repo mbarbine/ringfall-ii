@@ -46,8 +46,12 @@ function privateDirectory(root,file){
   if(!created?.isDirectory()||(created.mode&0o077)!==0||!outside(root,realpathSync(canonical)))throw Error('Private external evidence directory required');
   return canonical;
 }
-function clean(root,revision){
-  return git(root,'rev-parse','HEAD')===revision&&git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+// Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
+export function isExactSyntheticCheckout(root,revision){
+  if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
+  const entries=git(root,'ls-files','-v','-z').split('\0');
+  if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
+  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
 }
 export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
   root=realpathSync(resolve(root));db=resolve(db);outputDir=resolve(outputDir);
@@ -61,7 +65,7 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
   let ledger;
   try{
     ledger=new RefinementLedger(privateLedger(root,db));const state=ledger.get(cycle);
-    if(!state||!clean(root,state.revision))throw Error('Unknown cycle or dirty/mismatched checkout');
+    if(!state||!isExactSyntheticCheckout(root,state.revision))throw Error('Unknown cycle or dirty/mismatched checkout');
     const output=privateDirectory(root,outputDir);
     const cycleDir=privateDirectory(root,join(output,createHash('sha256').update(cycle).digest('hex')));
     const claims=ledger.claim(cycle);
@@ -74,7 +78,7 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
     if(limit<=0)throw Error('Insufficient remaining lease');
     const out=openSync(stdout,'wx',0o600),err=openSync(stderr,'wx',0o600);
     let result;try{result=spawnSync(process.execPath,args,{cwd:root,stdio:['ignore',out,err],timeout:limit,killSignal:'SIGKILL',env:{...process.env,FRWF_DEPLOY_LOCK:'held'}});}finally{closeSync(out);closeSync(err);}
-    const finishedAt=Date.now(),identityPreserved=clean(root,state.revision),pass=result.status===0&&!result.error&&identityPreserved&&finishedAt<job.leaseUntil;
+    const finishedAt=Date.now(),identityPreserved=isExactSyntheticCheckout(root,state.revision),pass=result.status===0&&!result.error&&identityPreserved&&finishedAt<job.leaseUntil;
     const receipt={schema:1,kind:'native-refinement-baseline',cycle,revision:state.revision,job:job.id,attempt:job.attempt,args,node:process.version,startedAt,finishedAt,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,identityPreserved,outcome:pass?'pass':'fail',stdout:await digest(stdout),stderr:await digest(stderr),promotionAuthorized:false};
     await writeFile(receiptPath,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});
     const recorded=ledger.settle(cycle,{id:job.id,token:job.token,now:Date.now(),outcome:receipt.outcome,receiptSha256:(await digest(receiptPath)).sha256});

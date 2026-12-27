@@ -11,14 +11,14 @@ import { createCycle, claimJobs, settleJob } from '../tools/refinement-schedule.
 import { runNext } from '../tools/refinement-runner.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
-function fixture(t) {
+function fixture(t, harness = "console.log('controlled baseline fixture');\n") {
   const base = mkdtempSync(join(tmpdir(), 'frwf-runner-isolation-'));
   t.after(() => rmSync(base, {recursive:true, force:true}));
   const root = join(base, 'repo'), db = join(base, 'ledger.sqlite'), outputDir = join(base, 'evidence');
   mkdirSync(join(root, 'tools'), {recursive:true});
   mkdirSync(join(root, 'ignored'), {mode:0o700});
   writeFileSync(join(root, '.gitignore'), 'ignored/\n.frwf-checkout.lock/\n');
-  writeFileSync(join(root, 'tools/balance-harness.mjs'), "console.log('controlled baseline fixture');\n");
+  writeFileSync(join(root, 'tools/balance-harness.mjs'), harness);
   const git = (...args) => execFileSync('git', ['-C', root, ...args], {encoding:'utf8', stdio:['ignore','pipe','pipe']}).trim();
   git('init', '-q'); git('add', '.'); git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
   const revision = git('rev-parse','HEAD');
@@ -31,7 +31,7 @@ function fixture(t) {
   ledger.close();
   const options = {root,db,outputDir,cycle:schedule.id,timeoutMs:5000};
   const attempts = () => {const l=new RefinementLedger(db);try{return l.get(schedule.id).jobs['baseline-balance'].attempts;}finally{l.close();}};
-  return {base,root,db,outputDir,options,attempts};
+  return {base,root,db,outputDir,options,attempts,git};
 }
 
 test('private external output works with an initially missing nested directory', async t => {
@@ -87,4 +87,34 @@ test('database reached through a directory alias into the checkout is rejected b
   renameSync(f.db,moved);symlinkSync(join(f.root,'ignored'),alias,'dir');
   await assert.rejects(runNext({...f.options,db:join(alias,'ledger.sqlite')}),/outside checkout|private/i);
   const ledger=new RefinementLedger(moved);try{assert.equal(ledger.get(f.options.cycle).jobs['baseline-balance'].attempts,0);}finally{ledger.close();}
+});
+
+for (const flag of ['--assume-unchanged', '--skip-worktree']) {
+  test(`hidden tracked changes (${flag}) cannot claim a native baseline lease`, async t => {
+    const f=fixture(t), path='tools/balance-harness.mjs';
+    f.git('update-index',flag,path);
+    writeFileSync(join(f.root,path),"console.log('untrusted hidden fixture');\n");
+    assert.equal(f.git('status','--porcelain=v1','--untracked-files=all'),'');
+    await assert.rejects(runNext(f.options),/dirty\/mismatched checkout/i);
+    assert.equal(f.attempts(),0);
+    assert.equal(existsSync(f.outputDir),false);
+    assert.equal(existsSync(join(f.root,'.frwf-checkout.lock')),false);
+  });
+}
+
+test('index flag introduced by the child prevents a successful baseline receipt', async t => {
+  const f=fixture(t, `import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+execFileSync('git',['update-index','--assume-unchanged','tools/balance-harness.mjs']);
+appendFileSync('tools/balance-harness.mjs','// mutated fixture\\n');
+console.log('controlled exit zero');
+`);
+  const result=await runNext(f.options);
+  const receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+  assert.equal(receipt.exitCode,0);
+  assert.equal(receipt.identityPreserved,false);
+  assert.equal(receipt.outcome,'fail');
+  assert.equal(result.status,'fail');
+  assert.equal(f.attempts(),1);
+  assert.equal(receipt.promotionAuthorized,false);
 });
