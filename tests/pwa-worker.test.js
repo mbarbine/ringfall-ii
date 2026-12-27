@@ -1921,3 +1921,68 @@ for(const [url,timing] of [['/assets/lazy.js','before'],['/assets/optional.css',
   let cleared;try{cleared=await clearing;}finally{gate.release();}
   await assertClearedResponse(h,pending,Promise.resolve(cleared),url,bodies[url]);
 });
+
+// Stored metadata alone cannot attest executable bytes used to start a match.
+for(const kind of ["entry","lazy","style"])test(`corrupt cached current ${kind} is detected and repaired by verified bytes`,async()=>{
+  const {g,h}=await currentDocumentFixture();
+  assert((await h.send("FRWF_PWA_DOWNLOAD")).status.ready);
+  const path=kind==="entry"?g.main:kind==="lazy"?g.lazy:"/assets/optional.css";
+  const damaged=damageCachedDocument(h,g,path),before=h.network.length;
+  const status=await h.send("FRWF_PWA_STATUS");
+  assert.equal(status.status.ready,false,"damaged executable cannot earn offline readiness");
+  assert.equal(status.status.completed,g.manifest.assets.length-1);
+  assert.equal(h.network.length,before,"status must not fetch or repair implicitly");
+  const {response}=await h.route(path,{from:h.first});
+  assert.equal(response.status,200);assert.notEqual(await response.clone().text(),damaged);
+  assert.equal(await response.text(),g.bodies[path]);
+  assert.equal(h.network.length,before+1);
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.ready,true);
+});
+for(const kind of ["entry","lazy","style"])test(`offline corrupt current ${kind} fails closed instead of serving invalid executable bytes`,async()=>{
+  const {g,h}=await currentDocumentFixture();
+  assert((await h.send("FRWF_PWA_DOWNLOAD")).status.ready);
+  const path=kind==="entry"?g.main:kind==="lazy"?g.lazy:"/assets/optional.css";
+  const damaged=damageCachedDocument(h,g,path);
+  h.networkHook=()=>{throw TypeError("offline");};
+  const {response}=await h.route(path,{from:h.first});
+  assert.equal(response.status,503);assert.notEqual(await response.text(),damaged);
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.ready,false);
+  h.networkHook=null;
+  assert((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,"explicit download repairs the pack");
+});
+test("a registered successor with damaged executable does not evict a usable older pack",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  current.first.safe=true;current.networkHook=null;
+  assert((await current.send("FRWF_PWA_DOWNLOAD")).status.ready);
+  damageCachedDocument(current,next,next.lazy);
+  // Natural activation may occur after the registered download has become damaged.
+  current.clients.splice(0);await current.activateEvent();
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build),"last healthy generation must survive");
+  current.networkHook=()=>{throw TypeError("offline");};
+  const client=current.client("damaged-successor");
+  const desk=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(desk.response.status,200);assert.equal(await desk.response.text(),old.bodies["/index.html"]);
+  for(const path of [old.main,old.lazy,"/characters/chad.glb"]){
+    const {response}=await current.route(path,{from:client});assert.equal(response.status,200);assert.equal(await response.text(),old.bodies[path]);
+  }
+});
+test("an offline retained generation with damaged lazy module cannot be selected as usable",async()=>{
+  const {old,current}=await retainedRecoveryFixture({prepare:false});
+  damageCachedDocument(current,old,old.lazy);
+  const client=current.client("damaged-retained");
+  const desk=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(desk.response.status,503);
+  assert.equal(new URL(desk.url).searchParams.has(retainedParam),false);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build),"do not erase prior data on discovery");
+});
+test("a valid identical retained executable can repair a corrupt current cache while offline",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({identical:true,prepare:true});
+  current.first.safe=true;current.networkHook=null;
+  assert((await current.send("FRWF_PWA_DOWNLOAD")).status.ready);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+  damageCachedDocument(current,next,next.lazy);
+  current.networkHook=()=>{throw TypeError("offline");};
+  const {response}=await current.route(next.lazy);
+  assert.equal(response.status,200);assert.equal(await response.text(),next.bodies[next.lazy]);
+  assert((await current.send("FRWF_PWA_STATUS")).status.ready);
+});
