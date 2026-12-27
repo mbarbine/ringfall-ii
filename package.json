@@ -18,6 +18,8 @@
     "refine:run": "node tools/refinement-runner.mjs",
     "refine:proxy": "node tools/refinement-proxy-export.mjs",
     "refine:dispatch": "node tools/refinement-proxy-dispatch.mjs",
+    "test:replay": "node --test --test-concurrency=1 tests/replay-tape.test.js tests/replay-analysis.test.js",
+    "replay:analyze": "node tools/replay-analysis.mjs",
     "test:platform-audit": "node --test tests/cloudflare-platform-audit.test.js",
     "audit:cloudflare:platform": "node tools/cloudflare-platform-audit.mjs",
     "repo:snapshot": "node tools/repo-snapshot.mjs",

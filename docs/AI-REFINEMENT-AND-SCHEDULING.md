@@ -110,3 +110,8 @@ npm run refine:dispatch -- --action assemble --db /private/proxy.sqlite --id "$P
 Registration returns the exact plan hash. Claims enforce a shared capacity and 30-minute leases, expire abandoned work, back off on failure and dead-letter after three attempts. Stale tokens cannot settle. Each run processes at most 32 jobs; it stops on idle or failure. The ledger retains attempt history and validates exact shard identity and bytes before recording and assembling success. Do not place SQLite on unsupported network storage; a future distributed provider adapter needs a transactional coordinator and immutable remote artifacts. No scheduler service or actual worker allocation is implied.
 
 The expanded suite passed 19/19 on Node 24.11.1 against both exact main and integrated source dependency sets. Tests exercise real SQLite, subprocesses and temporary clean Git checkouts with a fixture simulation. The 2,760 native bouts, physical/browser qualification, production player collection, live training, and model promotion remain unverified.
+
+
+## Replay evidence integration
+
+See [Replay integrity, retention and refinement](REPLAY-RETENTION-AND-TRAINING.md). New replay foundations have a fixed 12-hour lifetime and separate reconstruction from producer-authenticated admission. No direct unverified replay-to-training path, collection service or runtime promotion is implied.
