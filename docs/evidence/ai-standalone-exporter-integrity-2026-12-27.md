@@ -1,0 +1,13 @@
+# Standalone exporter checkout integrity — December 27, 2026 UTC
+
+Initial main d097581cfcf40728dd5c593a00b91abac1013f37; refreshed main 3116d53cc5891a0789ef78597b8357a601bd7df0. All 16 local baseline source and test blobs match the complete current Git tree. Preserve concurrent gamepad reconnection and input repeat/ownership corrections.
+
+The standalone proxy exporter CLI still used porcelain-only cleanliness checks. Two new tests (assume-unchanged and skip-worktree) failed on the exact baseline; both plan and run subprocesses are exercised. Share the existing index-integrity guard across the exporter, provider runner and local driver, and check before and after standalone evaluation. No change to native match rules, policy, fixtures, or provider authority. Preserve the prior exclusive output behavior: rejected calls can leave a zero-byte output file, never a valid plan or shard.
+
+Actual Node 24.11.1, Git 2.47.3, real temporary checkouts, SQLite, Ed25519 and exporter subprocesses with controlled authority and telemetry. Baseline 0/2; corrected targeted 6/6 (two new plus four existing); focused driver 17/17 and provider budget/dispatch/outbox 33/33, zero failures, skips or cancellations in these completed runs. The provider suite includes 173 controlled shards / 2,760 fixture records, not native bouts. A broader run exceeded the execution window and was cancelled; full exporter-subprocess assembly is not freshly qualified.
+
+Exact changed blobs: tools/refinement-proxy-export.mjs 4b0db10ad3df8bbef90231daa988dc2acc2c278f; tools/refinement-provider-runner.mjs 355bbca7b43b340e50afa43046bfb468d253e061; tests/refinement-local-driver.test.js bc58f6f164f3b4dfb97434b066f71db72380b60e.
+
+Log SHA-256: baseline-exporter.log accaf740c98845e59f9ded77b03e0ccb2bf0b61fc673f05300a9f39a61e4c1cb; corrected-exporter.log d68e9c72e13354ed5c004d7146a971b5eaf022092f7048755305d7cb35fcbbcb; driver-final.log e88fb0dd3b299f4fe70a3d35f6a43e3895e569e2b2ee72bcc71a72227f2b9974; provider-final.log f10bd96aff9b534c04bbd11fc4aca28a9c320a247bc9e19816b26c39d322c1c4; cancelled focused-driver.log a5c6a66b6787c61af31e1dc0813b111f7a1cd4978a26df8b9d09f46fb826b6f8.
+
+Observed parent Cloudflare build 161001467683 successful. This receipt does not qualify the new candidate or establish production serving. No full authorized native checkout, native training, live player consent, browser/device qualification, paid execution, or automatic model promotion. Checkout hygiene is not independent byte attestation; external concurrent mutations, ignored dependencies and ambient configuration remain trusted boundaries. Preserve original release and rollback gates.

@@ -102,7 +102,13 @@ export function nativeExecutor(authority,telemetry){
   };
 }
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
-const clean=(root,revision)=>git(root,'rev-parse','HEAD')===revision&&git(root,'status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+// Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
+export function isExactSyntheticCheckout(root,revision){
+  if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
+  const entries=git(root,'ls-files','-v','-z').split('\0');
+  if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
+  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+}
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 function readJson(file,limit=maxBytes){const info=statSync(file);if(!info.isFile()||info.size>limit)throw Error('Invalid or oversized input');const bytes=readFileSync(file);if(bytes.length>limit)throw Error('Input exceeds byte budget');return JSON.parse(bytes);}
 function readShards(plan,paths){
@@ -123,7 +129,7 @@ async function cli(){
     else{
       if(git(root,'rev-parse','--show-toplevel')!==root)throw Error('Exact checkout required');
       const revision=git(root,'rev-parse','HEAD'),lockPath=join(root,'.frwf-checkout.lock');mkdirSync(lockPath);lock=lockPath;
-      if(!clean(root,revision))throw Error('Dirty checkout');
+      if(!isExactSyntheticCheckout(root,revision))throw Error('Dirty checkout');
       const league=await import('../src/league.js');
       if(v.action==='plan'&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v.slot??''))throw Error('Explicit UTC slot required');
       const slot=v.action==='plan'?Date.parse(v.slot):validatePlan(readJson(v.plan)).slot;
@@ -134,7 +140,7 @@ async function cli(){
         result=runProxyShard(plan,{start:number(v.start),count:number(v.count),execute:nativeExecutor(await import('../src/simulation.js'),await import('../src/match-telemetry.js'))});
         if(result.status!=='passed')process.exitCode=1;
       }
-      if(!clean(root,revision))throw Error('Checkout identity changed during evaluation');
+      if(!isExactSyntheticCheckout(root,revision))throw Error('Checkout identity changed during evaluation');
     }
     const bytes=JSON.stringify(result,null,2)+'\n';if(Buffer.byteLength(bytes)>(v.action==='run'?maxShardBytes:maxBytes))throw Error('Output exceeds byte budget');writeFileSync(out,bytes);
     console.log(JSON.stringify({action:v.action,status:result.status??'written',output,promotionAuthorized:false}));

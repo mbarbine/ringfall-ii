@@ -1,25 +1,18 @@
 // tools/refinement-provider-runner.mjs — Run an admitted synthetic shard in a pinned local checkout.
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authenticateSyntheticCommand, authenticateSyntheticReceipt, verifySyntheticCommand } from './refinement-provider-dispatch.mjs';
-import { createProxyPlan } from './refinement-proxy-export.mjs';
+import { createProxyPlan, isExactSyntheticCheckout } from './refinement-proxy-export.mjs';
 import { verifiedShard } from './refinement-proxy-dispatch.mjs';
 
 const MAX_SHARD = 1024 * 1024, MAX_LOG = 256 * 1024, MAX_RUN = 25 * 60 * 1000;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const git = (root,...args) => execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const outside = (root,path) => { const r=relative(root,path); return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r); };
-// Git status alone can hide modified tracked authority behind index flags or a stale filesystem monitor.
-export function isExactSyntheticCheckout(root,revision){
-  if(git(root,'rev-parse','--show-toplevel')!==root||git(root,'rev-parse','HEAD')!==revision)return false;
-  const entries=git(root,'ls-files','-v','-z').split('\0');
-  if(entries.some(entry=>/^[a-zS] /.test(entry)))return false;
-  return git(root,'-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','core.ignoreStat=false','status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
-}
+export { isExactSyntheticCheckout };
 function writePrivate(path,bytes){const fd=openSync(path,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}}
 function readBoundedPrivate(path,limit,invalid,oversized){
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);

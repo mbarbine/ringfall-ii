@@ -152,3 +152,17 @@ for(const flag of ['assume-unchanged','skip-worktree']){
     assert.equal(f.execute(c).status,'passed');
   });
 }
+
+for(const flag of ['assume-unchanged','skip-worktree']){
+  test(`standalone exporter rejects ${flag} during plan and run`,async t=>{
+    const f=await fixture(t),path='src/simulation.js',script=join(f.root,'tools/refinement-proxy-export.mjs');
+    const planFile=join(f.stateDir,'standalone-plan.json');writeFileSync(planFile,JSON.stringify(f.plan),{mode:0o600});
+    const run=(action,output)=>spawnSync(process.execPath,[script,'--action',action,'--output',output,...(action==='plan'?['--slot','1970-01-01T00:00:00Z']:['--plan',planFile,'--start','0','--count','1'])],{encoding:'utf8',timeout:10000});
+    f.git('update-index','--'+flag,path);writeFileSync(join(f.root,path),'// hidden exporter edit\n',{flag:'a'});
+    assert.equal(f.git('status','--porcelain=v1'),'','fixture must conceal the edit');
+    const blocked=['plan','run'].map(action=>{const output=join(f.stateDir,'blocked-'+action+'.json');return {action,output,result:run(action,output)};});
+    f.git('update-index','--no-'+flag,path);f.git('restore',path);
+    for(const action of ['plan','run']){const output=join(f.stateDir,'valid-'+action+'.json'),result=run(action,output);assert.equal(result.status,0,result.stderr);const data=JSON.parse(readFileSync(output));if(action==='plan')assert.deepEqual(data,f.plan);else assert.equal(data.rows.length,2);}
+    for(const {action,output,result} of blocked){assert.notEqual(result.status,0,action+' must reject hidden source');assert.match(result.stderr,/Dirty checkout/);assert.equal(readFileSync(output).length,0);}
+  });
+}
