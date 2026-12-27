@@ -46,7 +46,7 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
   function status() {
     const { reserved, spent, inFlight, overruns } = totals.get();
     const remainingMicros = Math.max(0, ceilingMicros - reserved - spent);
-    return { ceilingMicros, reservedMicros: reserved, spentMicros: spent, remainingMicros, inFlight,
+    return { ceilingMicros, maxInFlight, reservedMicros: reserved, spentMicros: spent, remainingMicros, inFlight,
       halted: overruns > 0 || reserved + spent > ceilingMicros, promotionAuthorized: false };
   }
   return {
