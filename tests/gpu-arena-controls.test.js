@@ -86,3 +86,41 @@ test('a browser gamepad security restriction preserves keyboard play without byp
  f.deny(false);f.pads([pad({buttons:[0]})]);assert.deepEqual(f.controls.sample(),neutral);
  f.pads([pad()]);f.controls.sample();f.pads([pad({buttons:[0]})]);assert.equal(f.controls.sample().act,'punch');
 });
+
+test('keyboard edge uses released controller modifiers before the next simulation sample',t=>{
+ const f=fixture(t);f.pads([pad({buttons:[5,10],axes:[.8,-.9]})]);f.controls.sample();
+ f.pads([pad()]);f.emit(f.win,'keydown',{code:'KeyJ'});
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'punch',pressId:1});
+ assert.deepEqual(f.controls.sample(),neutral);
+});
+test('pointer edge captures new controller modifiers without consuming a controller attack',t=>{
+ const f=fixture(t);f.pads([pad()]);f.controls.sample();
+ f.pads([pad({buttons:[0,5,10],axes:[-.8,.9]})]);f.pointer('pointerdown',1,'KeyK');
+ const aim={x:-.8,z:.9,run:true,guard:true};
+ assert.deepEqual(f.controls.sample(),{...aim,act:'kick',pressId:1});
+ assert.deepEqual(f.controls.sample(),{...aim,act:'punch',pressId:2});
+ assert.deepEqual(f.controls.sample(),{...aim,act:null});
+});
+test('permission loss and missing pad do not leak stale modifiers into new physical edges',t=>{
+ const f=fixture(t);f.pads([pad({buttons:[5,10],axes:[1,-1]})]);f.controls.sample();
+ f.deny(true);f.emit(f.win,'keydown',{code:'KeyJ'});f.deny(false);
+ f.pads([pad({buttons:[0]})]);
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'punch',pressId:1});
+ assert.deepEqual(f.controls.sample(),neutral,'held pad action must rearm after permission loss');
+ f.pads([pad({buttons:[5,10],axes:[1,-1]})]);f.controls.sample();
+ f.pads([]);f.pointer('pointerdown',1,'KeyK');
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});
+});
+test('ten mixed physical edges retain independent modifiers and order before one drain',t=>{
+ const f=fixture(t);f.pads([pad()]);f.controls.sample();const expected=[];
+ for(let i=0;i<10;i++){
+  const act=i%2?'kick':'action',code=i%2?'KeyK':'KeyE';
+  const buttons=i%2?[5]:[10],axes=[i%2?-.8:.8,i%3?.5:-.5];
+  f.pads([pad({buttons,axes})]);
+  if(i%2){f.pointer('pointerdown',i,code);f.pointer('pointerup',i,code);}
+  else{f.emit(f.win,'keydown',{code});f.emit(f.win,'keyup',{code});}
+  expected.push({x:axes[0],z:axes[1],run:!Boolean(i%2),guard:Boolean(i%2),act,pressId:i+1});
+ }
+ f.pads([pad()]);assert.deepEqual(expected.map(()=>f.controls.sample()),expected);
+ assert.deepEqual(f.controls.sample(),neutral);assert.equal(f.controls.dropped,0);
+});
