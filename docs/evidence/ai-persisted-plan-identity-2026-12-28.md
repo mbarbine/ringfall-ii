@@ -1,0 +1,7 @@
+# A01 — Persisted plan identity binding (2026-12-28)
+
+Main `298b0a9c669b2e263bf9d83a655c25fa08e79219`, tree `f978ac737b39cee050c7997bbb6ca32834494ee9`; incremental fixture baseline is pending intelligence `dcc46ff072d844bbd756c1e3fea4728bbfd96661`, tree `7898eb8f5ecffc810a774caa97a3b1edb56a76e6`. Concurrent main replay changes are disjoint. A canonical alternate plan persisted under the original ID was accepted by status, claim and settlement. Require the recomputed canonical plan digest to equal its lookup ID before use; no migration, privacy relaxation or promotion.
+
+Matched controlled fixtures with Node 24.11.1 / SQLite 3.50.4 / Git 2.47.3 / Linux x64: prior candidate 152/155 (three new missing-exception failures), corrected 155/155 at umask 077 and 022. Baseline SHA-256 `19ee05cdf78e523f79b93d9a05d42c2134b2a830f3f391e01214248b9fd0f1b8`; corrected 077 `83ee70b0fe53c99a9b024d8ea3a3a1e5c0970dfb6551ee8ef531ef6455950f89`; corrected 022 `c9cc735d33e57a3b4506c4c97aecf7e6269848c52159786b7475f87cb8a1d7f3`. All 15 original source/test pins matched the pending tree. Changed blobs: dispatch `161b8830c5e9399159ca495d0269ec75244a81bc`, tests `832865ef94bea0b4525dd651f0f1ff9b68f60162`.
+
+This detects inconsistent persisted identity, not coordinated malicious database rewrites or concurrent hostile same-user access. No native bouts, full locked build, production serving or consent evidence. Coordinator owns serialized integration; rollback reviewed revert of the intelligence delta.
