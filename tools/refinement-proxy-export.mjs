@@ -160,11 +160,19 @@ function number(value){if(!/^\d+$/.test(value??''))throw Error('Explicit integer
 async function cli(){
   const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},slot:{type:'string'},plan:{type:'string'},shard:{type:'string',multiple:true},start:{type:'string'},count:{type:'string'},output:{type:'string'}}});
   if(!['plan','run','assemble'].includes(v.action)||!v.output)throw Error('Usage: --action plan|run|assemble --output FILE');
-  const root=realpathSync(fileURLToPath(new URL('../',import.meta.url))),output=join(realpathSync(dirname(resolve(v.output))),basename(v.output));
-  const parent=lstatSync(dirname(output));
-  if(!outside(root,output)||!parent.isDirectory()||(parent.mode&0o077)!==0)throw Error('Private external output directory required');
+  const root=realpathSync(fileURLToPath(new URL('../',import.meta.url))),requested=resolve(v.output),parentPath=realpathSync(dirname(requested)),output=join(parentPath,basename(requested));
+  const parent=lstatSync(parentPath,{bigint:true});
+  if(!outside(root,requested)||!outside(root,output)||!privateDirectory(parent))throw Error('Private external output directory required');
   const out=openSync(output,'wx',0o600);let lock;
   try{
+    const opened=fstatSync(out,{bigint:true});
+    // Recheck the reserved descriptor and destination before writing and before reporting success.
+    // Detection is not an atomic publication protocol or protection from an arbitrary same-user race.
+    const verifyOutput=size=>{
+      const current=fstatSync(out,{bigint:true}),atPath=lstatSync(output,{bigint:true,throwIfNoEntry:false}),dir=lstatSync(parentPath,{bigint:true,throwIfNoEntry:false});
+      if(!sameInput(current,atPath)||!privateInput(opened)||current.dev!==opened.dev||current.ino!==opened.ino||current.mode!==opened.mode||current.size!==size||!privateDirectory(dir)||dir.dev!==parent.dev||dir.ino!==parent.ino||dir.mode!==parent.mode||realpathSync(dirname(requested))!==parentPath)throw Error('Output identity or metadata changed');
+    };
+    verifyOutput(0n);
     let result;
     if(v.action==='assemble'){if(!v.plan||!v.shard?.length)throw Error('Plan and shards required');const plan=validatePlan(readPrivateJson(root,v.plan).value);result=assembleProxyDataset(plan,readShards(root,plan,v.shard));}
     else{
@@ -184,7 +192,8 @@ async function cli(){
       }
       if(!isExactSyntheticCheckout(root,revision))throw Error('Checkout identity changed during evaluation');
     }
-    const bytes=JSON.stringify(result,null,2)+'\n';if(Buffer.byteLength(bytes)>(v.action==='run'?maxShardBytes:maxBytes))throw Error('Output exceeds byte budget');writeFileSync(out,bytes);
+    const bytes=JSON.stringify(result,null,2)+'\n',size=Buffer.byteLength(bytes);if(size>(v.action==='run'?maxShardBytes:maxBytes))throw Error('Output exceeds byte budget');
+    verifyOutput(0n);writeFileSync(out,bytes);verifyOutput(BigInt(size));
     console.log(JSON.stringify({action:v.action,status:result.status??'written',output,promotionAuthorized:false}));
   }finally{closeSync(out);if(lock)rmdirSync(lock);}
 }
