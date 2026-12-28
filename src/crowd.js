@@ -51,9 +51,12 @@ export function crowdHeat(events, tick) {
     lastKind = "",
     repeat = 0;
   for (const event of events) {
-    const age = tick - event.t, outcome=observedOutcome(event),
+    const age = tick - event.t;
+    // Expired and future events cannot contribute heat or repeat state.
+    if (age < 0 || age > 600) continue;
+    const outcome=observedOutcome(event),
       weight = ((weights[event.type]??0)+flightHeat(event)+(diveProfile(event)?.heat??0)+(event.riposte?11:event.pressure===3?17:0)+(event.mat && event.outcome==="hit" && event.type==="punch"?4:0))*(outcome==="miss"?.24:outcome==="block"?.55:1);
-    if (!weight || age < 0 || age > 600) continue;
+    if (!weight) continue;
     repeat =
       event.slot === lastSlot && event.type === lastKind ? repeat + 1 : 0;
     const changesHands = lastSlot >= 0 && event.slot !== lastSlot;
