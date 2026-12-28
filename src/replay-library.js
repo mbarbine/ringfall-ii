@@ -63,7 +63,7 @@ export function indexedReplayStore(factory){
   };
 }
 export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=Number.MAX_SAFE_INTEGER}){
-  let volatile=null,migrated=null,observedAt=0;
+  let volatile=null,migrated=null,migrationPending=false,migratedIdentity=null,observedAt=0;
   // Never reopen a deadline already observed in this library instance when
   // the wall clock moves backwards, including across failed storage reads.
   function retentionTime(){
@@ -134,11 +134,20 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     }finally{pruneLegacy(retentionTime());}
   }
   async function migrate(){
-    if(migrated)return migrated;
+    if(migrationPending)return migrated;
+    const raw=readLegacy();let old;
+    try{old=raw&&JSON.parse(raw);}catch{}
+    // A second tab may publish a new dated recording after the first migration.
+    // Cache only bounded identity metadata, not another copy of private commands.
+    const identity=old?.schema===1&&typeof old.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(old.id)&&
+      Number.isSafeInteger(old.createdAt)?JSON.stringify([old.id,old.createdAt]):null;
+    if(migrated&&(!identity||identity===migratedIdentity))return migrated;
+    migratedIdentity=identity;migrationPending=true;
     migrated=(async()=>{
-      const raw=readLegacy();if(!raw)return;
+      if(!old)return;
       try{
-        const old=JSON.parse(raw),tape=migrateLegacyReplay(old,retentionTime());validateReplayTape(tape,maxRules);
+        const tape=migrateLegacyReplay(old,retentionTime());validateReplayTape(tape,maxRules);
+        migratedIdentity=JSON.stringify([tape.id,tape.createdAt]);
         const at=retentionTime();
         if(!replayAvailable(tape,at)){
           // A clock rollback can hide a valid dated fallback without expiring it.
@@ -172,7 +181,7 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
       }catch{/* Keep unsupported or damaged pre-upgrade data untouched. */}
     })();
     const attempt=migrated;
-    if(await attempt===false&&migrated===attempt)migrated=null;
+    try{if(await attempt===false&&migrated===attempt)migrated=null;}finally{migrationPending=false;}
   }
   async function list(){
     retentionTime();await migrate();pruneLegacy();let rows=[];
