@@ -59,9 +59,14 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
   const cursor=createReplayCursor(tape);
   // An observed expiry is terminal for this viewer, even if the wall clock
   // subsequently moves backwards. Legacy demonstrations remain unaffected.
-  let unavailable=false;
+  let unavailable=false,checkingClock=false;
   const expired=()=>{
-    if(admitted.schema===1&&!unavailable&&!replayAvailable(admitted,now()))unavailable=true;
+    if(admitted.schema!==1||unavailable)return unavailable;
+    // A nested request cannot borrow an unfinished retention decision.
+    if(checkingClock){unavailable=true;return true;}
+    checkingClock=true;
+    try{if(!replayAvailable(admitted,now()))unavailable=true;}
+    finally{checkingClock=false;}
     return unavailable;
   };
   const check=()=>{if(expired())throw Error('Replay retention has expired');};

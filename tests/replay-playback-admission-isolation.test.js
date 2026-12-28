@@ -25,3 +25,20 @@ test('clock callback cannot append an unvalidated command row',()=>{
   const playback=createLocalReplayPlayback(tape,match(),{now:()=>{if(first){first=false;tape.changes.splice(1,1,[1,{act:'slam'}]);}return time;}});
   const game=match();assert.deepEqual(playback.command(0),{act:'kick'});game.tick=1;assert.equal(playback.advanced(game,0),false);assert.deepEqual(playback.command(1),{});
 });
+
+// The time source must not grant nested authority before its outer sample resolves.
+for(const operation of ['command','advanced','expired'])test(`reentrant clock ${operation} cannot bypass retention`,()=>{
+  const tape=fixture(),game=match();let playback,armed=false,nested;
+  const now=()=>{
+    if(!armed)return time;
+    armed=false;
+    try{nested=operation==='command'?playback.command(0):operation==='advanced'?playback.advanced(game,0):playback.expired();}catch{}
+    return tape.expiresAt;
+  };
+  playback=createLocalReplayPlayback(tape,game,{now});
+  if(operation==='advanced'){playback.command(0);game.tick=1;}
+  armed=true;
+  assert.equal(playback.expired(),true);
+  assert.equal(nested,operation==='expired'?true:undefined);
+  assert.throws(()=>playback.command(0),/retention has expired/);
+});
