@@ -142,10 +142,11 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
   const checkRetention=()=>{if(!replayAvailable(tape,now()))throw Error('Replay retention has expired');};
   checkRetention();verifyReplayStart(tape,match);
   if(tape.kind!=='command-replay'||!tape.highlights.some(m=>signature(m)===signature(mark))||!validMark(mark,tape.through)||!integer(sliceTicks,1,120))throw Error('Unknown replay highlight');
-  const cursor=createReplayCursor(tape),frames=[];let event=null;
+  const cursor=createReplayCursor(tape),frames=[];let event=null,nextTick=0;
+  const checkSequence=()=>{if(match.tick!==nextTick)throw Error('Replay authority sequence mismatch');};
   while(true){
     if(!active())return null;
-    checkRetention();
+    checkRetention();checkSequence();
     if(match.tick>=mark.start&&match.tick<=mark.end)frames.push(snapshot(match));
     if(!active())return null;
     if(match.tick===mark.tick){
@@ -156,12 +157,12 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
     }
     // No frame or command crosses the original retention deadline, including
     // an expiration inside a snapshot callback or after a cooperative yield.
-    checkRetention();
-    // The trimmed clip is not proof of the recorded result. Verify the suffix
-    // cooperatively without retaining additional snapshots.
-    if(match.tick===tape.through)break;
-    const before=match.tick;step(match,{0:cursor(before)});verifyReplayStep(tape,match,before);
-    if(match.tick%sliceTicks===0)await yieldWork();
+    checkRetention();checkSequence();
+    // Recheck the terminal checkpoint after callbacks and yields, not only
+    // immediately after the last command. No skipped tick can certify a clip.
+    if(nextTick===tape.through){verifyReplayStep(tape,match,nextTick-1);break;}
+    step(match,{0:cursor(nextTick)});verifyReplayStep(tape,match,nextTick);nextTick++;
+    if(nextTick%sliceTicks===0)await yieldWork();
   }
   if(!event||!frames.length)throw Error('Replay highlight frames are missing');
   return {event,frames};
