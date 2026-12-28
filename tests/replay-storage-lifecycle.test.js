@@ -60,3 +60,25 @@ test('ordinary open failure clears the cache so a retry can succeed',async()=>{
   await assert.rejects(first,/storage denied/);
   const second=f.read();assert.equal(f.requests.length,2);f.success(f.requests[1]);assert.equal(await second,null);
 });
+
+test('a closing connection rejects the current operation and reopens on the next access',async()=>{
+  const f=fixture(),first=f.read(),old=f.success(f.requests[0]);assert.equal(await first,null);
+  old.transaction=()=>{throw new DOMException('Connection is closing','InvalidStateError');};
+  await assert.rejects(f.read(),{name:'InvalidStateError'});assert.equal(f.requests.length,1);
+  const next=f.read();void next.catch(()=>{});assert.equal(f.requests.length,2);
+  const fresh=f.success(f.requests[1]);assert.equal(await next,null);assert.equal(fresh.transactions,1);
+});
+test('concurrent operations on a closing connection fail without automatic reopen or stale reuse',async()=>{
+  const f=fixture(),first=f.read(),old=f.success(f.requests[0]);assert.equal(await first,null);
+  old.transaction=()=>{throw new DOMException('Connection is closing','InvalidStateError');};
+  const results=await Promise.allSettled([f.read(),f.read()]);
+  assert.deepEqual(results.map(r=>[r.status,r.reason?.name]),[['rejected','InvalidStateError'],['rejected','InvalidStateError']]);
+  assert.equal(f.requests.length,1);const next=f.read();void next.catch(()=>{});assert.equal(f.requests.length,2);
+  f.success(f.requests[1]);assert.equal(await next,null);
+});
+test('a transaction error unrelated to connection state does not invalidate a usable database',async()=>{
+  const f=fixture(),first=f.read(),db=f.success(f.requests[0]);assert.equal(await first,null);
+  const original=db.transaction;db.transaction=()=>{throw new DOMException('Missing store','NotFoundError');};
+  await assert.rejects(f.read(),{name:'NotFoundError'});db.transaction=original;
+  assert.equal(await f.read(),null);assert.equal(f.requests.length,1);
+});

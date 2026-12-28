@@ -31,9 +31,16 @@ export function indexedReplayStore(factory){
     return opening;
   }
   async function transaction(work){
-    const database=await db();
+    const attempt=db(),database=await attempt;
     return new Promise((resolve,reject)=>{
-      const tx=database.transaction('tapes','readwrite'),store=tx.objectStore('tapes');let value;
+      let tx;
+      try{tx=database.transaction('tapes','readwrite');}catch(error){
+        // A closing connection can reject transactions before its close event.
+        // Invalidate only this connection; never retry the failed operation.
+        if(error?.name==='InvalidStateError'&&opening===attempt)opening=null;
+        reject(error);return;
+      }
+      const store=tx.objectStore('tapes');let value;
       tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error??Error('Replay storage failed'));tx.onabort=()=>reject(tx.error??Error('Replay storage aborted'));
       try{work(store,v=>{value=v;});}catch(error){try{tx.abort();}catch{}reject(error);}
     });
