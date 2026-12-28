@@ -133,7 +133,7 @@ export function verifyReplayStep(tape,match,priorTick){
   if(finished&&(!object(match.result)||signature(resultSummary(match.result,match.tick))!==signature(tape.result)))throw Error('Replay result summary differs from the reproduced authority');
   return finished;
 }
-// Reconstruct an observed highlight without retaining every frame of a match.
+// Reconstruct an observed highlight, verifying the full outcome without retaining extra frames.
 export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()=>true,yieldWork=()=>new Promise(r=>setTimeout(r,0)),sliceTicks=60,now=Date.now}){
   validateReplayTape(tape,match.version);
   // Own the admitted tape and trim before yielding; caller edits cannot renew
@@ -146,7 +146,7 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
   while(true){
     if(!active())return null;
     checkRetention();
-    if(match.tick>=mark.start)frames.push(snapshot(match));
+    if(match.tick>=mark.start&&match.tick<=mark.end)frames.push(snapshot(match));
     if(!active())return null;
     if(match.tick===mark.tick){
       event=mark.serial===0&&match.result?{t:match.tick,n:0,type:'finish',label:match.result.method}:
@@ -157,7 +157,9 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
     // No frame or command crosses the original retention deadline, including
     // an expiration inside a snapshot callback or after a cooperative yield.
     checkRetention();
-    if(match.tick===mark.end)break;
+    // The trimmed clip is not proof of the recorded result. Verify the suffix
+    // cooperatively without retaining additional snapshots.
+    if(match.tick===tape.through)break;
     const before=match.tick;step(match,{0:cursor(before)});verifyReplayStep(tape,match,before);
     if(match.tick%sliceTicks===0)await yieldWork();
   }
