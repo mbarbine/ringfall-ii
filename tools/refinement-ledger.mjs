@@ -1,7 +1,7 @@
 // tools/refinement-ledger.mjs — Transactional local scheduler for authorized runners.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
-import { openSync, closeSync, constants, fstatSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, constants, fstatSync, lstatSync, readSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -26,6 +26,24 @@ export function privateLedgerPath(file){
   try{if(!privateRegular(fstatSync(fd)))throw Error('Private regular SQLite ledger required');}
   finally{closeSync(fd);}
   return target;
+}
+
+// Receipt admission uses one bounded descriptor snapshot, never an unbounded path read.
+const maxReceiptBytes=16*1024*1024;
+function readPrivateReceipt(file){
+  const requested=resolve(file),parent=realpathSync(dirname(requested)),target=join(parent,basename(requested));
+  const dir=lstatSync(parent);
+  if(!outside(requested)||!outside(target)||!dir.isDirectory()||(dir.mode&0o077)!==0||!privateRegular(entry(target)))throw Error('Private external regular receipt required');
+  const fd=openSync(target,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{
+    const info=fstatSync(fd);
+    if(!privateRegular(info))throw Error('Private regular receipt required');
+    if(info.size>maxReceiptBytes)throw Error('Receipt exceeds byte budget');
+    const bytes=Buffer.allocUnsafe(info.size+1);let n=0;
+    while(n<bytes.length){const count=readSync(fd,bytes,n,bytes.length-n,null);if(!count)break;n+=count;}
+    if(n!==info.size)throw Error('Receipt size changed while reading');
+    return bytes.subarray(0,n);
+  }finally{closeSync(fd);}
 }
 
 export class RefinementLedger {
@@ -108,12 +126,12 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const ledger=new RefinementLedger(resolve(v.db));
   try{
     let result;
-    if(v.action==='register'){if(!v.receipt)throw Error('Analysis receipt required');result=ledger.register(JSON.parse(readFileSync(v.receipt,'utf8')));}
+    if(v.action==='register'){if(!v.receipt)throw Error('Analysis receipt required');result=ledger.register(JSON.parse(readPrivateReceipt(v.receipt).toString('utf8')));}
     else{
       if(!v.cycle)throw Error('Cycle required');
       if(v.action==='claim')result=ledger.claim(v.cycle);
       else if(v.action==='status')result=ledger.get(v.cycle);
-      else{if(!v.job||!v.receipt)throw Error('Job and evidence receipt required');const receiptSha256=hash(readFileSync(v.receipt));
+      else{if(!v.job||!v.receipt)throw Error('Job and evidence receipt required');const receiptSha256=hash(readPrivateReceipt(v.receipt));
         result=v.action==='settle'?ledger.settle(v.cycle,{id:v.job,token:v.token,now:Date.now(),outcome:v.outcome,receiptSha256}):ledger.attest(v.cycle,{id:v.job,receiptSha256});}
     }
     console.log(JSON.stringify(result,null,2));if(result===false||result===null)process.exitCode=1;

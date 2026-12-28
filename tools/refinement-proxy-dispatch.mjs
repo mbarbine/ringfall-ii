@@ -14,6 +14,17 @@ import { nativeEvaluationEnv } from './refinement-runner.mjs';
 const MAX_PLAN=16*1024*1024, MAX_SHARD=1024*1024, LEASE=30*60*1000, ATTEMPTS=3;
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+// Hash the original private log descriptor after the child exits, without loading
+// potentially large subprocess output into memory or reopening a mutable pathname.
+function digestRunnerLog(fd){
+  const before=fstatSync(fd);
+  if(!before.isFile()||before.nlink!==1||(before.mode&0o077)!==0||!Number.isSafeInteger(before.size))throw Error('Invalid private runner log');
+  const digest=createHash('sha256'),buffer=Buffer.allocUnsafe(64*1024);let bytes=0;
+  while(bytes<before.size){const n=readSync(fd,buffer,0,Math.min(buffer.length,before.size-bytes),bytes);if(n===0)throw Error('Runner log truncated');digest.update(buffer.subarray(0,n));bytes+=n;}
+  const after=fstatSync(fd);
+  if(after.size!==bytes||after.nlink!==1||(after.mode&0o077)!==0||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs)throw Error('Runner log changed during inspection');
+  return {sha256:digest.digest('hex'),bytes};
+}
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const time=x=>int(x,0,Number.MAX_SAFE_INTEGER-LEASE);
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
@@ -244,12 +255,14 @@ export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   const dir=join(shardDir,String(job.attempt)+'-'+job.token);mkdirSync(dir,{mode:0o700});
   privateEvidenceDirectory(root,dir);
   const planFile=join(dir,'plan.json'),shardFile=join(dir,'shard.json'),logFile=join(dir,'runner.log'),receiptFile=join(dir,'receipt.json');
-  writeFileSync(planFile,JSON.stringify(p)+'\n',{flag:'wx',mode:0o600});const fd=openSync(logFile,'wx',0o600);
-  const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r;
-  try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,env:nativeEvaluationEnv(),stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});}finally{closeSync(fd);}
-  let artifact=null,problem=null;
-  try{if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');verifiedShard(p,job,readPrivateLocalArtifact(shardFile));artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
-  const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,artifact:artifact!==null,problem,promotionAuthorized:false};
+  writeFileSync(planFile,JSON.stringify(p)+'\n',{flag:'wx',mode:0o600});const fd=openSync(logFile,'wx+',0o600);
+  const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);let r,runnerLog=null;
+  try{if(limit<=0)throw Error('Insufficient lease');r=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(job.start),'--count',String(job.count),'--output',shardFile],{cwd:root,env:nativeEvaluationEnv(),stdio:['ignore',fd,fd],timeout:limit,killSignal:'SIGKILL'});
+    try{runnerLog=digestRunnerLog(fd);}catch{/* Unverifiable logs cannot support a successful settlement. */}
+  }finally{closeSync(fd);}
+  let artifact=null,artifactSha256=null,problem=null;
+  try{if(!runnerLog)throw Error('Runner log integrity unavailable');if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');const bytes=readPrivateLocalArtifact(shardFile);verifiedShard(p,job,bytes);artifactSha256=sha(bytes);artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
+  const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,runnerLog,artifact:artifact!==null,artifactSha256,problem,promotionAuthorized:false};
   const bytes=JSON.stringify(receipt,null,2)+'\n';writeFileSync(receiptFile,bytes,{flag:'wx',mode:0o600});
   const recorded=ledger.settle(job,{artifact,receipt:sha(bytes)});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
 }
