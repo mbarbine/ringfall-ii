@@ -1,5 +1,5 @@
 // src/local-replays.js — Admit local authority commands and isolate replay failures.
-import {createReplayRecorder,createReplayCursor,validateReplayTape,verifyReplayStart,verifyReplayStep,replayAvailable} from './replay-tape.js';
+import {createReplayRecorder,createReplayCursor,validateReplayTape,verifyReplayStart,verifyReplayStep,replayAvailable,attachReplayHighlights} from './replay-tape.js';
 
 // A recorder is optional: capture faults must never interrupt a live bout.
 // Only complete, consecutive authority commands may earn a verified tape.
@@ -30,17 +30,19 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
       // Seal before optional callbacks: terminal capture cannot admit more commands
       // or repeat highlight work, even if the first finalization fails.
       sealed=true;
+      const terminalTick=game.tick;
+      const tape=recorder.finish(game,{id,now});
       let marks=[];
       try{
         if(marksValid){
           // Pin the selected rows before calling optional clip builders.
           for(const mark of [...desk.rows]){
-            try{const clip=makeClip(mark,game.tick);if(clip)marks.push(clip);}
+            try{const clip=makeClip(mark,terminalTick);if(clip)marks.push(clip);}
             catch{/* A failed clip must not discard other observed marks. */}
           }
         }
       }catch{/* The command tape remains usable without optional highlights. */}
-      return recorder.finish(game,{id,now,marks});
+      return attachReplayHighlights(tape,marks);
     },
   };
 }

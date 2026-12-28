@@ -62,6 +62,21 @@ export function makeReplayTape({id,origin,changes,match,marks=[],now=Date.now()}
     changes:clone(changes),highlights:marks.slice(0,18).map(m=>({start:m.start,tick:m.tick,end:m.end,serial:m.serial,kind:m.kind,label:m.label}))};
   return validateReplayTape(tape,match.version);
 }
+// Attach optional metadata only after the command tape has pinned terminal authority.
+export function attachReplayHighlights(tape,marks){
+  if(!tape)return null;
+  const highlights=[];
+  try{
+    for(const mark of marks.slice(0,18)){
+      try{
+        const projected={start:mark.start,tick:mark.tick,end:mark.end,serial:mark.serial,kind:mark.kind,label:mark.label};
+        if(validMark(projected,tape.through))highlights.push(projected);
+      }catch{/* Ignore malformed optional metadata. */}
+    }
+  }catch{/* A broken highlight collection is optional as well. */}
+  if(!highlights.length)return tape;
+  try{return validateReplayTape({...tape,highlights},tape.v);}catch{return tape;}
+}
 export function migrateLegacyReplay(tape,now=Date.now()){
   if(tape?.schema===1)return validateReplayTape(tape);
   validateReplayTape(tape);
@@ -200,17 +215,8 @@ export function createReplayRecorder(requested,match){
       // the privately admitted command bytes may certify a retained tape.
       const trusted=admitted.map(([tick,packed])=>[tick,JSON.parse(packed)]);
       if(JSON.stringify(changes)!==JSON.stringify(trusted))return null;
-      // Optional highlight failures must not discard an otherwise valid tape.
-      const highlights=[];
-      try{
-        for(const mark of marks.slice(0,18)){
-          try{
-            const projected={start:mark.start,tick:mark.tick,end:mark.end,serial:mark.serial,kind:mark.kind,label:mark.label};
-            if(validMark(projected,finalMatch.tick))highlights.push(projected);
-          }catch{/* Ignore malformed optional metadata. */}
-        }
-      }catch{/* A broken highlight collection is optional as well. */}
-      return makeReplayTape({id,origin,changes:trusted,match:finalMatch,marks:highlights,now});
+      const tape=makeReplayTape({id,origin,changes:trusted,match:finalMatch,now});
+      return attachReplayHighlights(tape,marks);
     }catch{return null;}
   }};
 }
