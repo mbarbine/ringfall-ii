@@ -65,3 +65,17 @@ test('a failed read does not initiate another storage operation',async()=>{
  const lib=createReplayLibrary({store,now:()=>deadline});
  assert.equal(await lib.get('missing'),null);assert.equal(calls,0);
 });
+// A rejected admission is still an observed retention boundary. Never write the
+// rejected tape, but purge expired rows and preserve live/future identities.
+for(const offset of [0,REPLAY_RETENTION_MS+1])test(`rejected save at offset ${offset} sweeps expired durable rows`,async()=>{
+ const f=fixture([tape('expired'),tape('live',10),tape('future',REPLAY_RETENTION_MS+10)]);
+ await assert.rejects(f.library.save(tape('rejected',offset)),/Replay is expired/);
+ assert.deepEqual([...f.rows.keys()],['live','future']);assert.equal(f.cursors(),1);
+});
+test('rejected save sweeps deadlines crossed during the cleanup transaction',async()=>{
+ let now=deadline;const f=fixture([tape('expired'),tape('next',1),tape('live',10)]);
+ const calls=[];const store={...f.store,async prune(at){calls.push(at);const result=await f.store.prune(at);now=deadline+1;return result;}};
+ const lib=createReplayLibrary({store,now:()=>now});
+ await assert.rejects(lib.save(tape('rejected')), /Replay is expired/);
+ assert.deepEqual(calls,[deadline,deadline+1]);assert.deepEqual([...f.rows.keys()],['live']);
+});

@@ -108,7 +108,11 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     const startedAt=retentionTime();pruneLegacy(startedAt);
     // A save is also a retention boundary, including delayed or failed writes.
     try{
-      if(!replayAvailable(snapshot,startedAt))throw Error('Replay is expired');
+      if(!replayAvailable(snapshot,startedAt)){
+        // A rejected admission still observes the retention boundary. Purge
+        // existing expired data without writing the rejected recording.
+        memory();await pruneDurableRows();memory();throw Error('Replay is expired');
+      }
       const compatible=current=>{
         if(current?.id===snapshot.id&&JSON.stringify(current)!==JSON.stringify(snapshot))throw Error('Replay identity conflict');
       };
