@@ -48,3 +48,22 @@ test('a malformed numeric identity stays hidden without preventing valid listing
  f.clock(start+1);assert.deepEqual((await f.library.list()).map(x=>x.id),['valid']);
  f.clock(deadline);assert.deepEqual((await f.library.list()).map(x=>x.id),['valid']);assert.deepEqual([...f.rows.keys()],['valid']);
 });
+
+// A broken descriptor is not evidence that its retention window expired.
+for(const damaged of [{options:null},{highlights:null}]){
+ test(`damaged ${Object.keys(damaged)[0]} remains hidden until its original expiry`,async()=>{
+  const f=fixture([], [{...tape('damaged',0),...damaged},tape('valid',1)]);
+  f.clock(start+1);
+  assert.deepEqual((await f.library.list()).map(x=>x.id),['valid']);
+  assert.deepEqual([...f.rows.keys()],['damaged','valid']);
+  f.clock(deadline);
+  assert.deepEqual((await f.library.list()).map(x=>x.id),['valid']);
+  assert.deepEqual([...f.rows.keys()],['valid']);
+ });
+}
+test('a hidden damaged descriptor crossed during a listing is swept at its original deadline',async()=>{
+ const f=fixture([deadline],[{...tape('damaged',0),options:null},tape('valid',1)]);
+ f.clock(start+1);
+ assert.deepEqual((await f.library.list()).map(x=>x.id),['valid']);
+ assert.deepEqual([...f.rows.keys()],['valid']);assert.equal(f.cursors(),2);
+});

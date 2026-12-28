@@ -47,14 +47,13 @@ export function indexedReplayStore(factory){
   }
   function listSnapshot(now){return transaction((store,done)=>{const rows=[],deadlines=new Set(),r=store.openCursor();r.onsuccess=()=>{
     const c=r.result;if(!c){done({rows:rows.sort(newest),deadlines:[...deadlines]});return;}
-    try{
-      if(replayAvailable(c.value,now)){
-        // Invalid keys must not enter the desk or break sorting. Preserve
-        // their bytes until the existing retention deadline.
-        if(typeof c.value.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(c.value.id))rows.push(replayDescriptor(c.value));
-      }else if(prunable(c.value,now)){c.delete();c.continue();return;}
-      deadlines.add(c.value.expiresAt);
-    }catch{c.delete();}
+    if(prunable(c.value,now)){c.delete();c.continue();return;}
+    // Keep the deadline even when a damaged descriptor cannot be displayed.
+    // A presentation failure must not delete a recording before expiry.
+    deadlines.add(c.value.expiresAt);
+    if(replayAvailable(c.value,now)&&typeof c.value.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(c.value.id)){
+      try{rows.push(replayDescriptor(c.value));}catch{/* Hidden until its original expiry. */}
+    }
     c.continue();
   };});}
   return {
