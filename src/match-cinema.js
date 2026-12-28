@@ -6,6 +6,8 @@
 // skippable and fully absent when entrances are off or motion is reduced.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+// Snap only floating-point drift at authored shot boundaries, not frame time.
+const boundaryTolerance=1e-10;
 
 // Over-the-shoulder framing in ring space: behind and beside the featured
 // wrestler, looking past their shoulder at the opponent. Positions are
@@ -50,16 +52,18 @@ export function createMatchCinema({reduced=false,entrances=true}={}){
     if(!shots)return null;
     let at=time;
     for(let i=0;i<shots.length;i++){
-      if(at<shots[i].dur||i===shots.length-1){
+      const duration=shots[i].dur;
+      const boundary=at-duration;
+      if(boundary < -boundaryTolerance||i===shots.length-1){
         index=i;
-        const local=shots[i].dur>0?clamp(at/shots[i].dur,0,1):1;
+        const local=boundary>=-boundaryTolerance?1:duration>0?clamp(at/duration,0,1):1;
         const first=index===0,last=index===shots.length-1;
         // Bars ease in over the first shot, hold, and lift on release.
         const letterbox=last?1-ease(local):ease(Math.min(1,time/.5));
         return {kind,shot:shots[i].id,index,local,letterbox,
           rate:shots[i].rate??1,done:last&&local>=1};
       }
-      at-=shots[i].dur;
+      at=Math.abs(boundary)<=boundaryTolerance?0:boundary;
     }
     return null;
   }
