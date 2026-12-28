@@ -38,6 +38,14 @@ export function indexedReplayStore(factory){
       try{work(store,v=>{value=v;});}catch(error){try{tx.abort();}catch{}reject(error);}
     });
   }
+  function listSnapshot(now){return transaction((store,done)=>{const rows=[],deadlines=new Set(),r=store.openCursor();r.onsuccess=()=>{
+    const c=r.result;if(!c){done({rows:rows.sort(newest),deadlines:[...deadlines]});return;}
+    try{
+      if(replayAvailable(c.value,now))rows.push(replayDescriptor(c.value));else if(prunable(c.value,now)){c.delete();c.continue();return;}
+      deadlines.add(c.value.expiresAt);
+    }catch{c.delete();}
+    c.continue();
+  };});}
   return {
     put(tape){return transaction((store,done)=>{const r=store.get(tape.id);r.onsuccess=()=>{
       if(r.result){done(JSON.stringify(r.result)===JSON.stringify(tape));return;}store.add(tape);done(true);
@@ -50,11 +58,8 @@ export function indexedReplayStore(factory){
       if(prunable(c.value,now))c.delete();else deadlines.add(c.value.expiresAt);
       c.continue();
     };});},
-    list(now){return transaction((store,done)=>{const rows=[],r=store.openCursor();r.onsuccess=()=>{
-      const c=r.result;if(!c){done(rows.sort(newest));return;}
-      try{if(replayAvailable(c.value,now))rows.push(replayDescriptor(c.value));else if(prunable(c.value,now))c.delete();}catch{c.delete();}
-      c.continue();
-    };});},
+    listSnapshot,
+    async list(now){return (await listSnapshot(now)).rows;},
   };
 }
 export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=Number.MAX_SAFE_INTEGER}){
@@ -170,17 +175,21 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   }
   async function list(){
     retentionTime();await migrate();pruneLegacy();let rows=[];
-    let sweptAt=retentionTime();
-    try{rows=await store.list(sweptAt);}catch{}
+    let sweptAt=retentionTime(),deadlines=[];
+    const snapshot=typeof store.listSnapshot==='function'&&typeof store.prune==='function';
+    try{
+      if(snapshot){({rows,deadlines}=await store.listSnapshot(sweptAt));}
+      else{rows=await store.list(sweptAt);deadlines=rows.map(x=>x.expiresAt);}
+    }catch{}
     const m=memory();
     if(m&&rows.some(x=>x.id===m.id))volatile=null;
     let cutoff=retentionTime();
     // A queued cleanup can cross another deadline. Each successful sweep
-    // covers at least one newly expired descriptor from the original snapshot,
-    // bounding this loop by the number of distinct snapshot deadlines.
-    while(rows.some(x=>x.expiresAt>sweptAt&&x.expiresAt<=cutoff)){
+    // covers at least one newly expired deadline from the original snapshot,
+    // including future-dated rows hidden from the visible descriptors.
+    while(deadlines.some(at=>at>sweptAt&&at<=cutoff)){
       sweptAt=cutoff;
-      try{await store.list(sweptAt);}catch{break;}
+      try{if(snapshot)await store.prune(sweptAt);else await store.list(sweptAt);}catch{break;}
       cutoff=retentionTime();
     }
     cutoff=retentionTime();pruneLegacy(cutoff);rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
