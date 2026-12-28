@@ -55,6 +55,8 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
   // Pin admitted authority metadata without duplicating the cursor timeline.
   const admitted={schema:tape.schema,kind:tape.kind,v:tape.v,createdAt:tape.createdAt,expiresAt:tape.expiresAt,
     initial:tape.initial,through:tape.through,terminal:tape.terminal,result:structuredClone(tape.result)};
+  // Pin the validated command timeline before invoking the caller clock.
+  const cursor=createReplayCursor(tape);
   // An observed expiry is terminal for this viewer, even if the wall clock
   // subsequently moves backwards. Legacy demonstrations remain unaffected.
   let unavailable=false;
@@ -64,7 +66,6 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
   };
   const check=()=>{if(expired())throw Error('Replay retention has expired');};
   check();verifyReplayStart(admitted,match);
-  const cursor=createReplayCursor(tape);
   let nextTick=0,awaiting=false,closed=false;
   const requireSequence=valid=>{
     if(!valid){closed=true;throw Error('Replay authority sequence mismatch');}
