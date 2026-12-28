@@ -26,10 +26,11 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
       }catch{marksValid=false;}
     },
     finish(game,{id,now=Date.now()}={}){
-      if(!valid||sealed||recording||game.phase!=='result'||!game.result)return null;
+      if(!valid||sealed||recording||game.phase!=='result')return null;
       // Seal before optional callbacks: terminal capture cannot admit more commands
       // or repeat highlight work, even if the first finalization fails.
       sealed=true;
+      if(!game.result)return null;
       const terminalTick=game.tick;
       const tape=recorder.finish(game,{id,now});
       let marks=[];

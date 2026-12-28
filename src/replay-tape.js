@@ -206,10 +206,11 @@ export function createReplayRecorder(requested,match){
       previous=packed;nextTick++;return true;
     }catch{failed=true;return false;}finally{recording=false;}
   },finish(finalMatch,{id,marks=[],now=Date.now()}={}){
-    if(failed||finalized||recording||nextTick!==finalMatch.tick||finalMatch.phase!=='result'||!finalMatch.result)return null;
+    if(failed||finalized||recording||finalMatch.phase!=='result')return null;
     // A terminal capture is consumed once, even if serialization fails.
     // Retrying with a new ID or clock would renew its private retention.
     finalized=true;
+    if(nextTick!==finalMatch.tick||!finalMatch.result)return null;
     try{
       // The exposed recording remains mutable for the unranked fallback. Only
       // the privately admitted command bytes may certify a retained tape.

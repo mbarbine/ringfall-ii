@@ -31,3 +31,23 @@ test('an unfinished request does not consume the legitimate completion',()=>{
   assert(r.record(0,{}));complete(game);
   assert(r.finish(game,{id:'complete',now}));
 });
+test('an incomplete terminal recorder cannot accept missing authority after finish',()=>{
+  const game=match(),r=createReplayRecorder(options,game);
+  assert(r.record(0,{}));game.tick=2;game.phase='result';game.result={winner:0,method:'Time',tick:2};
+  assert.equal(r.finish(game,{id:'incomplete',now}),null);
+  assert.equal(r.record(1,{}),false);
+  assert.equal(r.finish(game,{id:'backfilled',now:now+100}),null);
+});
+test('terminal recorder without a result cannot later mint a recording',()=>{
+  const game=match(),r=createReplayRecorder(options,game);
+  assert(r.record(0,{}));game.tick=1;game.phase='result';
+  assert.equal(r.finish(game,{id:'missing-result',now}),null);
+  complete(game);assert.equal(r.finish(game,{id:'late-result',now:now+100}),null);
+});
+test('local terminal capture without a result cannot later mint a recording',()=>{
+  const game=match();let clipCalls=0;
+  const r=createLocalReplayCapture({options,match:game,desk:{rows:[{}],observe(){}},makeClip:()=>{clipCalls++;return null;}});
+  assert(r.record(0,{}));game.tick=1;game.phase='result';
+  assert.equal(r.finish(game,{id:'missing-result',now}),null);
+  complete(game);assert.equal(r.finish(game,{id:'late-result',now:now+100}),null);assert.equal(clipCalls,0);
+});
