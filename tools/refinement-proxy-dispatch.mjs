@@ -141,6 +141,24 @@ export class ProxyDispatch {
        a.outcome!==null||a.endedAt!==null||a.receipt!==null)throw Error('Pending attempt journal mismatch');
     return a;
   }
+  #retryableAttempt(row,slot,now){
+    // A pending row cannot authorize duplicate or over-budget native work.
+    // Check its bounded history before allocating the next attempt and lease.
+    const fail=()=>{throw Error('Retryable shard journal mismatch');};
+    if(!int(row.attempt,0,ATTEMPTS-1)||row.token!==null||row.leaseUntil!==null||row.artifact!==null||row.digest!==null)fail();
+    const history=this.db.prepare('SELECT * FROM attempts WHERE plan=? AND start=? ORDER BY attempt LIMIT ?').all(row.plan,row.start,ATTEMPTS+1);
+    if(history.length!==row.attempt)fail();
+    let nextAt=slot;
+    for(const [i,a] of history.entries()){
+      if(a.attempt!==i+1||!time(a.claimedAt)||a.claimedAt<nextAt||a.leaseUntil!==a.claimedAt+LEASE||!time(a.endedAt)||a.endedAt<a.claimedAt||a.endedAt>now)fail();
+      if(this.mode==='local'){
+        if(a.outcome==='expired'){if(a.endedAt<a.leaseUntil||a.receipt!==null)fail();}
+        else if(a.outcome!=='failed'||a.endedAt>=a.leaseUntil||!hex(a.receipt))fail();
+      }else if(!['failed','not-submitted'].includes(a.outcome)||!hex(a.receipt))fail();
+      nextAt=retryAt(row.start,a.attempt,a.endedAt);
+    }
+    if(row.nextAt!==nextAt)fail();
+  }
   #fail(row,now,outcome,receipt=null){
     this.#pendingAttempt(row,now);
     this.db.prepare('UPDATE attempts SET outcome=?,endedAt=?,receipt=? WHERE token=?').run(outcome,now,receipt,row.token);
@@ -184,7 +202,7 @@ export class ProxyDispatch {
     return this.#claim(id,now);
   }
   #claim(id,now){
-    if(!time(now))throw Error('Invalid time');this.getPlan(id);
+    if(!time(now))throw Error('Invalid time');const plan=this.getPlan(id);
     return this.tx(()=>{
       const saved=this.db.prepare('SELECT capacity,mode FROM config WHERE id=1').get();
       if(!saved||saved.capacity!==this.capacity||saved.mode!==this.mode)throw Error('Shared dispatch configuration differs');
@@ -195,6 +213,7 @@ export class ProxyDispatch {
       }
       if(this.db.prepare("SELECT count(*) AS n FROM jobs WHERE status='running'").get().n>=this.capacity)return null;
       const row=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='pending' AND nextAt<=? ORDER BY start LIMIT 1").get(id,now);if(!row)return null;
+      this.#retryableAttempt(row,plan.slot,now);
       const token=randomUUID(),attempt=row.attempt+1,leaseUntil=now+LEASE;
       this.db.prepare("UPDATE jobs SET status='running',attempt=?,token=?,leaseUntil=? WHERE plan=? AND start=?").run(attempt,token,leaseUntil,id,row.start);
       this.db.prepare('INSERT INTO attempts(plan,start,attempt,token,claimedAt,leaseUntil) VALUES(?,?,?,?,?,?)').run(id,row.start,attempt,token,now,leaseUntil);

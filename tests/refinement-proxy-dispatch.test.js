@@ -481,3 +481,40 @@ test('completed local shards retain legitimate retry history during assembly',t=
   for(let n=0;n<3;n++){const job=l.claim(id,60002+n*2);assert(job);if(n===0){assert.equal(job.start,first.start);assert.equal(job.attempt,2);}assert(l.settle(job,{now:60003+n*2,artifact:artifact(dir,p,job),receipt:hash('passed'+n)}));}
   assert.equal(l.status(id).complete,true);assert.equal(l.assemble(id).rows.length,48);
 });
+
+// A pending job may be retried only from its intact, bounded failure history.
+for(const mode of ['local','provider'])test(`${mode} claim refuses a completed shard reverted to pending`,t=>{
+  let l,id,job;
+  if(mode==='provider')({l,id,job}=terminalReceiptFixture(t));
+  else{
+    const dir=fixture(t);l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+    const p=createProxyPlan(config);id=l.register(p);job=l.claim(id,10);
+    assert(l.settle(job,{now:20,artifact:artifact(dir,p,job),receipt:hash('passed')}));
+  }
+  l.db.prepare("UPDATE jobs SET status='pending',artifact=NULL,digest=NULL WHERE plan=? AND start=?").run(id,job.start);
+  const table=mode==='provider'?'provider_clock':'local_clock';
+  const before=l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),clock=l.db.prepare(`SELECT seen_at FROM ${table}`).get();
+  assert.throws(()=>mode==='provider'?l.claimProvider(id,22):l.claim(id,22),/Retryable shard journal mismatch/);
+  assert.deepEqual(l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),before);
+  assert.deepEqual(l.db.prepare(`SELECT seen_at FROM ${table}`).get(),clock);
+});
+for(const kind of ['missing','early-retry','orphan','exhausted'])test(`pending local claim refuses ${kind} retry history`,t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const id=l.register(createProxyPlan(config));let job;
+  if(kind==='orphan')l.db.prepare('INSERT INTO attempts(plan,start,attempt,token,claimedAt,leaseUntil) VALUES(?,?,?,?,?,?)').run(id,0,2,'orphan-fixture',10,1800010);
+  else{
+    job=l.claim(id,10);assert(l.settle(job,{now:20,receipt:hash('failed')}));
+    if(kind==='missing')l.db.prepare('DELETE FROM attempts WHERE token=?').run(job.token);
+    if(kind==='early-retry')l.db.prepare('UPDATE jobs SET nextAt=21 WHERE plan=? AND start=?').run(id,job.start);
+    if(kind==='exhausted')l.db.prepare('UPDATE jobs SET attempt=3 WHERE plan=? AND start=?').run(id,job.start);
+  }
+  const before=l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),clock=l.db.prepare('SELECT seen_at FROM local_clock').get();
+  assert.throws(()=>l.claim(id,kind==='early-retry'?21:60021),/Retryable shard journal mismatch/);
+  assert.deepEqual(l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),before);
+  assert.deepEqual(l.db.prepare('SELECT seen_at FROM local_clock').get(),clock);
+});
+test('provider not-submitted receipt retains a legitimate zero-cost retry',t=>{
+  const {l,id,job}=terminalReceiptFixture(t,'not-submitted');
+  const retry=l.claimProvider(id,60021);assert.equal(retry.start,job.start);assert.equal(retry.attempt,2);
+  assert(l.isCurrentProviderClaim(retry,config.revision,60022));
+});
