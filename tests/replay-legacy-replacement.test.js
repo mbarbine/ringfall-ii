@@ -32,3 +32,13 @@ test('a late undated payload is preserved without assigning a fresh retention wi
  const f=fixture();await f.library.list();const old={v:39,options:tape('old').options,changes:[[0,{act:'kick'}]]};f.replace(old);
  assert.deepEqual(await f.library.list(),[]);assert.equal(f.raw(),JSON.stringify(old));assert.equal(f.puts(),0);
 });
+test('a get started during migration recovers the dated replacement it observes',async()=>{
+ const f=fixture(tape('first')),h=f.delay(),pending=f.library.list();await h.started;
+ const next=tape('next',1);f.replace(next);const reading=f.library.get(next.id);h.release();await pending;
+ assert.deepEqual(await reading,next);assert.equal(f.raw(),null);assert.equal(f.puts(),2);
+});
+test('concurrent callers recover a replacement once after the pending migration settles',async()=>{
+ const f=fixture(tape('first')),h=f.delay(),pending=f.library.list();await h.started;
+ const next=tape('next',1);f.replace(next);const reads=[f.library.get(next.id),f.library.get(next.id)];h.release();await pending;
+ assert.deepEqual(await Promise.all(reads),[next,next]);assert.equal(f.puts(),2);assert.equal(f.raw(),null);
+});

@@ -134,7 +134,9 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     }finally{pruneLegacy(retentionTime());}
   }
   async function migrate(){
-    if(migrationPending)return migrated;
+    // A caller joining an earlier migration may have observed a replacement.
+    // Recheck once after it settles; concurrent joiners share any new attempt.
+    if(migrationPending){await migrated;if(migrationPending)return migrated;}
     const raw=readLegacy();let old;
     try{old=raw&&JSON.parse(raw);}catch{}
     // A second tab may publish a new dated recording after the first migration.
