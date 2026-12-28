@@ -8,8 +8,20 @@ const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
 
 export function selectImpactWash(events, tick, players) {
   let wash = null;
+  // Native receipts are tick ordered. Seek to the displayed prefix before
+  // applying the existing 64-event budget; live frames keep the fast path.
+  let end = events.length;
+  if (end && events[end - 1].t > tick) {
+    let low = 0, high = end;
+    while (low < high) {
+      const mid = low + Math.floor((high - low) / 2);
+      if (events[mid].t <= tick) low = mid + 1;
+      else high = mid;
+    }
+    end = low;
+  }
   // Overlapping recent contacts must not add flashes or reset the decay.
-  for (let i = events.length - 1; i >= Math.max(0, events.length - 64); i--) {
+  for (let i = end - 1; i >= Math.max(0, end - 64); i--) {
     const event = events[i];
     const age = tick - event.t;
     if (age >= 32) continue;
