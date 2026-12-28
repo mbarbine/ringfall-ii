@@ -17,7 +17,7 @@ function fixture(t){
   const plan=join(dir,'plan.json'),shards=[];writeFileSync(plan,JSON.stringify(p)+'\n',{mode:0o600});
   for(let start=0;start<p.pairs.length;start+=maxShardPairs){const file=join(dir,`shard-${start}.json`);writeFileSync(file,JSON.stringify(runProxyShard(p,{start,count:Math.min(maxShardPairs,p.pairs.length-start),execute:record}))+'\n',{mode:0o600});shards.push(file);}
   const output=join(dir,'output.json');
-  const run=({planFile=plan,shardFiles=shards,preload}={})=>spawnSync(process.execPath,[...(preload?['--import',preload]:[]),cli,'--action','assemble','--plan',planFile,...shardFiles.flatMap(f=>['--shard',f]),'--output',output],{encoding:'utf8',timeout:10000});
+  const run=({planFile=plan,shardFiles=shards,outputFile=output,preload}={})=>spawnSync(process.execPath,[...(preload?['--import',preload]:[]),cli,'--action','assemble','--plan',planFile,...shardFiles.flatMap(f=>['--shard',f]),'--output',outputFile],{encoding:'utf8',timeout:10000});
   const refused=result=>{assert.equal(result.error,undefined);assert.notEqual(result.status,0,result.stdout);assert.match(result.stderr,/Private external regular input required|Input identity or metadata changed/);assert.equal(readFileSync(output).length,0);};
   return {dir,p,plan,shards,output,run,refused};
 }
@@ -44,4 +44,31 @@ for(const [kind,mutation] of [['plan','mode'],['shard','link'],['plan','replace'
 const target=${JSON.stringify(target)},mutation=${JSON.stringify(mutation)},identity=fs.statSync(target),read=fs.readSync;let changed=false;
 fs.readSync=function(fd,...args){const n=read.call(this,fd,...args),info=fs.fstatSync(fd);if(!changed&&n>0&&info.dev===identity.dev&&info.ino===identity.ino){changed=true;const bytes=fs.readFileSync(target);if(mutation==='mode')fs.chmodSync(target,0o644);if(mutation==='parent-mode')fs.chmodSync(${JSON.stringify(f.dir)},0o755);if(mutation==='link')fs.linkSync(target,target+'.link');if(mutation==='replace'){fs.renameSync(target,target+'.old');fs.writeFileSync(target,bytes,{mode:0o600});}if(mutation==='rewrite'){bytes[bytes.length-1]=32;fs.writeFileSync(target,bytes);}}return n;};syncBuiltinESMExports();`,{mode:0o600});
   f.refused(f.run({preload}));
+});
+
+// Output privacy is independent of input validity and must hold through publication.
+test('lexically in-checkout output alias is rejected before reserving a file',t=>{
+  const f=fixture(t),dir=mkdtempSync(join(root,'.proxy-output-fixture-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const alias=join(dir,'external');symlinkSync(f.dir,alias,'dir');
+  const r=f.run({outputFile:join(alias,'output.json')});assert.equal(r.error,undefined);assert.notEqual(r.status,0,r.stdout);
+  assert.match(r.stderr,/Private external output/);assert.throws(()=>readFileSync(f.output),{code:'ENOENT'});
+});
+test('stable private external output alias retains the complete dataset',t=>{
+  const f=fixture(t),alias=join(f.dir,'alias');symlinkSync(f.dir,alias,'dir');
+  const r=f.run({outputFile:join(alias,'output.json')});assert.equal(r.status,0,r.stderr);
+  assert.equal(JSON.parse(readFileSync(f.output)).rows.length,f.p.pairs.length*2);
+});
+for(const mutation of ['mode','link','replace','parent-mode','alias','nonempty','post-write-mode'])test(`output ${mutation} is not published as a successful dataset`,t=>{
+  const f=fixture(t),dir=join(f.dir,'out'),other=join(f.dir,'other'),alias=join(f.dir,'destination');
+  mkdirSync(dir,{mode:0o700});mkdirSync(other,{mode:0o700});symlinkSync(dir,alias,'dir');
+  const output=join(dir,'result.json'),preload=join(f.dir,'output-mutate.mjs');
+  writeFileSync(preload,`import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';
+const target=${JSON.stringify(output)},dir=${JSON.stringify(dir)},alias=${JSON.stringify(alias)},other=${JSON.stringify(other)},mutation=${JSON.stringify(mutation)},identity=fs.statSync(${JSON.stringify(f.plan)}),read=fs.readSync,write=fs.writeFileSync;let changed=false;
+fs.readSync=function(fd,...args){const n=read.call(this,fd,...args),info=fs.fstatSync(fd);if(!changed&&mutation!=='post-write-mode'&&n>0&&info.dev===identity.dev&&info.ino===identity.ino){changed=true;if(mutation==='mode')fs.chmodSync(target,0o644);if(mutation==='link')fs.linkSync(target,target+'.link');if(mutation==='replace'){fs.renameSync(target,target+'.old');write(target,'',{mode:0o600});}if(mutation==='parent-mode')fs.chmodSync(dir,0o755);if(mutation==='alias'){fs.unlinkSync(alias);fs.symlinkSync(other,alias,'dir');}if(mutation==='nonempty')write(target,'unexpected');}return n;};
+fs.writeFileSync=function(fd,...args){const result=write.call(this,fd,...args);if(mutation==='post-write-mode'&&!changed&&typeof fd==='number'&&fs.fstatSync(fd).ino===fs.statSync(target).ino){changed=true;fs.chmodSync(target,0o644);}return result;};syncBuiltinESMExports();`,{mode:0o600});
+  const r=f.run({outputFile:join(alias,'result.json'),preload});assert.equal(r.error,undefined);assert.notEqual(r.status,0,r.stdout);
+  assert.match(r.stderr,/Output identity or metadata changed/);assert.equal(r.stdout,'');
+  if(mutation==='nonempty')assert.equal(readFileSync(output,'utf8'),'unexpected');
+  else if(mutation!=='post-write-mode')assert.equal(readFileSync(output).length,0);
+  if(mutation==='replace')assert.equal(readFileSync(output+'.old').length,0);
 });
