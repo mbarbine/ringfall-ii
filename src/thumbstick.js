@@ -15,9 +15,9 @@ export function bindStick(el, active, onAim, onFlick) {
   const stick = {x:0,z:0,run:false};
   function move(e) {
     if (e.pointerId !== pointer) return;
-    // Pointerup fires only when the last mouse button is released; a chord
-    // must not keep steering once its initiating primary button is released.
-    if (!active() || (pointerType === "mouse" && (e.buttons & 1) === 0)) {
+    // Mouse and pen chords can report primary release as pointermove.
+    // Never keep steering after the initiating button or pen tip is lifted.
+    if (!active() || ((pointerType === "mouse" || pointerType === "pen") && (e.buttons & 1) === 0)) {
       reset();
       return;
     }

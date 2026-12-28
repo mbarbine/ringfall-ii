@@ -44,3 +44,17 @@ test('unrelated pointer cannot clear touch ownership; ordinary quick touch retai
 test('inactive owned movement cancels without an artificial flick',()=>fixture(f=>{
  f.fire('pointerdown',{kind:'touch'});f.setActive(false);f.fire('pointermove',{kind:'touch',stop:true});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});assert.equal(f.flicks.at(-1),null);
 }));
+test('pen tip release while barrel remains held clears steering and cannot reacquire on hover',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'pen',x:99});assert.equal(f.binding.stick.run,true);let n=f.aims();
+ f.fire('pointermove',{kind:'pen',buttons:3,x:10});assert.ok(f.binding.stick.x<0);assert.equal(f.aims(),++n);
+ f.fire('pointermove',{kind:'pen',buttons:2,x:99,stop:true});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+ assert.equal(f.classes.has('tracking'),false);assert.equal(f.aims(),++n);assert.equal(f.flicks.at(-1),null);
+ f.fire('pointermove',{kind:'pen',buttons:2,x:99});f.fire('pointerup',{kind:'pen',buttons:0});assert.equal(f.aims(),n);
+ f.fire('pointerdown',{id:2,kind:'pen',x:99});assert.equal(f.binding.stick.run,true);
+ f.fire('pointerup',{id:2,kind:'pen',buttons:0});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+}));
+test('pen hover from a different pointer cannot cancel active touch steering',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'touch',x:99});const n=f.aims();
+ f.fire('pointermove',{id:2,kind:'pen',buttons:2});assert.equal(f.binding.stick.run,true);assert.equal(f.aims(),n);
+ f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
+}));
