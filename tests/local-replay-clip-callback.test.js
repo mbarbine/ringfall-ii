@@ -27,3 +27,29 @@ test('a premature finish does not invoke optional clip callbacks or consume the 
 test('normal clip callbacks keep the observed selection and original deadline',()=>{
  const f=fixture([first,second],mark=>mark);f.complete();const tape=f.capture.finish(f.game,{id:'first',now});assert.deepEqual(tape.highlights,[first,second]);assert.equal(tape.expiresAt,now+REPLAY_RETENTION_MS);
 });
+test('terminal capture runs optional callbacks only once, including after a failed finalization',()=>{
+ for(const id of ['complete','bad id']){
+  let calls=0;const f=fixture([first],mark=>{calls++;return mark;});f.complete();
+  const tape=f.capture.finish(f.game,{id,now});assert.equal(Boolean(tape),id==='complete');
+  assert.equal(f.capture.finish(f.game,{id:'retry',now:now+100}),null);assert.equal(calls,1);
+ }
+});
+test('a terminal capture with missing commands cannot be repaired with a later retention start',()=>{
+ const f=fixture([first],mark=>mark);assert(f.capture.record(0,{}));
+ f.game.tick=3;f.game.phase='result';f.game.result={winner:0,method:'Time',tick:3};
+ assert.equal(f.capture.finish(f.game,{id:'incomplete',now}),null);
+ assert.equal(f.capture.record(1,{}),false);assert.equal(f.capture.record(2,{}),false);
+ assert.equal(f.capture.finish(f.game,{id:'renewed',now:now+100}),null);
+});
+test('optional clip callbacks cannot admit additional commands into a terminal capture',()=>{
+ let nested;const f=fixture([first],mark=>{nested=f.capture.record(2,{});return mark;});
+ assert(f.capture.record(0,{}));assert(f.capture.record(1,{}));
+ f.game.tick=3;f.game.phase='result';f.game.result={winner:0,method:'Time',tick:3};
+ assert.equal(f.capture.finish(f.game,{id:'terminal',now}),null);assert.equal(nested,false);
+});
+test('a finalization attempted during command serialization does not consume legitimate completion',()=>{
+ const f=fixture([first],mark=>mark);assert(f.capture.record(0,{}));let early;
+ assert(f.capture.record(1,{get act(){f.game.tick=1;f.game.phase='result';f.game.result={winner:0,method:'Time',tick:1};early=f.capture.finish(f.game,{id:'early',now});return 'kick';}}));
+ assert.equal(early,null);assert(f.capture.record(2,{}));f.game.tick=3;f.game.result.tick=3;
+ assert(f.capture.finish(f.game,{id:'complete',now}));
+});

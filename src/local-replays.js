@@ -6,16 +6,17 @@ import {createReplayRecorder,createReplayCursor,validateReplayTape,verifyReplayS
 export function createLocalReplayCapture({options,match,desk,makeClip}){
   let recorder;
   try{recorder=createReplayRecorder(options,match);}catch{return null;}
-  let valid=true,seen=match.serial??0,marksValid=true,finishing=false;
+  let valid=true,seen=match.serial??0,marksValid=true,sealed=false,recording=false;
   return {
     changes:recorder.changes,
     record(tick,command){
-      if(!valid)return false;
-      valid=recorder.record(tick,command);
-      return valid;
+      if(!valid||sealed)return false;
+      if(recording){valid=false;return false;}
+      recording=true;
+      try{valid=recorder.record(tick,command)&&valid;return valid;}finally{recording=false;}
     },
     observe(game){
-      if(!valid||!marksValid)return;
+      if(!valid||sealed||!marksValid)return;
       try{
         if(game.serial===seen&&!game.result)return;
         const delta=game.events.filter(e=>e.n>seen);
@@ -25,22 +26,21 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
       }catch{marksValid=false;}
     },
     finish(game,{id,now=Date.now()}={}){
-      if(!valid||finishing||game.phase!=='result'||!game.result)return null;
-      finishing=true;
+      if(!valid||sealed||recording||game.phase!=='result'||!game.result)return null;
+      // Seal before optional callbacks: terminal capture cannot admit more commands
+      // or repeat highlight work, even if the first finalization fails.
+      sealed=true;
+      let marks=[];
       try{
-        let marks=[];
-        try{
-          if(marksValid){
-            // Pin the selected rows before calling optional clip builders.
-            for(const mark of [...desk.rows]){
-              try{const clip=makeClip(mark,game.tick);if(clip)marks.push(clip);}
-              catch{/* A failed clip must not discard other observed marks. */}
-            }
+        if(marksValid){
+          // Pin the selected rows before calling optional clip builders.
+          for(const mark of [...desk.rows]){
+            try{const clip=makeClip(mark,game.tick);if(clip)marks.push(clip);}
+            catch{/* A failed clip must not discard other observed marks. */}
           }
         }
-        catch{/* The command tape remains usable without optional highlights. */}
-        return recorder.finish(game,{id,now,marks});
-      }finally{finishing=false;}
+      }catch{/* The command tape remains usable without optional highlights. */}
+      return recorder.finish(game,{id,now,marks});
     },
   };
 }
