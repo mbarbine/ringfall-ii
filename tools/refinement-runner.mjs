@@ -1,7 +1,7 @@
 // tools/refinement-runner.mjs — Execute a bounded native evaluation job from a pinned checkout.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { openSync, closeSync, mkdirSync, rmdirSync, createReadStream, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, mkdirSync, rmdirSync, fstatSync, readSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -22,7 +22,18 @@ export function seedBaseForSlot(slot) {
 // Inspect Git under the same bounded environment as the native child so ambient
 // repository, ref-namespace and config overrides cannot change provenance checks.
 const git = (cwd,...args)=>execFileSync('git',['--no-replace-objects','-C',cwd,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024,env:nativeEvaluationEnv()}).trim();
-const digest=async file=>{const h=createHash('sha256');let bytes=0;for await(const chunk of createReadStream(file)){h.update(chunk);bytes+=chunk.length;}return {sha256:h.digest('hex'),bytes};};
+// Pin log bytes to the original private descriptor, and require the published
+// pathname to still identify that file. Unverifiable logs cannot support a pass.
+function digestLog(fd,file){
+  const before=fstatSync(fd),privateFile=s=>s.isFile()&&s.nlink===1&&(s.mode&0o077)===0;
+  const same=(a,b)=>a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs;
+  if(!privateFile(before)||!Number.isSafeInteger(before.size)||!same(before,lstatSync(file)))throw Error('Invalid private baseline log');
+  const h=createHash('sha256'),buffer=Buffer.allocUnsafe(64*1024);let bytes=0;
+  while(bytes<before.size){const n=readSync(fd,buffer,0,Math.min(buffer.length,before.size-bytes),bytes);if(n===0)throw Error('Baseline log truncated');h.update(buffer.subarray(0,n));bytes+=n;}
+  const after=fstatSync(fd),path=lstatSync(file);
+  if(!privateFile(after)||!privateFile(path)||!same(before,after)||!same(after,path))throw Error('Baseline log changed during inspection');
+  return {sha256:h.digest('hex'),bytes};
+}
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
 // Resolve the nearest existing ancestor as well as existing leaves; a lexical
 // sibling may otherwise redirect private logs into ignored deployment paths.
@@ -106,16 +117,22 @@ export async function runNext({root,db,cycle,outputDir,timeoutMs=25*60*1000}){
     const stdout=join(dir,'stdout.log'),stderr=join(dir,'stderr.log'),receiptPath=join(dir,'receipt.json');
     const startedAt=Date.now(),limit=Math.min(timeoutMs,job.leaseUntil-startedAt-10000);
     if(limit<=0)throw Error('Insufficient remaining lease');
-    const out=openSync(stdout,'wx',0o600),err=openSync(stderr,'wx',0o600);
-    let result;try{result=spawnSync(process.execPath,args,{cwd:root,stdio:['ignore',out,err],timeout:limit,killSignal:'SIGKILL',env:{...nativeEvaluationEnv(),FRWF_DEPLOY_LOCK:'held'}});}finally{closeSync(out);closeSync(err);}
+    let out,err,result,stdoutDigest=null,stderrDigest=null;
+    try{
+      out=openSync(stdout,'wx+',0o600);err=openSync(stderr,'wx+',0o600);
+      result=spawnSync(process.execPath,args,{cwd:root,stdio:['ignore',out,err],timeout:limit,killSignal:'SIGKILL',env:{...nativeEvaluationEnv(),FRWF_DEPLOY_LOCK:'held'}});
+      try{stdoutDigest=digestLog(out,stdout);}catch{/* Fail closed; retain the original subprocess outcome. */}
+      try{stderrDigest=digestLog(err,stderr);}catch{/* Same requirement for stderr. */}
+    }finally{if(err!==undefined)closeSync(err);if(out!==undefined)closeSync(out);}
     const finishedAt=Date.now();
     // Preserve the subprocess receipt even when postflight Git/source inspection throws.
     let identityPreserved=false,identityInspectionFailed=false;
     try{identityPreserved=isExactSyntheticCheckout(root,state.revision);}catch{identityInspectionFailed=true;}
-    const pass=result.status===0&&!result.error&&identityPreserved&&finishedAt<job.leaseUntil;
-    const receipt={schema:1,kind:'native-refinement-baseline',cycle,revision:state.revision,job:job.id,attempt:job.attempt,args,node:process.version,startedAt,finishedAt,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,identityPreserved,identityInspectionFailed,outcome:pass?'pass':'fail',stdout:await digest(stdout),stderr:await digest(stderr),promotionAuthorized:false};
+    const logIntegrityPreserved=stdoutDigest!==null&&stderrDigest!==null;
+    const pass=result.status===0&&!result.error&&identityPreserved&&logIntegrityPreserved&&finishedAt<job.leaseUntil;
+    const receipt={schema:1,kind:'native-refinement-baseline',cycle,revision:state.revision,job:job.id,attempt:job.attempt,args,node:process.version,startedAt,finishedAt,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,identityPreserved,identityInspectionFailed,outcome:pass?'pass':'fail',stdout:stdoutDigest,stderr:stderrDigest,logIntegrityPreserved,promotionAuthorized:false};
     await writeFile(receiptPath,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});
-    const recorded=ledger.settle(cycle,{id:job.id,token:job.token,now:Date.now(),outcome:receipt.outcome,receiptSha256:(await digest(receiptPath)).sha256});
+    const recorded=ledger.settle(cycle,{id:job.id,token:job.token,now:Date.now(),outcome:receipt.outcome,receiptSha256:createHash('sha256').update(readFileSync(receiptPath)).digest('hex')});
     return {status:recorded?receipt.outcome:'stale-receipt',cycle,job:job.id,receipt:receiptPath,promotionAuthorized:false};
   }finally{ledger?.close();rmdirSync(lock);}
 }

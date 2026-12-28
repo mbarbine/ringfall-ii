@@ -291,3 +291,25 @@ test('ambient Git config override cannot break otherwise exact native preflight'
   assert.equal(result.status,'pass');assert.equal(receipt.identityPreserved,true);
   assert.equal(f.attempts(),1);assert.equal(receipt.promotionAuthorized,false);
 });
+
+for (const [name,mutation] of [
+  ['replaced pathname',"renameSync(log,log+'.original');writeFileSync(log,'replacement fixture\\n',{mode:0o600});"],
+  ['public permissions',"chmodSync(log,0o644);"],
+  ['additional hard link',"linkSync(log,log+'.alias');"],
+]) {
+  test(`native baseline cannot pass with ${name} on stdout`,async t=>{
+    const f=fixture(t,`import { readdirSync, renameSync, writeFileSync, chmodSync, linkSync } from 'node:fs';
+import { join } from 'node:path';
+const output='../evidence',cycle=join(output,readdirSync(output)[0]);
+const dir=join(cycle,readdirSync(cycle)[0]),log=join(dir,'stdout.log');
+console.log('actual fixture');
+${mutation}
+`);
+    const result=await runNext(f.options),receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+    assert.equal(receipt.exitCode,0);assert.equal(receipt.identityPreserved,true);
+    assert.equal(result.status,'fail');assert.equal(receipt.stdout,null);
+    assert.equal(receipt.logIntegrityPreserved,false);assert.equal(receipt.stderr.sha256,hash(''));
+    const ledger=new RefinementLedger(f.db);
+    try{const job=ledger.get(f.options.cycle).jobs['baseline-balance'];assert.equal(job.history.at(-1).outcome,'fail');assert.equal(job.receipt,hash(readFileSync(result.receipt)));}finally{ledger.close();}
+  });
+}
