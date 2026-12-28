@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,13 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const config={revision:'a'.repeat(40),rules:39,tableVersion:'cpu-diff-v1',slot:0,rosterIds:['chad','dale'],venueIds:['dome']};
 const record=(p,f,seat)=>({schema:'frwf2.match-telemetry',v:1,rules:p.rules,seed:f.seed,venue:f.venue,difficulty:f.tier,mode:'singles',format:'standard',cpuPolicy:'brain-v1',difficultyTable:p.tableVersion,lengthTicks:120,result:{winner:1-seat},fighters:[0,1].map(slot=>({slot,id:slot===seat?f.proxy:f.cpu,control:slot===seat?'proxy':'cpu',stats:{attempts:{jab:3}}}))});
 function fixture(t){const dir=mkdtempSync(join(tmpdir(),'frwf-dispatch-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;}
-function artifact(dir,p,job){const file=join(dir,job.token+'.json');writeFileSync(file,JSON.stringify(runProxyShard(p,{start:job.start,count:job.count,execute:record})));return file;}
+function artifact(dir,p,job){const file=join(dir,job.token+'.json');writeFileSync(file,JSON.stringify(runProxyShard(p,{start:job.start,count:job.count,execute:record})),{mode:0o600,flag:'wx'});return file;}
+test('synthetic shard fixtures are private without depending on the ambient umask',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job);
+  assert.equal(statSync(file).mode&0o777,0o600);
+  assert(l.settle(job,{now:2,artifact:file,receipt:hash('private fixture')}));
+});
 test('transactional claims enforce shared global capacity, exact plan identity and reopen persistence',t=>{
   const dir=fixture(t),db=join(dir,'ledger.sqlite'),a=new ProxyDispatch(db,2),b=new ProxyDispatch(db);t.after(()=>{a.close();b.close();});
   const p=createProxyPlan(config),q=createProxyPlan({...config,revision:'b'.repeat(40)}),id=a.register(p),other=a.register(q);
