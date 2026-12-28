@@ -289,3 +289,32 @@ test('CLI validates settlement and manual attestation receipts before state muta
   chmodSync(receipt,0o600);const attested=receiptCLI(file,'attest',receipt,...manual);assert.equal(attested.status,0,attested.stderr);
   ledger=new RefinementLedger(file);try{const state=ledger.get(cycle);assert.equal(state.jobs['candidate-holdout'].receipt,hash(readFileSync(receipt)));assert.equal(state.promotionAuthorized,false);}finally{ledger.close();}
 });
+
+// Deterministically inject filesystem changes after the receipt read, before admission.
+// The preload is a synthetic test adapter, not an actual attack or native evaluation.
+for(const mutation of ['mode','link','replace','rewrite'])test(`CLI refuses ${mutation} during receipt snapshot`,t=>{
+  const {dir,file,receipt,input}=receiptFixture(t),preload=join(dir,'mutate.mjs');
+  writeFileSync(preload,`import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const target=${JSON.stringify(receipt)},mutation=${JSON.stringify(mutation)};
+const original=fs.readSync,identity=fs.statSync(target);let changed=false;
+fs.readSync=function(fd,...args){
+  const n=original.call(this,fd,...args),info=fs.fstatSync(fd);
+  if(n>0&&!changed&&info.dev===identity.dev&&info.ino===identity.ino){
+    changed=true;
+    if(mutation==='mode')fs.chmodSync(target,0o644);
+    if(mutation==='link')fs.linkSync(target,target+'.alias');
+    if(mutation==='replace'){fs.renameSync(target,target+'.old');fs.copyFileSync(target+'.old',target);}
+    if(mutation==='rewrite'){const bytes=fs.readFileSync(target);bytes[bytes.length-1]=32;fs.writeFileSync(target,bytes);fs.utimesSync(target,1,1);}
+    fs.writeFileSync(target+'.injected','yes',{mode:0o600});
+  }
+  return n;
+};syncBuiltinESMExports();\n`,{mode:0o600});
+  const entry=fileURLToPath(new URL('../tools/refinement-ledger.mjs',import.meta.url));
+  const result=spawnSync(process.execPath,['--import',preload,entry,'--db',file,'--action','register','--receipt',receipt],{encoding:'utf8',timeout:5000,killSignal:'SIGKILL'});
+  assert.equal(existsSync(receipt+'.injected'),true,'mutation adapter did not execute');
+  assert.equal(result.error,undefined,result.error?.message);
+  assert.notEqual(result.status,0,'changed receipt was admitted');
+  assert.match(result.stderr,/Receipt.*changed|Private.*receipt/i);
+  assertUnregistered(file,input);
+});

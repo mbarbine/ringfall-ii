@@ -1,0 +1,9 @@
+# A01/R03-R04 — Persisted shard layout integrity (2026-12-28)
+
+Main `fe012272ae286a42eff29e96d4a5377a4944733a`, tree `979b2e59bb60ab46845bfd69fa5623cd8274272e`; incremental baseline `4407358cedd6f8607264c5a68e54f07bfc9dc4ec`, tree `92b42e5614b9d9a58f213343dc2959f9af6bf796`. The 15 tracked fixture corpus files match that prior candidate. Three intervening replay paths are disjoint.
+
+Reproduced acceptance of corrupted persisted shard counts, starts and missing rows, and settlement with a corrupted sibling shard. Validate exact ordered shard geometry against the canonical plan at plan lookup; insert shards only for newly registered plans. Existing plans with missing rows fail closed instead of silently recreating work. Restoring known-good geometry permits original lease settlement. No schema migration, provider behavior promotion or human data.
+
+Node 24.11.1, SQLite 3.50.4, Git 2.47.3, Linux x64; isolated exact-source ESM fixtures with minimal package manifest. Matched expanded baseline 155/159 (4 missing exceptions); corrected 159/159 under umask 077 and 022, zero skipped/cancelled tests. Raw logs SHA-256: baseline `8fed531096f255e8d34cf3b36f251561e0e8c239a2c1ff99fd630e9486fd69d1`, candidate 077 `85c59c22e2bcdebef3a09ff703d5d467c2e7058dd0928fb34d81bae5506d47a4`, candidate 022 `b39a2140dda8b2b622bee1bbfd5c509dd53c5ee2139fff252eb82543db4a2624`. Changed Git blobs: dispatcher `e60ccdc0aebd82816bd3891e618baac57a8aa0c5`, test `ebc7f01e5755d257730977af4a45438590ef88d5`.
+
+This is persisted geometry validation, not protection against concurrent malicious database rewrites, and the additional bounded query cost is not measured in native execution. Full locked build, genuine 173-shard/2760-bout native evaluation, holdout, consent, serving and release gates remain open. Rollback: reviewed revert of this increment; corrupted databases require independently verified recovery, not silent regeneration.
