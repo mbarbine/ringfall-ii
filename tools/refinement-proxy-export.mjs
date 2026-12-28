@@ -128,17 +128,26 @@ export function nativeExecutor(authority,telemetry){
 }
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}).trim();
 const outside=(root,file)=>{const r=relative(root,file);return r==='..'||r.startsWith('../')||r.startsWith('..\\')||isAbsolute(r);};
-// Read one bounded snapshot from a private regular file, not a redirected path or stream.
+// Read a bounded, stable private descriptor snapshot; metadata checks are not a same-user race lock.
+const privateDirectory=info=>info?.isDirectory()&&(info.mode&0o077n)===0n;
+const privateInput=info=>info?.isFile()&&info.nlink===1n&&(info.mode&0o077n)===0n;
+const sameInput=(a,b)=>privateInput(a)&&privateInput(b)&&
+  ['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'].every(key=>a[key]===b[key]);
 function readPrivateJson(root,file,limit=maxBytes){
-  const path=resolve(file);
-  if(!outside(root,realpathSync(path)))throw Error('Private external input required');
+  const requested=resolve(file),parent=realpathSync(dirname(requested)),path=join(parent,basename(requested));
+  const dir=lstatSync(parent,{bigint:true}),before=lstatSync(path,{bigint:true,throwIfNoEntry:false});
+  if(!outside(root,requested)||!outside(root,path)||!privateDirectory(dir)||!privateInput(before))throw Error('Private external regular input required');
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   try{
-    const info=fstatSync(fd);
-    if(!info.isFile()||(info.mode&0o077)!==0||info.nlink!==1||info.size>limit)throw Error('Private bounded input required');
-    const bytes=Buffer.allocUnsafe(info.size+1);let n=0;
+    const info=fstatSync(fd,{bigint:true});
+    if(!sameInput(before,info))throw Error('Input identity or metadata changed before reading');
+    if(info.size>BigInt(limit))throw Error('Private bounded input required');
+    const size=Number(info.size),bytes=Buffer.allocUnsafe(size+1);let n=0;
     while(n<bytes.length){const count=readSync(fd,bytes,n,bytes.length-n,null);if(!count)break;n+=count;}
-    if(n!==info.size)throw Error('Input size changed while reading');
+    if(n!==size)throw Error('Input size changed while reading');
+    const after=fstatSync(fd,{bigint:true}),pathAfter=lstatSync(path,{bigint:true,throwIfNoEntry:false});
+    const dirAfter=lstatSync(parent,{bigint:true,throwIfNoEntry:false});
+    if(!sameInput(info,after)||!sameInput(after,pathAfter)||!privateDirectory(dirAfter)||dir.dev!==dirAfter.dev||dir.ino!==dirAfter.ino||dir.mode!==dirAfter.mode||realpathSync(dirname(requested))!==parent)throw Error('Input identity or metadata changed while reading');
     return {value:JSON.parse(bytes.subarray(0,n)),size:n};
   }finally{closeSync(fd);}
 }
