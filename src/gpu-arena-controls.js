@@ -91,7 +91,7 @@ export function arenaControls(root,active){
  // Pointer input is captured on down. Only trusted non-pointer native activation
  // (keyboard or assistive technology) may reserve an additional action edge.
  on(root,"click",e=>{
-  if(!accepting()||e.defaultPrevented||!e.isTrusted||e.detail!==0)return;
+  if(!accepting()||e.defaultPrevented||!e.isTrusted||e.detail!==0||e.pointerType)return;
   const btn=e.target?.closest?.("button[data-control]");
   if(!btn||!root.contains(btn)||!Object.hasOwn(actions,btn.dataset.control))return;
   edges.press(actions[btn.dataset.control],captureAim());
@@ -100,6 +100,10 @@ export function arenaControls(root,active){
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
  // Release before descendants consume the event, including capture loss retargeted after removal.
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(window,event,releasePointer,{capture:true});
+ // Mouse and pen chords can release their initiating primary input before pointerup.
+ on(window,"pointermove",e=>{
+  if((e.pointerType==="mouse"||e.pointerType==="pen")&&(e.buttons&1)===0)releasePointer(e);
+ },{capture:true});
  function poll(){
   const pad=readPad();
   if(!pad){resetPad();return;}
