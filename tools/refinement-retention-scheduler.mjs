@@ -62,6 +62,15 @@ export function createReplayRetentionScheduler(store, {
         }
         const delay = deadline === null ? maxPollMs : Math.min(maxPollMs, deadline - completedAt);
         arm(completedAt, delay);
+        // Registration can itself cross an original expiry or observe a clock
+        // rollback. Cancel that timer and catch up within the same pass budget.
+        const armedAt = readClock();
+        if (deadline !== null && deadline <= armedAt) {
+          disarm();
+          at = armedAt;
+          retryDelay = Math.min(maxPollMs, 1000);
+          continue;
+        }
         ready = true;
         return true;
       }

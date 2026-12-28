@@ -73,3 +73,26 @@ test('clock rollback during maintenance cannot authorize evidence',()=>{
     {now:()=>clock,setTimer:()=>1,clearTimer(){}});
   assert.equal(s.start(),false);assert.equal(s.status().ready,false);s.stop();
 });
+
+test('deadline crossed during timer registration is purged before readiness',()=>{
+  let clock=1000,passes=0,id=0;const rows=[1010],jobs=new Map();
+  const s=createReplayRetentionScheduler({maintain(at){passes++;const before=rows.length;
+    while(rows.length&&rows[0]<=at)rows.shift();return {deleted:before-rows.length,nextExpiry:rows[0]??null};}},
+    {now:()=>clock,setTimer(fn,delay){const token=++id;jobs.set(token,{fn,delay});if(token===1)clock=1010;return token;},clearTimer(token){jobs.delete(token);}});
+  assert.equal(s.start(),true);assert.deepEqual(rows,[]);assert.equal(passes,2);
+  assert.deepEqual([...jobs.keys()],[2]);assert.equal(s.status().nextAt,61010);s.stop();
+});
+test('clock rollback during timer registration fails closed',()=>{
+  let clock=1000,id=0;const jobs=new Set(),failures=[];
+  const s=createReplayRetentionScheduler({maintain:()=>({deleted:0,nextExpiry:1020})},
+    {now:()=>clock,setTimer(){const token=++id;jobs.add(token);if(token===1)clock=999;return token;},clearTimer(token){jobs.delete(token);},onFailure:code=>failures.push(code)});
+  assert.equal(s.start(),false);assert.equal(s.status().ready,false);assert.deepEqual([...jobs],[2]);
+  assert.deepEqual(failures,['retention-maintenance-failed']);assert.throws(()=>s.requireReady(),/unavailable/);s.stop();
+});
+test('repeated timer registration deadline crossings remain bounded and fail closed',()=>{
+  let clock=1000,passes=0,id=0;const jobs=new Set(),failures=[];
+  const s=createReplayRetentionScheduler({maintain(at){passes++;return {deleted:0,nextExpiry:at+1};}},
+    {now:()=>clock,setTimer(){const token=++id;jobs.add(token);clock++;return token;},clearTimer(token){jobs.delete(token);},onFailure:code=>failures.push(code)});
+  assert.equal(s.start(),false);assert.equal(passes,3);assert.equal(s.status().ready,false);
+  assert.deepEqual([...jobs],[4]);assert.deepEqual(failures,['retention-maintenance-failed']);s.stop();
+});
