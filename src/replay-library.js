@@ -132,8 +132,14 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     migrated=(async()=>{
       const raw=readLegacy();if(!raw)return;
       try{
-        const old=JSON.parse(raw),tape=migrateLegacyReplay(old,now());validateReplayTape(tape,maxRules);
-        if(!replayAvailable(tape,retentionTime())){discardLegacy(raw);return;}
+        const old=JSON.parse(raw),tape=migrateLegacyReplay(old,retentionTime());validateReplayTape(tape,maxRules);
+        const at=retentionTime();
+        if(!replayAvailable(tape,at)){
+          // A clock rollback can hide a valid dated fallback without expiring it.
+          // Defer migration until its original creation time, without restamping.
+          if(at<tape.createdAt)return false;
+          discardLegacy(raw);return;
+        }
         // Stamp undated legacy data once, even if IndexedDB is unavailable.
         let stored=raw,stamped=old.schema===1;
         if(!stamped){
@@ -158,7 +164,9 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
         }
         const result=await save(tape);if(result.durable)discardLegacy(stored);
       }catch{/* Keep unsupported or damaged pre-upgrade data untouched. */}
-    })();return migrated;
+    })();
+    const attempt=migrated;
+    if(await attempt===false&&migrated===attempt)migrated=null;
   }
   async function list(){
     retentionTime();await migrate();pruneLegacy();let rows=[];
