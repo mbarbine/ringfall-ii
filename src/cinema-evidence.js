@@ -13,7 +13,7 @@ function copy(target,source) {
 }
 
 export function createCinemaEvidence() {
-  return {pending:{...empty},visible:{...empty},presented:false};
+  return {pending:{...empty},visible:{...empty},presented:false,pendingOpen:false};
 }
 
 export function clearCinemaEvidence(evidence) {
@@ -21,10 +21,13 @@ export function clearCinemaEvidence(evidence) {
   copy(evidence.pending,empty);
   copy(evidence.visible,empty);
   evidence.presented=false;
+  evidence.pendingOpen=false;
 }
 
 export function invalidateCinemaEvidence(evidence) {
-  if(evidence)evidence.visible.current=false;
+  if(!evidence)return;
+  evidence.visible.current=false;
+  evidence.pendingOpen=false;
 }
 
 export function beginCinemaEvidence(evidence,frame,angle) {
@@ -38,10 +41,11 @@ export function beginCinemaEvidence(evidence,frame,angle) {
   pending.venue=frame.venue;
   pending.rules=frame.rules;
   pending.angle=angle??'Auto';
+  evidence.pendingOpen=true;
 }
 
 export function stageCinemaCue(evidence,cue,gate=null) {
-  if(!evidence)return;
+  if(!evidence?.pendingOpen)return;
   const pending=evidence.pending;
   pending.gate=gate;
   pending.called=gate===null;
@@ -56,7 +60,7 @@ export function stageCinemaCue(evidence,cue,gate=null) {
 }
 
 export function stageAuthoredShot(evidence,name,slot) {
-  if(!evidence)return;
+  if(!evidence?.pendingOpen)return;
   evidence.pending.authoredName=name;
   evidence.pending.authoredSlot=slot;
 }
@@ -64,7 +68,11 @@ export function stageAuthoredShot(evidence,name,slot) {
 // Call only after the final presentation pass returns. Earlier probe/shadow
 // draws and a failed final pass cannot promote a pending camera observation.
 export function commitCinemaEvidence(evidence,before,after,owner='arena') {
-  if(!evidence || !Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after<=before)return false;
+  if(!evidence?.pendingOpen)return false;
+  // A final pass consumes its draw even if no render counter advanced.
+  // A later unrelated pass must not publish that draw.
+  evidence.pendingOpen=false;
+  if(!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after<=before)return false;
   evidence.pending.renderBefore=before;
   evidence.pending.renderFrame=after;
   copy(evidence.visible,evidence.pending);
