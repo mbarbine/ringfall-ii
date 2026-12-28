@@ -291,3 +291,80 @@ test('ambient Git config override cannot break otherwise exact native preflight'
   assert.equal(result.status,'pass');assert.equal(receipt.identityPreserved,true);
   assert.equal(f.attempts(),1);assert.equal(receipt.promotionAuthorized,false);
 });
+
+for (const [name,mutation] of [
+  ['replaced pathname',"renameSync(log,log+'.original');writeFileSync(log,'replacement fixture\\n',{mode:0o600});"],
+  ['public permissions',"chmodSync(log,0o644);"],
+  ['additional hard link',"linkSync(log,log+'.alias');"],
+]) {
+  test(`native baseline cannot pass with ${name} on stdout`,async t=>{
+    const f=fixture(t,`import { readdirSync, renameSync, writeFileSync, chmodSync, linkSync } from 'node:fs';
+import { join } from 'node:path';
+const output='../evidence',cycle=join(output,readdirSync(output)[0]);
+const dir=join(cycle,readdirSync(cycle)[0]),log=join(dir,'stdout.log');
+console.log('actual fixture');
+${mutation}
+`);
+    const result=await runNext(f.options),receipt=JSON.parse(readFileSync(result.receipt,'utf8'));
+    assert.equal(receipt.exitCode,0);assert.equal(receipt.identityPreserved,true);
+    assert.equal(result.status,'fail');assert.equal(receipt.stdout,null);
+    assert.equal(receipt.logIntegrityPreserved,false);assert.equal(receipt.stderr.sha256,hash(''));
+    const ledger=new RefinementLedger(f.db);
+    try{const job=ledger.get(f.options.cycle).jobs['baseline-balance'];assert.equal(job.history.at(-1).outcome,'fail');assert.equal(job.receipt,hash(readFileSync(result.receipt)));}finally{ledger.close();}
+  });
+}
+
+// A published receipt must bind the actual computed outcome, not a later replacement.
+for (const [name,mutate] of [
+  ['different private bytes', file=>writeFileSync(file,'{"outcome":"pass","fixture":"substitution"}\n',{mode:0o600})],
+  ['public permissions', file=>chmodSync(file,0o644)],
+  ['additional hard link', file=>linkSync(file,file+'.alias')],
+  ['symlink replacement', file=>{renameSync(file,file+'.original');symlinkSync(file+'.original',file);}],
+]) {
+  test(`native receipt publication rejects ${name} before settling`,async t=>{
+    const f=fixture(t);
+    const {default:fsPromises}=await import('node:fs/promises');
+    const {syncBuiltinESMExports}=await import('node:module');
+    const original=fsPromises.writeFile;
+    fsPromises.writeFile=async(file,...args)=>{
+      await original(file,...args);
+      if(typeof file==='string'&&file.endsWith('/receipt.json'))mutate(file);
+    };
+    syncBuiltinESMExports();
+    try { await assert.rejects(runNext(f.options),/receipt|private baseline log|ELOOP/i); }
+    finally { fsPromises.writeFile=original;syncBuiltinESMExports(); }
+    const ledger=new RefinementLedger(f.db);
+    try {
+      const job=ledger.get(f.options.cycle).jobs['baseline-balance'];
+      assert.equal(job.status,'running');assert.equal(job.attempts,1);
+      assert.equal(job.receipt,null);assert.equal(job.history.at(-1).outcome,null);
+      assert.equal(ledger.get(f.options.cycle).promotionAuthorized,false);
+    } finally {ledger.close();}
+    assert.equal(existsSync(join(f.root,'.frwf-checkout.lock')),false);
+  });
+}
+
+// Recheck the original log descriptors after the receipt publication await.
+for (const [name,mutate] of [
+  ['stdout same-length replacement', (dir)=>writeFileSync(join(dir,'stdout.log'),'X'.repeat(readFileSync(join(dir,'stdout.log')).length))],
+  ['stderr permission change', (dir)=>chmodSync(join(dir,'stderr.log'),0o644)],
+  ['stdout pathname replacement with identical bytes', (dir)=>{const file=join(dir,'stdout.log'),bytes=readFileSync(file);renameSync(file,file+'.original');writeFileSync(file,bytes,{mode:0o600});}],
+]) {
+  test(`native settlement rejects late ${name}`,async t=>{
+    const f=fixture(t);
+    const {default:fsPromises}=await import('node:fs/promises');
+    const {syncBuiltinESMExports}=await import('node:module');
+    const {dirname}=await import('node:path');
+    const original=fsPromises.writeFile;
+    fsPromises.writeFile=async(file,...args)=>{
+      await original(file,...args);
+      if(typeof file==='string'&&file.endsWith('/receipt.json'))mutate(dirname(file));
+    };
+    syncBuiltinESMExports();
+    try {await assert.rejects(runNext(f.options),/baseline log/i);}
+    finally{fsPromises.writeFile=original;syncBuiltinESMExports();}
+    const ledger=new RefinementLedger(f.db);
+    try{const job=ledger.get(f.options.cycle).jobs['baseline-balance'];assert.equal(job.status,'running');assert.equal(job.receipt,null);assert.equal(job.history.at(-1).outcome,null);}finally{ledger.close();}
+    assert.equal(existsSync(join(f.root,'.frwf-checkout.lock')),false);
+  });
+}

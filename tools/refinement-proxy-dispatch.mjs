@@ -112,12 +112,18 @@ export class ProxyDispatch {
     if(this.mode!=='provider')throw Error('Provider dispatch mode required');this.getPlan(id);this.#requireAuthority();
     return this.db.prepare("SELECT plan,start,count,attempt,token,leaseUntil FROM jobs WHERE plan=? AND status='running' ORDER BY start").all(id).map(row=>({...row}));
   }
-  getPlan(id){if(!hex(id))throw Error('Invalid plan ID');const row=this.db.prepare('SELECT body FROM plans WHERE id=?').get(id);if(!row)throw Error('Unknown plan');return planOf(JSON.parse(row.body));}
+  getPlan(id){if(!hex(id))throw Error('Invalid plan ID');const row=this.db.prepare('SELECT body FROM plans WHERE id=?').get(id);if(!row)throw Error('Unknown plan');const plan=planOf(JSON.parse(row.body));if(plan.planSha256!==id)throw Error('Persisted plan ID mismatch');
+    const jobs=this.db.prepare('SELECT start,count FROM jobs WHERE plan=? ORDER BY start').all(id);
+    if(jobs.length!==Math.ceil(plan.pairs.length/maxShardPairs)||jobs.some((job,i)=>job.start!==i*maxShardPairs||job.count!==Math.min(maxShardPairs,plan.pairs.length-job.start)))throw Error('Persisted shard layout mismatch');
+    return plan;
+  }
   register(input){const p=planOf(input);if(this.mode==='provider'&&(p.pairs.length!==1380||p.rosterIds.length!==23||p.venueIds.length!==5))throw Error('Provider mode requires the complete 1380-pair plan');return this.tx(()=>{
-    this.db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(p.planSha256,JSON.stringify(p));
+    const inserted=this.db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(p.planSha256,JSON.stringify(p));
+    if(inserted.changes===1){
+      const insert=this.db.prepare('INSERT INTO jobs(plan,start,count,nextAt) VALUES(?,?,?,?)');
+      for(let start=0;start<p.pairs.length;start+=maxShardPairs)insert.run(p.planSha256,start,Math.min(maxShardPairs,p.pairs.length-start),p.slot);
+    }
     const saved=this.getPlan(p.planSha256);if(JSON.stringify(saved)!==JSON.stringify(p))throw Error('Conflicting plan');
-    const insert=this.db.prepare('INSERT OR IGNORE INTO jobs(plan,start,count,nextAt) VALUES(?,?,?,?)');
-    for(let start=0;start<p.pairs.length;start+=maxShardPairs)insert.run(p.planSha256,start,Math.min(maxShardPairs,p.pairs.length-start),p.slot);
     return p.planSha256;
   });}
   #fail(row,now,outcome,receipt=null){
@@ -200,10 +206,10 @@ export class ProxyDispatch {
       this.db.prepare("UPDATE jobs SET status='passed',token=NULL,leaseUntil=NULL,artifact=?,digest=? WHERE plan=? AND start=?").run(artifact,r.artifactSha256,j.plan,j.start);return true;
     });
   }
-  settle(job,{now=Date.now(),artifact=null,receipt}){
+  settle(job,{now=Date.now(),artifact=null,receipt,expectedArtifactSha256=null}){
     if(this.mode!=='local')throw Error('Provider mode requires authenticated settlement');
-    if(!time(now)||!hex(receipt))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
-    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readPrivateLocalArtifact(artifact);verifiedShard(p,job,bytes);digest=sha(bytes);}
+    if(!time(now)||!hex(receipt)||(expectedArtifactSha256!==null&&(artifact===null||!hex(expectedArtifactSha256))))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
+    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readPrivateLocalArtifact(artifact,expectedArtifactSha256);verifiedShard(p,job,bytes);digest=sha(bytes);}
     return this.tx(()=>{
       // Preserve the time observation even when the supplied lease is stale.
       this.#advanceLocalClock(now);
@@ -264,7 +270,8 @@ export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   try{if(!runnerLog)throw Error('Runner log integrity unavailable');if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');const bytes=readPrivateLocalArtifact(shardFile);verifiedShard(p,job,bytes);artifactSha256=sha(bytes);artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
   const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,runnerLog,artifact:artifact!==null,artifactSha256,problem,promotionAuthorized:false};
   const bytes=JSON.stringify(receipt,null,2)+'\n';writeFileSync(receiptFile,bytes,{flag:'wx',mode:0o600});
-  const recorded=ledger.settle(job,{artifact,receipt:sha(bytes)});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
+  // Bind the ledger's admitted shard bytes to the published dispatch receipt.
+  const recorded=ledger.settle(job,{artifact,receipt:sha(bytes),expectedArtifactSha256:artifactSha256});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},db:{type:'string'},capacity:{type:'string'},plan:{type:'string'},id:{type:'string'},root:{type:'string'},output:{type:'string'},'max-jobs':{type:'string'}}});
