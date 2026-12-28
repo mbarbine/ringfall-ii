@@ -1,13 +1,14 @@
 // tests/refinement-proxy-dispatch.test.js — Exercise persistence, leases and receipt integrity.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createProxyPlan, runProxyShard } from '../tools/refinement-proxy-export.mjs';
 import { ProxyDispatch, dispatchNext, verifiedShard } from '../tools/refinement-proxy-dispatch.mjs';
+import { providerCommandMessage, providerReceiptMessage } from '../tools/refinement-provider-dispatch.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const config={revision:'a'.repeat(40),rules:39,tableVersion:'cpu-diff-v1',slot:0,rosterIds:['chad','dale'],venueIds:['dome']};
 const record=(p,f,seat)=>({schema:'frwf2.match-telemetry',v:1,rules:p.rules,seed:f.seed,venue:f.venue,difficulty:f.tier,mode:'singles',format:'standard',cpuPolicy:'brain-v1',difficultyTable:p.tableVersion,lengthTicks:120,result:{winner:1-seat},fighters:[0,1].map(slot=>({slot,id:slot===seat?f.proxy:f.cpu,control:slot===seat?'proxy':'cpu',stats:{attempts:{jab:3}}}))});
@@ -394,4 +395,55 @@ test('local clock preserves valid idle observations across reopen',t=>{
   const reopened=new ProxyDispatch(db,1);t.after(()=>reopened.close());
   assert.throws(()=>reopened.claim(id,99),/Local scheduler clock invalid or regressed/);
   assert.equal(reopened.claim(id,100),null);
+});
+
+// A duplicate signed terminal receipt must not mask a divergent scheduler journal.
+function terminalReceiptFixture(t,outcome='passed'){
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'),1,{mode:'provider'});t.after(()=>l.close());
+  const commandKeys=generateKeyPairSync('ed25519'),receiptKeys=generateKeyPairSync('ed25519');
+  const keys={provider:'fixture',commandPublicKey:commandKeys.publicKey,receiptPublicKey:receiptKeys.publicKey};
+  l.bindProviderAuthority(keys);
+  const p=createProxyPlan({...config,rosterIds:Array.from({length:23},(_,i)=>`fighter_${i}`),venueIds:['a','b','c','d','e']}),id=l.register(p),job=l.claimProvider(id,10);
+  const file=outcome==='passed'?artifact(dir,p,job):null,digest=file?hash(readFileSync(file)):null;
+  const key=hash(JSON.stringify(['frwf2.proxy-provider.v1',job.plan,job.start,job.count,job.attempt,job.token,keys.provider]));
+  const payload={schema:1,kind:'frwf2.synthetic-provider-command',provider:keys.provider,revision:p.revision,job,key,maxCostMicros:0};
+  const command={payload,signature:sign(null,providerCommandMessage(payload),commandKeys.privateKey).toString('base64url')};
+  const result={schema:1,kind:'frwf2.synthetic-provider-receipt',key,commandSha256:hash(JSON.stringify(command)),outcome,actualMicros:0,artifactSha256:digest};
+  const receipt={payload:result,signature:sign(null,providerReceiptMessage(result),receiptKeys.privateKey).toString('base64url')};
+  const settle=(now=20,artifactPath=file)=>l.settleProvider(command,receipt,{...keys,now,artifact:artifactPath});
+  assert.equal(settle(),true);assert.equal(settle(21),false);
+  return {l,id,job,settle,file,digest};
+}
+for(const kind of ['status','digest','missing-end','wrong-lease'])test(`duplicate passed receipt rejects divergent ${kind}`,t=>{
+  const {l,job,settle,digest}=terminalReceiptFixture(t);
+  if(kind==='status')l.db.prepare("UPDATE jobs SET status='pending' WHERE plan=? AND start=?").run(job.plan,job.start);
+  if(kind==='digest')l.db.prepare('UPDATE jobs SET digest=? WHERE plan=? AND start=?').run(hash('wrong'),job.plan,job.start);
+  if(kind==='missing-end')l.db.prepare('UPDATE attempts SET endedAt=NULL WHERE token=?').run(job.token);
+  if(kind==='wrong-lease')l.db.prepare('UPDATE attempts SET claimedAt=11 WHERE token=?').run(job.token);
+  assert.throws(()=>settle(22),/Terminal provider (attempt|job) mismatch/);
+  assert.equal(l.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at,21);
+  if(kind==='status')l.db.prepare("UPDATE jobs SET status='passed' WHERE plan=? AND start=?").run(job.plan,job.start);
+  if(kind==='digest')l.db.prepare('UPDATE jobs SET digest=? WHERE plan=? AND start=?').run(digest,job.plan,job.start);
+  if(kind==='missing-end')l.db.prepare('UPDATE attempts SET endedAt=20 WHERE token=?').run(job.token);
+  if(kind==='wrong-lease')l.db.prepare('UPDATE attempts SET claimedAt=10 WHERE token=?').run(job.token);
+  assert.equal(settle(22),false);
+});
+test('duplicate failed receipt rejects a divergent retry deadline',t=>{
+  const {l,job,settle}=terminalReceiptFixture(t,'failed');
+  l.db.prepare('UPDATE jobs SET nextAt=0 WHERE plan=? AND start=?').run(job.plan,job.start);
+  assert.throws(()=>settle(22),/Terminal provider job mismatch/);
+  assert.equal(l.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at,21);
+});
+test('duplicate historical failure remains idempotent after a legitimate retry',t=>{
+  const {l,id,job,settle}=terminalReceiptFixture(t,'failed');
+  const retry=l.claimProvider(id,60021);assert.equal(retry.start,job.start);assert.equal(retry.attempt,2);
+  assert.equal(settle(60022),false);assert(l.isCurrentProviderClaim(retry,config.revision,60022));
+});
+test('duplicate passed receipt cannot conceal a missing stored artifact behind a valid copy',t=>{
+  const {l,job,settle,file}=terminalReceiptFixture(t),copy=file+'.copy';
+  writeFileSync(copy,readFileSync(file),{mode:0o600,flag:'wx'});
+  assert.equal(settle(22,copy),false);
+  assert.equal(l.db.prepare('SELECT artifact FROM jobs WHERE plan=? AND start=?').get(job.plan,job.start).artifact,file);
+  rmSync(file);assert.throws(()=>settle(23,copy),/ENOENT/);
+  assert.equal(l.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at,22);
 });
