@@ -28,11 +28,13 @@ export function revealDeskSection(document,id,{focus=false,scroll=false}={}) {
 export function deskPwaNotice(state) {
   const urgent=!!(state.error||state.admission==="error"||state.recoveryAvailable||state.pendingLaunch||
     ["available","reload","activating"].includes(state.update)||state.updateLocked&&state.admission!=="checking");
-  const text=state.error?"Offline support needs attention":state.recoveryAvailable?"Check a pending operation":
-    state.pendingLaunch?"A game invite is waiting":state.update==="reload"?"Reload to finish the update":
-    state.update==="available"?"Game update available":state.updateLocked&&state.admission!=="checking"?"An update or download operation is finishing":
-    state.offline?.downloading?"Downloading the game…":state.offline?.ready?"Ready for offline local play":
-    state.online===false?"Offline · downloaded local matches remain available":state.installed?"Installed on this device":"Keep the game on this device";
+  const text=state.error||state.admission==="error"?"Offline support needs attention":state.recoveryAvailable?"Check a pending operation":
+    state.pendingLaunch?"A game invite is waiting":
+    state.update==="activating"||state.update==="reload"&&state.reloadReady===false?"Update activation is finishing":
+    state.update==="reload"?"Reload to finish the update":state.update==="available"?"Game update available":
+    state.admission==="checking"?"Checking offline support…":state.updateLocked?"An update or download operation is finishing":
+    state.offline?.downloading?"Downloading the game…":state.offline?.ready===true?"Ready for offline local play":
+    state.online===false?"Offline · full game download not ready":state.installed?"Installed on this device":"Keep the game on this device";
   return {urgent,text};
 }
 
