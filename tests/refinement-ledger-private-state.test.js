@@ -223,3 +223,69 @@ test('duplicate analysis never lowers the watermark or replaces recorded state',
     assert.equal(ledger.claim(cycle.id,22)[0].id,'baseline-reciprocal');
   } finally {ledger.close();}
 });
+
+function receiptCLI(file,action,receipt,...args){
+  const entry=fileURLToPath(new URL('../tools/refinement-ledger.mjs',import.meta.url));
+  return spawnSync(process.execPath,[entry,'--db',file,'--action',action,'--receipt',receipt,...args],{encoding:'utf8',timeout:1200,killSignal:'SIGKILL'});
+}
+function assertReceiptDenied(result){
+  assert.equal(result.error,undefined,result.error?.message);
+  assert.notEqual(result.status,0,'unsafe receipt was admitted');
+  assert.match(result.stderr,/Private.*receipt|Receipt.*(budget|size)/i);
+}
+function receiptFixture(t){
+  const {dir,file}=fixture(t),receipt=join(dir,'analysis.json'),input=repeatAnalysisReceipt(1,2);
+  writeFileSync(receipt,JSON.stringify(input),{mode:0o600});
+  return {dir,file,receipt,input};
+}
+function assertUnregistered(file,input){
+  const ledger=new RefinementLedger(file);
+  try{assert.equal(ledger.get(input.schedule.id),null);}finally{ledger.close();}
+}
+test('CLI register refuses group-readable analysis receipts without modifying them',t=>{
+  const {file,receipt,input}=receiptFixture(t);chmodSync(receipt,0o640);
+  assertReceiptDenied(receiptCLI(file,'register',receipt));
+  assert.equal(statSync(receipt).mode&0o777,0o640);assertUnregistered(file,input);
+});
+test('CLI register refuses linked receipt aliases',t=>{
+  const {dir,file,receipt,input}=receiptFixture(t),alias=join(dir,'alias.json');
+  symlinkSync(receipt,alias);assertReceiptDenied(receiptCLI(file,'register',alias));
+  rmSync(alias);linkSync(receipt,alias);assertReceiptDenied(receiptCLI(file,'register',alias));
+  assert.equal(statSync(receipt).nlink,2);assertUnregistered(file,input);
+});
+test('CLI register refuses checkout receipts and nonprivate parent directories',t=>{
+  const {dir,file,input}=receiptFixture(t),inside=mkdtempSync(join(root,'.receipt-fixture-'));
+  t.after(()=>rmSync(inside,{recursive:true,force:true}));
+  const local=join(inside,'receipt.json');writeFileSync(local,JSON.stringify(input),{mode:0o600});
+  assertReceiptDenied(receiptCLI(file,'register',local));
+  const alias=join(dir,'checkout-alias');symlinkSync(inside,alias,'dir');
+  assertReceiptDenied(receiptCLI(file,'register',join(alias,'receipt.json')));
+  const publicDir=join(dir,'public');mkdirSync(publicDir,{mode:0o755});chmodSync(publicDir,0o755);
+  const publicReceipt=join(publicDir,'receipt.json');writeFileSync(publicReceipt,JSON.stringify(input),{mode:0o600});
+  assertReceiptDenied(receiptCLI(file,'register',publicReceipt));assertUnregistered(file,input);
+});
+test('CLI receipt reads reject FIFOs without waiting for a writer',t=>{
+  const {dir,file,input}=receiptFixture(t),fifo=join(dir,'fifo');execFileSync('mkfifo',[fifo]);
+  assertReceiptDenied(receiptCLI(file,'register',fifo));assertUnregistered(file,input);
+});
+test('CLI register refuses otherwise valid JSON receipts exceeding 16 MiB',t=>{
+  const {file,receipt,input}=receiptFixture(t);
+  writeFileSync(receipt,JSON.stringify(input)+' '.repeat(16*1024*1024),{mode:0o600});
+  assertReceiptDenied(receiptCLI(file,'register',receipt));assertUnregistered(file,input);
+});
+test('CLI validates settlement and manual attestation receipts before state mutation',t=>{
+  const {file,receipt,input}=receiptFixture(t);
+  const registration=receiptCLI(file,'register',receipt);assert.equal(registration.status,0,registration.stderr);
+  const cycle=input.schedule.id;let ledger=new RefinementLedger(file),job=ledger.claim(cycle,Date.now())[0];ledger.close();
+  const args=['--cycle',cycle,'--job',job.id,'--token',job.token,'--outcome','pass'];
+  chmodSync(receipt,0o644);assertReceiptDenied(receiptCLI(file,'settle',receipt,...args));
+  ledger=new RefinementLedger(file);assert.equal(ledger.get(cycle).jobs[job.id].status,'running');ledger.close();
+  chmodSync(receipt,0o600);const settled=receiptCLI(file,'settle',receipt,...args);assert.equal(settled.status,0,settled.stderr);
+  ledger=new RefinementLedger(file);assert.equal(ledger.get(cycle).jobs[job.id].receipt,hash(readFileSync(receipt)));
+  job=ledger.claim(cycle,Date.now())[0];assert(ledger.settle(cycle,{id:job.id,token:job.token,now:Date.now(),outcome:'pass',receiptSha256:hash('second fixture')}));ledger.close();
+  const manual=['--cycle',cycle,'--job','candidate-holdout'];chmodSync(receipt,0o644);
+  assertReceiptDenied(receiptCLI(file,'attest',receipt,...manual));
+  ledger=new RefinementLedger(file);assert.equal(ledger.get(cycle).jobs['candidate-holdout'].status,'pending');ledger.close();
+  chmodSync(receipt,0o600);const attested=receiptCLI(file,'attest',receipt,...manual);assert.equal(attested.status,0,attested.stderr);
+  ledger=new RefinementLedger(file);try{const state=ledger.get(cycle);assert.equal(state.jobs['candidate-holdout'].receipt,hash(readFileSync(receipt)));assert.equal(state.promotionAuthorized,false);}finally{ledger.close();}
+});

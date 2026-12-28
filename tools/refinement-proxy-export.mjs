@@ -100,6 +100,13 @@ export function nativeExecutor(authority,telemetry){
     if(!integer(m.limit,36000)||m.limit===0)throw Error('Invalid native match limit');
     if(!finite())throw Error('Nonfinite native state');
     const observations=telemetry.createMatchTelemetry(),limit=m.limit,cap=Math.min(36000,limit+3600);
+    // Telemetry observes authority; it cannot advance the clock or rewrite fixture/terminal identity.
+    const observeWithoutAuthorityMutation=observe=>{
+      const tick=m.tick,result=m.result,winner=result?.winner,resultTick=result?.tick,method=result?.method;
+      const value=observe();
+      if(m.tick!==tick||m.result!==result||m.result?.winner!==winner||m.result?.tick!==resultTick||m.result?.method!==method||m.limit!==limit||!fixtureMatches()||!playersMatch()||!finite())throw Error('Telemetry mutated authority');
+      return value;
+    };
     while(!m.result&&m.tick<cap){
       const f=m.players[seat],p=m.players[1-seat],d=Math.hypot(p.x-f.x,p.z-f.z)||1;
       const command=pair.style==='veteran'?authority.bot(m,f):f.mode!=='ready'?{}:d>1.25?{x:(p.x-f.x)/d,z:(p.z-f.z)/d,run:d>3}:{act:'punch'};
@@ -108,11 +115,11 @@ export function nativeExecutor(authority,telemetry){
       if(!fixtureMatches()||m.limit!==limit)throw Error('Native fixture identity changed');
       if(!playersMatch())throw Error('Native fighter identity changed');
       if(!finite())throw Error('Nonfinite native state');
-      telemetry.observeMatch(observations,m);
+      observeWithoutAuthorityMutation(()=>telemetry.observeMatch(observations,m));
     }
     if(!m.result)throw Error('Unfinished native match');
     if(![null,0,1].includes(m.result.winner)||m.result.tick!==m.tick||typeof m.result.method!=='string'||!m.result.method)throw Error('Invalid native terminal result');
-    const record=telemetry.finishMatchRecord(observations,m,seat===0?['proxy','cpu']:['cpu','proxy']);
+    const record=observeWithoutAuthorityMutation(()=>telemetry.finishMatchRecord(observations,m,seat===0?['proxy','cpu']:['cpu','proxy']));
     if(record?.lengthTicks!==m.tick||record?.result?.winner!==m.result.winner)throw Error('Native telemetry terminal mismatch');
     return record;
   };

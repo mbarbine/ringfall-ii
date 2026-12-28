@@ -84,3 +84,25 @@ for(const [label,mutate] of [
   }});
   assert.equal(shard.status,'failed');assert.equal(shard.rows.length,0);assert.equal(shard.promotionAuthorized,false);
 });
+
+test('observer cannot skip an authority tick between steps',()=>reject((a,t)=>{
+  a.step=m=>{m.tick++;if(m.tick>=3)finish(m);};
+  t.observeMatch=(_o,m)=>{if(m.tick===1)m.tick++;};
+},/Telemetry mutated authority/));
+test('observer cannot rewrite the terminal winner',()=>reject((_a,t)=>{
+  t.observeMatch=(_o,m)=>{if(m.result)m.result.winner=1;};
+},/Telemetry mutated authority/));
+test('observer cannot introduce nonfinite terminal state',()=>reject((_a,t)=>{
+  t.observeMatch=(_o,m)=>{if(m.result)m.players[0].hp=NaN;};
+},/Telemetry mutated authority/));
+test('finalizer cannot rewrite authority duration and return a matching record',()=>reject((_a,t)=>{
+  const finalize=t.finishMatchRecord;
+  t.finishMatchRecord=(o,m,controls)=>{m.tick++;m.result.tick=m.tick;return finalize(o,m,controls);};
+},/Telemetry mutated authority/));
+test('finalizer cannot change authority result method',()=>reject((_a,t)=>{
+  const finalize=t.finishMatchRecord;
+  t.finishMatchRecord=(o,m,controls)=>{m.result.method='rewritten';return finalize(o,m,controls);};
+},/Telemetry mutated authority/));
+test('observer cannot alter the regulation limit at the terminal boundary',()=>reject((_a,t)=>{
+  t.observeMatch=(_o,m)=>{if(m.result)m.limit++;};
+},/Telemetry mutated authority/));
