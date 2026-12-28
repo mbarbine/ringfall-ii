@@ -107,7 +107,7 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
       if(tape?.schema===1 && tape.expiresAt<=(at??retentionTime())){validateReplayTape(tape);discardLegacy(raw);}
     }catch{/* Preserve undated, unknown-format or damaged pre-upgrade data. */}
   }
-  function memory(){if(volatile&&!replayAvailable(volatile,retentionTime()))volatile=null;return volatile;}
+  function memory(at){if(volatile&&!replayAvailable(volatile,at??retentionTime()))volatile=null;return volatile;}
   async function save(tape){
     // Own the exact validated bytes before yielding to browser storage. The
     // caller and later playback sessions cannot mutate the retained copy.
@@ -219,17 +219,19 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     }catch{}
     const m=memory();
     if(m&&rows.some(x=>x.id===m.id))volatile=null;
-    let cutoff=retentionTime();
-    // A queued cleanup can cross another deadline. Each successful sweep
-    // covers at least one newly expired deadline from the original snapshot,
-    // including future-dated rows hidden from the visible descriptors.
-    while(deadlines.some(at=>at>sweptAt&&at<=cutoff)){
+    let cutoff,sweepFailed=false;
+    // Observe the final listing cutoff before deciding whether another sweep
+    // is needed. Every successful follow-up covers an original deadline.
+    // After a failed sweep, hide expired rows without retrying the adapter.
+    for(;;){
+      pruneLegacy(retentionTime());cutoff=retentionTime();
+      if(sweepFailed||!deadlines.some(at=>at>sweptAt&&at<=cutoff))break;
       sweptAt=cutoff;
-      try{if(snapshot)await store.prune(sweptAt);else await store.list(sweptAt);}catch{break;}
-      cutoff=retentionTime();
+      try{if(snapshot)await store.prune(sweptAt);else await store.list(sweptAt);}catch{sweepFailed=true;}
     }
-    cutoff=retentionTime();pruneLegacy(cutoff);rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
-    const fallback=memory();if(fallback){if(rows.some(x=>x.id===fallback.id))volatile=null;else rows.push(replayDescriptor(fallback));}
+    pruneLegacy(cutoff);rows=rows.filter(x=>replayAvailable({schema:1,...x},cutoff));
+    // Use the same retention boundary for durable and volatile descriptors.
+    const fallback=memory(cutoff);if(fallback){if(rows.some(x=>x.id===fallback.id))volatile=null;else rows.push(replayDescriptor(fallback));}
     return rows.sort(newest);
   }
   async function get(id){

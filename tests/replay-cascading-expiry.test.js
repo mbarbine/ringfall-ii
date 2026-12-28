@@ -22,3 +22,19 @@ test('a failed sweep does not loop or expose expired descriptors; later access r
  const f=fixture({failSweep:true});assert.deepEqual((await f.library.list()).map(x=>x.id),['third','second']);assert.equal(f.calls.length,2);
  f.clock(deadline+1000);assert.deepEqual((await f.library.list()).map(x=>x.id),['third']);assert.deepEqual([...f.rows.keys()],['third']);
 });
+
+// The clock can cross a deadline after the initial sweep's condition was
+// checked, before final descriptor filtering. Exercise both adapter paths.
+for(const snapshot of [false,true]){
+ test(`final list boundary sweeps newly expired rows (${snapshot?'snapshot':'legacy adapter'})`,async()=>{
+  let samples=0,listed=false;const rows=new Map([tape('expired',0),tape('live',1000)].map(x=>[x.id,x]));const calls=[];
+  function scan(at){calls.push(at);for(const [id,row] of rows)if(at>=row.expiresAt)rows.delete(id);}
+  async function listSnapshot(at){scan(at);listed=true;return {rows:[...rows.values()].filter(x=>replayAvailable(x,at)).map(replayDescriptor),deadlines:[...rows.values()].map(x=>x.expiresAt)};}
+  const store={async list(at){return (await listSnapshot(at)).rows;},async get(){return null;}};
+  if(snapshot)Object.assign(store,{listSnapshot,async prune(at){scan(at);return [...rows.values()].map(x=>x.expiresAt);}});
+  const library=createReplayLibrary({store,now:()=>listed&&++samples>=2?deadline:start+1000});
+  assert.deepEqual((await library.list()).map(x=>x.id),['live']);
+  assert.deepEqual([...rows.keys()],['live']);
+  assert.deepEqual(calls,[start+1000,deadline]);
+ });
+}
