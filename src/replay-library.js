@@ -210,5 +210,13 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     }
     const m=memory();return m?.id===id?structuredClone(m):null;
   }
-  return {save,list,get,async latest(){const [row]=await list();return row?get(row.id):null;}};
+  async function latest(){
+    // A listed row can expire, disappear or fail validation before playback.
+    // Try the remaining snapshot once; never restart listing on a stale row.
+    for(const row of await list()){
+      const tape=await get(row.id);if(tape)return tape;
+    }
+    return null;
+  }
+  return {save,list,get,latest};
 }
