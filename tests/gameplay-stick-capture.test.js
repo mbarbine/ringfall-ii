@@ -1,0 +1,46 @@
+// tests/gameplay-stick-capture.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bindStick} from '../src/thumbstick.js';
+
+function fixture(run){
+ const saved=new Map(['window','document'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const target=()=>({listeners:new Map(),addEventListener(type,fn,opts){
+  const list=this.listeners.get(type)??[];list.push({fn,capture:opts===true||opts?.capture===true});this.listeners.set(type,list);
+ }});
+ const win=target(),doc=target(),pad=target(),child=target(),outside=target();
+ const classes=new Set(),flicks=[];let aims=0,active=true;
+ Object.assign(pad,{style:{setProperty(){},removeProperty(){}},classList:{add(...xs){xs.forEach(x=>classes.add(x));},remove(...xs){xs.forEach(x=>classes.delete(x));},toggle(x,on){if(on)classes.add(x);else classes.delete(x);}},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture(){throw Error('capture unavailable');},hasPointerCapture:()=>false,contains:x=>x===pad||x===child});
+ try{
+  Object.defineProperties(globalThis,{window:{configurable:true,value:win},document:{configurable:true,value:doc}});
+  const binding=bindStick(pad,()=>active,()=>aims++,flick=>flicks.push(flick));
+  function fire(type,{dest=child,id=1,kind='mouse',buttons=1,x=90,z=50,stamp=10,stop=false}={}){
+   const path=dest===child?[child,pad,win]:dest===pad?[pad,win]:[outside,win];
+   const e={type,pointerId:id,pointerType:kind,buttons,button:0,clientX:x,clientY:z,timeStamp:stamp,composedPath:()=>path,preventDefault(){}};
+   for(const t of [...path].reverse())for(const l of t.listeners.get(type)??[])if(l.capture)l.fn(e);
+   for(const t of path){if(t===child&&stop)break;for(const l of t.listeners.get(type)??[])if(!l.capture)l.fn(e);}
+  }
+  return run({binding,fire,pad,outside,classes,flicks,aims:()=>aims,setActive:v=>{active=v;}});
+ }finally{for(const [k,d] of saved)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+}
+test('owned steering observes descendant movement even when bubbling stops',()=>fixture(f=>{
+ f.fire('pointerdown');assert.ok(f.binding.stick.x>0);const n=f.aims();
+ f.fire('pointermove',{x:10,stop:true});assert.ok(f.binding.stick.x<0);assert.equal(f.aims(),n+1);
+}));
+test('primary mouse release in a stopped descendant chord neutralizes once',()=>fixture(f=>{
+ f.fire('pointerdown',{x:99});assert.equal(f.binding.stick.run,true);const n=f.aims();
+ f.fire('pointermove',{buttons:2,stop:true});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});assert.equal(f.classes.has('tracking'),false);assert.equal(f.aims(),n+1);assert.equal(f.flicks.at(-1),null);
+ f.fire('pointerup',{buttons:0});assert.equal(f.aims(),n+1);
+}));
+test('ordinary in-pad and outside movement are each processed once',()=>fixture(f=>{
+ f.fire('pointerdown');let n=f.aims();f.fire('pointermove',{x:10});assert.equal(f.aims(),++n);assert.ok(f.binding.stick.x<0);
+ f.fire('pointermove',{dest:f.outside,x:99});assert.equal(f.aims(),++n);assert.equal(f.binding.stick.run,true);
+ f.fire('pointerup',{dest:f.outside,buttons:0});assert.equal(f.aims(),++n);assert.equal(f.binding.stick.run,false);
+}));
+test('unrelated pointer cannot clear touch ownership; ordinary quick touch retains flick',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'touch'});let n=f.aims();f.fire('pointermove',{id:2,buttons:0,stop:true});assert.equal(f.aims(),n);assert.ok(f.binding.stick.x>0);
+ f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.ok(f.flicks.at(-1).x>0);assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+}));
+test('inactive owned movement cancels without an artificial flick',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'touch'});f.setActive(false);f.fire('pointermove',{kind:'touch',stop:true});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});assert.equal(f.flicks.at(-1),null);
+}));
