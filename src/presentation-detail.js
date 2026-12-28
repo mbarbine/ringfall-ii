@@ -16,6 +16,9 @@ export function shadowCoverage(players,venue,quality,mobile,performance=false,ac
  const focused=active&&quality==="cinema"&&!mobile&&!performance&&count===2;
  const radius=focused?Math.max(Math.hypot(first.x-x,first.z-z),Math.hypot(second.x-x,second.z-z)):0;
  const half=focused?Math.max(7,Math.min(14,Math.ceil((radius+5.4)/2)*2)):full;
- const texel=half*2/resolution,follow=focused?1:.38;
+ // Cinematic keeps the full venue footprint and texel density, but tracks
+ // the active pair just like Cinema instead of leaving them at the map edge.
+ const cinematicFollow=active&&quality==="cinematic"&&!mobile&&!performance&&count===2;
+ const texel=half*2/resolution,follow=focused||cinematicFollow?1:.38;
  return {resolution,half,x:Math.round(x*follow/texel)*texel,z:Math.round(z*follow/texel)*texel,texel};
 }

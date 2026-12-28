@@ -1,0 +1,9 @@
+# P01/R06 — GPU query retirement and invalid result recovery (2026-12-27)
+
+Trusted base `75bc13473092ebaed8b94c19011e784a5a689e3f`, tree `a63b9f650d76ce4cdaa0c95ff82d14016ba96647`. Supersedes and preserves detached `430b89da79fad69398d2c262f2ebc96de93dafdb`. The earlier fix keeps a ready query owned until successful result retrieval. New matched fixture proves a NaN, Infinity or negative result leaves stale earlier timing displayed as measured, even after retirement. Invalidate that sample window explicitly; preserve workload counts, zero-duration validity, subsequent sampling and cleanup. No graphics fidelity, native timing or authority changes.
+
+Node 24.11.1, Linux x86_64, Intel Xeon Platinum 8573C, isolated ESM fixture. `node --test tests/presentation-render-query-retirement.test.js`: current main 3/9 (six failures), prior retirement candidate 6/9 (three invalid-result failures), expanded candidate 9/9 twice, zero skips/cancellations. Exact original source blob `6c4a536d9029db35edf69c79d3e3dbf7348dbd33`, new `6cd310cde453ca442ef87c1965f6c1e0a03ac177`; expanded test `c1e80e2bc5436ad2c2e4567c046021e40c4c9ef6`.
+
+Raw log SHA256: baseline `495f7c22c06d7af82907cbd476ce9949ded542d3a213464797d553a012f0ffbc`; retirement `e15f10b9c2e7b9f1793fe40ef01d5a3a6616cdaa607c35cbb2845303777a5a4f`; candidate `eef595e4df5d51a8ca9f5d66b102e3ef7229131f3557c16a1cdbc0f4fa243e35`; repeat `72c78d94005b6362e35a0fb9446e553216de552aaf9a79835df15d11deddf4f0`. Raw capsule retained separately.
+
+D01 coordinator-only integration. Existing full Arena/render suite requires authorized checkout and dependencies; not run. Full build, physical GPU, native FPS, served identity and authenticated provider evidence remain open. No provider changes or branch updates. Reconcile exact current main and rerun affected tests before integration; rollback ordinary mainline-1 revert of the eventual merge.
