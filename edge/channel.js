@@ -44,7 +44,7 @@ export async function rotateShow(storage,now,previous,book=bookShow) {
   const strategy=strategyFor(state.strategy);
   let current=state.current?.end>now?state.current:
     state.next?.end>now?state.next:null;
-  let next=current===state.current && state.next?.end>current.end?state.next:null;
+  let next=current && current===state.current && state.next?.end>current.end?state.next:null;
   let sequence=state.sequence??0;
   const nonce=state.nonce??crypto.getRandomValues(new Uint32Array(1))[0];
   const seed=()=>Math.imul(nonce+(++sequence),0x9e3779b1)>>>0;
