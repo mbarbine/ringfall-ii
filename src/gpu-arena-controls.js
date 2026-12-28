@@ -10,8 +10,9 @@ export function arenaControls(root,active){
  const enabled=()=>!disposed&&pageActive&&focused&&!document.hidden&&active();
  const controller=new AbortController(),opts={signal:controller.signal};
  const on=(target,event,fn,extra={})=>target.addEventListener(event,fn,{...opts,...extra});
- const ownsButton=button=>button.isConnected!==false&&root.contains?.(button)!==false;
- const pruneTouch=()=>{for(const [id,owner] of touch)if(!ownsButton(owner.button))touch.delete(id);};
+ // A disabled fieldset also disables its descendants. Never admit unavailable controls.
+ const ownsButton=button=>button.isConnected!==false&&root.contains?.(button)!==false&&!button.disabled&&!button.matches?.(":disabled");
+ const pruneTouch=()=>{for(const [id,owner] of touch)if(!ownsButton(owner.button)||owner.button.dataset.control!==owner.code)touch.delete(id);};
  const has=(...codes)=>codes.some(c=>held.has(c)||[...touch.values()].some(owner=>owner.code===c));
  const aim=(padState=analog)=>{
   const digital=has("KeyD","ArrowRight","KeyA","ArrowLeft","KeyS","ArrowDown","KeyW","ArrowUp");
@@ -106,7 +107,7 @@ export function arenaControls(root,active){
  on(root,"click",e=>{
   if(!accepting()||e.defaultPrevented||!e.isTrusted||e.detail!==0||e.pointerType)return;
   const btn=e.target?.closest?.("button[data-control]");
-  if(!btn||!root.contains(btn)||!Object.hasOwn(actions,btn.dataset.control))return;
+  if(!btn||!ownsButton(btn)||!Object.hasOwn(actions,btn.dataset.control))return;
   edges.press(actions[btn.dataset.control],captureAim());
  });
  const releasePointer=e=>{if(accepting())touch.delete(e.pointerId);};
