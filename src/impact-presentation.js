@@ -7,6 +7,8 @@ const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
 const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
 
 export function selectImpactWash(events, tick, players) {
+  // Only a finite recorded presentation clock can authorize a visual contact.
+  if (!Number.isFinite(tick)) return null;
   let wash = null;
   // Native receipts are tick ordered. Seek to the displayed prefix before
   // applying the existing 64-event budget; live frames keep the fast path.
@@ -23,6 +25,7 @@ export function selectImpactWash(events, tick, players) {
   // Overlapping recent contacts must not add flashes or reset the decay.
   for (let i = end - 1; i >= Math.max(0, end - 64); i--) {
     const event = events[i];
+    if (!Number.isFinite(event.t)) continue;
     const age = tick - event.t;
     if (age >= 32) continue;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
