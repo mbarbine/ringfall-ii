@@ -447,3 +447,37 @@ test('duplicate passed receipt cannot conceal a missing stored artifact behind a
   rmSync(file);assert.throws(()=>settle(23,copy),/ENOENT/);
   assert.equal(l.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at,22);
 });
+
+// Completed shard counts and assembly must agree with the terminal attempt journal.
+for(const kind of ['missing','outcome','receipt','future-end','lease','local-expiry','later-attempt'])test(`completed local shard refuses ${kind} journal divergence`,t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p);let first;
+  for(let n=0;n<3;n++){const job=l.claim(id,n*2+1);first??=job;assert(l.settle(job,{now:n*2+2,artifact:artifact(dir,p,job),receipt:hash('receipt'+n)}));}
+  assert.equal(l.assemble(id).rows.length,48);
+  if(kind==='missing')l.db.prepare('DELETE FROM attempts WHERE token=?').run(first.token);
+  if(kind==='outcome')l.db.prepare("UPDATE attempts SET outcome='failed' WHERE token=?").run(first.token);
+  if(kind==='receipt')l.db.prepare('UPDATE attempts SET receipt=NULL WHERE token=?').run(first.token);
+  if(kind==='future-end')l.db.prepare('UPDATE attempts SET endedAt=7 WHERE token=?').run(first.token);
+  if(kind==='lease')l.db.prepare('UPDATE attempts SET leaseUntil=leaseUntil+1 WHERE token=?').run(first.token);
+  if(kind==='local-expiry'){l.db.prepare('UPDATE attempts SET endedAt=leaseUntil WHERE token=?').run(first.token);l.db.prepare('UPDATE local_clock SET seen_at=?').run(first.leaseUntil);}
+  if(kind==='later-attempt')l.db.prepare('INSERT INTO attempts(plan,start,attempt,token,claimedAt,leaseUntil) VALUES(?,?,?,?,?,?)').run(id,first.start,2,'later-fixture',7,1800007);
+  const before=l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),clock=l.db.prepare('SELECT seen_at FROM local_clock').get();
+  assert.throws(()=>l.status(id),/Completed shard journal mismatch/);
+  assert.throws(()=>l.assemble(id),/Completed shard journal mismatch/);
+  assert.deepEqual(l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),before);
+  assert.deepEqual(l.db.prepare('SELECT seen_at FROM local_clock').get(),clock);
+});
+test('provider status rejects a missing successful attempt journal without altering the clock',t=>{
+  const {l,id,job}=terminalReceiptFixture(t);
+  assert.equal(l.status(id).counts.passed,1);
+  l.db.prepare('DELETE FROM attempts WHERE token=?').run(job.token);
+  assert.throws(()=>l.status(id),/Completed shard journal mismatch/);
+  assert.equal(l.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at,21);
+});
+test('completed local shards retain legitimate retry history during assembly',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),first=l.claim(id,1);
+  assert(l.settle(first,{now:2,receipt:hash('failed')}));
+  for(let n=0;n<3;n++){const job=l.claim(id,60002+n*2);assert(job);if(n===0){assert.equal(job.start,first.start);assert.equal(job.attempt,2);}assert(l.settle(job,{now:60003+n*2,artifact:artifact(dir,p,job),receipt:hash('passed'+n)}));}
+  assert.equal(l.status(id).complete,true);assert.equal(l.assemble(id).rows.length,48);
+});

@@ -262,7 +262,28 @@ export class ProxyDispatch {
       this.db.prepare("UPDATE jobs SET status='passed',token=NULL,leaseUntil=NULL,artifact=?,digest=? WHERE plan=? AND start=?").run(artifact,digest,job.plan,job.start);return true;
     });
   }
-  status(id){const p=this.getPlan(id);const counts={pending:0,running:0,passed:0,'dead-letter':0};for(const row of this.db.prepare('SELECT status,count(*) AS n FROM jobs WHERE plan=? GROUP BY status').all(id))counts[row.status]=row.n;return {plan:id,revision:p.revision,capacity:this.capacity,counts,plannedBouts:p.pairs.length*2,complete:counts.passed===Math.ceil(p.pairs.length/maxShardPairs),promotionAuthorized:false};}
+  #completedAttempt(row){
+    // A passed job is terminal: its latest journal row must still describe a
+    // successful settlement. This is structural integrity, not signature revalidation.
+    if(!int(row.attempt,1,ATTEMPTS)||row.token!==null||row.leaseUntil!==null||!hex(row.digest)||typeof row.artifact!=='string'||!isAbsolute(row.artifact)||
+       row.journalAttempt!==row.attempt||row.journalOutcome!=='passed'||!hex(row.journalReceipt)||!time(row.journalClaimedAt)||!time(row.journalEndedAt)||!time(row.seen)||
+       row.journalLeaseUntil!==row.journalClaimedAt+LEASE||row.journalEndedAt<row.journalClaimedAt||row.journalEndedAt>row.seen||(this.mode==='local'&&row.journalEndedAt>=row.journalLeaseUntil))throw Error('Completed shard journal mismatch');
+  }
+  status(id){const p=this.getPlan(id);const counts={pending:0,running:0,passed:0,'dead-letter':0};
+    // Read the job, latest journal and clock in one SQLite snapshot so a concurrent
+    // legitimate settlement cannot be compared with an earlier clock observation.
+    const clockTable=this.mode==='provider'?'provider_clock':'local_clock';
+    const rows=this.db.prepare(`SELECT j.*,a.attempt AS journalAttempt,a.outcome AS journalOutcome,a.receipt AS journalReceipt,
+      a.claimedAt AS journalClaimedAt,a.endedAt AS journalEndedAt,a.leaseUntil AS journalLeaseUntil,
+      (SELECT seen_at FROM ${clockTable} WHERE id=1) AS seen FROM jobs j LEFT JOIN attempts a
+      ON a.plan=j.plan AND a.start=j.start AND a.attempt=(SELECT max(b.attempt) FROM attempts b WHERE b.plan=j.plan AND b.start=j.start)
+      WHERE j.plan=?`).all(id);
+    for(const row of rows){
+      if(row.status==='passed')this.#completedAttempt(row);
+      counts[row.status]++;
+    }
+    return {plan:id,revision:p.revision,capacity:this.capacity,counts,plannedBouts:p.pairs.length*2,complete:counts.passed===Math.ceil(p.pairs.length/maxShardPairs),promotionAuthorized:false};
+  }
   assemble(id){const p=this.getPlan(id);if(!this.status(id).complete)throw Error('Incomplete shard dispatch');let total=0;
     const shards=this.db.prepare("SELECT * FROM jobs WHERE plan=? AND status='passed' ORDER BY start").all(id).map(row=>{const bytes=this.mode==='provider'?readPrivateProviderArtifact(row.artifact,row.digest):readPrivateLocalArtifact(row.artifact,row.digest);total+=bytes.length;if(total>2*MAX_PLAN||sha(bytes)!==row.digest)throw Error('Stored artifact changed or exceeds budget');return verifiedShard(p,row,bytes);});
     return assembleProxyDataset(p,shards);
