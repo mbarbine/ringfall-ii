@@ -22,8 +22,10 @@ export function createRoomPressIngress(){
   }
   if(clean.act && !enqueuePress(room.presses[slot],clean,seq,intentCaptureLimit)){
    inputReceipt(room.match.players[slot],room.match.tick,clean,'rejected','capture-full');
-   peer.send(JSON.stringify({type:'input',seq,tick:room.match.tick,
-    ...(clean.pressId!=null?{pressId:clean.pressId}:{}),status:'rejected',reason:'capture-full'}));
+   // Socket delivery is best-effort; the canonical rejection already exists.
+   // A departing peer must not abort the continuous-control update below.
+   try{peer.send(JSON.stringify({type:'input',seq,tick:room.match.tick,
+    ...(clean.pressId!=null?{pressId:clean.pressId}:{}),status:'rejected',reason:'capture-full'}));}catch{}
   }
   room.inputs[slot]={...clean,act:null};
  };
