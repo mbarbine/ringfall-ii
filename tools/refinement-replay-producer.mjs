@@ -88,14 +88,22 @@ export function createReplayEvidenceStore(db) {
   return {
     put(envelope, verification) {
       const at = clock(verification.now ?? Date.now());
-      const row = verifyReplayObservation(envelope,{...verification,now:at});
-      const id = row.sampleId, serialized = json(envelope);
-      return transaction(at, () => {
-        if (blocked.get(envelope.payload.consentReceiptSha256)) throw Error('Consent revoked');
+      // A rejected admission must not undo an independently observed retention cutoff.
+      // Database failures still roll back the complete transaction.
+      const result = transaction(at, () => {
+        let row, serialized;
+        try {
+          row = verifyReplayObservation(envelope,{...verification,now:at});
+          serialized = json(envelope);
+        } catch (error) { return {error}; }
+        const id = row.sampleId;
+        if (blocked.get(envelope.payload.consentReceiptSha256)) return {error:Error('Consent revoked')};
         const prior = read.get(id);
-        if (prior && prior.envelope !== serialized) throw Error('Conflicting replay evidence');
-        return insert.run(id,envelope.payload.consentReceiptSha256,row.replayEvidence.expiresAt,serialized).changes === 1;
+        if (prior && prior.envelope !== serialized) return {error:Error('Conflicting replay evidence')};
+        return {inserted:insert.run(id,envelope.payload.consentReceiptSha256,row.replayEvidence.expiresAt,serialized).changes === 1};
       });
+      if (Object.hasOwn(result,'error')) throw result.error;
+      return result.inserted;
     },
     purge(now = Date.now()) { return transaction(clock(now), deleted => deleted); },
     maintain(now = Date.now()) { return transaction(clock(now), deleted => ({deleted, nextExpiry:nextDeadline.get().expiry})); },
