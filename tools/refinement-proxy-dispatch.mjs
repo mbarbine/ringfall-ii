@@ -225,8 +225,21 @@ export class ProxyDispatch {
       this.#requireAuthority(keys);this.#advanceProviderClock(now);
       const a=this.db.prepare('SELECT * FROM attempts WHERE token=?').get(j.token);
       if(!a||a.plan!==j.plan||a.start!==j.start||a.attempt!==j.attempt||a.leaseUntil!==j.leaseUntil||a.claimedAt>now)throw Error('Provider attempt identity mismatch');
-      if(a.outcome!==null){if(a.outcome!==r.outcome||a.receipt!==checked.receiptSha256)throw Error('Conflicting provider settlement');return false;}
       const row=this.db.prepare('SELECT * FROM jobs WHERE plan=? AND start=?').get(j.plan,j.start);
+      if(a.outcome!==null){
+        if(a.outcome!==r.outcome||a.receipt!==checked.receiptSha256)throw Error('Conflicting provider settlement');
+        if(!time(a.claimedAt)||a.leaseUntil!==a.claimedAt+LEASE||!time(a.endedAt)||a.endedAt<a.claimedAt||a.endedAt>now)throw Error('Terminal provider attempt mismatch');
+        if(!row||row.count!==j.count||!int(row.attempt,j.attempt,ATTEMPTS))throw Error('Terminal provider job mismatch');
+        // Historical failures may have advanced to another legitimate retry. A
+        // successful attempt, or the latest failure, must still agree with its job.
+        if(r.outcome==='passed'){
+          if(row.attempt!==j.attempt||row.status!=='passed'||row.token!==null||row.leaseUntil!==null||row.digest!==r.artifactSha256)throw Error('Terminal provider job mismatch');
+          if(row.artifact!==artifact)verifyPrivateProviderArtifact(plan,j,row.artifact,row.digest);
+        }else if(row.attempt===j.attempt){
+          if(row.status!==(j.attempt>=ATTEMPTS?'dead-letter':'pending')||row.token!==null||row.leaseUntil!==null||row.artifact!==null||row.digest!==null||row.nextAt!==retryAt(j.start,j.attempt,a.endedAt))throw Error('Terminal provider job mismatch');
+        }
+        return false;
+      }
       if(!sameClaim(row,j)||row.status!=='running')throw Error('Provider claim no longer held');
       this.#pendingAttempt(row,now);
       if(r.outcome!=='passed'){this.#fail(row,now,r.outcome,checked.receiptSha256);return true;}
