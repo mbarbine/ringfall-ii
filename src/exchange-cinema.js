@@ -23,6 +23,9 @@ export function exchangeCinema(m,live,phone=false,venue=null){
     if(isContact)contactEvent=e;
     if(latest&&contactEvent)break;
   }
+  // A resolved newer action supersedes an earlier splash, but simultaneous
+  // contact retains its authored priority and the original cue envelope.
+  if(latest&&contactEvent&&contactEvent.t<latest.t)contactEvent=undefined;
   const contactAge=contactEvent?m.tick-contactEvent.t:0;
   const contactBeat=contactEvent?smooth(contactAge/5)*(1-smooth((contactAge-5)/25)):0;
   const age=latest?m.tick-latest.t:0;

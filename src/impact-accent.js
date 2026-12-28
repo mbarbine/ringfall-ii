@@ -4,10 +4,23 @@ export function impactAccent(m,f){
  if(!(m.version>=39) || !f.damageMap)return null;
  const age=m.tick-f.damageMap.t;
  if(!(age>=0 && age<36))return null;
- for(let i=m.events.length-1;i>=0;i--){
-  const e=m.events[i];
-  if(e.t<f.damageMap.t)break;
-  if(e.t!==f.damageMap.t || e.defender!==f.slot || e.outcome!=='hit' || !(e.loss>0))continue;
+ const events=m.events, tick=f.damageMap.t;
+ // Native event history is tick ordered. Keep the short live-tail scan,
+ // but locate the last eligible event logarithmically on a long rewind.
+ let end=events.length;
+ if(end>16 && events[end-16].t>tick){
+  let low=0,high=end-16;
+  while(low<high){
+   const mid=low+Math.floor((high-low)/2);
+   if(events[mid].t<=tick)low=mid+1;
+   else high=mid;
+  }
+  end=low;
+ }
+ for(let i=end-1;i>=0;i--){
+  const e=events[i];
+  if(e.t<tick)break;
+  if(e.t!==tick || e.defender!==f.slot || e.outcome!=='hit' || !(e.loss>0))continue;
   const zone=e.zone==='leg'?'leg':e.zone==='head'?'head':'body';
   // A malformed optional force must not send NaN into the visual accent.
   const recordedForce=Number.isFinite(e.landingForce)?e.landingForce:
