@@ -1,0 +1,74 @@
+// tests/gameplay-standard-pointer-release.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Input} from '../src/input.js';
+
+const neutral={x:0,z:0,guard:false,run:false,act:null};
+function fixture(t){
+ const saved=Object.fromEntries(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const nodes=new Map();
+ function node(key){
+  if(nodes.has(key))return nodes.get(key);
+  const listeners=new Map(),classes=new Set();
+  const el={dataset:{},hidden:key==='moves-tray',style:{setProperty(){},removeProperty(){}},
+   classList:{add:(...v)=>v.forEach(c=>classes.add(c)),remove:(...v)=>v.forEach(c=>classes.delete(c)),contains:c=>classes.has(c),toggle:(c,on)=>on?classes.add(c):classes.delete(c)},
+   addEventListener(type,fn){const list=listeners.get(type)??[];list.push(fn);listeners.set(type,list);},setAttribute(){},setPointerCapture(){},
+   fire(type,props={}){const e={type,timeStamp:performance.now(),preventDefault(){this.defaultPrevented=true;},...props};for(const fn of listeners.get(type)??[])fn(e);return e;},
+   closest(){return this;}};
+  nodes.set(key,el);return el;
+ }
+ const buttons=['up','run','guard','action','kick'].map(code=>{const el=node(code);el.dataset.control=code;return el;});
+ const win=node('window');let hit;
+ const doc={getElementById:node,querySelector:node,addEventListener(){},elementFromPoint:()=>hit,
+  querySelectorAll:s=>s==='[data-control]'?buttons:buttons.filter(el=>el.classList.contains('held'))};
+ for(const [key,value] of Object.entries({window:win,document:doc,navigator:{getGamepads:()=>[]}}))Object.defineProperty(globalThis,key,{configurable:true,value});
+ t.after(()=>{for(const [key,d] of Object.entries(saved))if(d)Object.defineProperty(globalThis,key,d);else delete globalThis[key];});
+ const input=new Input(()=>true,undefined,undefined,()=>39);
+ const point=(code,type='pointerdown',{id=1,kind='pen',button=0,buttons=1}={})=>
+  (type==='pointerdown'?node(code):win).fire(type,{pointerId:id,pointerType:kind,button,buttons});
+ return {input,node,point,sample:()=>input.sample(null,39),setHit:code=>{hit=code?node(code):null;}};
+}
+for(const kind of ['mouse','pen'])for(const [code,modifier] of [['up',{z:-1}],['run',{run:true}],['guard',{guard:true}]])test(`${kind} ${code} releases on primary lift, not final chord release`,t=>{
+ const f=fixture(t);f.setHit('kick');f.point(code,'pointerdown',{kind});assert.deepEqual(f.sample(),{...neutral,...modifier});
+ f.point(code,'pointermove',{kind,button:2,buttons:3});assert.deepEqual(f.sample(),{...neutral,...modifier});
+ const lift=f.point(code,'pointermove',{kind,buttons:2});assert.equal(Boolean(lift.defaultPrevented),false);
+ assert.deepEqual(f.sample(),neutral);assert.equal(f.node(code).classList.contains('held'),false);
+ f.point(code,'pointerup',{kind,button:2,buttons:0});assert.deepEqual(f.sample(),neutral);assert.deepEqual(f.input.recentCaptures(),[]);
+ f.setHit(null);f.point(code,'pointerdown',{kind});assert.deepEqual(f.sample(),{...neutral,...modifier});
+ f.point(code,'pointercancel',{kind,buttons:0});assert.deepEqual(f.sample(),neutral);
+});
+test('pen release keeps another touch and its recorded attack modifier, but not stale Guard',t=>{
+ const f=fixture(t);f.point('up','pointerdown',{kind:'touch',id:2});f.point('guard');f.point('action','pointerdown',{kind:'touch',id:3});
+ f.point('guard','pointermove',{buttons:2});assert.deepEqual(f.sample(),{...neutral,z:-1,guard:true,act:'action',pressId:1});
+ f.point('kick','pointerdown',{kind:'touch',id:4});assert.deepEqual(f.sample(),{...neutral,z:-1,act:'kick',pressId:2});
+ f.point('up','pointermove',{kind:'touch',id:2,buttons:0});assert.equal(f.sample().z,-1);
+ for(const [code,id] of [['up',2],['action',3],['kick',4]])f.point(code,'pointercancel',{kind:'touch',id,buttons:0});
+ assert.deepEqual(f.sample(),neutral);
+});
+test('capture loss retargeted outside the original element clears its hold without a slide',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard');f.point('up','pointerdown',{kind:'touch',id:2});
+ f.point('guard','lostpointercapture');assert.deepEqual(f.sample(),{...neutral,z:-1});assert.equal(f.node('guard').classList.contains('held'),false);
+ f.point('guard','pointerup',{buttons:0});assert.deepEqual(f.sample(),{...neutral,z:-1});assert.deepEqual(f.input.recentCaptures(),[]);
+});
+test('ten action/kick edges after a pen Guard chord remain ordered, unmodified and individually receipted',t=>{
+ const f=fixture(t);f.point('guard');f.point('guard','pointermove',{buttons:3,button:2});f.point('guard','pointermove',{buttons:2});
+ for(let i=0;i<10;i++){const code=i%2?'kick':'action';f.point(code,'pointerdown',{kind:'touch',id:i+2});f.point(code,'pointerup',{kind:'touch',id:i+2,buttons:0});}
+ const expected=Array.from({length:10},(_,i)=>({...neutral,act:i%2?'kick':'action',pressId:i+1}));
+ assert.deepEqual(expected.map(()=>f.sample()),expected);assert.deepEqual(f.sample(),neutral);
+ assert.deepEqual(f.input.recentCaptures().map(({act,pressId,status})=>({act,pressId,status})),expected.map(({act,pressId})=>({act,pressId,status:'dispatched'})));
+ assert.equal(f.input.rejected??null,null);
+});
+test('a deliberate touch Guard slide remains one guarded attack',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'touch'});f.point('guard','pointerup',{kind:'touch',buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,guard:true,act:'kick',pressId:1});assert.deepEqual(f.sample(),neutral);
+});
+test('a detached owner without capture is canceled on movement, independently of other touches',t=>{
+ const f=fixture(t);f.point('up','pointerdown',{kind:'mouse'});f.point('run','pointerdown',{kind:'touch',id:2});
+ f.node('up').isConnected=false;f.point('up','pointermove',{kind:'mouse',buttons:1});
+ assert.deepEqual(f.sample(),{...neutral,run:true});assert.equal(f.node('up').classList.contains('held'),false);
+ f.point('run','pointercancel',{kind:'touch',id:2,buttons:0});assert.deepEqual(f.sample(),neutral);
+});
+test('a detached Guard cannot turn its eventual release into a new contextual attack',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'touch'});f.node('guard').isConnected=false;
+ f.point('guard','pointerup',{kind:'touch',buttons:0});assert.deepEqual(f.input.recentCaptures(),[]);assert.deepEqual(f.sample(),neutral);
+});
