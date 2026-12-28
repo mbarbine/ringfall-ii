@@ -28,20 +28,26 @@ export function privateLedgerPath(file){
   return target;
 }
 
-// Receipt admission uses one bounded descriptor snapshot, never an unbounded path read.
+// Receipt admission uses one bounded, stable descriptor snapshot. Metadata and
+// path checks detect changes during capture; they are not a same-user race lock.
 const maxReceiptBytes=16*1024*1024;
+const privateReceipt=info=>info?.isFile()&&info.nlink===1n&&(info.mode&0o077n)===0n;
+const sameReceipt=(a,b)=>privateReceipt(a)&&privateReceipt(b)&&
+  ['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'].every(key=>a[key]===b[key]);
 function readPrivateReceipt(file){
   const requested=resolve(file),parent=realpathSync(dirname(requested)),target=join(parent,basename(requested));
-  const dir=lstatSync(parent);
-  if(!outside(requested)||!outside(target)||!dir.isDirectory()||(dir.mode&0o077)!==0||!privateRegular(entry(target)))throw Error('Private external regular receipt required');
+  const dir=lstatSync(parent),before=lstatSync(target,{bigint:true,throwIfNoEntry:false});
+  if(!outside(requested)||!outside(target)||!dir.isDirectory()||(dir.mode&0o077)!==0||!privateReceipt(before))throw Error('Private external regular receipt required');
   const fd=openSync(target,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   try{
-    const info=fstatSync(fd);
-    if(!privateRegular(info))throw Error('Private regular receipt required');
-    if(info.size>maxReceiptBytes)throw Error('Receipt exceeds byte budget');
-    const bytes=Buffer.allocUnsafe(info.size+1);let n=0;
+    const info=fstatSync(fd,{bigint:true});
+    if(!sameReceipt(before,info))throw Error('Receipt identity changed before reading');
+    if(info.size>BigInt(maxReceiptBytes))throw Error('Receipt exceeds byte budget');
+    const size=Number(info.size),bytes=Buffer.allocUnsafe(size+1);let n=0;
     while(n<bytes.length){const count=readSync(fd,bytes,n,bytes.length-n,null);if(!count)break;n+=count;}
-    if(n!==info.size)throw Error('Receipt size changed while reading');
+    if(n!==size)throw Error('Receipt size changed while reading');
+    const after=fstatSync(fd,{bigint:true}),pathAfter=lstatSync(target,{bigint:true,throwIfNoEntry:false});
+    if(!sameReceipt(info,after)||!sameReceipt(after,pathAfter))throw Error('Receipt identity or metadata changed while reading');
     return bytes.subarray(0,n);
   }finally{closeSync(fd);}
 }
