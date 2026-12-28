@@ -180,7 +180,7 @@ export function inputReceipt(f,tick,command,status,reason,details={}) {
   const terminal=["started","rejected","canceled","expired"];
   const closed=command.pressId!=null && f.inputReceipts?.findLast(r=>
     r.pressId===command.pressId && terminal.includes(r.status));
-  if(closed && terminal.includes(status))return closed;
+  if(closed && (f.rules>=39 || terminal.includes(status)))return closed;
   const receipt={seq:(f.inputReceiptSeq??0)+1,tick,pressedAt:command.pressedAt??tick,
     pressId:command.pressId??null,act:command.requestedAct??command.act,status,
     ...(reason?{reason}:{}),...details};
