@@ -47,8 +47,11 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
    observedMatch=match;
   }
   if(admittedMatch!==match)admittedMatch=null;
-  if(eligible&&match?.tick===0&&admitFirstStep)admittedMatch=match;
-  const running=!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match));
+  // A live authority cannot become a deliberate opening merely because its
+  // tick regresses or becomes invalid. Preserve its progress watermark until
+  // replacement, reset or an explicit eligibility pause.
+  if(eligible&&match&&(match.tick>0||(match.tick===0&&admitFirstStep)))admittedMatch=match;
+  const running=!!eligible&&!!match&&admittedMatch===match;
   // Observe completed synchronous desk-to-bell work without counting idle
   // opening time as a gap in the admitted combat authority.
   setActivity(running,at,!!eligible&&match?.tick===0&&!running);
