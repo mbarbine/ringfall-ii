@@ -214,8 +214,10 @@ export function createReplayRecorder(requested,match){
       // The exposed recording remains mutable for the unranked fallback. Only
       // the privately admitted command bytes may certify a retained tape.
       const trusted=admitted.map(([tick,packed])=>[tick,JSON.parse(packed)]);
-      if(JSON.stringify(changes)!==JSON.stringify(trusted))return null;
+      // Pin authority before inspecting the exposed fallback timeline. Clone
+      // its data so serialization hooks cannot conceal edits or rewrite the tape.
       const tape=makeReplayTape({id,origin,changes:trusted,match:finalMatch,now});
+      if(JSON.stringify(structuredClone(changes))!==JSON.stringify(trusted))return null;
       return attachReplayHighlights(tape,marks);
     }catch{return null;}
   }};
