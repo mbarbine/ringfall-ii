@@ -22,7 +22,13 @@ export function tableFragment(table,index,tick,ground=0,reduced=false){
  const bounceV=(g*land-vy)*(metal?.17:.11);
  const bounce=Math.max(0,bounceV*elapsed-.5*g*elapsed*elapsed);
  const lift=age<land?Math.max(0,height+vy*age-.5*g*age*age):bounce;
- const slide=Math.min(age,land)+.35*(1-Math.exp(-7*elapsed));
+ // Preserve the authored scatter endpoint at the old two-second cap.
+ // Hermite distance matches airborne speed at floor contact and reaches
+ // zero speed when the fragment finishes settling. No post-impact surge.
+ const distance=.35*(1-Math.exp(-7*(2-land)));
+ const u=settle;
+ const braking=u===1?distance:u*(.55+u*((3*distance-1.1)+u*(.55-2*distance)));
+ const slide=Math.min(age,land)+braking;
  const speed=.45+.17*(index%4);
  return {x:table.x+(column-1.5)*.32+Math.cos(a)*speed*slide,
   z:table.z+(row-1)*.19+Math.sin(a)*speed*slide,
