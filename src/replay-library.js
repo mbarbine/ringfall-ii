@@ -146,8 +146,16 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
         await pruneDurable(snapshot.id,at);return {durable:false};
       }
       if(current&&newest(snapshot,current)<=0)volatile=null;
-      return {durable:true};
-    }finally{pruneLegacy(retentionTime());}
+    }finally{
+      const at=retentionTime();pruneLegacy(at);
+      if(volatile&&!replayAvailable(volatile,at))volatile=null;
+    }
+    // Final legacy cleanup also observes retention time. Never report a
+    // durable recording whose deadline was reached at that boundary.
+    if(!replayAvailable(snapshot,observedAt)){
+      await pruneDurable(snapshot.id,observedAt);return {durable:false};
+    }
+    return {durable:true};
   }
   async function migrate(){
     // A caller joining an earlier migration may have observed a replacement.

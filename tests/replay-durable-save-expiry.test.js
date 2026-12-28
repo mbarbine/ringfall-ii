@@ -108,3 +108,17 @@ test('invalid admission prunes known deadlines crossed during cleanup without st
  await assert.rejects(lib.save({...tape('rejected',10),changes:null}),/Invalid replay header/);
  assert.deepEqual(calls,[deadline,deadline+1]);assert.deepEqual([...f.rows.keys()],['live']);
 });
+// The final legacy cleanup observes the clock again after the durable result
+// is decided. That observed deadline must apply to the result as well.
+test('a deadline observed at final save cleanup cannot report durable retention',async()=>{
+ const f=fixture([]);let samples=0;
+ const lib=createReplayLibrary({store:f.store,now:()=>++samples<5?deadline-1:deadline});
+ assert.deepEqual(await lib.save(tape('last')), {durable:false});
+ assert.equal(f.rows.size,0);
+});
+test('final save cleanup at an older deadline preserves a newer recording',async()=>{
+ const f=fixture([tape('newer',10)]);let samples=0;
+ const lib=createReplayLibrary({store:f.store,now:()=>++samples<5?deadline-1:deadline});
+ assert.deepEqual(await lib.save(tape('last')), {durable:false});
+ assert.deepEqual([...f.rows.keys()],['newer']);
+});
