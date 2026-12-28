@@ -170,7 +170,7 @@ export class Input {
       const touch = this.touches.get(e.pointerId);
       if (!touch) return;
       const {control:k,element:el} = touch;
-      if (e.type==="pointerup" && !e.defaultPrevented && k==="guard" && active()) {
+      if (e.type==="pointerup" && !e.defaultPrevented && k==="guard" && el.isConnected!==false && active()) {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
         const act=target?.dataset.command || target?.dataset.control;
@@ -183,15 +183,18 @@ export class Input {
       }
       this.touches.delete(e.pointerId);
       const remaining = [...this.touches.values()];
-      if (k==="guard" && e.type!=="pointerup" && !remaining.some(t=>t.control==="guard")) this.guardTap=0;
+      if (k==="guard" && (e.type!=="pointerup" || el.isConnected===false) && !remaining.some(t=>t.control==="guard")) this.guardTap=0;
       if (!remaining.some(t=>t.element===el)) el.classList.remove("held");
       if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
     };
-    for (const type of ["pointerup","pointercancel"]) window.addEventListener(type,release,true);
-    // A mouse chord emits pointermove when its initiating primary button is
-    // released before another button. Cancel that hold without a Guard slide.
+    // Lost capture may be retargeted after the original button is removed.
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) window.addEventListener(type,release,true);
+    // Mouse and pen chords emit pointermove when their initiating primary input
+    // is released before another button. Cancel that hold without a Guard slide.
     window.addEventListener("pointermove",e=>{
-      if(e.pointerType==="mouse" && (e.buttons & 1)===0)release(e);
+      // Capture may never have been established; a removed owner cannot keep steering.
+      if(this.touches.get(e.pointerId)?.element.isConnected===false ||
+          (e.pointerType==="mouse" || e.pointerType==="pen") && (e.buttons & 1)===0)release(e);
     },true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
