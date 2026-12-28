@@ -68,6 +68,9 @@ export function releaseRopeFollowup(m,f,p,command,note){
      close(m,expired?'expired':'canceled',expired?'crossing-expired':invalidTarget||invalidTail?'target-changed':'interrupted');
      entry=null;
    }else{
+     // A repeated physical edge cannot replace or rebook an existing reservation.
+     // Keep its continuous controls, and continue draining on the legal floor.
+     if(command.act&&identified(command)&&command.pressId<=entry.lastPressId)command=idle(command);
      const pair=ordinary(command)&&entry.queue.every(row=>ordinary(row.command))&&upright.has(p.mode);
      if(command.act&&!pair){
        close(m,'canceled','replaced');entry=null;
@@ -75,7 +78,6 @@ export function releaseRopeFollowup(m,f,p,command,note){
        if(!command.act)return command;
        // Reject an overflowing edge locally: forwarding a newer ID first
        // could invalidate the older reserved IDs at the authority.
-       if(command.pressId<=entry.lastPressId)return idle(command);
        if(entry.queue.length>=lateTicks){
          entry.lastPressId=command.pressId;
          note?.(command,'rejected','queue-full');
