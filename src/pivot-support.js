@@ -44,8 +44,12 @@ export function pivotFootTarget(record,tick,side,phase,duty,goal){
  if(!pose||record.side!==side||![phase,duty,record.phase].every(finite)||phase<record.phase||phase>=duty||
     !Array.isArray(record.anchor)||record.anchor.length!==3||!record.anchor.every(finite)||!point(goal))return null;
  const [x,y,z]=record.anchor,distance=Math.hypot(x-goal.x,y-goal.y,z-goal.z);
- if(distance>.45)return null;
- const weight=pose.weight*smooth((duty-phase)/.12)*Math.min(1,.20/Math.max(distance,1e-9));
+ if(distance>=.45)return null;
+ // Release an old world-space plant before it reaches the hard cutoff.
+ // Keep the existing nearby correction, but fade smoothly over the final
+ // fifteen centimetres so crossing the reach limit cannot snap the boot.
+ const reachFade=distance<=.30?1:smooth((.45-distance)/.15);
+ const weight=pose.weight*smooth((duty-phase)/.12)*Math.min(1,.20/Math.max(distance,1e-9))*reachFade;
  if(weight<=0)return null;
  return {weight,x:goal.x+(x-goal.x)*weight,y:goal.y+(y-goal.y)*weight,z:goal.z+(z-goal.z)*weight};
 }

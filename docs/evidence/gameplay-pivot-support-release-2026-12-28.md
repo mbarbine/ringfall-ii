@@ -1,0 +1,11 @@
+# G03 — pivot-support reach release continuity
+
+The previous world-space planted-boot correction retained up to 0.20 m of displacement until a hard 0.45 m reach cutoff. The new smoothstep fade over 0.30–0.45 m removes the discontinuity while preserving nearby support, the reach cap, the existing pose and action clock, and all authority. The fade is an authored presentation choice, not a fitted human biomechanical measurement.
+
+Matched actual dependency-free Node v22.16.0 module tests: baseline 4/6, candidate 6/6 twice, no skips. Baseline blob b4eb4a1c666cf6a47dad8e427295f418be0e7667; candidate aa3c622a44b70388167144dbdedceaf6ff986e14; existing test 400c9166f1c7d6a2fade81153e58b3f359c0d0fa; new tests a3eac3ef2b2717eb5d5e38f69c055c4af6d7d163. Existing caller src/contact.js remains unchanged (0732f56badfeaa4b2036f92461b6faef8c36f780).
+
+48 mirrored directional sweeps, 501 one-millimetre target distances per sweep, 24,048 matched samples. Maximum calculated boot target step 201.000 mm baseline, 2.999881 mm candidate (98.51% reduction). At the reach cutoff, 201.000 mm to 1.079170 mm. Maximum correction 200 mm unchanged. Exact equality for all 14,448 nearby samples (distance <= 0.30 m) and 2,400 samples beyond the reach cap. These are deterministic numerical target samples, not native rig measurements, observed rendered foot travel, or independent bouts.
+
+Evidence SHA256 baseline log 981b0331e82e3fcf482d65f5ffc5b24337ddc4bb56ba1e17269d57c4ef51b613; candidate log 464c4e74ed95190c59d3854a1b2db6f599b6bfe81531b409878104f2b6a7be84; repeat 54c63648431eefae0442bfd1863f8bf88e4616eb8c2c7c1538df1e88a8b17861; metrics 76085f09275b732c4cbad3dc79818913f161ea250a942d49310f7a280baa6f71; samples 32425764a81fc4e084ed0ea5a75672899e2b95763ece051fa02510474a091299; private qualification ZIP 1dd8ee6dee9a9e1c3b95923f9433136e533e833d6ba734711f62beb64ea155ef.
+
+Runtime is below the game's supported Node minimum; exact Three.js and native runner unavailable. Run supported-runtime tests and fitted-rig pivot/foot-slide review on both seats before visual acceptance. No video, personal data, training, authority changes, production configuration or external resources included. Revert this narrow commit for rollback; preserve concurrent source history.
