@@ -17,29 +17,39 @@ export function createCycle({revision,datasetSha256,scheduledAt}) {
     jobs:Object.fromEntries(definitions.map(d=>[d.id,{...d,requires:[...d.requires],status:'pending',attempts:0,nextAt:slot,leaseUntil:null,token:null,receipt:null,history:[]}])) ,promotionAuthorized:false};
 }
 function delay(id,attempt) { return 60000*2**(attempt-1)+[...id].reduce((n,c)=>n+c.charCodeAt(0),0)%15000; }
-function retry(job,now) {
+function deadline(now,offset) {
+  const at=now+offset;
+  if(!Number.isSafeInteger(at))throw Error('Scheduling deadline exceeds safe integer range');
+  return at;
+}
+function retry(job,nextAt) {
   job.status=job.attempts>=scheduleBudget.attempts?'dead-letter':'pending';
-  job.nextAt=now+delay(job.id,job.attempts);job.token=null;job.leaseUntil=null;
+  job.nextAt=nextAt;job.token=null;job.leaseUntil=null;
 }
 export function expireLeases(state,now) {
   if(!time(now))throw Error('Invalid time');
-  for(const j of Object.values(state.jobs))if(j.status==='running'&&j.leaseUntil<=now){
-    j.history.at(-1).outcome='expired';j.history.at(-1).endedAt=now;retry(j,now);
+  // Validate every derived deadline before recording any expiration.
+  const expired=Object.values(state.jobs).filter(j=>j.status==='running'&&j.leaseUntil<=now)
+    .map(j=>({j,nextAt:deadline(now,delay(j.id,j.attempts))}));
+  for(const {j,nextAt} of expired){
+    j.history.at(-1).outcome='expired';j.history.at(-1).endedAt=now;retry(j,nextAt);
   }
 }
 export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   if (!time(now) || !Array.isArray(tokens) || tokens.some(t=>typeof t!=='string'||!t.length||t.length>128)||new Set(tokens).size!==tokens.length) throw Error('Invalid claim');
   if(!time(occupied.parallel)||!time(occupied.native)||occupied.native>occupied.parallel)throw Error('Invalid occupied capacity');
-  expireLeases(state,now);
   const jobs=Object.values(state.jobs);
   if(tokens.some(token=>jobs.some(j=>j.history.some(h=>h.token===token))))throw Error('Lease token reuse');
+  // Reject invalid claims before expiration can mutate the supplied state.
+  const leaseUntil=tokens.length?deadline(now,scheduleBudget.leaseMs):null;
+  expireLeases(state,now);
   let active=occupied.parallel+jobs.filter(j=>j.status==='running').length,native=occupied.native+jobs.filter(j=>j.status==='running'&&j.resource==='native').length;
   const claimed=[];
   for(const j of jobs){
     if(active>=scheduleBudget.parallel||!tokens.length)break;
     if(j.manual||j.status!=='pending'||j.nextAt>now||j.requires.some(id=>!['passed','recorded'].includes(state.jobs[id].status))||(j.resource==='native'&&native>=scheduleBudget.native))continue;
     const token=tokens[0];tokens=tokens.slice(1);
-    j.attempts++;j.status='running';j.token=token;j.leaseUntil=now+scheduleBudget.leaseMs;
+    j.attempts++;j.status='running';j.token=token;j.leaseUntil=leaseUntil;
     j.history.push({attempt:j.attempts,token,claimedAt:now,leaseUntil:j.leaseUntil,outcome:null,receipt:null});
     active++;native+=Number(j.resource==='native');claimed.push({id:j.id,token,leaseUntil:j.leaseUntil,attempt:j.attempts});
   }
@@ -48,8 +58,9 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
 export function settleJob(state,{id,token,now,outcome,receiptSha256}) {
   const j=Object.hasOwn(state.jobs,id)?state.jobs[id]:null;
   if (!j||!time(now)||j.status!=='running'||j.token!==token||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256)||now<j.history.at(-1).claimedAt)return false;
+  const nextAt=outcome==='fail'?deadline(now,delay(j.id,j.attempts)):null;
   j.receipt=receiptSha256;Object.assign(j.history.at(-1),{outcome,receipt:receiptSha256,endedAt:now});
-  if(outcome==='fail')retry(j,now);
+  if(outcome==='fail')retry(j,nextAt);
   else {j.status='passed';j.token=null;j.leaseUntil=null;}
   return true;
 }
