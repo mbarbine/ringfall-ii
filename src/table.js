@@ -6,15 +6,36 @@ export const tableSize = { width:1.60, depth:.665, height:.679 };
 const halfX = tableSize.width/2, halfZ = tableSize.depth/2;
 // The same dimensions drive the rendered halves and post-break footing.
 const leafShape={lift:.085,split:.48,stagger:.13,yaw:.24,settle:.34};
+function leafMotion(t){
+  const drop=Math.min(1,t/.15);
+  const settle=1-Math.cos(drop*Math.PI/2);
+  const slide=1-(1-Math.min(1,t/leafShape.settle))**2;
+  const bounce=t<.15?0:.04*Math.sin(Math.PI*Math.min(1,(t-.15)/.18));
+  const tilt=.59*Math.sin(drop*Math.PI);
+  const span=halfX/2;
+  const top=tableSize.height-(tableSize.height-leafShape.lift)*settle;
+  const center=Math.max(.077+span*Math.sin(tilt),top-span*Math.sin(tilt))+bounce;
+  return {settle,slide,tilt,span,center};
+}
 export function boardHeight(table,x,z,age){
-  if(!table?.broken||age<.22)return 0;
-  const side=x<table.x?-1:1,theta=side*leafShape.yaw;
-  const dx=x-table.x-side*(halfX/2+leafShape.split),dz=z-table.z-side*leafShape.stagger;
-  const u=Math.abs(dx*Math.cos(theta)-dz*Math.sin(theta))-halfX/2;
-  const v=Math.abs(dx*Math.sin(theta)+dz*Math.cos(theta))-halfZ;
-  // Feed the boot onto the top over its rounded edge as the slide ends.
-  const w=Math.max(0,Math.min(1,(age-.22)/(leafShape.settle-.22),1-Math.max(u,v)/.075));
-  return leafShape.lift*w*w*(3-2*w);
+  if(!table?.broken||![table.x,table.z,x,z,age].every(Number.isFinite)||age<.22)return 0;
+  const {slide,center,span}=leafMotion(age);
+  // Only support the late settling phase, after the steep fracture tilt has
+  // ended. Follow the moving panel's actual footprint and rebound, with a
+  // continuous four-to-five-tick IK handoff instead of its future resting pose.
+  const ease=t=>{const w=Math.max(0,Math.min(1,t));return w*w*(3-2*w);};
+  const weight=ease((age-.22)/.07);
+  let support=0;
+  for(const side of [-1,1]){
+    const theta=side*slide*leafShape.yaw;
+    const dx=x-table.x-side*(span+leafShape.split*slide),dz=z-table.z-side*slide*leafShape.stagger;
+    const u=Math.abs(dx*Math.cos(theta)-dz*Math.sin(theta))-span;
+    const v=Math.abs(dx*Math.sin(theta)+dz*Math.cos(theta))-halfZ;
+    // Preserve the rounded edge transition, even if the two supports overlap.
+    support=Math.max(support,ease(1-Math.max(u,v)/.075));
+  }
+  const height=age>=leafShape.settle?leafShape.lift:center;
+  return height*weight*support;
 }
 const standing = new Set(["ready","stun","attack","taunt","sidestep","dodge",
   "jump","carrier","grip","held","lock","trapped","assist","throw","pickup","whipped"]);
@@ -126,21 +147,14 @@ export function splitTop(table,group) {
     const {x,y,z}=table.position;
     // Replay-safe analytic motion. Each edge drops with the buckling frame,
     // the crack opens downwards and the two leaves settle with one rebound.
-    const drop=Math.min(1,t/.15);
-    const settle=1-Math.cos(drop*Math.PI/2);
-    const slide=1-(1-Math.min(1,t/leafShape.settle))**2;
-    const bounce=t<.15?0:.04*Math.sin(Math.PI*Math.min(1,(t-.15)/.18));
+    const {settle,slide,tilt,span,center}=leafMotion(t);
     const h=Math.max(.038,1-settle);
     base.matrix.set(1,0,0,x, 0,h,0,y, 0,-Math.sqrt(1-h*h),1,z, 0,0,0,1);
     base.matrixWorldNeedsUpdate=true;
-    const tilt=.59*Math.sin(drop*Math.PI);
     for(const side of [-1,1]) {
       const leaf=side<0?left:right;
       leaf.scale.x=.5;
       leaf.rotation.set(0,side*slide*leafShape.yaw,side*tilt,"YXZ");
-      const span=halfX/2;
-      const top=height-(height-leafShape.lift)*settle;
-      const center=Math.max(.077+span*Math.sin(tilt),top-span*Math.sin(tilt))+bounce;
       const lateral=side*(span+leafShape.split*slide+height*Math.sin(tilt)*Math.cos(slide*leafShape.yaw));
       leaf.position.set(x+lateral,y+center-height*Math.cos(tilt),
         z+side*slide*leafShape.stagger-height*Math.sin(tilt)*Math.sin(slide*leafShape.yaw));
