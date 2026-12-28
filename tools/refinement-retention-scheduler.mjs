@@ -62,15 +62,18 @@ export function createReplayRetentionScheduler(store, {
         }
         const delay = deadline === null ? maxPollMs : Math.min(maxPollMs, deadline - completedAt);
         arm(completedAt, delay);
-        // Registration can itself cross an original expiry or observe a clock
-        // rollback. Cancel that timer and catch up within the same pass budget.
+        // Registration may consume time before the timer is actually armed.
+        // Bound its latest nominal due time using the post-registration clock;
+        // do not authorize a timer that could miss the original expiry.
         const armedAt = readClock();
-        if (deadline !== null && deadline <= armedAt) {
+        const latestDue = armedAt + delay;
+        if (deadline !== null && latestDue > deadline) {
           disarm();
           at = armedAt;
-          retryDelay = Math.min(maxPollMs, 1000);
+          retryDelay = Math.min(maxPollMs, 1000, Math.max(1, deadline - armedAt));
           continue;
         }
+        nextAt = latestDue;
         ready = true;
         return true;
       }
