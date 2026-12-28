@@ -253,25 +253,28 @@ export function fanResponse(frame,seat,phase,out={}) {
   // A distant early event can arrive after a closer later event. Resolve
   // refractory periods in perceived order, not raw match-event order.
   const modern=frame.rules>=39,length=Math.min(crowdCueLimit,frame.cues.length);
-  let ordered;
+  let ordered,arrived=length;
   if(modern) {
     ordered=arrivalCache.get(out);
     if(!ordered){ordered={index:new Uint8Array(crowdCueLimit),time:new Float64Array(crowdCueLimit)};arrivalCache.set(out,ordered);}
     // Each arrival is evaluated once. Reuse this insertion-sort workspace
     // instead of allocating and sorting a cue array for every spectator.
+    arrived=0;
     for(let i=0;i<length;i++) {
       const arrival=cueArrival(frame.cues[i],seat,habit);
-      let j=i;
+      // A cue not yet heard cannot affect this seat’s refractory period.
+      if(frame.tick<arrival)continue;
+      let j=arrived++;
       while(j>0 && (ordered.time[j-1]>arrival || ordered.time[j-1]===arrival && frame.cues[ordered.index[j-1]].n>frame.cues[i].n)) {
         ordered.index[j]=ordered.index[j-1];ordered.time[j]=ordered.time[j-1];j--;
       }
       ordered.index[j]=i;ordered.time[j]=arrival;
     }
   }
-  for(let i=0;i<length;i++) {
+  for(let i=0;i<arrived;i++) {
     const event=frame.cues[ordered?ordered.index[i]:length-1-i];
     const arrival=ordered?ordered.time[i]:cueArrival(event,seat,habit);
-    if(frame.tick<arrival)continue;
+    if(!modern && frame.tick<arrival)continue;
     if(arrival-lastAt<cooldown && event.power<=lastPower*1.35)continue;
     lastAt=arrival;lastPower=event.power;
     const age=(frame.tick-arrival)/60;
