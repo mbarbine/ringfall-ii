@@ -62,3 +62,35 @@ test('visible notification cannot reopen pagehide epoch before pageshow',t=>{
  assert.equal(f.key('KeyE').defaultPrevented,false);assert.deepEqual(f.controls.sample(),neutral);
  f.event('pageshow',{persisted:true});f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:1});
 });
+
+test('redundant focus preserves ten admitted mixed attack edges and active modifiers',t=>{
+ const f=fixture(t);f.key('KeyW');f.pointer('KeyI',1);
+ for(let i=0;i<10;i++){
+  const code=i%2?'KeyK':'KeyE';f.key(code);f.key(code,'keyup');
+ }
+ f.event('focus');
+ for(let i=0;i<10;i++)assert.deepEqual(f.controls.sample(),{...neutral,z:-1,guard:true,act:i%2?'kick':'action',pressId:i+1});
+ assert.deepEqual(f.controls.sample(),{...neutral,z:-1,guard:true});assert.equal(f.controls.dropped,0);
+});
+test('delayed focus after visibility restoration does not invalidate a new ownership epoch',t=>{
+ const f=fixture(t);f.key('KeyE');f.visibility(true);f.focus(false);f.event('blur');
+ f.focus(true);f.visibility(false);f.key('KeyK');f.event('focus');
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});assert.deepEqual(f.controls.sample(),neutral);
+});
+test('delayed focus after pageshow preserves an admitted touch attack but not a pre-hide attack',t=>{
+ const f=fixture(t);f.key('KeyE');f.event('pagehide',{persisted:true});f.event('pageshow',{persisted:true});
+ f.pointer('KeyK',3);f.event('focus');
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});assert.deepEqual(f.controls.sample(),neutral);
+});
+test('redundant focus must not suppress a newly pressed controller attack or repeat a held attack',t=>{
+ const f=fixture(t);f.pads([pad([])]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad([0])]);f.event('focus');assert.deepEqual(f.controls.sample(),{...neutral,act:'punch',pressId:1});
+ f.event('focus');assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad([])]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad([1])]);assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});
+});
+test('an actual blur and focus transition still cancels prior keyboard and pointer ownership',t=>{
+ const f=fixture(t);f.key('KeyW');f.pointer('KeyI',1);f.key('KeyE');
+ f.focus(false);f.event('blur');f.focus(true);f.event('focus');
+ assert.deepEqual(f.controls.sample(),neutral);f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});
+});

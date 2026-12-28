@@ -66,7 +66,9 @@ export function arenaControls(root,active){
  // Release owned holds before a descendant can consume keyup; never claim the event.
  on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
  on(window,"blur",()=>{focused=false;reset();});
- on(window,"focus",()=>{focused=true;reset();});
+ // Reset only when reopening a closed focus epoch. Visibility or pageshow
+ // may already have restored focus and admitted new physical edges.
+ on(window,"focus",()=>{if(!focused){focused=true;reset();}});
  on(document,"visibilitychange",()=>{
   if(document.hidden){reset();return;}
   // Visibility restoration can occur without a paired window focus notification.
