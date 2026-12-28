@@ -66,7 +66,12 @@ export function arenaControls(root,active){
  on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
- on(document,"visibilitychange",()=>{if(document.hidden)reset();});
+ on(document,"visibilitychange",()=>{
+  if(document.hidden){reset();return;}
+  // Visibility restoration can occur without a paired window focus notification.
+  focused=document.hasFocus?.()??focused;
+  if(!focused)reset();
+ });
  // Page caching can suspend input without delivering blur or key releases.
  // A focus notification alone cannot reopen a suspended page epoch.
  on(window,"pagehide",()=>{pageActive=false;reset();});
