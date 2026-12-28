@@ -15,6 +15,7 @@ const configuration=b=>({ids:b.ids,venue:b.venue,format:b.format,seed:b.seed,
 export const publicCard=b=>({...configuration(b),start:b.start,end:b.end});
 export const schedule=(b,start)=>({...b,start,end:start+Math.ceil(b.ticks*1000/HZ)+changeover});
 const key=b=>b.start+"/"+b.seed;
+const retryDelay=failures=>Math.min(60000,5000*2**failures);
 
 export function bookShow(seed,past,strategy) {
   const bouts=[];
@@ -63,9 +64,20 @@ export async function rotateShow(storage,now,previous,book=bookShow) {
     lastSuccessAt:current && next?now:state.lastSuccessAt??null,computeMs:Date.now()-began};
   // Save the complete choice before scheduling; duplicate delivery reuses it.
   await storage.put("channel",updated);
-  const retry=now+Math.min(60000,5000*2**failures);
+  const retry=now+retryDelay(failures);
   await storage.setAlarm(current && next?current.end:Math.min(current?.end??retry,retry));
   return updated;
+}
+
+// Restore a lost wake-up from the last persisted attempt, not audience arrival.
+// Clamp a clock rollback to the current retry interval and retain a live card's boundary.
+function repairShowAlarm(state,active,now) {
+  if(active.length===2)return active[0].end;
+  if(!Number.isSafeInteger(state.updatedAt)||state.updatedAt<0||
+     !Number.isSafeInteger(state.failures)||state.failures<1)return now+100;
+  const delay=retryDelay(state.failures);
+  const due=Math.min(now+delay,state.updatedAt+delay,active[0]?.end??Infinity);
+  return due>now?due:now+100;
 }
 
 export async function air(storage,now=Date.now()) {
@@ -80,7 +92,7 @@ export async function air(storage,now=Date.now()) {
   // failure backoff or trigger another simulation batch.
   let nextAttemptAt=alarm;
   if(alarm==null || alarm<now-30000 || (active.length===2 && alarm>active[0].end+1000)) {
-    nextAttemptAt=active.length===2?active[0].end:now+100;
+    nextAttemptAt=repairShowAlarm(state,active,now);
     await storage.setAlarm(nextAttemptAt);
   }
   return Response.json({now,rules:currentRules,updatedAt:state.updatedAt??null,

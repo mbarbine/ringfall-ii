@@ -3,6 +3,7 @@
 const names=['frame','input','authority','render'];
 const progressNames=new Set(['authority','render']);
 const openingNames=['frame','input','render'];
+const validTick=tick=>Number.isSafeInteger(tick)&&tick>=0;
 const openingChannel=()=>({samples:0,maxGapMs:0,lastAt:null});
 const stageNames=['simulation','render','hud','input','audio','haptics','diagnostics','other'];
 const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,maxSelfStage:null});
@@ -47,8 +48,11 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
    observedMatch=match;
   }
   if(admittedMatch!==match)admittedMatch=null;
-  if(eligible&&match?.tick===0&&admitFirstStep)admittedMatch=match;
-  const running=!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match));
+  // A live authority cannot become a deliberate opening merely because its
+  // tick regresses or becomes invalid. Preserve its progress watermark until
+  // replacement, reset or an explicit eligibility pause.
+  if(eligible&&match&&validTick(match.tick)&&(match.tick>0||admitFirstStep))admittedMatch=match;
+  const running=!!eligible&&!!match&&admittedMatch===match;
   // Observe completed synchronous desk-to-bell work without counting idle
   // opening time as a gap in the admitted combat authority.
   setActivity(running,at,!!eligible&&match?.tick===0&&!running);
@@ -58,7 +62,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // render service must still be observable; never demand advancing poses.
   if(opening){
    if(!Object.hasOwn(openingChannels,name)||!Number.isFinite(at)||at<lastAt||
-      (name==='render'&&(!Number.isFinite(tick)||tick<0)))return false;
+      (name==='render'&&!validTick(tick)))return false;
    lastAt=at;
    const c=openingChannels[name];
    c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??openingSince));
@@ -66,7 +70,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
    return true;
   }
   if(!active||!Object.hasOwn(channels,name)||!Number.isFinite(at)||at<lastAt||
-     (progressNames.has(name)&&(!Number.isFinite(tick)||tick<0)))return false;
+     (progressNames.has(name)&&!validTick(tick)))return false;
   lastAt=at;
   const c=channels[name];
   c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??since));

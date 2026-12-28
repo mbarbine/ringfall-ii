@@ -50,7 +50,8 @@ export function bindStick(el, active, onAim, onFlick) {
     if (previous != null) onAim?.();
   }
   el.addEventListener("pointerdown", e=>{
-    if (!active() || pointer!=null || e.button !== 0) return;
+    // Respect another control that already claimed this initiating press.
+    if (!active() || e.defaultPrevented || pointer!=null || e.button !== 0) return;
     e.preventDefault();
     bounds = el.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
@@ -62,11 +63,10 @@ export function bindStick(el, active, onAim, onFlick) {
     el.classList.add("tracking");
     move(e);
   });
-  el.addEventListener("pointermove",move);
-  // When pointer capture fails, the owned drag can leave the pad. Observe
-  // outside movement without processing events already destined for the pad.
+  // Observe owned movement once, before descendant handlers can stop it.
+  // This also covers outside drags when pointer capture is unavailable.
   window.addEventListener("pointermove",e=>{
-    if(pointer!=null && e.pointerId===pointer && !e.composedPath().includes(el))move(e);
+    if(pointer!=null && e.pointerId===pointer)move(e);
   },true);
   const release = e => {
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);

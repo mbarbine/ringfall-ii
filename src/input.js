@@ -151,8 +151,14 @@ export class Input {
       if(fresh && movementKeys.has(e.code) && this.captureMovement(performance.now()) && this.onPress)
         queueMicrotask(this.onPress);
     });
-    window.addEventListener("keyup", (e) => this.held.delete(e.code));
+    // Release owned keys before a descendant can stop propagation; never claim keyup.
+    window.addEventListener("keyup", (e) => this.held.delete(e.code), {capture:true});
     window.addEventListener("blur", () => this.clear());
+    // A page can be hidden or cached without a window blur. Release local ownership.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") this.clear();
+    });
+    window.addEventListener("pagehide", () => this.clear());
     // A disconnect can occur entirely between polls, even if the replacement
     // controller presents the same index and model. Preserve admitted edges.
     window.addEventListener("gamepaddisconnected", e => {
@@ -182,6 +188,11 @@ export class Input {
       if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
     };
     for (const type of ["pointerup","pointercancel"]) window.addEventListener(type,release,true);
+    // A mouse chord emits pointermove when its initiating primary button is
+    // released before another button. Cancel that hold without a Guard slide.
+    window.addEventListener("pointermove",e=>{
+      if(e.pointerType==="mouse" && (e.buttons & 1)===0)release(e);
+    },true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
         if (!active() || e.defaultPrevented || !controlAvailable(el) ||
