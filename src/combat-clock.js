@@ -12,6 +12,8 @@ export function impactPaintGate(pending,match,network,now,singleStep,realTime,pa
  // A current strike can still be drawn without trusting its timestamp.
  const elapsed=Number.isFinite(now)&&Number.isFinite(pending.at)?now-pending.at:NaN;
  if(!Number.isFinite(elapsed))return painting&&pending.strikePose?"wait":"clear";
+ // An earlier rAF sample may paint; timer service uses a monotonic clock.
+ if(!painting&&elapsed<0)return "clear";
  // When drawing, submit the still-current strike pose even if the timer's
  // deadline passed. Timer-only service can expire it so input never waits
  // indefinitely for frames. Match/tick identity above rejects stale poses.
