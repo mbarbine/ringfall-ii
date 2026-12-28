@@ -200,10 +200,10 @@ export class ProxyDispatch {
       this.db.prepare("UPDATE jobs SET status='passed',token=NULL,leaseUntil=NULL,artifact=?,digest=? WHERE plan=? AND start=?").run(artifact,r.artifactSha256,j.plan,j.start);return true;
     });
   }
-  settle(job,{now=Date.now(),artifact=null,receipt}){
+  settle(job,{now=Date.now(),artifact=null,receipt,expectedArtifactSha256=null}){
     if(this.mode!=='local')throw Error('Provider mode requires authenticated settlement');
-    if(!time(now)||!hex(receipt))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
-    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readPrivateLocalArtifact(artifact);verifiedShard(p,job,bytes);digest=sha(bytes);}
+    if(!time(now)||!hex(receipt)||(expectedArtifactSha256!==null&&(artifact===null||!hex(expectedArtifactSha256))))throw Error('Invalid settlement receipt');const p=this.getPlan(job.plan);
+    let digest=null;if(artifact!==null){if(!isAbsolute(artifact))throw Error('Absolute artifact path required');const bytes=readPrivateLocalArtifact(artifact,expectedArtifactSha256);verifiedShard(p,job,bytes);digest=sha(bytes);}
     return this.tx(()=>{
       // Preserve the time observation even when the supplied lease is stale.
       this.#advanceLocalClock(now);
@@ -264,7 +264,8 @@ export function dispatchNext({ledger,id,root,outputDir,timeoutMs=25*60*1000}){
   try{if(!runnerLog)throw Error('Runner log integrity unavailable');if(r.status!==0||r.error)throw Error('Exporter did not complete');if(!isExactSyntheticCheckout(root,p.revision))throw Error('Source identity changed');const bytes=readPrivateLocalArtifact(shardFile);verifiedShard(p,job,bytes);artifactSha256=sha(bytes);artifact=shardFile;}catch(e){problem=String(e.message).slice(0,300);}
   const receipt={schema:1,kind:'proxy-shard-dispatch',job,revision:p.revision,startedAt,finishedAt:Date.now(),exitCode:r.status,signal:r.signal,errorCode:r.error?.code??null,runnerLog,artifact:artifact!==null,artifactSha256,problem,promotionAuthorized:false};
   const bytes=JSON.stringify(receipt,null,2)+'\n';writeFileSync(receiptFile,bytes,{flag:'wx',mode:0o600});
-  const recorded=ledger.settle(job,{artifact,receipt:sha(bytes)});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
+  // Bind the ledger's admitted shard bytes to the published dispatch receipt.
+  const recorded=ledger.settle(job,{artifact,receipt:sha(bytes),expectedArtifactSha256:artifactSha256});return {status:recorded?(artifact?'passed':'failed'):'stale-receipt',receipt:receiptFile,promotionAuthorized:false};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const {values:v}=parseArgs({strict:true,options:{action:{type:'string'},db:{type:'string'},capacity:{type:'string'},plan:{type:'string'},id:{type:'string'},root:{type:'string'},output:{type:'string'},'max-jobs':{type:'string'}}});

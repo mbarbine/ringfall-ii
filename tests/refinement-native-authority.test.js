@@ -133,3 +133,14 @@ test('finalizer cannot change finite terminal health',()=>reject((_a,t)=>{
   const finalize=t.finishMatchRecord;
   t.finishMatchRecord=(o,m,controls)=>{m.players[0].hp-=1;return finalize(o,m,controls);};
 },/Telemetry mutated authority/));
+
+// The veteran command generator may read combat state but may not move or injure a fighter.
+for(const [label,mutate] of [
+  ['finite position',m=>{m.players[0].x+=1;}],
+  ['finite health',m=>{m.players[0].hp-=1;}],
+  ['finite stamina',m=>{m.players[1].stamina-=1;}],
+  ['combat mode',m=>{m.players[0].mode='stunned';}],
+  ['fighter reference',m=>{m.players[0]={...m.players[0]};}],
+])test('veteran command cannot change '+label,()=>reject(a=>{
+  a.bot=m=>{mutate(m);return {act:'punch'};};
+},/Command generation mutated authority/));
