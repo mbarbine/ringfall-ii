@@ -79,3 +79,32 @@ test('rejected save sweeps deadlines crossed during the cleanup transaction',asy
  await assert.rejects(lib.save(tape('rejected')), /Replay is expired/);
  assert.deepEqual(calls,[deadline,deadline+1]);assert.deepEqual([...f.rows.keys()],['live']);
 });
+// Preflight failures must still enforce retention, without admitting rejected data.
+for(const [label,invalid,reason] of [
+ ['invalid header',()=>({...tape('rejected',5),changes:null}),/Invalid replay header/],
+ ['uncloneable input',()=>({...tape('rejected',5),extra:()=>{}}),{name:'DataCloneError'}],
+])test(`${label} rejects without leaving expired durable or dated fallback records`,async()=>{
+ const f=fixture([tape('expired'),tape('live',10),tape('future',REPLAY_RETENTION_MS+10)]);
+ let raw=JSON.stringify(tape('legacy'));const legacyStorage={getItem:()=>raw,removeItem(){raw=null;}};
+ const lib=createReplayLibrary({store:f.store,legacyStorage,now:()=>deadline});
+ await assert.rejects(lib.save(invalid()),reason);
+ assert.deepEqual([...f.rows.keys()],['live','future']);assert.equal(raw,null);assert.equal(f.cursors(),1);
+});
+test('preflight volatile identity conflict prunes unrelated expired durable rows without a put',async()=>{
+ const f=fixture([tape('expired'),tape('live',10)]);let now=deadline-1,puts=0;
+ const store={...f.store,async put(t){puts++;if(puts===1)throw Error('unavailable');return f.store.put(t);}};
+ const lib=createReplayLibrary({store,now:()=>now});
+ assert.deepEqual(await lib.save(tape('volatile',10)),{durable:false});
+ // The original fallback is live across the expiry of the unrelated row.
+ now=deadline;
+ await assert.rejects(lib.save(tape('volatile',11)),/identity conflict/);
+ assert.equal(puts,1);assert.deepEqual([...f.rows.keys()],['live']);assert.equal(f.cursors(),1);
+ assert.equal((await lib.get('volatile')).createdAt,start+10);
+});
+test('invalid admission prunes known deadlines crossed during cleanup without storing input',async()=>{
+ let now=deadline;const f=fixture([tape('expired'),tape('next',1),tape('live',10)]);
+ const calls=[];const store={...f.store,async prune(at){calls.push(at);const result=await f.store.prune(at);now=deadline+1;return result;}};
+ const lib=createReplayLibrary({store,now:()=>now});
+ await assert.rejects(lib.save({...tape('rejected',10),changes:null}),/Invalid replay header/);
+ assert.deepEqual(calls,[deadline,deadline+1]);assert.deepEqual([...f.rows.keys()],['live']);
+});

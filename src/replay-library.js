@@ -104,19 +104,24 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
   async function save(tape){
     // Own the exact validated bytes before yielding to browser storage. The
     // caller and later playback sessions cannot mutate the retained copy.
-    const snapshot=structuredClone(tape);validateReplayTape(snapshot,maxRules);
+    let snapshot,invalid;
+    try{snapshot=structuredClone(tape);validateReplayTape(snapshot,maxRules);}
+    catch(error){invalid={error};}
     const startedAt=retentionTime();pruneLegacy(startedAt);
-    // A save is also a retention boundary, including delayed or failed writes.
+    // A save is also a retention boundary, including rejected admissions.
     try{
-      if(!replayAvailable(snapshot,startedAt)){
-        // A rejected admission still observes the retention boundary. Purge
-        // existing expired data without writing the rejected recording.
-        memory();await pruneDurableRows();memory();throw Error('Replay is expired');
-      }
       const compatible=current=>{
         if(current?.id===snapshot.id&&JSON.stringify(current)!==JSON.stringify(snapshot))throw Error('Replay identity conflict');
       };
-      compatible(memory());
+      try{
+        if(invalid)throw invalid.error;
+        if(!replayAvailable(snapshot,startedAt))throw Error('Replay is expired');
+        compatible(memory());
+      }catch(error){
+        // Sweep existing storage without submitting rejected bytes. A failed
+        // put below is different: do not reopen an unavailable store.
+        memory();await pruneDurableRows();memory();throw error;
+      }
       let accepted;
       try{accepted=await store.put(snapshot);}catch{
         // A storage outage may preserve the latest recording in memory, but a
