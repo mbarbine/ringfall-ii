@@ -13,19 +13,32 @@ export function selectImpactWash(events, tick, players) {
   // Native receipts are tick ordered. Seek to the displayed prefix before
   // applying the existing 64-event budget; live frames keep the fast path.
   let end = events.length;
-  if (end && events[end - 1].t > tick) {
+  const lastClock = events[end - 1]?.t;
+  let seekFallback = end > 0 && !Number.isFinite(lastClock);
+  if (!seekFallback && lastClock > tick) {
     let low = 0, high = end;
     while (low < high) {
       const mid = low + Math.floor((high - low) / 2);
-      if (events[mid].t <= tick) low = mid + 1;
+      const clock = events[mid]?.t;
+      if (!Number.isFinite(clock)) { seekFallback = true; break; }
+      if (clock <= tick) low = mid + 1;
       else high = mid;
     }
-    end = low;
+    if (!seekFallback) end = low;
+  }
+  // An invalid boundary cannot establish an observed prefix. Find the last
+  // finite eligible receipt before applying the unchanged presentation budget.
+  if (seekFallback) {
+    while (end > 0) {
+      const clock = events[end - 1]?.t;
+      if (Number.isFinite(clock) && clock <= tick) break;
+      end--;
+    }
   }
   // Overlapping recent contacts must not add flashes or reset the decay.
   for (let i = end - 1; i >= Math.max(0, end - 64); i--) {
     const event = events[i];
-    if (!Number.isFinite(event.t)) continue;
+    if (!Number.isFinite(event?.t)) continue;
     const age = tick - event.t;
     if (age >= 32) continue;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
