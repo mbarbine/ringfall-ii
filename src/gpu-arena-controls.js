@@ -10,7 +10,9 @@ export function arenaControls(root,active){
  const enabled=()=>!disposed&&focused&&!document.hidden&&active();
  const controller=new AbortController(),opts={signal:controller.signal};
  const on=(target,event,fn,extra={})=>target.addEventListener(event,fn,{...opts,...extra});
- const has=(...codes)=>codes.some(c=>held.has(c)||[...touch.values()].includes(c));
+ const ownsButton=button=>button.isConnected!==false&&root.contains?.(button)!==false;
+ const pruneTouch=()=>{for(const [id,owner] of touch)if(!ownsButton(owner.button))touch.delete(id);};
+ const has=(...codes)=>codes.some(c=>held.has(c)||[...touch.values()].some(owner=>owner.code===c));
  const aim=(padState=analog)=>{
   const digital=has("KeyD","ArrowRight","KeyA","ArrowLeft","KeyS","ArrowDown","KeyW","ArrowUp");
   const x=Number(has("KeyD","ArrowRight"))-Number(has("KeyA","ArrowLeft"));
@@ -23,7 +25,9 @@ export function arenaControls(root,active){
  const reset=()=>{held.clear();touch.clear();edges.clear();resetPad();};
  // An observed closed input boundary invalidates queued pre-boundary state
  // even if no simulation sample occurs before the gate reopens.
- const accepting=()=>{if(enabled())return true;reset();return false;};
+ // A removed or reparented control may never deliver a pointer release.
+ // Relinquish its continuous ownership, not its already captured edge.
+ const accepting=()=>{if(enabled()){pruneTouch();return true;}reset();return false;};
  const readPad=()=>{
   try{return Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}
   catch(error){if(error?.name!=="SecurityError")throw error;return null;}
@@ -76,7 +80,7 @@ export function arenaControls(root,active){
  on(root,"pointerdown",e=>{
   if(!accepting())return;
   const btn=e.target?.closest?.("button[data-control]");
-  if(!btn||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
+  if(!btn||!ownsButton(btn)||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
   const code=btn.dataset.control;
   if(!movement.has(code)&&!Object.hasOwn(actions,code))return;
   e.preventDefault();
@@ -85,7 +89,7 @@ export function arenaControls(root,active){
   let canHold=true;
   try{btn.setPointerCapture?.(e.pointerId);}
   catch(error){if(error?.name!=="NotFoundError")throw error;canHold=false;}
-  if(canHold)touch.set(e.pointerId,code);
+  if(canHold&&ownsButton(btn))touch.set(e.pointerId,{code,button:btn});
   if(Object.hasOwn(actions,code))edges.press(actions[code],captureAim());
  });
  // Pointer input is captured on down. Only trusted non-pointer native activation
