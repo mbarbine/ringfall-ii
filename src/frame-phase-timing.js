@@ -42,9 +42,20 @@ export class FramePhaseSamples {
     const frames=this.#frames.length;
     if(!frames)return null;
     return {frames,...(this.#unavailable?{unavailable:this.#unavailable}:{}),phases:Object.fromEntries(phases.map(name=>{
-      const values=this.#frames.map(frame=>frame[name].ms).sort((a,b)=>a-b);
-      return [name,{calls:this.#frames.reduce((sum,frame)=>sum+frame[name].calls,0),
-        meanMs:values.reduce((sum,ms)=>sum+ms,0)/frames,p95Ms:values[Math.ceil(frames*.95)-1]}];
+      // Zero-duration buckets still count toward the percentile denominator,
+      // but need no sort work. Keep positive durations in their original
+      // ascending summation order so evidence remains exactly comparable.
+      const values=[];
+      let calls=0;
+      for(const frame of this.#frames){
+        const phase=frame[name];
+        calls+=phase.calls;
+        if(phase.ms>0)values.push(phase.ms);
+      }
+      if(values.length>1)values.sort((a,b)=>a-b);
+      const rank=Math.ceil(frames*.95)-1-(frames-values.length);
+      return [name,{calls,meanMs:values.reduce((sum,ms)=>sum+ms,0)/frames,
+        p95Ms:rank<0?0:values[rank]}];
     }))};
   }
 }
