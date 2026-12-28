@@ -1,8 +1,8 @@
 // tests/refinement-proxy-dispatch.test.js — Exercise persistence, leases and receipt integrity.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync } from 'node:fs';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, linkSync, renameSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,13 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const config={revision:'a'.repeat(40),rules:39,tableVersion:'cpu-diff-v1',slot:0,rosterIds:['chad','dale'],venueIds:['dome']};
 const record=(p,f,seat)=>({schema:'frwf2.match-telemetry',v:1,rules:p.rules,seed:f.seed,venue:f.venue,difficulty:f.tier,mode:'singles',format:'standard',cpuPolicy:'brain-v1',difficultyTable:p.tableVersion,lengthTicks:120,result:{winner:1-seat},fighters:[0,1].map(slot=>({slot,id:slot===seat?f.proxy:f.cpu,control:slot===seat?'proxy':'cpu',stats:{attempts:{jab:3}}}))});
 function fixture(t){const dir=mkdtempSync(join(tmpdir(),'frwf-dispatch-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;}
-function artifact(dir,p,job){const file=join(dir,job.token+'.json');writeFileSync(file,JSON.stringify(runProxyShard(p,{start:job.start,count:job.count,execute:record})));return file;}
+function artifact(dir,p,job){const file=join(dir,job.token+'.json');writeFileSync(file,JSON.stringify(runProxyShard(p,{start:job.start,count:job.count,execute:record})),{mode:0o600,flag:'wx'});return file;}
+test('synthetic shard fixtures are private without depending on the ambient umask',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job);
+  assert.equal(statSync(file).mode&0o777,0o600);
+  assert(l.settle(job,{now:2,artifact:file,receipt:hash('private fixture')}));
+});
 test('transactional claims enforce shared global capacity, exact plan identity and reopen persistence',t=>{
   const dir=fixture(t),db=join(dir,'ledger.sqlite'),a=new ProxyDispatch(db,2),b=new ProxyDispatch(db);t.after(()=>{a.close();b.close();});
   const p=createProxyPlan(config),q=createProxyPlan({...config,revision:'b'.repeat(40)}),id=a.register(p),other=a.register(q);
@@ -218,4 +224,156 @@ for(const mutateAfterExport of [false,true])test(`local dispatch binds raw evide
   assert.equal(attempt.receipt,hash(bytes));
   assert.equal(attempt.outcome,result.status);
   if(!mutateAfterExport)assert.equal(f.ledger.db.prepare('SELECT digest FROM jobs WHERE plan=? AND start=?').get(f.id,receipt.job.start).digest,receipt.artifactSha256);
+});
+
+// A valid replacement shard must not detach the ledger digest from its dispatch receipt.
+test('local dispatch refuses a different valid shard at settlement',t=>{
+  const f=identityFixture(t),settle=f.ledger.settle.bind(f.ledger);let replacement,receipt;
+  f.ledger.settle=(job,options)=>{
+    receipt=JSON.parse(readFileSync(join(dirname(options.artifact),'receipt.json'),'utf8'));
+    const p=f.ledger.getPlan(f.id);
+    replacement=Buffer.from(JSON.stringify(runProxyShard(p,{start:job.start,count:job.count,execute:record})));
+    assert.notEqual(hash(replacement),receipt.artifactSha256);
+    writeFileSync(options.artifact,replacement);
+    return settle(job,options);
+  };
+  assert.throws(()=>dispatchNext(f.options),/Stored artifact changed/);
+  assert.equal(f.ledger.status(f.id).counts.running,1);
+  assert.equal(f.ledger.status(f.id).counts.passed,0);
+  assert.equal(f.ledger.db.prepare('SELECT outcome FROM attempts WHERE token=?').get(receipt.job.token).outcome,null);
+});
+test('local settlement can bind the expected artifact digest and recover a rejected lease',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job),receipt=hash('fixture');
+  const expected=hash(readFileSync(file));
+  assert.throws(()=>l.settle(job,{now:2,artifact:file,receipt,expectedArtifactSha256:hash('different')}),/Stored artifact changed/);
+  assert.equal(l.status(id).counts.running,1);
+  assert(l.settle(job,{now:3,artifact:file,receipt,expectedArtifactSha256:expected}));
+  assert.equal(l.db.prepare('SELECT digest FROM jobs WHERE plan=? AND start=?').get(id,job.start).digest,expected);
+});
+
+// A canonical plan stored under a different key is still invalid ledger evidence.
+for(const action of ['status','claim','settle'])test(`dispatch rejects a substituted persisted plan before ${action}`,t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite'),l=new ProxyDispatch(db);t.after(()=>l.close());
+  const p=createProxyPlan(config),q=createProxyPlan({...config,revision:'b'.repeat(40)}),id=l.register(p);
+  const job=action==='settle'?l.claim(id,1):null;
+  l.db.prepare('UPDATE plans SET body=? WHERE id=?').run(JSON.stringify(q),id);
+  const before=l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all();
+  const invoke=()=>action==='status'?l.status(id):action==='claim'?l.claim(id,2):l.settle(job,{now:2,receipt:hash('substituted plan')});
+  assert.throws(invoke,/Persisted plan ID mismatch/);
+  assert.deepEqual(l.db.prepare('SELECT * FROM attempts ORDER BY start,attempt').all(),before);
+  l.db.prepare('UPDATE plans SET body=? WHERE id=?').run(JSON.stringify(p),id);
+  assert.equal(l.status(id).revision,p.revision);
+  if(job)assert(l.settle(job,{now:2,receipt:hash('restored plan')}));
+  else assert(l.claim(id,2));
+});
+
+// Persisted job geometry must match the canonical plan, not merely its key.
+for(const kind of ['count','start','missing'])test(`corrupt persisted shard ${kind} fails closed without recreating work`,t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p);
+  if(kind==='count')l.db.prepare('UPDATE jobs SET count=1 WHERE plan=? AND start=0').run(id);
+  if(kind==='start')l.db.prepare('UPDATE jobs SET start=1 WHERE plan=? AND start=0').run(id);
+  if(kind==='missing')l.db.prepare('DELETE FROM jobs WHERE plan=? AND start=0').run(id);
+  assert.throws(()=>l.status(id),/Persisted shard layout mismatch/);
+  assert.throws(()=>l.claim(id,1),/Persisted shard layout mismatch/);
+  assert.throws(()=>l.register(p),/Persisted shard layout mismatch/);
+  assert.equal(l.db.prepare('SELECT count(*) AS n FROM attempts').get().n,0);
+  assert.equal(l.db.prepare('SELECT count(*) AS n FROM jobs WHERE plan=?').get(id).n,kind==='missing'?2:3);
+});
+test('settlement refuses corrupted shard geometry and retains the original lease',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job);
+  l.db.prepare('UPDATE jobs SET count=1 WHERE plan=? AND start=8').run(id);
+  assert.throws(()=>l.settle(job,{now:2,artifact:file,receipt:hash('layout fixture')}),/Persisted shard layout mismatch/);
+  assert.equal(l.db.prepare('SELECT outcome FROM attempts WHERE token=?').get(job.token).outcome,null);
+  l.db.prepare('UPDATE jobs SET count=8 WHERE plan=? AND start=8').run(id);
+  assert(l.settle(job,{now:3,artifact:file,receipt:hash('restored fixture')}));
+});
+
+// A reopened scheduler must retain its bounded shared capacity contract.
+for(const capacity of [0,9,1.5])test(`reopen rejects invalid persisted capacity ${capacity}`,t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite'),l=new ProxyDispatch(db,1);
+  try{l.db.prepare('UPDATE config SET capacity=? WHERE id=1').run(capacity);}finally{l.close();}
+  assert.throws(()=>{const reopened=new ProxyDispatch(db);reopened.close();},/Invalid persisted dispatch capacity/);
+});
+test('live scheduler refuses changed shared capacity before consuming another lease',t=>{
+  const dir=fixture(t),db=join(dir,'ledger.sqlite'),a=new ProxyDispatch(db,1);t.after(()=>a.close());
+  const id=a.register(createProxyPlan(config)),job=a.claim(id,1);
+  a.db.prepare('UPDATE config SET capacity=2 WHERE id=1').run();
+  assert.throws(()=>a.claim(id,2),/Shared dispatch configuration differs/);
+  assert.equal(a.db.prepare('SELECT count(*) AS n FROM attempts').get().n,1);
+  a.db.prepare('UPDATE config SET capacity=1 WHERE id=1').run();
+  assert.equal(a.claim(id,2),null);
+  assert(a.settle(job,{now:3,receipt:hash('fixture failure')}));
+  assert(a.claim(id,4));
+});
+test('shared capacity cannot be modified on an open dispatcher',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'),1);t.after(()=>l.close());
+  const id=l.register(createProxyPlan(config));assert(l.claim(id,1));
+  assert.throws(()=>{l.capacity=8;},TypeError);
+  assert.equal(l.claim(id,2),null);
+});
+
+// A provider clock is an observed watermark, not a disposable default.
+function providerClockFixture(t){
+  const dir=fixture(t),db=join(dir,'ledger.sqlite'),l=new ProxyDispatch(db,1,{mode:'provider'});
+  const keys={provider:'fixture',commandPublicKey:generateKeyPairSync('ed25519').publicKey,receiptPublicKey:generateKeyPairSync('ed25519').publicKey};
+  l.bindProviderAuthority(keys);
+  const id=l.register(createProxyPlan({...config,rosterIds:Array.from({length:23},(_,i)=>`fighter_${i}`),venueIds:['a','b','c','d','e']}));
+  return {db,l,id};
+}
+for(const seen of [-1,1.5,'invalid'])test(`provider claim refuses invalid persisted clock ${seen}`,t=>{
+  const {l,id}=providerClockFixture(t);t.after(()=>l.close());
+  l.db.prepare('UPDATE provider_clock SET seen_at=? WHERE id=1').run(seen);
+  assert.throws(()=>l.claimProvider(id,10),/Provider scheduler clock invalid or regressed/);
+  assert.equal(l.db.prepare('SELECT count(*) AS n FROM attempts').get().n,0);
+  assert.equal(l.db.prepare('SELECT seen_at FROM provider_clock WHERE id=1').get().seen_at,seen);
+});
+test('provider reopen does not silently reset a missing observed clock',t=>{
+  const {l,db,id}=providerClockFixture(t);
+  try{const job=l.claimProvider(id,10);assert(job);assert.equal(l.claimProvider(id,100),null);l.db.exec('DELETE FROM provider_clock WHERE id=1');}finally{l.close();}
+  assert.throws(()=>{const reopened=new ProxyDispatch(db,1,{mode:'provider'});reopened.close();},/Provider scheduler clock invalid or regressed/);
+});
+test('provider reopen rejects corrupt clock without consuming a lease',t=>{
+  const {l,db}=providerClockFixture(t);
+  try{l.db.exec('UPDATE provider_clock SET seen_at=-1 WHERE id=1');}finally{l.close();}
+  assert.throws(()=>{const reopened=new ProxyDispatch(db,1,{mode:'provider'});reopened.close();},/Provider scheduler clock invalid or regressed/);
+});
+test('provider clock preserves valid idle observations across reopen',t=>{
+  const {l,db,id}=providerClockFixture(t);
+  try{assert(l.claimProvider(id,10));assert.equal(l.claimProvider(id,100),null);}finally{l.close();}
+  const reopened=new ProxyDispatch(db,1,{mode:'provider'});t.after(()=>reopened.close());
+  assert.throws(()=>reopened.claimProvider(id,99),/Provider scheduler clock invalid or regressed/);
+  assert.equal(reopened.claimProvider(id,100),null);
+});
+
+// A running job must correspond to an intact, still-open attempt journal row.
+for(const kind of ['wrong-plan','wrong-lease','terminal','missing'])test(`local settlement rejects ${kind} attempt journal`,t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const p=createProxyPlan(config),id=l.register(p),job=l.claim(id,1),file=artifact(dir,p,job);
+  if(kind==='wrong-plan')l.db.prepare('UPDATE attempts SET plan=? WHERE token=?').run('b'.repeat(64),job.token);
+  if(kind==='wrong-lease')l.db.prepare('UPDATE attempts SET leaseUntil=leaseUntil+1 WHERE token=?').run(job.token);
+  if(kind==='terminal')l.db.prepare("UPDATE attempts SET outcome='failed',endedAt=1,receipt=? WHERE token=?").run(hash('old outcome'),job.token);
+  if(kind==='missing')l.db.prepare('DELETE FROM attempts WHERE token=?').run(job.token);
+  const before=l.db.prepare('SELECT * FROM attempts').all();
+  assert.throws(()=>l.settle(job,{now:2,artifact:file,receipt:hash('new outcome')}),/Pending attempt journal mismatch/);
+  assert.deepEqual(l.db.prepare('SELECT * FROM attempts').all(),before);
+  assert.equal(l.status(id).counts.running,1);
+});
+test('expiry cannot silently erase a running claim with no attempt journal',t=>{
+  const dir=fixture(t),l=new ProxyDispatch(join(dir,'ledger.sqlite'));t.after(()=>l.close());
+  const id=l.register(createProxyPlan(config)),job=l.claim(id,1);
+  l.db.prepare('DELETE FROM attempts WHERE token=?').run(job.token);
+  assert.throws(()=>l.claim(id,job.leaseUntil),/Pending attempt journal mismatch/);
+  assert.equal(l.status(id).counts.running,1);
+  assert.equal(l.db.prepare('SELECT count(*) AS n FROM attempts').get().n,0);
+});
+for(const kind of ['wrong-lease','terminal'])test(`provider command authorization refuses ${kind} attempt journal`,t=>{
+  const {l,id}=providerClockFixture(t);t.after(()=>l.close());
+  const job=l.claimProvider(id,10);
+  if(kind==='wrong-lease')l.db.prepare('UPDATE attempts SET leaseUntil=leaseUntil+1 WHERE token=?').run(job.token);
+  else l.db.prepare("UPDATE attempts SET outcome='failed',endedAt=10,receipt=? WHERE token=?").run(hash('old outcome'),job.token);
+  assert.throws(()=>l.isCurrentProviderClaim(job,config.revision,11),/Pending attempt journal mismatch/);
+  assert.equal(l.status(id).counts.running,1);
 });
