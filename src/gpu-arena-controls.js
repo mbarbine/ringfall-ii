@@ -6,8 +6,8 @@ const padActions={0:"punch",1:"kick",2:"grapple",3:"action",4:"dodge",6:"corner"
 export function arenaControls(root,active){
  const edges=new ArenaEdges(),held=new Set(),touch=new Map(),padHeld=new Set();
  let lastPad=null,analog={x:0,z:0,run:false,guard:false};
- let focused=document.hasFocus?.()??true,disposed=false;
- const enabled=()=>!disposed&&focused&&!document.hidden&&active();
+ let focused=document.hasFocus?.()??true,disposed=false,pageActive=true;
+ const enabled=()=>!disposed&&pageActive&&focused&&!document.hidden&&active();
  const controller=new AbortController(),opts={signal:controller.signal};
  const on=(target,event,fn,extra={})=>target.addEventListener(event,fn,{...opts,...extra});
  const ownsButton=button=>button.isConnected!==false&&root.contains?.(button)!==false;
@@ -67,6 +67,10 @@ export function arenaControls(root,active){
  on(window,"blur",()=>{focused=false;reset();});
  on(window,"focus",()=>{focused=true;reset();});
  on(document,"visibilitychange",()=>{if(document.hidden)reset();});
+ // Page caching can suspend input without delivering blur or key releases.
+ // A focus notification alone cannot reopen a suspended page epoch.
+ on(window,"pagehide",()=>{pageActive=false;reset();});
+ on(window,"pageshow",()=>{if(!pageActive){focused=document.hasFocus?.()??true;pageActive=true;reset();}});
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
   if(!accepting()||!lastPad)return;
