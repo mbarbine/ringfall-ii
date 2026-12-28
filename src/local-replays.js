@@ -25,11 +25,19 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
       }catch{marksValid=false;}
     },
     finish(game,{id,now=Date.now()}={}){
-      if(!valid||finishing)return null;
+      if(!valid||finishing||game.phase!=='result'||!game.result)return null;
       finishing=true;
       try{
         let marks=[];
-        try{if(marksValid)marks=desk.rows.map(mark=>makeClip(mark,game.tick)).filter(Boolean);}
+        try{
+          if(marksValid){
+            // Pin the selected rows before calling optional clip builders.
+            for(const mark of [...desk.rows]){
+              try{const clip=makeClip(mark,game.tick);if(clip)marks.push(clip);}
+              catch{/* A failed clip must not discard other observed marks. */}
+            }
+          }
+        }
         catch{/* The command tape remains usable without optional highlights. */}
         return recorder.finish(game,{id,now,marks});
       }finally{finishing=false;}
