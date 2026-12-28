@@ -96,8 +96,9 @@ export function createReplayLibrary({store,legacyStorage,now=Date.now,maxRules=N
     const raw=readLegacy();if(!raw)return;
     try{
       const tape=JSON.parse(raw);
-      if(tape?.schema===1 && tape.expiresAt<=(at??retentionTime())){validateReplayTape(tape,maxRules);discardLegacy(raw);}
-    }catch{/* Preserve undated, unsupported or damaged pre-upgrade data. */}
+      // Retention applies to recognized dated formats regardless of playback rules.
+      if(tape?.schema===1 && tape.expiresAt<=(at??retentionTime())){validateReplayTape(tape);discardLegacy(raw);}
+    }catch{/* Preserve undated, unknown-format or damaged pre-upgrade data. */}
   }
   function memory(){if(volatile&&!replayAvailable(volatile,retentionTime()))volatile=null;return volatile;}
   async function save(tape){
