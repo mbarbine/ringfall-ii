@@ -151,7 +151,8 @@ export class Input {
       if(fresh && movementKeys.has(e.code) && this.captureMovement(performance.now()) && this.onPress)
         queueMicrotask(this.onPress);
     });
-    window.addEventListener("keyup", (e) => this.held.delete(e.code));
+    // Release owned keys before a descendant can stop propagation; never claim keyup.
+    window.addEventListener("keyup", (e) => this.held.delete(e.code), {capture:true});
     window.addEventListener("blur", () => this.clear());
     // A disconnect can occur entirely between polls, even if the replacement
     // controller presents the same index and model. Preserve admitted edges.
