@@ -197,7 +197,17 @@ export function createReplayRecorder(requested,match){
       // the privately admitted command bytes may certify a retained tape.
       const trusted=admitted.map(([tick,packed])=>[tick,JSON.parse(packed)]);
       if(JSON.stringify(changes)!==JSON.stringify(trusted))return null;
-      return makeReplayTape({id,origin,changes:trusted,match:finalMatch,marks,now});
+      // Optional highlight failures must not discard an otherwise valid tape.
+      const highlights=[];
+      try{
+        for(const mark of marks.slice(0,18)){
+          try{
+            const projected={start:mark.start,tick:mark.tick,end:mark.end,serial:mark.serial,kind:mark.kind,label:mark.label};
+            if(validMark(projected,finalMatch.tick))highlights.push(projected);
+          }catch{/* Ignore malformed optional metadata. */}
+        }
+      }catch{/* A broken highlight collection is optional as well. */}
+      return makeReplayTape({id,origin,changes:trusted,match:finalMatch,marks:highlights,now});
     }catch{return null;}
   }};
 }

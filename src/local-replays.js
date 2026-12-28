@@ -6,7 +6,7 @@ import {createReplayRecorder,createReplayCursor,validateReplayTape,verifyReplayS
 export function createLocalReplayCapture({options,match,desk,makeClip}){
   let recorder;
   try{recorder=createReplayRecorder(options,match);}catch{return null;}
-  let valid=true,seen=match.serial??0,marksValid=true;
+  let valid=true,seen=match.serial??0,marksValid=true,finishing=false;
   return {
     changes:recorder.changes,
     record(tick,command){
@@ -25,11 +25,14 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
       }catch{marksValid=false;}
     },
     finish(game,{id,now=Date.now()}={}){
-      if(!valid)return null;
-      let marks=[];
-      try{if(marksValid)marks=desk.rows.map(mark=>makeClip(mark,game.tick)).filter(Boolean);}
-      catch{/* The command tape remains usable without optional highlights. */}
-      return recorder.finish(game,{id,now,marks});
+      if(!valid||finishing)return null;
+      finishing=true;
+      try{
+        let marks=[];
+        try{if(marksValid)marks=desk.rows.map(mark=>makeClip(mark,game.tick)).filter(Boolean);}
+        catch{/* The command tape remains usable without optional highlights. */}
+        return recorder.finish(game,{id,now,marks});
+      }finally{finishing=false;}
     },
   };
 }
