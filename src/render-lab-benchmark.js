@@ -20,13 +20,17 @@ export function frameBudget(samples,targetHz) {
   const late=samples.filter(value=>value>budgetMs*1.08).length;
   return {targetHz,budgetMs,late,total:samples.length,tolerancePercent:8};
 }
+// Equal geometry and timing windows are evidence only when both are measured.
+const positiveCount=n=>Number.isSafeInteger(n)&&n>0;
+const validTiming=value=>positiveCount(value?.count)&&Number.isFinite(value.p95)&&value.p95>=0;
 export function compareRenderResults(a,b) {
-  if(a?.status!=="measured" || b?.status!=="measured")return {status:"incomplete"};
+  const measured=value=>value?.status==="measured"&&positiveCount(value.triangles)&&positiveCount(value.drawCalls)&&
+    validTiming(value.frameIntervalMs)&&validTiming(value.renderCpuMs);
+  if(!measured(a)||!measured(b))return {status:"incomplete"};
   if(a.triangles!==b.triangles || a.drawCalls!==b.drawCalls ||
-     !a.frameIntervalMs?.count || a.frameIntervalMs.count!==b.frameIntervalMs?.count)
+     a.frameIntervalMs.count!==b.frameIntervalMs.count ||
+     a.renderCpuMs.count!==a.frameIntervalMs.count || b.renderCpuMs.count!==b.frameIntervalMs.count)
     return {status:"different-workload"};
-  if(![a.frameIntervalMs.p95,b.frameIntervalMs.p95,a.renderCpuMs?.p95,b.renderCpuMs?.p95].every(Number.isFinite))
-    return {status:"incomplete"};
   return {status:"matched-submission",
     webGpuMinusWebGlFrameP95Ms:b.frameIntervalMs.p95-a.frameIntervalMs.p95,
     webGpuMinusWebGlCpuP95Ms:b.renderCpuMs.p95-a.renderCpuMs.p95};

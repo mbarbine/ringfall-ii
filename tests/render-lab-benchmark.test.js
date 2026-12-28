@@ -45,7 +45,7 @@ test("reports visible frame deadlines, ignoring a small display jitter margin",(
 });
 test("compares timings only for measured, equivalent geometry and equal sample sizes",()=>{
   const make=(frame,cpu,drawCalls=18,count=120)=>({status:"measured",triangles:7536,drawCalls,
-    frameIntervalMs:{p95:frame,count},renderCpuMs:{p95:cpu}});
+    frameIntervalMs:{p95:frame,count},renderCpuMs:{p95:cpu,count}});
   assert.equal(compareRenderResults(make(16,2),{status:"unavailable"}).status,"incomplete");
   assert.equal(compareRenderResults(make(16,2),make(18,1,19)).status,"different-workload");
   assert.equal(compareRenderResults(make(16,2),make(18,1,18,119)).status,"different-workload");
