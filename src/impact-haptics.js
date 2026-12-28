@@ -43,7 +43,8 @@ export function chooseImpactHaptic(events,seat,tick) {
   if(!Number.isSafeInteger(seat)||!Number.isFinite(tick))return null;
   let best=null,rank=-Infinity;
   for(const event of events){
-    if(!event)continue;
+    // Reject malformed clock evidence before arithmetic can coerce it.
+    if(!event||!Number.isFinite(event.t))continue;
     const age=tick-event.t;
     if(!Number.isFinite(age)||age<0||age>6||
        ((event.attacker??event.slot)!==seat&&(event.defender??event.target)!==seat))continue;

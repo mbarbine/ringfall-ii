@@ -8,6 +8,7 @@ export function createRenderMetrics(renderer){
   let gl,extension=null,status='unavailable',closed=false,sequence=0,active=null;
   let before=null,autoReset=null,latest=null,rendererLabel=null;
   const pending=[],samples=[];
+  let sampleSummary=null;
   try{
     gl=renderer.getContext?.();
     extension=gl?.getExtension('EXT_disjoint_timer_query_webgl2')??null;
@@ -22,20 +23,21 @@ export function createRenderMetrics(renderer){
 
   function remove(query){try{gl.deleteQuery(query);}catch{}}
   function clearPending(){for(const row of pending)remove(row.query);pending.length=0;}
+  function clearSamples(){samples.length=0;sampleSummary=null;}
   function fail(reason){
     if(active){try{gl.endQuery(extension.TIME_ELAPSED_EXT);}catch{}remove(active);active=null;}
-    clearPending();samples.length=0;extension=null;status=reason;
+    clearPending();clearSamples();extension=null;status=reason;
   }
   function poll(){
     if(!extension)return false;
     if(gl.isContextLost()){fail('context lost');return false;}
     while(pending.length&&sequence-pending[0].at>MAX_AGE){
-      remove(pending.shift().query);samples.length=0;status='timed out';
+      remove(pending.shift().query);clearSamples();status='timed out';
     }
     // Read availability first. A result is never requested while the GPU is busy.
     const ready=pending[0]&&gl.getQueryParameter(pending[0].query,gl.QUERY_RESULT_AVAILABLE);
     if(gl.getParameter(extension.GPU_DISJOINT_EXT)){
-      clearPending();samples.length=0;status='disjoint';return false;
+      clearPending();clearSamples();status='disjoint';return false;
     }
     if(ready){
       // Keep ownership until the result read succeeds; fail() retires the
@@ -43,10 +45,10 @@ export function createRenderMetrics(renderer){
       const row=pending[0],ns=gl.getQueryParameter(row.query,gl.QUERY_RESULT);
       pending.shift();remove(row.query);
       if(Number.isFinite(ns)&&ns>=0){
-        samples.push(ns/1e6);if(samples.length>WINDOW)samples.shift();status='measured';
+        samples.push(ns/1e6);if(samples.length>WINDOW)samples.shift();sampleSummary=null;status='measured';
       }else{
         // An invalid driver result cannot leave an older measurement looking current.
-        samples.length=0;status='invalid result';
+        clearSamples();status='invalid result';
       }
     }
     return true;
@@ -84,17 +86,23 @@ export function createRenderMetrics(renderer){
       info.autoReset=autoReset;before=null;
     },
     snapshot(){
-      const sorted=samples.slice().sort((a,b)=>a-b),count=sorted.length;
+      // Readouts can run more often than the timer query cadence. Recompute
+      // only on a changed sample window; never cache live status or workload.
+      if(!sampleSummary){
+        const count=samples.length,sorted=samples.slice().sort((a,b)=>a-b);
+        sampleSummary={count,meanMs:count?samples.reduce((a,b)=>a+b,0)/count:null,
+          p95Ms:count?sorted[Math.ceil(count*.95)-1]:null};
+      }
+      const {count,meanMs,p95Ms}=sampleSummary;
       return {presentation:latest&&{...latest},adapter:{status:rendererLabel?'reported':'unavailable',renderer:rendererLabel},
         gpu:{status,count,pending:pending.length,
-        meanMs:count?samples.reduce((a,b)=>a+b,0)/count:null,
-        p95Ms:count?sorted[Math.ceil(count*.95)-1]:null,
+        meanMs,p95Ms,
         samplingEvery:SAMPLE_EVERY,scope:'presentation commands; excludes compositor and display'}};
     },
     dispose(){
       if(closed)return;
       if(before)this.end(false);
-      clearPending();samples.length=0;latest=null;extension=null;status='disabled';closed=true;
+      clearPending();clearSamples();latest=null;extension=null;status='disabled';closed=true;
     }
   };
 }

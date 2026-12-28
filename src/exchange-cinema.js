@@ -10,12 +10,23 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   const [a,b]=live,scale=phone?.55:1;
   const range=Math.hypot(a.x-b.x,a.z-b.z);
   if(!Number.isFinite(range))return null;
-  // Resolve both independent recorded cues in one reverse traversal of the
-  // bounded event history; preserve array order and the original time window.
+  // Authority appends events in tick order. Locate the displayed prefix on
+  // a rewind, then stop at the original 30-tick window's lower boundary.
   let latest,contactEvent;
   const events=m.events,tick=m.tick;
-  for(let i=events.length-1;i>=0;i--){
+  let end=events.length;
+  if(end&&events[end-1].t>tick){
+    let low=0,high=end;
+    while(low<high){
+      const mid=low+Math.floor((high-low)/2);
+      if(events[mid].t<=tick)low=mid+1;
+      else high=mid;
+    }
+    end=low;
+  }
+  for(let i=end-1;i>=0;i--){
     const e=events[i];
+    if(tick-e.t>=30)break;
     const isLatest=!latest&&(typeof e.outcome==='string'||e.type==='reversal'||e.type==='switch'||e.type==='escape'||e.type==='throw');
     const isContact=!contactEvent&&e.contact;
     if(!(isLatest||isContact)||!(e.t<=tick&&tick-e.t<30))continue;
@@ -23,6 +34,9 @@ export function exchangeCinema(m,live,phone=false,venue=null){
     if(isContact)contactEvent=e;
     if(latest&&contactEvent)break;
   }
+  // A resolved newer action supersedes an earlier splash, but simultaneous
+  // contact retains its authored priority and the original cue envelope.
+  if(latest&&contactEvent&&contactEvent.t<latest.t)contactEvent=undefined;
   const contactAge=contactEvent?m.tick-contactEvent.t:0;
   const contactBeat=contactEvent?smooth(contactAge/5)*(1-smooth((contactAge-5)/25)):0;
   const age=latest?m.tick-latest.t:0;
