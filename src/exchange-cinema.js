@@ -2,6 +2,9 @@
 // Continuous framing from recorded action state; no input or time ownership.
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const smooth=n=>{const t=clamp(n);return t*t*(3-2*t);};
+// An unavailable pose clock must not move or poison the live camera.
+const travelArc=(age,duration)=>Number.isFinite(age)&&Number.isFinite(duration)?
+  Math.sin(Math.PI*clamp(age/Math.max(1,duration))):0;
 const gripping=mode=>mode==='grip'||mode==='held'||mode==='trapped'||mode==='carrier'||mode==='carried';
 const lifting=mode=>mode==='throw'||mode==='thrown';
 const travelling=(f,mode)=>mode==='jump'||mode==='whipped'||mode==='attack'&&(f.flight||f.airFrom||f.runTicks>=9);
@@ -68,7 +71,7 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   else if(latest?.outcome==='hit'&&/uppercut/.test(latest.move??'')){cue.kind='uppercut';cue.focusY=.24*beat;cue.eyeY=.15*beat;}
   else if(latest?.outcome==='hit'&&(latest.zone==='leg'||/sweep|reap/.test(latest.move??''))){cue.kind='sweep';cue.focusY=-.18*beat;cue.eyeY=-.20*beat;}
   else if(strike&&(strike.flight||strike.runTicks>=9||strike.rebound>0)&&Number.isFinite(strike.angle)){
-    const arc=Math.sin(Math.PI*clamp(strike.age/Math.max(1,strike.duration)));
+    const arc=travelArc(strike.age,strike.duration);
     cue.kind='running';cue.trackX=Math.sin(strike.angle)*.22*arc;cue.trackZ=Math.cos(strike.angle)*.22*arc;
   }else if(latest?.outcome==='hit'&&(a.hp<=15||b.hp<=15)){cue.kind='near-ko';cue.dolly=.055*beat;cue.focusY=.07*beat;}
   else if(rapid){cue.kind='combination';cue.dolly=-.045;}
@@ -77,8 +80,8 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   if(!rapid && !lift && !grip && !perch){
     const travel=travelling(a,am)?a:travelling(b,bm)?b:undefined;
     if(travel && !['slam','miss','reversal'].includes(cue.kind)){
-      const progress=clamp((travel.age??0)/Math.max(1,travel.duration||36));
-      cue.dolly=-.135*Math.sin(Math.PI*progress);
+      const duration=travel.duration==null||travel.duration===0?36:travel.duration;
+      cue.dolly=-.135*travelArc(travel.age??0,duration);
     }else if(latest?.outcome==='hit' && range<1.95 &&
       ['neutral','uppercut','sweep','near-ko'].includes(cue.kind) &&
       !(aAttack&&bAttack)){
