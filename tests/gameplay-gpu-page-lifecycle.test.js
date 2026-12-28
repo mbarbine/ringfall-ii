@@ -14,7 +14,7 @@ function fixture(t){
  const event=(target,type,fields={})=>{const e=new Event(type,{cancelable:true});Object.assign(e,fields);target.dispatchEvent(e);return e;};
  const key=(code,type='keydown')=>event(win,type,{code});
  const pointer=(code,id)=>{const e=new Event('pointerdown',{cancelable:true});Object.assign(e,{pointerId:id,button:0,pointerType:'touch'});Object.defineProperty(e,'target',{value:{closest:()=>({dataset:{control:code},setPointerCapture(){}})}});root.dispatchEvent(e);return e;};
- return {controls,key,pointer,event:(type,fields)=>event(win,type,fields),pads:value=>{pads=value;},polls:()=>polls,focus:value=>{focused=value;}};
+ return {controls,key,pointer,visibility:value=>{doc.hidden=value;event(doc,'visibilitychange');},event:(type,fields)=>event(win,type,fields),pads:value=>{pads=value;},polls:()=>polls,focus:value=>{focused=value;}};
 }
 const pad=buttons=>({id:'controller',index:0,connected:true,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:buttons.includes(i)}))});
 test('pagehide without blur closes queued keyboard and touch ownership before restoration',t=>{
@@ -43,4 +43,22 @@ test('restored unfocused document waits for actual focus before admitting presse
 });
 test('initial pageshow is not an ownership reset when no pagehide occurred',t=>{
  const f=fixture(t);f.key('KeyE');f.event('pageshow',{persisted:false});assert.deepEqual(f.controls.sample(),{...neutral,act:'action',pressId:1});
+});
+test('visible but unfocused document rejects input after a hidden epoch without blur',t=>{
+ const f=fixture(t);f.key('KeyE');f.visibility(true);f.focus(false);f.visibility(false);
+ f.pads([pad([0])]);const before=f.polls();assert.equal(f.key('KeyK').defaultPrevented,false);
+ assert.equal(f.pointer('KeyI',1).defaultPrevented,false);assert.deepEqual(f.controls.sample(),neutral);assert.equal(f.polls(),before);
+ f.focus(true);f.event('focus');f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});
+});
+test('visible focused document regains input after hidden blur without a separate focus event',t=>{
+ const f=fixture(t);f.visibility(true);f.focus(false);f.event('blur');f.focus(true);f.visibility(false);
+ assert.equal(f.key('KeyE').defaultPrevented,true);assert.deepEqual(f.controls.sample(),{...neutral,act:'action',pressId:1});
+});
+test('redundant visible notification preserves accepted input when focus is unchanged',t=>{
+ const f=fixture(t);f.key('KeyE');f.visibility(false);assert.deepEqual(f.controls.sample(),{...neutral,act:'action',pressId:1});
+});
+test('visible notification cannot reopen pagehide epoch before pageshow',t=>{
+ const f=fixture(t);f.event('pagehide',{persisted:true});f.visibility(true);f.visibility(false);
+ assert.equal(f.key('KeyE').defaultPrevented,false);assert.deepEqual(f.controls.sample(),neutral);
+ f.event('pageshow',{persisted:true});f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:1});
 });
