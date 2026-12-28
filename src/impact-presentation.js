@@ -1,5 +1,6 @@
 // Presentation-only response to authoritative match events. No audio clock,
 // random state, replay schema or simulation mutation is involved.
+import {cueOutcome} from "./phase-maturity.js";
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-crash"]);
 const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
@@ -13,6 +14,8 @@ export function selectImpactWash(events, tick, players) {
     const age = tick - event.t;
     if (age >= 32) continue;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
+    // Nested contact receipts can reject an otherwise heavy landing envelope.
+    if (event.contact && cueOutcome(event.contact)) continue;
     // Chain finishes announce the lift, not contact. The resolved throw supplies the wash.
     if (event.type === "chain-slam") continue;
     const slam = slamTypes.has(event.type);

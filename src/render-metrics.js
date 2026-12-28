@@ -38,10 +38,15 @@ export function createRenderMetrics(renderer){
       clearPending();samples.length=0;status='disjoint';return false;
     }
     if(ready){
-      const row=pending.shift(),ns=gl.getQueryParameter(row.query,gl.QUERY_RESULT);
-      remove(row.query);
+      // Keep ownership until the result read succeeds; fail() retires the
+      // pending query if the driver throws while retrieving its value.
+      const row=pending[0],ns=gl.getQueryParameter(row.query,gl.QUERY_RESULT);
+      pending.shift();remove(row.query);
       if(Number.isFinite(ns)&&ns>=0){
         samples.push(ns/1e6);if(samples.length>WINDOW)samples.shift();status='measured';
+      }else{
+        // An invalid driver result cannot leave an older measurement looking current.
+        samples.length=0;status='invalid result';
       }
     }
     return true;

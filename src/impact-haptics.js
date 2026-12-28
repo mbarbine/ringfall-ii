@@ -1,20 +1,24 @@
 // Local presentation only. A physical control never reads the opponent's
 // intentions or invents a hit because a button went down.
 import {groundEventFeedback} from "./ground-move-catalog.js";
+import {cueOutcome} from "./phase-maturity.js";
 const fit=(n,lower=0,upper=1)=>Math.min(upper,Math.max(lower,n));
 const num=(n,fallback)=>Number.isFinite(n)?n:fallback;
 const heavy=new Set(["throw","signature","dive-hit","team-finish"]);
 const rejected=new Set(["miss","short","evade","evaded","dodge","whiff"]);
 
 function classify(e) {
-  if(!e||rejected.has(e.outcome))return null;
+  if(!e||e.pairRecovery||e.breakfall||e.type==="chain-slam")return null;
+  // A nested contact can reject a generic heavy-impact envelope.
+  const outer=cueOutcome(e),inner=e.contact?cueOutcome(e.contact):null;
+  if(outer==="miss"||inner==="miss"||rejected.has(e.outcome)||rejected.has(e.contact?.outcome))return null;
   const force=fit(num(e.impulse,.78),.2,1);
   const load=fit(num(e.slamPower,num(e.deck?.[2],1.15))/1.6,.35,1);
   if(e.type==="ledge-counter")return ["counter",4.3,54,.29,.65];
   if(e.type==="ledge-check")return ["shoulder",4.2,64,.39,.53];
   if(e.type==="parry")return ["parry",4,27,.13,.82];
   if(e.type==="reversal")return ["reversal",4.3,52,.23,.67];
-  if(e.outcome==="block"||e.type==="block")return ["guard",2.4,31,.10,.39+.09*force];
+  if(outer==="block"||inner==="block")return ["guard",2.4,31,.10,.39+.09*force];
   const ground=groundEventFeedback(e);
   if(ground){const [duration,strong,weak]=ground.haptic;return ["ground-"+e.move,4.5+force,duration,fit(strong*(.5+.5*force)),fit(weak*(.6+.4*force))];}
   if(heavy.has(e.type)||num(e.slamPower,0)>0)return ["landing",6+load,Math.round(77+91*load),.49+.48*load,.40+.37*load];
