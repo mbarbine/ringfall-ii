@@ -23,7 +23,16 @@ export function createDeskPrefetch({loadRuntime,active=()=>true,schedule=run=>se
       try {
         // The selected cast may have changed while the task was deferred.
         if(!active()||!needsWarmup())return;
-        const warm=await loadRuntime();
+        // A distinct selection admitted during a failed import deserves one
+        // bounded attempt; duplicate notifications and inactive desks do not.
+        const initialKeys=new Set(cast.map(key));
+        let warm;
+        try {warm=await loadRuntime();}
+        catch(error){
+          const changed=cast.length!==initialKeys.size||cast.some(actor=>!initialKeys.has(key(actor)));
+          if(!changed||!active()||!needsWarmup())throw error;
+          warm=await loadRuntime();
+        }
         const attempted=new Set();
         while(active()) {
           const actor=cast.find(item=>!complete.has(key(item))&&!attempted.has(key(item)));
