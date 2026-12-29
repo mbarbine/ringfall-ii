@@ -79,7 +79,7 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   // Do not propagate API keys, NODE_OPTIONS, deployment secrets or other ambient credentials to the child.
   const env={PATH:process.env.PATH??'',LANG:'C',TZ:'UTC'};
   if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
-  const result=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(j.start),'--count',String(j.count),'--output',shardFile],{cwd:root,env,encoding:'utf8',timeout:limit,maxBuffer:MAX_LOG,killSignal:'SIGKILL',stdio:['ignore','pipe','pipe']});
+  const result=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(j.start),'--count',String(j.count),'--output',shardFile],{cwd:root,env,timeout:limit,maxBuffer:MAX_LOG,killSignal:'SIGKILL',stdio:['ignore','pipe','pipe']});
   // The child must not invalidate the durable admission journal before settlement.
   // A compromised journal leaves the original permit unresolved for operator review.
   privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
@@ -90,7 +90,8 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
     try{lstatSync(join(dir,name));throw Error('Unexpected execution journal entry: '+name);}catch(error){if(error.code!=='ENOENT')throw error;}
   }
   // If launch/termination is ambiguous, do not settle or retry. A trusted operator must reconcile the journal.
-  const stdout=Buffer.from(result.stdout??''),stderr=Buffer.from(result.stderr??'');
+  // Keep exact captured bytes, including invalid UTF-8 and partial timeout output.
+  const stdout=result.stdout??Buffer.alloc(0),stderr=result.stderr??Buffer.alloc(0);
   writePrivate(join(dir,'stdout.log'),stdout);writePrivate(join(dir,'stderr.log'),stderr);
   if(result.error||result.signal||!Number.isInteger(result.status)){
     writePrivate(join(dir,'unresolved.json'),json({schema:1,commandKey:p.key,exitCode:result.status,signal:result.signal,errorCode:result.error?.code??null,promotionAuthorized:false}));

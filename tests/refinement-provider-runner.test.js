@@ -116,3 +116,28 @@ test('a child hiding a tracked mutation cannot produce a passing receipt',async 
   const result=f.run();assert.equal(result.status,'failed');assert.equal(result.artifact,null);
   assert.equal(result.receipt.payload.outcome,'failed');assert.equal(f.ledger.status().inFlight,0);
 });
+
+test('preserves exact subprocess bytes, including non-UTF-8, in success and failure journals',async t=>{
+  const out=Buffer.from([0,0xff,0xc3,0x28,0x80,0x0a]),err=Buffer.from([0xfe,0xe2,0x82,0x00,0x0a]);
+  for(const exitCode of [0,1]){
+    const f=await setup(t,{behavior:`process.stdout.write(Buffer.from(${JSON.stringify([...out])}));process.stderr.write(Buffer.from(${JSON.stringify([...err])}));process.exitCode=${exitCode};`});
+    const result=f.run(),stdout=Buffer.concat([out,Buffer.from('controlled exporter\n')]);
+    assert.equal(result.status,exitCode===0?'passed':'failed');
+    assert.deepEqual(readFileSync(join(f.attempt,'stdout.log')),stdout);
+    // Node's SQLite warning may follow the deliberately emitted bytes.
+    const stderr=readFileSync(join(f.attempt,'stderr.log'));assert.deepEqual(stderr.subarray(0,err.length),err);
+    const journal=JSON.parse(readFileSync(join(f.attempt,'result.json')));
+    assert.equal(journal.stdoutSha256,hash(stdout));assert.equal(journal.stderrSha256,hash(stderr));
+    f.time(3000);assert.deepEqual(f.recover(),result);
+  }
+});
+
+test('preserves subprocess bytes in an unresolved timeout journal without settling',async t=>{
+  const out=Buffer.from([0xff,0x00,0x80]),err=Buffer.from([0xc3,0x28,0xfe]);
+  const f=await setup(t,{behavior:`process.stdout.write(Buffer.from(${JSON.stringify([...out])}));process.stderr.write(Buffer.from(${JSON.stringify([...err])}));await new Promise(r=>setTimeout(r,2000));`});
+  assert.throws(()=>f.run({timeoutMs:500}),/outcome unresolved/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');
+  assert.deepEqual(readFileSync(join(f.attempt,'stdout.log')),out);
+  assert.deepEqual(readFileSync(join(f.attempt,'stderr.log')).subarray(0,err.length),err);
+  assert(existsSync(join(f.attempt,'unresolved.json')));assert(!existsSync(join(f.attempt,'result.json')));
+});
