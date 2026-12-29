@@ -26,8 +26,22 @@ function retry(job,nextAt) {
   job.status=job.attempts>=scheduleBudget.attempts?'dead-letter':'pending';
   job.nextAt=nextAt;job.token=null;job.leaseUntil=null;
 }
+// Persisted history establishes a lower bound for portable/recovered cycle state.
+// The SQLite ledger additionally remembers observations that create no history.
+function historyClock(state) {
+  let latest=0;
+  for(const job of Object.values(state.jobs))for(const attempt of job.history){
+    for(const at of [attempt.claimedAt,attempt.endedAt]){
+      if(at===undefined)continue;
+      if(!time(at))throw Error('Invalid historical cycle clock');
+      latest=Math.max(latest,at);
+    }
+  }
+  return latest;
+}
 export function expireLeases(state,now) {
   if(!time(now))throw Error('Invalid time');
+  if(now<historyClock(state))throw Error('Cycle clock regressed');
   // Validate every derived deadline before recording any expiration.
   const expired=Object.values(state.jobs).filter(j=>j.status==='running'&&j.leaseUntil<=now)
     .map(j=>({j,nextAt:deadline(now,delay(j.id,j.attempts))}));
@@ -57,7 +71,7 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
 }
 export function settleJob(state,{id,token,now,outcome,receiptSha256}) {
   const j=Object.hasOwn(state.jobs,id)?state.jobs[id]:null;
-  if (!j||!time(now)||j.status!=='running'||j.token!==token||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256)||now<j.history.at(-1).claimedAt)return false;
+  if (!j||!time(now)||j.status!=='running'||j.token!==token||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256)||now<historyClock(state))return false;
   const nextAt=outcome==='fail'?deadline(now,delay(j.id,j.attempts)):null;
   j.receipt=receiptSha256;Object.assign(j.history.at(-1),{outcome,receipt:receiptSha256,endedAt:now});
   if(outcome==='fail')retry(j,nextAt);

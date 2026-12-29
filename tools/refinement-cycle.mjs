@@ -44,7 +44,12 @@ export function runRefinementCycle({input,output,slot,replayPublicKey,now=Date.n
   const clock=()=>{const at=now();if(!Number.isSafeInteger(at)||at<0||at<last)throw Error('Analysis clock invalid or regressed');last=at;return at;};
   const startedAt=clock();
   if(!Number.isSafeInteger(scheduledAt)||scheduledAt>startedAt)throw Error('Invalid or future slot');
-  const dataset=JSON.parse(bytes.toString('utf8')),datasetSha256=hash(bytes),schedule=createCycle({revision:dataset.revision,datasetSha256,scheduledAt});
+  // Reject invalid UTF-8 instead of silently replacing bytes; preserve the JSON BOM boundary.
+  // Parser diagnostics can contain private replay content, so expose only a constant error.
+  let dataset;
+  try{dataset=JSON.parse(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes));}
+  catch{throw Error('Invalid private dataset JSON');}
+  const datasetSha256=hash(bytes),schedule=createCycle({revision:dataset.revision,datasetSha256,scheduledAt});
   const [job]=claimJobs(schedule,startedAt,['local-analysis-'+datasetSha256]);
   let publicKey=null;
   if(replayPublicKey){

@@ -4,12 +4,19 @@ import assert from 'node:assert/strict';
 import {FramePhaseSamples,framePhaseCaption} from '../src/frame-phase-timing.js';
 
 function summarizeWithSortLengths(samples){
-  const original=Array.prototype.sort,lengths=[];
+  const originalArray=Array.prototype.sort,originalNumeric=Float64Array.prototype.sort,lengths=[];
+  const numericDescriptor=Object.getOwnPropertyDescriptor(Float64Array.prototype,'sort');
   let summary;
   try{
-    Array.prototype.sort=function(...args){lengths.push(this.length);return original.apply(this,args);};
+    // Observe both numeric storage choices without weakening the sparse-work boundary.
+    Array.prototype.sort=function(...args){lengths.push(this.length);return originalArray.apply(this,args);};
+    Float64Array.prototype.sort=function(...args){lengths.push(this.length);return originalNumeric.apply(this,args);};
     summary=samples.summary();
-  }finally{Array.prototype.sort=original;}
+  }finally{
+    Array.prototype.sort=originalArray;
+    if(numericDescriptor)Object.defineProperty(Float64Array.prototype,'sort',numericDescriptor);
+    else delete Float64Array.prototype.sort;
+  }
   return {summary,lengths};
 }
 

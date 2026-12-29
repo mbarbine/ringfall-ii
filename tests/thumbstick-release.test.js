@@ -77,7 +77,10 @@ test("mouse movement with no button stops a stuck mouse drag",()=>{
   const f=fixture();
   try {
     start(f,"mouse");
-    f.send(f.pad,"pointermove",{pointerId:1,pointerType:"mouse",buttons:0});
+    const data={pointerId:1,pointerType:"mouse",buttons:0};
+    // Separate Node targets need the window capture phase delivered explicitly.
+    f.send(f.host,"pointermove",{...data,composedPath:()=>[f.pad,f.host]});
+    f.send(f.pad,"pointermove",data);
     cleared(f);
   } finally { f.restore(); }
 });
@@ -124,7 +127,11 @@ for (const captureFails of [false,true]) {
   test(`releasing the primary mouse button during a chord clears steering (${captureFails?"outside":"captured"})`,()=>{
     const f=fixture({captureFails});
     const target=captureFails?f.host:f.pad;
-    const move=buttons=>f.send(target,"pointermove",{pointerId:1,pointerType:"mouse",buttons,clientX:-10,clientY:50});
+    const move=buttons=>{
+      const data={pointerId:1,pointerType:"mouse",buttons,clientX:-10,clientY:50};
+      if(target===f.pad)f.send(f.host,"pointermove",{...data,composedPath:()=>[f.pad,f.host]});
+      f.send(target,"pointermove",data);
+    };
     try {
       start(f,"mouse");
       move(3);

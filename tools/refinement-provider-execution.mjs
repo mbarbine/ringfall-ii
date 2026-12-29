@@ -27,6 +27,7 @@ export function createSyntheticExecutionLedger(db,{provider,commandPublicKey,rec
   tx(()=>{db.prepare('INSERT OR IGNORE INTO synthetic_execution_policy VALUES(1,?,0)').run(policy);
     if(db.prepare('SELECT body FROM synthetic_execution_policy WHERE id=1').get().body!==policy)throw Error('Persisted execution policy differs');});
   const read=db.prepare('SELECT * FROM synthetic_execution_job WHERE key=?');
+  const byLease=db.prepare('SELECT key FROM synthetic_execution_job WHERE lease=?');
   const previous=db.prepare('SELECT * FROM synthetic_execution_job WHERE plan=? AND start=? ORDER BY attempt DESC LIMIT 1');
   const insert=db.prepare('INSERT INTO synthetic_execution_job VALUES(?,?,?,?,?,?,?,?,?,?)');
   const counts=db.prepare("SELECT count(CASE WHEN outcome='submitted' THEN 1 END) AS inFlight,count(CASE WHEN actual>0 THEN 1 END) AS overruns FROM synthetic_execution_job");
@@ -44,17 +45,24 @@ export function createSyntheticExecutionLedger(db,{provider,commandPublicKey,rec
     insert.run(p.key,sha,j.plan,j.start,j.attempt,j.token,permit===null?null:digest(permit),outcome,JSON.stringify(receipt),actual);}
   return {
     status,
-    admit(command){const c=verify(command),p=c.payload,sha=hash(c);return tx(()=>{
-      const at=currentTime(),row=existing(c,sha);if(row)return receiptResult(row);
+    admit(command){const c=verify(command),p=c.payload,sha=hash(c);const result=tx(()=>{
+      const at=currentTime(),row=read.get(p.key);
+      // An authenticated conflict must not roll back the observed admission cutoff.
+      // Database failures still roll back; no conflicting command receives a permit.
+      if(row&&row.command_digest!==sha)return {conflict:true};
+      if(row)return receiptResult(row);
       if(at>=p.job.leaseUntil)return {execute:false,reason:'expired',promotionAuthorized:false};
       if(p.maxCostMicros!==0)return {execute:false,reason:'paid-disabled',promotionAuthorized:false};
+      // A signed reuse of another shard's lease is a protocol conflict, not a database failure.
+      // Commit the observed clock before rejecting it; do not create a receipt or a permit.
+      if(byLease.get(p.job.token))return {leaseConflict:true};
       const prior=previous.get(p.job.plan,p.job.start);
       if(prior&&(prior.attempt>=p.job.attempt||!['failed','not-submitted'].includes(prior.outcome)))return {execute:false,reason:'prior-attempt-not-cleared',promotionAuthorized:false};
       const state=status();if(state.halted||state.inFlight>=maxInFlight)return {execute:false,reason:state.halted?'cost-overrun':'capacity',promotionAuthorized:false};
       const permit=randomUUID(),receipt=signed(p.key,sha,'submitted',null,null);
       add(c,sha,permit,'submitted',receipt,null);
       return {execute:true,permit,receipt,promotionAuthorized:false};
-    });},
+    });if(result.conflict)throw Error('Conflicting signed command');if(result.leaseConflict)throw Error('Conflicting signed lease');return result;},
     // Authenticated lookup is safe after expiry; it never yields a second execution permit.
     lookup(command){const c=verify(command),row=existing(c,hash(c));return row?receiptResult(row):null;},
     // Exclude only before a permit exists, even if an authenticated command has expired. The tombstone is irrevocable.

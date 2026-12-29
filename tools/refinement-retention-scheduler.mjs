@@ -10,7 +10,7 @@ export function createReplayRetentionScheduler(store, {
     throw Error('Invalid retention scheduler configuration');
   }
   let running = false, ready = false, timer = null, generation = 0, nextAt = null;
-  let lastSeen = -1, refreshing = false, timerConsumed = false;
+  let lastSeen = -1, refreshing = false, timerConsumed = false, knownDeadline = null;
   function disarm() {
     generation++;
     const old = timer;
@@ -69,6 +69,8 @@ export function createReplayRetentionScheduler(store, {
             (deadline !== null && (!Number.isSafeInteger(deadline) || deadline <= at))) {
           throw Error('Invalid maintenance result');
         }
+        // Keep the last validated cutoff even if later maintenance or registration fails.
+        knownDeadline = deadline;
         const completedAt = readClock();
         if (!running) return false;
         if (deadline !== null && deadline <= completedAt) {
@@ -102,6 +104,13 @@ export function createReplayRetentionScheduler(store, {
       reportFailure('retention-maintenance-failed');
       try {
         disarm();
+        if (running && knownDeadline !== null) {
+          // An early failed wake must not replace a known expiry with a later idle poll.
+          // A due cutoff gets a bounded short retry rather than a busy loop.
+          let at;
+          try { at = readClock(); } catch { /* clock unavailable: retry conservatively */ }
+          retryDelay = Math.min(retryDelay, at === undefined || knownDeadline <= at ? 1000 : knownDeadline - at);
+        }
         if (running) arm(null, retryDelay);
       } catch {
         reportFailure('retention-retry-unavailable');
