@@ -87,15 +87,21 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
  function measureStage(name,operation){
   if(!active&&!opening)return operation();
   const parent=span;
-  const started=readClock(),current={epoch,childMs:0,valid:true};
+  const started=readClock(),current={epoch,childMs:0,lastChildEnd:started,valid:true};
+  // Synchronous child intervals must be ordered inside the same parent epoch.
+  if(parent?.epoch===epoch&&started<parent.lastChildEnd)current.valid=false;
   span=current;
   try{return operation();}
   finally{
    const ended=readClock(),elapsed=ended-started;
    if(span===current)span=parent;
    if(current.epoch===epoch){
-    const valid=Number.isFinite(elapsed)&&elapsed>=0&&current.valid;
-    if(parent?.epoch===epoch){if(valid)parent.childMs+=elapsed;else parent.valid=false;}
+    const valid=Number.isFinite(elapsed)&&elapsed>=0&&current.valid&&
+     ended>=current.lastChildEnd&&current.childMs<=elapsed;
+    if(parent?.epoch===epoch){
+     if(valid){parent.childMs+=elapsed;parent.lastChildEnd=ended;}
+     else parent.valid=false;
+    }
     if(valid){
      const bucket=(opening?openingStages:stages)[stageNames.includes(name)?name:'other'];
      const self=Math.max(0,elapsed-current.childMs);
