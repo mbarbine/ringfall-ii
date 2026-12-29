@@ -19,6 +19,7 @@ import {normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,jumpTakeoff}
 import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
 import {cpuCommand} from "./cpu-brain.js";
+import {combatLearningPolicy,normalizeCombatLearning} from "./combat-learning.js";
 import {DIFFICULTY_TABLES,currentDifficultyTableVersion} from "./cpu-difficulty-table.js";
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
@@ -324,7 +325,10 @@ export function createMatch(options = {}) {
     match.options.spacing=options.spacing;
   if(["ring-v1","ring-v2"].includes(options.directRoutes) && ["singles","royale"].includes(mode))match.options.directRoutes=options.directRoutes;
   if(entryOnly({options}) && ["singles","royale"].includes(mode))match.options.gripPolicy=options.gripPolicy;
-  match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
+  match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":
+    mode==="singles" && options.cpuPolicy===combatLearningPolicy?combatLearningPolicy:"brain-v1";
+  if(match.options.cpuPolicy===combatLearningPolicy)
+    match.options.cpuLearning=normalizeCombatLearning(options.cpuLearning,ids);
   match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
     ?options.difficultyTable:currentDifficultyTableVersion;
   // Recorded on new local cards; absent on historical rules-39 tapes.

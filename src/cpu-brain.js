@@ -26,6 +26,7 @@ import { currentRules, moves, venues } from "./league.js";
 import { archetypeOf } from "./cpu-personalities.js";
 import { currentDifficultyTableVersion, tierParams } from "./cpu-difficulty-table.js";
 import { heldPiece } from "./environment.js";
+import { observeCpuLearning, learnedStrikeChoice } from "./combat-learning.js";
 
 const STRIKES = new Set(["punch", "kick"]);
 const ONSET_ACTS = new Set(["punch", "kick", "grapple", "headbutt"]);
@@ -129,6 +130,7 @@ export function cpuCommand(m, f, cmd) {
   if (!rival) return issue(cmd);
 
   const delay = Math.max(0, params.reactionDelayTicks + persona.patience + brain.mood.patience);
+  const learning = observeCpuLearning(m, f, delay);
   const dist = Math.hypot(rival.x - f.x, rival.z - f.z) || 1;
   const dx = (f.x - rival.x) / dist, dz = (f.z - rival.z) / dist;
   // Give the bell and a simultaneous return to neutral a reaction beat.
@@ -305,6 +307,18 @@ export function cpuCommand(m, f, cmd) {
   }
 
   // Personality tilt between the two strike families.
+  // Local learned cards may use resolved, delayed outcomes to vary a neutral
+  // standing reply. Keep deliberate routes, commitments and counter timing.
+  if (learning && STRIKES.has(cmd.act) && !holding && !cmd.run && !cmd.guard &&
+      !f.commit && !f.pendingPresses?.length && !f.buffer && !f.launch && !f.wire &&
+      !f.rebound && !f.runTicks && !f.reserveGoal && !f.combo?.code?.length &&
+      !m.pin && !m.lock && !m.standCount && !f.outside && !rival.outside &&
+      rival.mode === "ready" && dist >= .8 && dist <= 1.2 && f.stamina >= 18) {
+    const learned = learnedStrikeChoice(m, f, cmd.act, learning,
+      sample(m, f, m.tick, 9179), params.adaptationRate);
+    if (learned) return issue({ ...cmd, act: learned });
+  }
+
   if (STRIKES.has(cmd.act) && persona.family && cmd.act !== persona.family &&
       sample(m, f, m.tick, 9113) <
         Math.min(persona.tilt * brain.mood.agg * (desperate ? 1.5 : 1), params.tiltCap)) {

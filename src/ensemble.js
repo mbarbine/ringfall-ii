@@ -50,10 +50,12 @@ import { supportFlight } from "./landing-pose.js";
 import { bracePress,fitGroundContact } from "./press-pose.js";
 import { nearest, throwFamily } from "./simulation.js";
 import { heldPiece } from "./environment.js";
+import {combatPresentationFrame} from './combat-presentation.js';
 
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
 export function poseCard(actors, m, blood = true, reduced = false) {
+  m=combatPresentationFrame(m);
   if(!extended(m))surfaceContact(actors,m);
   if(m.version<39)for(const actor of actors)if(actor?.ringwear?.cloth.visible){
     actor.ringwear.cloth.visible=false;
@@ -165,11 +167,15 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     gripAnkle(actor, f, partner);
     const receiver=m.players[f.target];
     // A clean strike can put a standing rival down in this very tick.
-    // Fit the authored impact once; do not retarget the recovering limb
-    // to a rival who was already on the mat, or to a later hit.
+    // Fractional room/replay samples still belong to that first impact
+    // tick. Do not retarget recovery to an older fall or another strike.
+    const contactAt=receiver?.reaction?.t;
     const freshKnockdown=m.version>=39 && f.hit && f.confirmed && receiver?.mode==="down" &&
-      receiver.reaction?.t===m.tick && m.events.some(e=>e.t===m.tick&&e.outcome==="hit"&&
-        e.attacker===f.slot&&e.defender===receiver.slot&&e.move===f.action);
+      Number.isFinite(contactAt) && m.tick>=contactAt && m.tick<contactAt+1 &&
+      contactAt>=(f.actionStart??f.actionStartedAt) && contactAt>=f.actionStartedAt &&
+      m.events.some(e=>e.t===contactAt&&e.outcome==="hit"&&e.attacker===f.slot&&
+        e.defender===receiver.slot&&e.move===f.action&&
+        (e.actionInstance==null||e.actionInstance===f.actionInstance));
     strikeContact(actor, f, partner, receiver, freshKnockdown);
     if(m.version>=39 && f.action==="grapple_miss")fitCornerReach(actor,partner,f,m.players[f.target],m);
     if(m.version>=21)lariatContact(actor,f,partner);

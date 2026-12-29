@@ -17,6 +17,7 @@ function fixture(fault){
   const hit=name=>{calls.push(name);if(fault===name)throw Error(name);};
   const boundary=createRuntimeBoundary(f=>reports.push(f));
   const env={runtimeBoundary:boundary,match:{tick:42,version:39,players:[]},ground:null,
+    replayPlayback:null,resultReplayDeadline:null,
     graphicsBlocked:false,screen:'game',requestAnimationFrame:()=>hit('raf'),
     syncFrameCapture:()=>hit('metrics'),graphicsLost:()=>{hit('graphics');return false;},
     syncCombatLiveness:()=>hit('liveness'),combatLiveness:{sample:kind=>hit(kind)},

@@ -47,8 +47,18 @@ test('mouse primary release cannot cancel another touch or its Guard tap',()=>fi
 }));
 test('unrelated mouse movement and touch/pen movement leave owned holds intact',()=>fixture(f=>{
  f.fire(f.guard,'pointerdown',2,'touch',1);f.fire(f.runButton,'pointerdown',3,'pen',1);
- f.fire(f.win,'pointermove',1,'mouse',0);f.fire(f.win,'pointermove',2,'touch',0);f.fire(f.win,'pointermove',3,'pen',0);
+ f.fire(f.win,'pointermove',1,'mouse',0);f.fire(f.win,'pointermove',2,'touch',0);f.fire(f.win,'pointermove',3,'pen',1);
  assert.deepEqual([...f.input.touches.keys()],[2,3]);assert.deepEqual(f.attempts,[]);
+}));
+test('pen primary lift cancels only its owned hold without an attack or a lost touch',()=>fixture(f=>{
+ f.fire(f.guard,'pointerdown',2,'touch',1);f.fire(f.runButton,'pointerdown',3,'pen',1);
+ const e=f.fire(f.win,'pointermove',3,'pen',0);
+ assert.deepEqual([...f.input.touches.keys()],[2]);
+ assert.equal(f.runButton.classList.contains('held'),false);
+ assert.equal(f.guard.classList.contains('held'),true);assert.equal(f.input.guardTap,10);
+ assert.equal(e.defaultPrevented,false);assert.deepEqual(f.attempts,[]);
+ f.fire(f.win,'pointerup',3,'pen',0);
+ assert.deepEqual([...f.input.touches.keys()],[2]);assert.deepEqual(f.attempts,[]);
 }));
 test('normal Guard pointerup retains deliberate slide and one-shot release',()=>fixture(f=>{
  f.fire(f.guard,'pointerdown',1,'mouse',1);f.fire(f.win,'pointerup',1,'mouse',0);

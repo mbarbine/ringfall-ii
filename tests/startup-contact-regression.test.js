@@ -15,16 +15,18 @@ test('match entry initializes feedback before resetting and honors pending app u
   assert.ok(opening,'shared match reset path');
   assert.match(opening[0],/closeLocalReservations\(\);\s*(?:\$\("game"\)\.classList\.remove\("eliminated-seat"\);\s*)?runtimeBoundary\.clear\(\);\s*optionalFeedback\.reset\(\);/);
   assert.ok(init.index<opening.index);
-  let clears=0,reservations=0,canNavigate=false;
+  let clears=0,reservations=0,learningRetirements=0,canNavigate=false;
   const begin=runInNewContext(init[0]+'\n'+opening[0]+'}\nbeginView;',{
     createOptionalFeedback,console,pwa:{canNavigate:()=>canNavigate},
+    retireCombatLearning(){learningRetirements++;},
     closeLocalReservations(){reservations++;},$:()=>({classList:{remove(){}}}),runtimeBoundary:{clear(){clears++;}},
   });
   assert.equal(begin(),null,'a leased document must not reset or start a new match');
-  assert.equal(clears,0);assert.equal(reservations,0);
+  assert.equal(clears,0);assert.equal(reservations,0);assert.equal(learningRetirements,0);
   canNavigate=true;begin();
   assert.equal(clears,1);
   assert.equal(reservations,1);
+  assert.equal(learningRetirements,1,'only admitted navigation retires the previous learning session');
 });
 
 test('edge-of-reach contact completes the weight transfer without a reference error',()=>{

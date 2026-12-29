@@ -1,6 +1,6 @@
 // Scripted legal commands from a fresh match. No renderer, state injection or CPU seat.
 import {createMatch,step,HZ,currentRules} from '../../src/simulation.js';
-import {gripPolicy} from '../../src/grip-policy.js';
+import {motionLabOptions,motionLabAttackInput,motionLabCounterInput} from '../../src/motion-lab-exchange.js';
 import {HighlightDesk,makeHighlightClip} from '../../src/highlight-desk.js';
 
 // Advance one command pair at a time. The same clock drives scripted
@@ -8,8 +8,7 @@ import {HighlightDesk,makeHighlightClip} from '../../src/highlight-desk.js';
 export function openExchange({seat=0,approach=true,ids=['chad','dale'],wait=0}={}) {
   if (![0,1].includes(seat) || !Number.isInteger(wait) || wait<0 || wait>90 || typeof approach!=='boolean' ||
       ids.length!==2 || HZ!==60 || currentRules!==39) throw Error('Requalify the Dockyard fixture');
-  const options={rules:39,mode:'singles',seed:17,venue:'dome',spacing:'footwork-v3',
-    directRoutes:'ring-v2',gripPolicy,closeStart:!approach,ids:[...ids]};
+  const options=motionLabOptions({ids,approach});
   const game=createMatch(options),frames=[],desk=new HighlightDesk(),marks=[];
   let entry=approach?null:wait, resolved=null, both=null, defenseTick=null;
   const ready=[null,null];
@@ -42,8 +41,8 @@ export function openExchange({seat=0,approach=true,ids=['chad','dale'],wait=0}={
     const age=game.tick-entry;
     const commands=game.tick>=wait && entry===null?[{x:1},{x:-1}]:[{},{}];
     if(entry!==null){
-      if(age===0)commands[seat]={act:'grapple',pressId:1};
-      if(age===2)commands[seat]={act:'slam',pressId:2};
+      const attack=motionLabAttackInput(age);
+      if(attack)commands[seat]=attack;
     }
     if(defend){
       commands[1-seat]=counterInput();
@@ -68,7 +67,7 @@ export function openExchange({seat=0,approach=true,ids=['chad','dale'],wait=0}={
   };
 }
 
-export const counterInput=()=>({act:'grapple',guard:true,pressId:1});
+export const counterInput=motionLabCounterInput;
 
 function finishExchange({options,seat,approach,frames,marks,ready,both,desk,game,resolved}){
   const reversal=resolved?.type==='reversal';

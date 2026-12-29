@@ -1673,3 +1673,15 @@ dialog p {
 @media(max-width:740px) {
   #game[data-clutch] #director {display:none}
 }
+
+/* Local learning stays readable without taking space from combat controls. */
+#combat-learning-settings {padding:12px 0;border-top:1px solid #ffffff24;}
+#combat-learning-settings p {max-width:48ch;margin:6px 0;font-size:.82rem;line-height:1.4;}
+.combat-learning-toggle {display:flex;align-items:center;gap:9px;min-height:44px;}
+.combat-learning-toggle input {width:20px;height:20px;margin:0;accent-color:var(--gold);}
+#clear-combat-learning {min-height:44px;font-size:.82rem;}
+#combat-learning-status {max-width:24ch;margin:4px auto 0;font-size:10px;line-height:1.3;color:var(--gold);}
+.combat-learning-result {display:block;margin-top:10px;font-size:.85em;line-height:1.4;}
+.desk-actions .motion-lab-link {display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:10px 14px;color:inherit;border:1px solid #ffffff38;border-radius:4px;text-decoration:none;}
+.desk-actions .motion-lab-link:hover {border-color:var(--gold);color:var(--gold);}
+.desk-actions .motion-lab-link:focus-visible {outline:2px solid var(--gold);outline-offset:3px;}

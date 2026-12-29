@@ -18,8 +18,9 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   let latest,contactEvent;
   const events=m.events,tick=m.tick;
   let end=events.length;
-  if(end&&events[end-1].t>tick){
-    let low=0,high=end;
+  const newestIndex=end-1,newest=end?events[newestIndex]:null;
+  if(newest&&newest.t>tick){
+    let low=0,high=newestIndex;
     while(low<high){
       const mid=low+Math.floor((high-low)/2);
       if(events[mid].t<=tick)low=mid+1;
@@ -28,7 +29,9 @@ export function exchangeCinema(m,live,phone=false,venue=null){
     end=low;
   }
   for(let i=end-1;i>=0;i--){
-    const e=events[i];
+    // Reuse the boundary probe on the live path instead of visiting the
+    // newest record twice. Rewinds still use the bounded prefix search.
+    const e=i===newestIndex?newest:events[i];
     if(tick-e.t>=30)break;
     const isLatest=!latest&&(typeof e.outcome==='string'||e.type==='reversal'||e.type==='switch'||e.type==='escape'||e.type==='throw');
     const isContact=!contactEvent&&e.contact;

@@ -1,0 +1,15 @@
+/* tools/dockyard/replay-style.css */
+.replay-review nav a,.replay-review .bout-practice{color:var(--acid);text-decoration:none;border:1px solid var(--edge);border-radius:7px;padding:9px 12px;display:inline-block}
+.replay-review nav a:hover,.replay-review .bout-practice:hover{border-color:var(--acid)}
+.replay-review #bout-stage{position:relative;height:clamp(340px,58vh,780px);background:#0b1117;isolation:isolate}
+.replay-review #bout-canvas{display:block;width:100%;height:100%;touch-action:none}
+.replay-review #bout-status{position:absolute;inset:0;display:grid;place-items:center;padding:28px;background:#111923e8;color:var(--acid);text-align:center;z-index:2}
+.replay-review #bout-canvas[hidden],.replay-review #bout-status[hidden]{display:none!important}
+.replay-review #bout-seek{width:100%;margin:18px 0 14px}
+.replay-review #bout-time{min-width:13em}
+.replay-review #bout-events{max-width:min(300px,60vw)}
+.replay-review .bout-event-list{padding-left:0;list-style:none;max-height:40vh;overflow:auto}
+.replay-review .bout-event-list button{text-align:left;line-height:1.4}
+.replay-review #bout-verification{color:var(--acid)}
+.replay-review h1{overflow-wrap:anywhere}
+@media(max-width:620px){.replay-review header{flex-wrap:wrap;gap:12px}.replay-review #bout-stage{height:45vh;min-height:290px}.replay-review #bout-time{font-size:12px;min-width:0}}

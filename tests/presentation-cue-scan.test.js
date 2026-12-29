@@ -24,14 +24,20 @@ test('a single newest record can supply both independent cue selectors',()=>{
   assert.equal(cue(observed.proxy).kind,'slam');
   assert.equal(observed.reads(),1);
 });
-test('independent contact and outcome selection keeps original precedence',()=>{
-  const contact={type:'landing',t:99,contact:{kind:'splash',outcome:'hit'}};
+test('a lone future record is excluded without reading its known boundary twice',()=>{
+  const observed=counted([{type:'strike',t:106,outcome:'hit',move:'uppercut'}]);
+  assert.equal(cue(observed.proxy).kind,'neutral');
+  assert.equal(observed.reads(),1);
+});
+test('independent selectors retain same-tick contact priority and newer outcome precedence',()=>{
+  const contact={type:'landing',t:100,contact:{kind:'splash',outcome:'hit'}};
   const upper={type:'strike',t:100,outcome:'hit',move:'uppercut'};
   assert.equal(cue([contact,upper]).kind,'slam');
+  assert.equal(cue([{...contact,t:99},upper]).kind,'uppercut');
   assert.equal(cue([upper,{...contact,t:106}]).kind,'uppercut');
-  assert.equal(cue([upper,{...contact,t:75}]).kind,'uppercut');
+  assert.equal(cue([{...contact,t:75},upper]).kind,'uppercut');
   assert.equal(cue([contact,upper,{type:'throw',t:101}]).kind,'slam');
-  assert.equal(cue([upper,{type:'strike',t:98,outcome:'miss'}]).kind,'miss');
+  assert.equal(cue([upper,{type:'strike',t:101,outcome:'miss'}]).kind,'miss');
 });
 test('the event window is inclusive at zero and exclusive at thirty ticks',()=>{
   const event={type:'strike',t:100,outcome:'hit',move:'uppercut'};
