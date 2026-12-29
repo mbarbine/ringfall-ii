@@ -15,7 +15,9 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  if(!mimeType)throw Error("No supported video encoder");
  const stream=canvas.captureStream(30);
  let recorder,bytes=0,parts=[],outcome=null,closed=false;
- const release=()=>{for(const track of stream.getTracks())track.stop();};
+ // Own captured and cloned tracks even if stream admission fails or membership changes.
+ const ownedTracks=new Set(stream.getTracks());
+ const release=()=>{for(const track of ownedTracks)track.stop();ownedTracks.clear();};
  const settle=(error,blob=null)=>{
   if(closed)return;
   closed=true;release();parts=[];onDone?.(error,blob);
@@ -29,7 +31,11 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
   }else settle(error??Error("Recording ended unexpectedly"));
  };
  try{
-  for(const track of audioTracks)stream.addTrack(track.clone());
+  for(const track of audioTracks){
+   const clone=track.clone();
+   ownedTracks.add(clone);
+   stream.addTrack(clone);
+  }
   recorder=new Recorder(stream,{mimeType,videoBitsPerSecond:6000000,...(audioTracks.length?{audioBitsPerSecond:128000}:{})});
   recorder.addEventListener("dataavailable",event=>{
    if(closed||!event.data?.size)return;
