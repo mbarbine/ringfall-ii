@@ -730,12 +730,13 @@ export function attachPwa({mount,env=globalThis,...options}={}) {
     find("install").disabled=state.installed||state.install==="prompting";
     find("install").textContent=state.installed?"FRWF2 installed":state.install==="prompting"?"Opening install…":"Install FRWF2";
     find("install-message").textContent=state.installMessage;
-    const offline=state.offline,ready=offline?.ready===true,downloading=offline?.downloading===true;
-    find("offline-label").textContent=!state.supported?"Offline support unavailable here":ready?"Ready for offline local play":downloading?"Downloading game files…":offline?.completed?"Offline download incomplete":state.registered?"Download the game for offline play":"Preparing offline support…";
+    const offline=state.offline,downloading=offline?.downloading===true;
+    const ready=state.supported&&!state.busy&&!downloading&&offline?.ready===true;
+    find("offline-label").textContent=!state.supported?"Offline support unavailable here":downloading?"Downloading game files…":state.busy?"Offline storage operation is finishing":ready?"Ready for offline local play":offline?.completed?"Offline download incomplete":state.registered?"Download the game for offline play":"Preparing offline support…";
     find("size").textContent=offline?`${formatStorage(offline.bytes)} of ${formatStorage(offline.totalBytes)} · ${offline.completed} of ${offline.total} files` : "File size appears when offline setup is ready. Original graphics and audio are preserved.";
     const progress=find("progress");progress.hidden=!downloading;progress.max=offline?.totalBytes||1;progress.value=offline?.bytes||0;
     find("download").disabled=!state.registered||!state.online||ready||downloading||state.updateLocked||state.busy;
-    find("download").textContent=ready?"Offline game ready":offline?.completed?"Resume offline download":"Download offline game";
+    find("download").textContent=downloading?"Downloading game files…":state.busy?"Offline storage operation is finishing":ready?"Offline game ready":offline?.completed?"Resume offline download":"Download offline game";
     find("cancel").hidden=!downloading;
     find("clear").disabled=!state.registered||!offline?.removable||downloading||state.updateLocked||state.busy;
     find("recover").hidden=!state.recoveryAvailable;find("recover").disabled=state.recovering;
