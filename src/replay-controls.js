@@ -35,7 +35,8 @@ export function replayChapters(clip, recordedThrough) {
 }
 
 export function replayChapterAt(chapters, tick) {
-  if (!chapters) return null;
+  // A missing playhead or a seek before the first anchor has no active chapter.
+  if (!chapters || !Number.isSafeInteger(tick) || tick < (chapters.setup ?? chapters.contact)) return null;
   if (chapters.aftermath != null && tick >= chapters.aftermath) return "aftermath";
   return tick >= chapters.contact ? "contact" : chapters.setup == null ? null : "setup";
 }
