@@ -126,7 +126,7 @@ export async function createStage(canvas,ids=['chad','dale']){
     loaded:[marker(0xffbd4a,1.3),marker(0xffbd4a,1.3)],surface:line(0xffbd4a,8,true),
     outline:line(c,384),stance:[marker(c,1),marker(c,1)],feet:line(c,4,true),center:line(0xd8ff68,2),
     balance:marker(0xd8ff68,1.3),grip:[marker(0xffc244,1.85),marker(0xffc244,1.85)],sole:marker(0xceff49,2),
-    trail:[line(c,31),line(c,31)],guide:line(0xd3ff44,28,true)}));
+    alternative:line(0xbd9bff,links.length*2,true),trail:[line(c,31),line(c,31)],guide:line(0xd3ff44,28,true)}));
   const lens=cinemaLens(renderer);
   const arena={camera,actors,scene,quality:'cinema',immersiveLook:true};
   let distance=1,mode='',lastAspect=0,shots=null,film=false,rendering=false;
@@ -165,8 +165,12 @@ export async function createStage(canvas,ids=['chad','dale']){
       shots??=cameraPath(ep,aspect,camera.fov);
       const shot=shots[row.match.tick];
       target.copy(shot.target);dir.copy(shot.direction);d=shot.distance;
+    }else if(ep.live){
+      // One camera during a decision. No knowledge of a future winner,
+      // future poses or impending strike is available to this view.
+      d=5.2*Math.max(1,1.56/aspect);
     }else if(ep.frames.every(r=>r.players)){
-      const fixed=overview(ep,dir,aspect,camera.fov);
+      const fixed=overview(ep.envelope??ep,dir,aspect,camera.fov);
       target.copy(fixed.target);d=fixed.distance;
       if(angle==='low')dir.y=Math.max(dir.y,(.09-target.y)/d);
     }
@@ -206,6 +210,8 @@ export async function createStage(canvas,ids=['chad','dale']){
       layer.center(view.support&&outline?.length?[proof.balance,projected]:[]);
       const foot=p.support===0?'leftFoot':'rightFoot';
       layer.sole(view.support&&!proof&&p.support!==null&&p.bones[foot]);
+      const echo=view.alternative?.[i]?.bones;
+      layer.alternative(echo?links.flatMap(([a,b])=>[echo[a],echo[b]]):[]);
       const guide=reference?.actors[i];
       layer.guide(view.points&&guide?reference.links.filter(pair=>pair.every(k=>guide.points[k]))
         .flatMap(pair=>pair.map(k=>v(...(guide.fittedXYZ??guide.xyz)[k]).applyAxisAngle(v(0,1,0),reference.yaw??0).toArray())):[]);

@@ -12,7 +12,9 @@
 <body>
 <header>
   <div class="brand"><i>FRWF<span>2</span></i><b>Motion Lab</b></div>
-  <div class="pill"><em></em> LOCAL REVIEW</div>
+  <div class="headTools"><div class="pill"><em></em> LOCAL REVIEW</div>
+    <button id="practice" disabled>Play the counter <span aria-hidden="true">↗</span></button>
+  </div>
 </header>
 <main>
 <section class="workspace">
@@ -20,11 +22,19 @@
     <div><small>PAIRED COMBAT &nbsp; / &nbsp; 01</small><h1 id="title">Dockyard Slam</h1></div>
     <div class="tabs"><button id="slam" aria-pressed="true">Slam</button><button id="reverse" aria-pressed="false">Reversal</button></div>
   </div>
+  <div class="title drillTitle" hidden id="drillTitle">
+    <div><small id="roundTitle">COUNTER PRACTICE</small><h1 id="matchup">Defend the Slam</h1></div>
+    <span id="record"></span>
+  </div>
   <div class="screen">
     <div id="stage">
       <div id="world"><canvas id="ring" aria-label="3D replay. Drag to orbit, shift-drag to pan and scroll to zoom."></canvas></div>
       <div id="source" hidden><video muted playsinline preload="metadata" disablepictureinpicture></video><canvas id="landmarks"></canvas></div>
       <div id="loading" role="status">Preparing fitted rigs…</div>
+      <div id="drillHud" hidden>
+        <div id="liveTag"></div>
+        <div id="instruction" role="status"></div>
+      </div>
       <div class="tag"><strong id="phase">Approach</strong><span id="frame"></span></div>
       <div id="stamp"></div>
       <div id="trackLabel"></div>
@@ -41,7 +51,38 @@
       <label><input type="checkbox" id="reduced"> Reduce motion</label>
     </div>
   </div>
-  <div class="transport">
+  <section id="drillDeck" class="transport" hidden aria-label="Play a defensive exchange">
+    <div id="attempt">
+      <div class="controls">
+        <button class="primary" id="begin">Start round</button>
+        <select id="pace" aria-label="Practice speed">
+          <option value="learn">Learn · ½ speed</option><option value="real">Match · 1×</option>
+          <option value="read">Read the move · 1×</option>
+        </select>
+        <button id="counter" disabled><kbd>G</kbd> Guard + Grab</button>
+      </div>
+      <p id="prompt">Wait for the tie-up, then tap once. The first grab after contact counts.</p>
+    </div>
+    <div id="filmDesk" hidden>
+      <div class="controls">
+        <div class="tabs" aria-label="Select outcome"><button id="mine" aria-pressed="true">Your take</button><button id="other" aria-pressed="false">Alternative</button></div>
+        <span class="spacer"></span>
+        <label><input id="ghost" type="checkbox"> Other skeleton</label>
+        <select id="filmAngle" aria-label="Replay camera"><option value="ringside">Ringside</option><option value="cinema">Cinematic</option><option value="reverse">Reverse</option><option value="overhead">Overhead</option><option value="low">Low angle</option></select>
+      </div>
+      <div class="controls scrub">
+        <button id="roll">▶ Play</button>
+        <input id="reviewTick" type="range" min="0" max="1" value="0" aria-label="Counter review tick">
+        <output id="readout" for="reviewTick"></output>
+        <select id="filmRate" aria-label="Counter review speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+      </div>
+      <div class="controls">
+        <button id="toFork">Decision</button><button id="toResult">Outcome</button><button id="toReady">Return to control</button>
+        <span class="spacer"></span><button id="retry">Retry</button><button id="again" class="primary">Next round →</button>
+      </div>
+    </div>
+  </section>
+  <div class="transport" id="labTransport">
     <div class="traceHead"><span>Hip height <i>Chad</i> <b>Dale</b></span><span id="traceKey"></span></div>
     <canvas id="trace" height="38" aria-label="Hip heights and bearing window. Click to seek."></canvas>
     <div class="timeline"><div id="beats"></div><input aria-label="Simulation tick" id="seek" type="range" value="0" min="0" max="280"></div>
@@ -55,7 +96,29 @@
   </div>
   <footer>Space to play &nbsp; · &nbsp; ← → step &nbsp; · &nbsp; Drag to orbit &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Wheel to zoom</footer>
 </section>
-<aside>
+<aside id="lesson" hidden>
+  <section>
+    <small id="scoreLabel">01 &nbsp; / &nbsp; YOUR MOVE</small>
+    <h2 id="result">Time the reversal</h2>
+    <p id="explain">Let your opponent start a tie-up. Press G or tap Guard + Grab as the grip settles. Try to take control before the lift.</p>
+    <div id="windowChart" hidden>
+      <div class="traceHead"><span>Ticks after tie-up</span><span>60 Hz</span></div>
+      <div id="sweep"></div>
+      <div id="scale"><span>1</span><span>7</span><span>14</span><span>21</span><span>28</span></div>
+      <p><i></i> Reversible &nbsp; <b></b> Your input</p>
+    </div>
+    <dl id="facts"></dl>
+  </section>
+  <section>
+    <small>02 &nbsp; / &nbsp; THE REPLAY</small>
+    <p id="contrast">After the recovery, switch takes at the same tick to see how one defensive input changes the outcome.</p>
+    <p id="fork"></p>
+    <p id="cadence" hidden></p>
+    <label><input id="quiet" type="checkbox"> Reduce motion</label>
+    <p>Game poses on fitted rigs. No video input. Attempts stay in this tab and are cleared when you exit practice.</p>
+  </section>
+</aside>
+<aside id="labPanel">
   <section>
     <small>01 &nbsp; / &nbsp; EXCHANGE</small>
     <label>Initiator<select id="seat"><option value="0">Chad → Dale</option><option value="1">Dale → Chad</option></select></label>

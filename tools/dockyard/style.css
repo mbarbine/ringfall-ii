@@ -107,3 +107,52 @@ dialog .controls{margin-top:16px;justify-content:flex-end}
 #noteTools{border-left:2px solid var(--acid);padding-left:10px}
 #noteTools p{font-size:12px;line-height:1.5}
 #noteState{color:var(--acid);overflow-wrap:anywhere}
+
+.headTools{display:flex;align-items:center;gap:22px}
+#practice{background:#202918;border-color:#465e28;color:var(--acid);font-weight:650}
+#practice span{padding-left:5px}
+#practice[aria-pressed=true]{background:#232932;color:#efeff4;border-color:#454d59}
+.practice .workspace>.title:not(.drillTitle),.practice .cameras,.practice .tag,.practice #stamp,
+.practice #trackLabel,.practice .workspace footer,.practice #labPanel,.practice #labTransport{display:none}
+#drillHud{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#05091462,transparent 30%)}
+#liveTag,#instruction,#record,#facts dd,#scale{font:600 12px/1.35 var(--mono)}
+#liveTag,#instruction{position:absolute;background:#090e18e0;border:1px solid #ffffff1f;color:#f5f6fa;padding:9px 13px;border-radius:7px}
+#liveTag{top:15px;left:15px;letter-spacing:.06em}
+#instruction{bottom:18px;left:50%;transform:translateX(-50%);font-size:14px;text-align:center;width:max-content;max-width:92%}
+#instruction[data-tone=go],#counter[data-tone=go]{background:var(--acid);color:#142006;border-color:#cfff43;box-shadow:0 4px 26px #acf32225}
+#instruction[data-tone=miss]{color:#ffbc85}
+#record{color:#c3d0db;letter-spacing:.025em}
+#counter{margin-left:auto;touch-action:manipulation;font-weight:700;font-size:15px;min-width:195px;padding:11px 18px}
+#counter:disabled{cursor:default}
+kbd{font:700 13px/1.4 var(--mono);border:1px solid;border-radius:4px;padding:2px 6px;margin-right:5px}
+#lesson section{padding:20px}
+#lesson h2{font-size:23px;line-height:1.12;letter-spacing:-.025em}
+#lesson p,#prompt{font-size:13px;line-height:1.55;color:#bbc6cf}
+#lesson label{justify-content:flex-start;margin:16px 0}
+#facts{margin:14px 0 0;font-size:12px}
+#facts div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:1px solid var(--edge);padding:9px 0}
+#facts dt{color:var(--muted)}
+#facts dd{margin:0;text-align:right}
+#windowChart{margin:18px 0 5px}
+#windowChart p{font-size:11px;margin-top:3px;display:flex;align-items:center;gap:5px}
+#windowChart p i,#windowChart p b{display:inline-block;background:var(--acid);height:8px;width:8px;border-radius:2px}
+#windowChart p b{background:#bd9bff}
+#sweep{display:grid;grid-template-columns:repeat(28,1fr);gap:2px;align-items:end;height:32px}
+#sweep span{height:38%;background:#495461;border-radius:2px}
+#sweep .win{height:74%;background:var(--acid)}
+#sweep .pressed{height:100%;background:#bd9bff}
+#scale{display:flex;justify-content:space-between;color:#b6c5d1;font-size:10px;margin-top:4px}
+#filmDesk .scrub{margin:12px 0}
+#filmDesk #roll{min-width:83px}
+#reviewTick{min-width:60px;flex:1}
+#readout{font-size:12px;color:#dbe6eb}
+#ghost{accent-color:#bd9bff}
+#fork{color:#d4c8ff!important}
+@media(max-width:940px){.practice #stage{height:clamp(280px,48svh,565px)}#lesson{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:620px){#lesson{display:flex}.headTools>.pill{display:none}.headTools{gap:5px}#practice{padding:8px}
+.practice .drillTitle{align-items:end}#record{font-size:10px}#drillDeck{padding:12px}
+#attempt select{flex:1;min-width:0}#counter{width:100%}#drillTitle h1{font-size:24px}
+#instruction{font-size:12px}#liveTag{font-size:10px;left:9px;top:9px}
+#filmDesk .tabs{width:100%}#filmDesk .tabs button{flex:1}#filmDesk button,#filmDesk select{font-size:12px;padding:9px}
+#filmDesk .spacer{display:none}#filmDesk .controls{justify-content:space-between}#filmDesk #roll{min-width:56px}#filmDesk #readout{font-size:10px}
+#lesson section{padding:14px 16px}}

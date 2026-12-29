@@ -1,3 +1,4 @@
+import {practiceController} from './practice.js';
 import {simulate} from './episode.js';
 import {evaluate,rigCache} from './fit.js';
 import {loadActor} from '../../src/actors.js';
@@ -61,9 +62,21 @@ async function bake(iterator,label,valid=()=>true){
   }finally{if(!done)iterator.return();}
 }
 
+const practice=practiceController({
+  getStage:()=>stage,getCache:()=>cache,
+  available:()=>!loading&&!outage&&!reference,
+  returnToReview:()=>draw()
+});
+function practiceAvailability(){
+  $('practice').disabled=!!(loading||outage||reference);
+  $('practice').title=reference?'Remove the local reference before playing':'';
+}
+$('practice').addEventListener('click',()=>play(false),{capture:true});
+
 const blocked=['seat','approach','reverse','slam','play','openSource','variant','toggle','warning','prev','next','seek'];
 function lock(on){
   loading=on;on=on||!!outage;
+  practiceAvailability();
   for(const id of blocked)$(id).disabled=on;
   $('loading').hidden=!on;
 }
@@ -112,6 +125,7 @@ async function build(reversal){
 
 function clearReference(reason='Reference removed.'){
   sourceGeneration++;reference=null;presented=null;
+  practiceAvailability();
   $('window').replaceChildren();$('windowRow').hidden=true;
   $('annotate').checked=false;$('annotations').hidden=true;
   $('noteTools').hidden=true;$('source').dataset.annotate='false';
@@ -368,6 +382,7 @@ function metrics(variant,geometry,ref,contacts){
 
 function draw(){
   if(loading||outage)return;
+  if(practice.active()){practice.draw();return;}
   expire();
   const row=ep.frames[tick],settings={...view(),actor:Number($('actor').value)},variant=$('variant').value;
   const ref=sampleReference(reference?.packet,ep,tick);
@@ -406,6 +421,10 @@ function draw(){
 }
 function seek(t){play(false);if(!loading){tick=Math.max(0,Math.min(ep.frames.length-1,t));draw();}}
 function animate(at){
+  if(practice.active()){
+    practice.frame(at);
+    requestAnimationFrame(animate);return;
+  }
   if(!loading && playing){
     // A stalled decoder must not show marks from a later frame over old pixels.
     if((reference?.packet||reference?.intake)&&!$('source').hidden&&video.seeking){
@@ -440,6 +459,10 @@ for(const id of ['slam','reverse','seat','approach']){
   if(id==='seat'||id==='approach')$(id).onchange=change;else $(id).onclick=change;
 }
 document.onkeydown=e=>{
+  if(practice.active()){
+    if(!outage&&!e.ctrlKey&&!e.metaKey&&!e.altKey)practice.key(e);
+    return;
+  }
   if(loading||$('dialog').open||['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return;
   const key={Space:'play',ArrowRight:'next',ArrowLeft:'prev'}[e.code];
   if(key){e.preventDefault();$(key).click();}
@@ -525,8 +548,8 @@ $('import').onsubmit=async event=>{
   }
 };
 setInterval(()=>{if(expire())draw();},500);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false);else draw();});
-window.addEventListener('pagehide',()=>{play(false);clearReference();if(ep?.demo){lock(false);draw();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){play(false);practice.pause();}else draw();});
+window.addEventListener('pagehide',()=>{if(practice.active())practice.leave();play(false);clearReference();if(ep?.demo){lock(false);draw();}});
 // A browser may never restore a lost context. Replace just the render
 // surface after a timeout, keeping the fitted take, private source and tick.
 function watchGraphics(canvas){
@@ -539,7 +562,7 @@ function watchGraphics(canvas){
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();
     if(canvas!==$('ring')||outage)return;
-    outage=canvas;play(false);lock(loading);
+    practice.pause();outage=canvas;play(false);lock(loading);
     $('loading').textContent='Restoring graphics…';
     setTimeout(async()=>{
       if(outage!==canvas||canvas!==$('ring')||!stage)return;

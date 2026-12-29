@@ -1,44 +1,28 @@
 // Matched legal command ablations. A fitted divergence is a simulation-clock
 // response proxy. It cannot measure device, human or display latency.
-import {createMatch,step} from '../../src/simulation.js';
+import {replay,defenseSweep} from './decision.js';
+export {defenseSweep};
 import {createGameplayEvidence} from '../../src/gameplay-evidence.js';
 import {fittedActor,preload} from '../grip-continuity.mjs';
 import {bakeFrame} from './fit.js';
 import {simulate} from './episode.js';
 
-const markers=['leftHand','rightHand','leftFoot','rightFoot','chest','head','pelvis'];
-const threshold=.01;
+export const markers=['leftHand','rightHand','leftFoot','rightFoot','chest','head','pelvis'];
+export const threshold=.01;
 
-// State and commands are copied before each replay. Keep the same other
-// inputs, even after they cease to be effective on the alternate trajectory.
-function* replay(ep,end,change){
-  const match=createMatch(structuredClone(ep.options));
-  yield {match,events:[]};
-  for(let t=1;t<=end;t++){
-    const commands=structuredClone(ep.frames[t].commands),n=match.serial;
-    change(t,commands);
-    step(match,commands);
-    if(t!==match.tick)throw Error('Counterfactual exchange stalled');
-    yield {match,events:match.events.filter(e=>e.n>n)};
+export function observeResponse(first,players,baseline,t,pressedAt){
+  for(const [i,p] of players.entries()){
+    if(first[i])continue;
+    for(const j of markers){
+      const expected=baseline[i].bones[j];
+      const gap=Math.hypot(...p.bones[j].map((x,k)=>x-expected[k]));
+      if(!Number.isFinite(gap)||t<pressedAt&&gap>1e-7)throw Error('Divergent response prefix');
+      if(gap>=threshold){
+        first[i]={tick:t,delayTicks:t-pressedAt,joint:j,distanceM:gap};
+        break;
+      }
+    }
   }
-}
-
-export function defenseSweep(ep){
-  if(ep.reversal)throw Error('Sweep the unopposed Slam');
-  const {seat,beat}=ep,actor=1-seat;
-  const start=ep.marks.find(m=>m.label==='Tie-up').tick;
-  const trials=[];
-  for(let age=0;age<=28;age++){
-    const events=[],press=start+age;
-    const defend=(t,commands)=>{if(t===press)commands[actor]={act:'grapple',guard:true,pressId:1};};
-    for(const row of replay(ep,beat,defend))events.push(...row.events);
-    const hits=events.filter(e=>['throw','reversal'].includes(e.type));
-    if(hits.length>1)throw Error('Double outcome');
-    trials.push({age,press,outcome:hits[0]?.type??'unresolved',tick:hits[0]?.t??null,
-      lift:events.some(e=>e.type==='lift'),credited:hits[0]?.slot??null});
-  }
-  const openings=trials.filter(x=>x.outcome==='reversal').map(x=>x.age);
-  return {seat,approach:ep.approach,start,openings,trials};
 }
 
 function onset(ep,poses,receipt){
@@ -49,18 +33,7 @@ function onset(ep,poses,receipt){
   try{
     for(const row of replay(ep,end,omit)){
       const t=row.match.tick,players=bakeFrame(row,actors);
-      for(const [i,p] of players.entries()){
-        if(first[i])continue;
-        for(const j of markers){
-          const expected=poses[t][i].bones[j];
-          const gap=Math.hypot(...p.bones[j].map((x,k)=>x-expected[k]));
-          if(!Number.isFinite(gap)||t<pressedAt&&gap>1e-7)throw Error('Divergent response prefix');
-          if(gap>=threshold){
-            first[i]={tick:t,delayTicks:t-pressedAt,joint:j,distanceM:gap};
-            break;
-          }
-        }
-      }
+      observeResponse(first,players,poses[t],t,pressedAt);
       if(first.every(Boolean))break;
     }
     return {first,checkedThrough:first.every(Boolean)?Math.max(...first.map(p=>p.tick)):end};
