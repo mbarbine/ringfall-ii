@@ -113,6 +113,12 @@ export function createReplayEvidenceStore(db) {
       if (!hex(digest,64) || !Number.isSafeInteger(expiresAt) || expiresAt <= at || expiresAt - at > 12*60*60*1000) throw Error('Invalid consent revocation');
       return transaction(at, () => { tombstone.run(digest,Math.max(expiresAt,maxExpiry.get(digest).expiry ?? 0)); return revoke.run(digest).changes; });
     },
-    list(now = Date.now()) { const at = clock(now); return transaction(at, () => get.all(at).map(row => JSON.parse(row.envelope))); },
+    list(now = Date.now()) {
+      const at = clock(now);
+      // Commit the observed cutoff even when a surviving stored envelope cannot be decoded.
+      const rows = transaction(at, () => get.all(at));
+      try { return rows.map(row => JSON.parse(row.envelope)); }
+      catch { throw Error('Stored replay evidence is malformed'); }
+    },
   };
 }
