@@ -27,9 +27,17 @@ export class AssetScheduler {
     while(this.#active<this.limit&&this.#pending.length){
       const job=this.#pending.shift();this.#active++;this.#peak=Math.max(this.#peak,this.#active);
       this.#queued.delete(job.request);
-      Promise.resolve().then(job.load).then(value=>{this.#completed++;job.resolve(value)},error=>{this.#failed++;job.reject(error)})
-        .finally(()=>{this.#active--;this.#drain()});
+      Promise.resolve().then(job.load).then(
+        value=>this.#settle(job,true,value),
+        error=>this.#settle(job,false,error));
     }
+  }
+  // Release capacity before exposing the result; admit queued work in priority order.
+  #settle(job,ok,value){
+    this.#active--;
+    if(ok){this.#completed++;job.resolve(value);}
+    else{this.#failed++;job.reject(value);}
+    this.#drain();
   }
   stats(){return {active:this.#active,queued:this.#pending.length,completed:this.#completed,failed:this.#failed,peak:this.#peak,limit:this.limit}}
 }

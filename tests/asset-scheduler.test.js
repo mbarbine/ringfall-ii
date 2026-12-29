@@ -60,3 +60,37 @@ test("a promoted rejection retains normal failure accounting and releases its sl
   await turn();
   assert.deepEqual(scheduler.stats(),{active:0,queued:0,completed:2,failed:1,peak:1,limit:1});
 });
+
+test("fulfilled requests release their slot before consumers observe settlement",async()=>{
+  const scheduler=new AssetScheduler(1),value={loaded:true};
+  assert.equal(await scheduler.run(()=>value),value);
+  assert.deepEqual(scheduler.stats(),{active:0,queued:0,completed:1,failed:0,peak:1,limit:1});
+});
+
+test("rejected requests release their slot before consumers observe settlement",async()=>{
+  const scheduler=new AssetScheduler(1),expected=Error("failed source");
+  try{
+    await scheduler.run(()=>{throw expected;});
+    assert.fail("expected rejection");
+  }catch(error){
+    assert.equal(error,expected);
+    assert.deepEqual(scheduler.stats(),{active:0,queued:0,completed:0,failed:1,peak:1,limit:1});
+  }
+});
+
+test("settlement reserves the next highest-priority request without exceeding capacity",async()=>{
+  const scheduler=new AssetScheduler(1),firstGate=deferred(),nextGate=deferred(),started=[];
+  const first=scheduler.run(()=>firstGate.promise);
+  const low=scheduler.run(()=>started.push("low"),1);
+  const high=scheduler.run(()=>{started.push("high");return nextGate.promise;},9);
+  firstGate.resolve("done");
+  const result=await first;
+  const snapshot=scheduler.stats();
+  const highAlreadyAdmitted=!scheduler.promote(high,10);
+  nextGate.resolve();
+  await Promise.all([high,low]);
+  assert.equal(result,"done");
+  assert.deepEqual(snapshot,{active:1,queued:1,completed:1,failed:0,peak:1,limit:1});
+  assert.equal(highAlreadyAdmitted,true);
+  assert.deepEqual(started,["high","low"]);
+});
