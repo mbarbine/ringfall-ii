@@ -81,16 +81,76 @@ function regularizeKnees(seq,chain,contact,rows,start,cache){
   for(let p=best,t=seq.length-1;p;p=p.prev,t--)seq[t].swivel=p.angle;
 }
 
+// Fit horizontal targets with a quadratic third-difference penalty. Each
+// continuous stance gets exactly one unknown. Fix both endpoint blocks and
+// repeat them on either side so stationary holds retain zero boundary speed.
+// Clearance and sole orientation stay under the step and skin solvers.
+function regularizeStride(seq){
+  const weight=20; // Fixed 60 Hz pilot weight, calibrated on both initiators and starts.
+  const blocks=[];
+  const ids=seq.map((s,t)=>{
+    if(!s.stance||!seq[t-1]?.stance)blocks.push(s);
+    return blocks.length-1;
+  });
+  const n=blocks.length-2;
+  if(n<=0)return;
+  const rows=Array.from({length:n},()=>new Float64Array(n+2));
+  for(const [t,s] of seq.entries()){
+    const r=ids[t]-1;
+    if(!rows[r])continue;
+    rows[r][r]++;
+    rows[r][n]+=s.target.x;
+    rows[r][n+1]+=s.target.z;
+  }
+  const padded=[0,0,...ids,n+1,n+1];
+  const coeff=[-1,3,-3,1];
+  for(let j=0;j<padded.length-3;j++)for(let k=0;k<4;k++){
+    const row=rows[padded[j+k]-1];
+    if(!row)continue;
+    for(let u=0;u<4;u++){
+      const c=padded[j+u],v=weight*coeff[k]*coeff[u];
+      if(c&&c<=n)row[c-1]+=v;
+      else{
+        row[n]-=v*blocks[c].target.x;
+        row[n+1]-=v*blocks[c].target.z;
+      }
+    }
+  }
+  // Positive diagonal observation weights keep the normal matrix positive
+  // definite. The interaction spans at most three adjacent unknowns.
+  for(let j=0;j<n;j++){
+    const pivot=rows[j];
+    for(let k=j+1;k<Math.min(j+4,n);k++){
+      const ratio=rows[k][j]/pivot[j];
+      for(let u=j+1;u<n+2;u++)rows[k][u]-=ratio*pivot[u];
+    }
+  }
+  for(let j=n-1;j>=0;j--){
+    for(const axis of [n,n+1]){
+      for(let k=j+1;k<Math.min(j+4,n);k++)rows[j][axis]-=rows[j][k]*rows[k][axis];
+      rows[j][axis]/=rows[j][j];
+    }
+  }
+  for(const [t,s] of seq.entries()){
+    const id=ids[t],r=rows[id-1];
+    if(r)s.target=new Vector3(r[n],s.target.y,r[n+1]);
+  }
+}
+
 // A rear change of control contains a fast orbit with no game gait marks.
 // Fit an alternating *assumed* step sequence to both original ankle paths.
 // Search step count and first side jointly. Penalize implausible stretch,
 // sharp changes in speed, long slips and departures from the fitted stance.
-function turnPlan(ep,steps,actor,cache,i,start,end){
+function turnPlan(ep,steps,actor,cache,i,start,end,firstLock,lastLock){
   const rows=ep.frames,span=end-start;
   const paths=actor.contacts.map((_,k)=>rows.slice(start,end+1).map(row=>{
     const p=row.players[i],name=sides[k]+'Foot';
     return {p:vec(p.bones[name]),q:new Quaternion(...p.orientations[name]),hip:vec(p.bones[sides[k]+'Thigh'])};
   }));
+  for(const [k,path] of paths.entries()){
+    const lock=(row,a)=>{if(a){row.p=a.target.clone();row.q=a.orientation.clone();}};
+    lock(path[0],firstLock?.[k]);lock(path[span],lastLock?.[k]);
+  }
   const arc=[0];
   for(let t=1;t<=span;t++)arc.push(arc[t-1]+.012+
     paths.reduce((s,path)=>s+path[t-1].p.distanceTo(path[t].p)/2,0));
@@ -141,6 +201,7 @@ function turnPlan(ep,steps,actor,cache,i,start,end){
         }
         for(let t=m.a;t<=m.b;t++)seq[t]={target:m.p,orientation:m.q,stance:true};
       }
+      if(lastLock||firstLock)regularizeStride(seq);
       // Regularize the ankle path before scoring. Limit the rate of
       // change of the world target on short, fast pivots. A softened
       // stance remains visible to the slide metric as a failed lock.
@@ -403,6 +464,49 @@ function recoveryPlan(ep,steps,actors,cache){
   }
 }
 
+// The rear grip gets two fixed footprints for its actual bearing interval.
+// Advance the trailing boot and recheck both reaches. Fit a short stride
+// covering all torso projections while preserving the leading boot and
+// swing clearance. This is a static geometry prior, never a force estimate.
+function waistPlan(ep,actor,i,release){
+  const rows=ep.frames,loaded=rows.flatMap((r,t)=>
+    r.geometry[i].hands.some(h=>h.name==='waist')?[t]:[]);
+  const a=loaded[0],b=loaded.at(-1);
+  if(!loaded.length||b-a+1!==loaded.length||a<=ep.beat||b>release||
+     loaded.some(t=>rows[t].geometry[i].supportArea.boots!==2))return null;
+  const mid=rows[loaded[Math.floor(loaded.length/2)]];
+  const bearing=rows.slice(a,release+1),{boots,torso}=mid.geometry[i];
+  const forward=vec(mid.geometry[1-i].torso).sub(vec(torso)).setY(0);
+  if(forward.length()<.1)return null;
+  forward.normalize();
+  const feet=actor.contacts.map((c,k)=>{
+    const name=sides[k]+'Foot';
+    const base=vec(mid.players[i].bones[name]);
+    return {base,orientation:new Quaternion(...mid.players[i].orientations[name])};
+  });
+  const trailing=feet[0].base.dot(forward)<feet[1].base.dot(forward)?0:1;
+  let best=null;
+  for(let step=0;step<=22;step++){
+    const offsets=[],anchors=[];
+    for(const [k,c] of actor.contacts.entries()){
+      const {base,orientation}=feet[k],pref=base.clone();
+      if(k===trailing)pref.addScaledVector(forward,.01*step);
+      const target=stance(bearing,i,k,c.leg,pref,.015);
+      const offset=target.clone().sub(base);
+      offsets.push(offset);
+      anchors.push({target,orientation,stance:true,basis:'assumed-waist-support'});
+    }
+    const outline=hull(boots.flatMap((boot,k)=>boot.outline.map(([x,z])=>[x+offsets[k].x,z+offsets[k].z])));
+    const margin=Math.min(...bearing.map(r=>{
+      const [x,,z]=r.geometry[i].torso;
+      return supportMargin(outline,[x,z])??-1;
+    }));
+    const cost=offsets.reduce((s,v)=>s+v.lengthSq(),0)+320*Math.max(0,.015-margin)**2;
+    if(!best||best.cost>cost)best={anchors,margin,cost,start:a};
+  }
+  return best?.margin>=.005?best:null;
+}
+
 export function plantPlan(ep,actors,cache){
   const steps=ep.frames.map(()=>[[null,null],[null,null]]);
   const tie=ep.marks.find(m=>m.label==='Tie-up').tick;
@@ -426,8 +530,10 @@ export function plantPlan(ep,actors,cache){
   }
   if(!ep.reversal){carryPlan(ep,steps,actors,cache);recoveryPlan(ep,steps,actors,cache);}
   if(ep.reversal)for(const [i,actor] of actors.entries()){
-    turnPlan(ep,steps,actor,cache,i,ep.beat-3,ep.beat+27);
-    turnPlan(ep,steps,actor,cache,i,ep.both-7,ep.frames.length-1);
+    const release=ep.both-7,waist=waistPlan(ep,actor,i,release),end=waist?.start??ep.beat+27;
+    turnPlan(ep,steps,actor,cache,i,ep.beat-3,end,null,waist?.anchors);
+    turnPlan(ep,steps,actor,cache,i,release,ep.frames.length-1,waist?.anchors);
+    if(waist)for(let t=end;t<=release;t++)steps[t][i]=waist.anchors;
   }
   if(!ep.approach){
     for(const [i,a] of actors.entries())for(const [k,c] of a.contacts.entries()){
@@ -615,7 +721,7 @@ function bootFit(actor,probe,k,p,step,support,edits,clearance){
     edits.push({joint:lower.name,basis:'turn-knee-continuity',swivel:step.swivel});
   }
   const offset=pos(tip).sub(start);
-  if(offset.lengthSq()>1e-12)edits.push({joint:tip.name,basis:step?.basis??(step?.stance?'gait-lock':
+  if(offset.lengthSq()>1e-12||step?.basis==='assumed-waist-support')edits.push({joint:tip.name,basis:step?.basis??(step?.stance?'gait-lock':
     step?'swing-bridge':support?'assumed-support':clearance?'lift-clearance':'skin-clearance'),offset:offset.toArray(),correction});
 }
 

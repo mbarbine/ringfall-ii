@@ -141,6 +141,19 @@ export function* fitTrack(ep,base,guide,{correct=true,surface=false}={}){
     if(s.newIntersectionTicks.length||s.afterMaxM>s.beforeMaxM+.001)
       comparison.holds.push(name+' triangle regression');
   }
+  // A non-regressing fit may still contain original crossings or an
+  // authority-relative snap. Keep these visible independently of holds.
+  const warnings=metrics.alerts.filter(a=>a.code==='suspected-pose-handoff-snap');
+  comparison.unresolved={
+    crossingPairs:Object.fromEntries(Object.entries(surfaces.summary)
+      .filter(([,v])=>v.afterIntersections>0).map(([key,v])=>[key,v.afterIntersections])),
+    handoffs:warnings.map(w=>{
+      const transition=metrics.handoffs.find(x=>x.tick===w.tick&&x.slot===w.slot);
+      return {tick:w.tick,slot:w.slot,bone:w.bone,gameLocalMps:w.localMetersPerSecond,
+        facingChangeRad:transition?.gameFacingRad??null,rigChangeRad:transition?.fittedTurnRad??null,
+        fastestRig:transition?.peakRig??null,fastestWorld:transition?.peakWorld??null};
+    })
+  };
   cache.restore(ep.frames[0].snapshot);
   return {rigs,frames,quality,metrics,comparison,surfaces,variant:surface?'surface':correct?'transfer':'guide'};
 }

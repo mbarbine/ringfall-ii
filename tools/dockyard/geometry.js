@@ -263,6 +263,23 @@ export function supportMargin(outline,p){
   return inside?closest:-closest;
 }
 
+// Signed separating-axis clearance for two convex sole footprints. A
+// positive projection is a lower bound on their planar separation. Zero
+// means touch and a negative value flags overlap on every tested axis.
+// This only covers the fitted vertices near the mat, not the whole shoe.
+export function soleSeparation(a,b){
+  if(a.length<3||b.length<3)return null;
+  let gap=-Infinity;
+  for(const points of [a,b])for(const [i,[x,z]] of points.entries()){
+    const [s,t]=points[(i+1)%points.length],nx=z-t,nz=s-x,d=Math.hypot(nx,nz);
+    if(!(d>1e-10))return null;
+    const project=([u,v])=>((u-x)*nx+(v-z)*nz)/d;
+    const p=a.map(project),q=b.map(project);
+    gap=Math.max(gap,Math.min(...p)-Math.max(...q),Math.min(...q)-Math.max(...p));
+  }
+  return Number.isFinite(gap)?gap:null;
+}
+
 function midpoint(a,b){return a.map((x,k)=>(x+b[k])/2);}
 
 // Torso midpoint and its axial projection are balance guides. No unmeasured

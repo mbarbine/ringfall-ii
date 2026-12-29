@@ -2,6 +2,7 @@
 // motion capture, hit tests, player preferences or approvals are implied.
 import {Quaternion,Vector3} from 'three';
 import {joints} from './fit.js';
+import {soleSeparation} from './geometry.js';
 
 const sq=v=>v*v;
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
@@ -49,6 +50,33 @@ function handoffs(frames){
       fittedTurnRad:from.angleTo(to),peakWorld:peak('worldMps'),peakRig:peak('rigMps')});
   }
   return result;
+}
+
+// Use the post-IK mesh, not planned locks. An absent opposing outline is
+// unknown. In a carry, both opposing feet may be intentionally airborne.
+function bearingSupport(frames,loaded,holder){
+  const separation=[],drift=[],partial=[],overlap=[],unobserved=[];
+  let fixed=null;
+  for(const t of loaded){
+    const [mine,other]=[holder,1-holder].map(i=>frames[t].geometry[i].boots);
+    const live=b=>Math.abs(b.y)<=floor&&b.outline.length>=3;
+    const points=mine.flatMap(b=>[b.heel,b.toe]);
+    if(!mine.every(live))partial.push(t);
+    else{
+      fixed??=points;
+      drift.push(Math.max(...points.map((v,k)=>planar(fixed[k],v))));
+    }
+    const measured=mine.filter(live).flatMap(a=>other.filter(live).map(b=>soleSeparation(a.outline,b.outline)))
+      .filter(Number.isFinite);
+    if(measured.length){
+      const gap=Math.min(...measured);
+      separation.push(gap);
+      if(gap<0)overlap.push(t);
+    }else unobserved.push(t);
+  }
+  return {basis:'Near-plane convex sole footprints. Opposed minimum separating-axis gap per tick. Heel and toe drift from first double support.',
+    partialTicks:partial,driftM:range(drift),opposedSeparationM:range(separation),
+    opposedOverlapTicks:overlap,noOpposedSampleTicks:unobserved};
 }
 
 // Detect actual nearness first. A moving sole is counted even if the step
@@ -153,6 +181,7 @@ export function summarize(ep,frames,audit){
       holder,bearing,loadedTicks:loaded,relativeLead:range(bearings.map(b=>b.value)),
       bearingLead:range(bearings.filter(b=>loaded.includes(b.tick)).map(b=>b.value)),
       polygonBasis:'Convex hull of fitted boot vertices within 6 mm of mat. Signed distance inside positive. No inertial model.',
+      stance:bearingSupport(frames,loaded,holder),
       marginM:range(supportMargins),unknownSupportTicks:loaded.filter((_,j)=>support[j].marginM==null),
       outsideSupportTicks:loaded.filter((_,j)=>support[j].marginM<0),
       ownMarginM:range(support.map(s=>s.ownMarginM).filter(Number.isFinite)),
@@ -181,6 +210,15 @@ export function compareMotion(engine,candidate){
     if(!next||next.samples!==prior.samples||next.max>prior.max+.002)holds.push(key+' contact');
   }
   if(!t.bearingLead||!t.loadedTicks.length||!g.samplesM[t.bearing])holds.push('load proxy');
+  const expected=engine.transfer.loadedTicks;
+  if(t.loadedTicks.length!==expected.length||t.loadedTicks.some((v,i)=>v!==expected[i])||
+     !t.marginM||t.marginM.samples!==expected.length||t.marginM.min<.005||
+     t.unknownSupportTicks.length||t.outsideSupportTicks.length)
+    holds.push('bearing support');
+  if(t.bearing==='waist'&&(t.stance.partialTicks.length||!t.stance.driftM||
+     t.stance.driftM.samples!==expected.length||t.stance.driftM.max>.003||
+     t.stance.opposedOverlapTicks.length||t.stance.noOpposedSampleTicks.length))
+    holds.push('waist stance');
   if(r.some((p,i)=>p.ready!==engine.recovery[i].ready||p.readyMode!=='ready'||
       Math.abs(p.readyBootGapM)>.006||p.unbracedRiseTicks.length||
       (p.riseStart!==null&&p.lateBootSupport===null)))holds.push('recovery');

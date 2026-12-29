@@ -10,7 +10,7 @@ import {verifyPlayback} from '../../tools/dockyard/review.mjs';
 import {compareMotion} from '../../tools/dockyard/quality.js';
 import {cameraPath,overview} from '../../tools/dockyard/shots.js';
 import {compareProjection,imageBearing} from '../../tools/dockyard/alignment.js';
-import {hull,supportMargin} from '../../tools/dockyard/geometry.js';
+import {hull,supportMargin,soleSeparation} from '../../tools/dockyard/geometry.js';
 import {displayMatches,rasterMapping,validatePacket,referenceIndex} from '../../tools/dockyard/reference.js';
 
 test('fitted footprint is a signed distance, including degenerate and outside support',()=>{
@@ -20,6 +20,19 @@ test('fitted footprint is a signed distance, including degenerate and outside su
   assert.equal(supportMargin(poly,[2,2]),-Math.SQRT2);
   assert.equal(supportMargin(hull([[1,0],[1,2],[1,5]]),[1,1]),null);
   assert.equal(supportMargin([],[-1,0]),null);
+});
+
+test('sole clearance uses both sets of edge normals, including crossing, touch and missing footprints',()=>{
+  const rect=(x,z,w,h)=>[[x,z],[x+w,z],[x+w,z+h],[x,z+h]];
+  const a=rect(0,0,1,1),b=rect(2,.4,1,1);
+  assert.equal(soleSeparation(a,[]),null);
+  assert.equal(soleSeparation(a,[a[0],a[0],a[1]]),null);
+  assert.equal(soleSeparation(a,b),1);
+  assert.equal(soleSeparation(b,a),1);
+  assert.equal(soleSeparation(a,rect(1,.2,1,1)),0);
+  assert.ok(soleSeparation(rect(0,.5,3,.2),rect(1,0,.1,2))<0);
+  const corner=[[.9,1.2],[1.2,.9],[2,2]];
+  assert.ok(soleSeparation(a,corner)>.07&&soleSeparation(corner,a)>.07);
 });
 
 test('anamorphic portrait is letterboxed with invertible evidence coordinates',()=>{
@@ -254,6 +267,31 @@ for(const reversal of [false,true])test('fitted '+(reversal?'reversal':'slam')+'
     for(const s of Object.values(summary))assert.deepEqual(s.newIntersectionTicks,[]);
     if(reversal){
       assert.throws(()=>finish(fitTrack(ep,base,guide,{surface:true})),/corrected Slam/);
+      const stance=transfer.stance;
+      assert.deepEqual(transfer.loadedTicks,ep.metrics.transfer.loadedTicks);
+      assert.equal(transfer.loadedTicks.length,57);
+      assert.equal(transfer.marginM.samples,57);
+      assert.ok(transfer.marginM.min>.005);
+      assert.ok(ep.metrics.transfer.outsideSupportTicks.length>0);
+      assert.deepEqual(transfer.outsideSupportTicks,[]);
+      assert.equal(stance.driftM.samples,57);
+      assert.ok(stance.driftM.max<.003);
+      assert.ok(ep.metrics.transfer.stance.driftM.max>.10);
+      assert.ok(stance.opposedSeparationM.min>.01);
+      assert.deepEqual(stance.opposedOverlapTicks,[]);
+      assert.deepEqual(stance.partialTicks,[]);
+      assert.deepEqual(stance.noOpposedSampleTicks,[]);
+      for(const t of transfer.loadedTicks){
+        const feet=track.frames[t].players[transfer.holder].edits.filter(e=>e.basis==='assumed-waist-support');
+        assert.equal(feet.length,2);
+      }
+      for(const edit of [t=>t.loadedTicks.pop(),t=>t.marginM.min=-.1,t=>t.unknownSupportTicks.push(60),
+        t=>t.stance.partialTicks.push(62),t=>t.stance.driftM.max=.012,t=>t.stance.opposedOverlapTicks.push(72),
+        t=>t.stance.noOpposedSampleTicks.push(80)]){
+        const failed=structuredClone(track.metrics);
+        edit(failed.transfer);
+        assert.ok(compareMotion(ep.metrics,failed).holds.some(m=>['bearing support','waist stance'].includes(m)));
+      }
     }else{
       assert.ok(hold.afterIntersections>0,'Record the unresolved goal-locked crossings');
       const pose=track.frames[65].local[0].bones;

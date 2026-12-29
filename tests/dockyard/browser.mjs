@@ -282,11 +282,15 @@ intake.measure(out,d/'bars.mp4',sample_spec(d/'bars.mp4',sample['expires_at']),
   await nativeVideo('reversal',34);
   await tick(80);await angle('hands');await page.check('#contact');
   assert.match(await page.innerText('#meshInfo'),/waist/);
+  assert.match(await page.innerText('#compare'),/Planted drift\s+0\.0 mm · 57\/57 ticks/);
+  await angle('boots');await tick(53);await capture('waist-plant');
+  await tick(80);await angle('hands');
   await capture('waist');await page.uncheck('#contact');await tick(34);
   await angle('reverse');await page.check('#bones');await capture('reversal');
   await page.uncheck('#bones');await page.selectOption('#seat','1');await ready();
   await page.selectOption('#approach','0');await ready();await tick(95);await canvas();
   assert.match(await page.innerText('#phase'),/Both ready/);
+  assert.match(await page.innerText('#note'),/Facing 3\.14 rad · fitted turn 0\.2[23] rad/);
   // Deliberately abandon a context, without calling restoreContext. The
   // viewer must recover the actual rendered pose, not just unlock controls.
   const forced=await page.locator('#ring').evaluate(el=>{

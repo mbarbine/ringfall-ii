@@ -356,13 +356,21 @@ function metrics(variant,geometry,ref,contacts){
   $('meshInfo').textContent=contacts.map(h=>(h.slot?'Dale':'Chad')+' '+(h.side<0?'L':'R')+' • '+h.name+'  '+
     (h.intersection?'mesh crossing':mm(h.gap)+' mm')).join('\n');
   const name=m.transfer.bearing,exact=active.surfaces.summary[name];
+  const loadedMargin=t=>mm(t.marginM?.min);
+  const stance=m.transfer.stance,unresolved=cmp.unresolved;
+  const warningsAtTick=unresolved.handoffs.filter(a=>a.tick===tick);
+  const angle=n=>n==null?'unknown':fmt(n)+' rad';
+  const count=Object.values(unresolved.crossingPairs).reduce((sum,n)=>sum+n,0);
   $('compare').textContent='Original → '+(variant==='surface'?'skin study':variant==='raw'?'guide only':'rig transfer')+'\n'+
     'Peak '+name+' gap  '+mm(exact?.beforeMaxM)+' → '+mm(exact?.afterMaxM)+' mm\n'+
     'Crossings  '+exact?.beforeIntersections+' → '+exact?.afterIntersections+' / '+exact?.pairs+' hand samples\n'+
+    'Min loaded margin  '+loadedMargin(original.transfer)+' → '+loadedMargin(m.transfer)+' mm\n'+
+    (name==='waist'?'Planted drift  '+mm(stance.driftM?.max)+' mm · '+(stance.driftM?.samples??0)+'/'+m.transfer.loadedTicks.length+' ticks\n'+
+      'Min sole separation axis  '+mm(stance.opposedSeparationM?.min)+' mm\n':'')+
     'Gait slide  '+mm(original.support.gait.peakSlide)+' → '+mm(m.support.gait.peakSlide)+' mm\n'+
     'Body jerk  '+cmp.jerkChangePct.body.toFixed(1)+'%  ·  Hands  '+cmp.jerkChangePct.hands.toFixed(1)+'%\n'+
     'Both ready  T '+ep.both+'  ·  '+m.guideActorTicks+' guided actor-ticks\n'+
-    'Gaps use selected skin triangles. Lead projection estimates balance only.';
+    'Review · '+count+' crossing samples · '+unresolved.handoffs.length+' handoff warnings. Static support estimate.';
   $('warning').textContent=!['engine','raw','native','surface'].includes(variant)?'Comparison only':
     alerts.length?'Next warning · '+new Set(alerts.map(a=>a.tick)).size:'No flagged ticks';
   $('warning').disabled=!alerts.length;
@@ -375,6 +383,8 @@ function metrics(variant,geometry,ref,contacts){
   $('note').textContent=(warning?'T '+tick+' · '+warning.code+'. ':'')+
     (variant==='surface'&&cmp.surfaceFit?'Review hold · Wrist offsets up to '+mm(cmp.surfaceFit.maxWristM)+' mm. Original grip goals changed. ':
       native&&cmp.holds.length?'Review hold · '+cmp.holds.join(', ')+'. ':'')+
+    (native&&warningsAtTick.length?warningsAtTick.map(w=>
+      'Facing '+angle(w.facingChangeRad)+' · fitted turn '+angle(w.rigChangeRad)+'. ').join(''):'')+
     (projection?'Approx. image RMS '+fmt(projection.engineRmsPx)+' → '+fmt(projection.retargetRmsPx)+' px.':
     variant==='guided'?'Wrist-only image guide. Unverified depth.':
     'Flat mat assumption. No force or collision proof.');
