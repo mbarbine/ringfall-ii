@@ -32,6 +32,12 @@ def _vector(value: Any, size: int) -> list[float]:
     return [_number(x) for x in value]
 
 
+def validate_pair_actors(actors: list[str]) -> list[str]:
+    if not isinstance(actors, list) or len(actors) != 2 or any(not isinstance(a, str) for a in actors) or len(set(actors)) != 2:
+        raise ValueError("Structural pair comparison requires two stable candidate actors.")
+    return actors
+
+
 def _candidate(clip: dict) -> list[str]:
     if clip.get("schema") != "frwf2.motion-candidate.clip.v2" or clip.get("fps") != 60:
         raise ValueError("A 60 Hz motion-candidate clip v2 is required.")
@@ -44,9 +50,7 @@ def _candidate(clip: dict) -> list[str]:
     order = clip.get("joint_order")
     if not isinstance(order, list) or len(order) != 15 or order[0] != "pelvis" or len(set(order)) != 15:
         raise ValueError("Expected the candidate's 15-joint ordering with pelvis first.")
-    identities = [a.get("actor") for a in frames[0].get("actors", [])]
-    if len(identities) != 2 or len(set(identities)) != 2 or any(not isinstance(a, str) for a in identities):
-        raise ValueError("Structural pair comparison requires two stable candidate actors.")
+    identities = validate_pair_actors([a.get("actor") for a in frames[0].get("actors", [])])
     for i, frame in enumerate(frames):
         if _integer(frame.get("frame")) != i or abs(_number(frame.get("time_s")) - i / 60) > 1e-8:
             raise ValueError("Candidate frames must be contiguous at 60 Hz.")
@@ -95,17 +99,14 @@ def _native(directory: Path) -> tuple[list[dict], dict, dict]:
     return rows, summary, proof
 
 
-def _binding(clip: dict, native: list[dict], actors: list[str], supplied: dict | None) -> dict:
-    binding = copy.deepcopy(supplied) if supplied is not None else {
-        "schema": "frwf2.motion-authority-binding.v1", "id": f"{clip['id']}-native-illustrative-v1",
-        "reference_clip_id": clip["id"], "reference_frame_anchors": [0, clip["action_start_frame"],
-        clip["action_end_frame_exclusive"], len(clip["frames"]) - 1],
-        "authority_tick_anchors": [0, 36, 292, 352], "actor_map": {actors[0]: 0, actors[1]: 1},
-        "phase_labels": ["entry", "action", "recovery_reset"],
-        "origin_alignment": "translate_each_initial_pair_midpoint_to_zero",
-        "purpose": "illustrative_structural_comparison", "source_action_equivalence": False,
-    }
-    if binding.get("schema") != "frwf2.motion-authority-binding.v1" or binding.get("reference_clip_id") != clip["id"] or not isinstance(binding.get("id"), str):
+def validate_binding(supplied: dict, reference_clip_id: str, actors: list[str], *,
+                     reference_frame_count: int | None = None, authority_frame_count: int | None = None) -> dict:
+    """Validate authored alignment; complete endpoint coverage needs the actual input inventories."""
+    validate_pair_actors(actors)
+    if not isinstance(supplied, dict):
+        raise ValueError("Comparison binding must be a JSON object.")
+    binding = copy.deepcopy(supplied)
+    if binding.get("schema") != "frwf2.motion-authority-binding.v1" or binding.get("reference_clip_id") != reference_clip_id or not isinstance(binding.get("id"), str) or not binding["id"].strip():
         raise ValueError("Binding does not identify this candidate clip.")
     if binding.get("source_action_equivalence") is not False or binding.get("purpose") != "illustrative_structural_comparison":
         raise ValueError("This adapter cannot assert source/game action equivalence.")
@@ -114,12 +115,14 @@ def _binding(clip: dict, native: list[dict], actors: list[str], supplied: dict |
     mapping = binding.get("actor_map")
     if not isinstance(mapping, dict) or set(mapping) != set(actors) or any(type(v) is not int for v in mapping.values()) or sorted(mapping.values()) != [0, 1]:
         raise ValueError("Binding must explicitly map each candidate actor to one native seat.")
-    for key, maximum in (("reference_frame_anchors", len(clip["frames"]) - 1), ("authority_tick_anchors", len(native) - 1)):
+    for key, count in (("reference_frame_anchors", reference_frame_count), ("authority_tick_anchors", authority_frame_count)):
         values = binding.get(key)
         if not isinstance(values, list) or len(values) != 4:
             raise ValueError("Binding requires four explicit phase anchors.")
         values = [_integer(v) for v in values]
-        if values[0] != 0 or values[-1] != maximum or any(b <= a for a, b in zip(values, values[1:])):
+        if values[0] != 0 or any(b <= a for a, b in zip(values, values[1:])):
+            raise ValueError("Binding anchors must increase strictly from zero.")
+        if count is not None and values[-1] != count - 1:
             raise ValueError("Binding anchors must increase strictly and cover the complete input window.")
     binding["sampling"] = "Piecewise phase-normalized lookup of nearest candidate frame; native ticks and inputs unchanged."
     binding["rotation_y_rad"] = 0
@@ -127,6 +130,19 @@ def _binding(clip: dict, native: list[dict], actors: list[str], supplied: dict |
     binding["phase_family_compatibility"] = "unknown"
     binding["replacement_admission"] = False
     return binding
+
+
+def _binding(clip: dict, native: list[dict], actors: list[str], supplied: dict | None) -> dict:
+    binding = supplied if supplied is not None else {
+        "schema": "frwf2.motion-authority-binding.v1", "id": f"{clip['id']}-native-illustrative-v1",
+        "reference_clip_id": clip["id"], "reference_frame_anchors": [0, clip["action_start_frame"],
+        clip["action_end_frame_exclusive"], len(clip["frames"]) - 1],
+        "authority_tick_anchors": [0, 36, 292, 352], "actor_map": {actors[0]: 0, actors[1]: 1},
+        "phase_labels": ["entry", "action", "recovery_reset"],
+        "origin_alignment": "translate_each_initial_pair_midpoint_to_zero",
+        "purpose": "illustrative_structural_comparison", "source_action_equivalence": False,
+    }
+    return validate_binding(binding, clip["id"], actors, reference_frame_count=len(clip["frames"]), authority_frame_count=len(native))
 
 
 def _midpoint(points: list[list[float]]) -> list[float]:

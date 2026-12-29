@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from integrity import digest, inventory, load_json, require_live, verify_inventory, verify_reference, write_json
+from integrity import contained, digest, inventory, load_json, require_live, verify_inventory, verify_reference, write_json
 
 SCHEMA = "frwf2.video-combat.job.v2"
 
@@ -76,7 +76,8 @@ def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
 def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume: bool = False,
              render_media: bool = True, native_repo: Path | None = None,
              native_manifest: Path | None = None, profiles: list[str] | None = None,
-             support_hints_path: Path | None = None) -> dict:
+             support_hints_path: Path | None = None, comparison_clip_id: str | None = None,
+             comparison_binding_path: Path | None = None) -> dict:
     source, reference, baseline, out = (p.resolve() for p in [source, reference, baseline, out])
     original = verify_reference(reference, source)
     expires = original["private_raw_reference_delete_no_later_than_utc"]
@@ -87,6 +88,26 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         raise ValueError("Output must not contain or overwrite its inputs.")
     if native_repo and out.is_relative_to(native_repo.resolve()):
         raise ValueError("Private generated evidence must be outside the Git repository.")
+    comparison = None
+    if native_repo is None:
+        if comparison_clip_id is not None or comparison_binding_path is not None:
+            raise ValueError("Comparison selection requires both native execution inputs.")
+    else:
+        from compare import validate_binding, validate_pair_actors
+        from motion import load_clip
+        selected_id = "E01" if comparison_clip_id is None else comparison_clip_id
+        selected = [item for item in original["clips"] if item.get("id") == selected_id]
+        if not isinstance(selected_id, str) or not selected_id or len(selected) != 1:
+            raise ValueError("Comparison clip must identify exactly one reference clip; choose --comparison-clip explicitly when E01 is absent.")
+        selected_clip = load_json(contained(reference, selected[0]["clip_path"]))
+        if selected_clip.get("id") != selected_id:
+            raise ValueError("Selected reference clip identity does not match its manifest.")
+        _, actors, _ = load_clip(selected_clip)
+        validate_pair_actors(actors)
+        binding = load_json(comparison_binding_path) if comparison_binding_path is not None else None
+        if comparison_binding_path is not None:
+            validate_binding(binding, selected_id, actors)
+        comparison = {"reference_clip_id": selected_id, "binding": binding}
     support_hints = load_json(support_hints_path) if support_hints_path else None
     if support_hints is not None:
         if support_hints.get("schema") != "frwf2.authored-support-hints.v1" or support_hints.get("source_sha256") != original["source"]["sha256"] or support_hints.get("expires_at") != expires:
@@ -99,7 +120,8 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
               "baseline_sha256": digest(baseline), "code": code, "expires_at": expires,
               "render_media": render_media, "profiles": profiles,
               "support_hints": support_hints,
-              "native_manifest_sha256": digest(native_manifest) if native_manifest else None}
+              "native_manifest_sha256": digest(native_manifest) if native_manifest else None,
+              "comparison": comparison}
     identity = fingerprint(inputs)
     path = out / "job.json"
     if out.exists() and any(out.iterdir()):
@@ -164,7 +186,8 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
                 return json.loads(run.stdout)
             stage("native", native)
             from compare import run_compare
-            stage("comparison", lambda p: run_compare(out/"motion/clips/E01.json", out/"native", p))
+            stage("comparison", lambda p: run_compare(out/"motion/clips"/f"{comparison['reference_clip_id']}.json",
+                                                       out/"native", p, comparison["binding"]))
         stage("review", lambda p: run_review(reference, out/"motion", out/"video", p, render_media=render_media))
         job["status"] = "complete"
         finished = datetime.now(timezone.utc).isoformat()
@@ -212,6 +235,8 @@ def main() -> None:
     parser.add_argument("--native-repo", type=Path); parser.add_argument("--native-manifest", type=Path)
     parser.add_argument("--profiles", nargs="+"); parser.add_argument("--verify", type=Path)
     parser.add_argument("--support-hints", type=Path)
+    parser.add_argument("--comparison-clip", help="Reference clip ID for native comparison; defaults to E01 when native inputs are provided.")
+    parser.add_argument("--comparison-binding", type=Path, help="Explicit authored phase/seat binding JSON; endpoint coverage is checked against actual output inventories.")
     args = parser.parse_args()
     if args.verify:
         print(json.dumps(verify_job(args.verify), indent=2)); return
@@ -219,7 +244,8 @@ def main() -> None:
         parser.error("Required: SOURCE REFERENCE_BASELINE_DIRECTORY ROSTER_BASELINE_JSON NEW_OUTPUT_DIRECTORY")
     job = pipeline(args.source,args.reference,args.baseline,args.out,resume=args.resume,render_media=not args.no_media,
                    native_repo=args.native_repo,native_manifest=args.native_manifest,profiles=args.profiles,
-                   support_hints_path=args.support_hints)
+                   support_hints_path=args.support_hints,comparison_clip_id=args.comparison_clip,
+                   comparison_binding_path=args.comparison_binding)
     print(json.dumps({key:value for key,value in job.items() if key not in {"inputs","stages"}},indent=2))
 
 
