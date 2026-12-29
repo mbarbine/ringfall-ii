@@ -122,10 +122,18 @@ export function makeHighlightClip(mark, recordedThrough) {
   return Object.freeze({...mark,end});
 }
 
+// A persisted or staged trim must have a real, ordered recorded interval.
+function validPlaybackTrim(clip) {
+  if(!clip)return false;
+  const {start,tick,end}=clip;
+  return Number.isSafeInteger(start) && Number.isSafeInteger(tick) && Number.isSafeInteger(end) &&
+    start>=0 && start<=tick && tick<=end && start<end;
+}
+
 /** No simulation controls here: a replay-only timing multiplier and camera hint. */
 export function highlightFrame(clip,tick,cinematic) {
   // Interpolated render ticks are valid, but never direct a frame before the trim.
-  if (!clip || !Number.isFinite(tick) || tick<clip.start) return null;
+  if (!validPlaybackTrim(clip) || !Number.isFinite(tick) || tick<clip.start) return null;
   const delta = tick-clip.tick, profile=cameraProfile(clip);
   const [,hold,,min,angle,cutLead]=profile;
   const phase = tick>=clip.end?"end":delta < -cutLead?"setup":delta<=Math.max(hold,12)?"contact":"aftermath";
@@ -137,17 +145,16 @@ export function highlightFrame(clip,tick,cinematic) {
 
 /** Real elapsed time (in nominal frame units) owed for one recorded tick. */
 export function highlightTickCost(clip,tick,cinematic) {
-  return clip && cinematic && Number.isFinite(tick) && tick>=clip.start && tick<clip.end ? 1/impactRate(tick+.5-clip.tick,cameraProfile(clip)) : 1;
+  return validPlaybackTrim(clip) && cinematic && Number.isFinite(tick) && tick>=clip.start && tick<clip.end ? 1/impactRate(tick+.5-clip.tick,cameraProfile(clip)) : 1;
 }
 
 const PUBLIC_CARD_FIELDS=["a","b","format","venue","seed","rules","strategy"];
 const REPLAY_LIMIT=360*60;
 // Writer, parser and resolver share one public replay boundary.
 function validSharedTrim(clip) {
-  if(!clip)return false;
+  if(!validPlaybackTrim(clip))return false;
   const {start,tick,end}=clip;
-  return [start,tick,end].every(Number.isSafeInteger) && start>=0 && start<=tick &&
-    tick<=end && start<end && end<=REPLAY_LIMIT && tick-start<=120 && end-tick<=DEFAULT_TAIL;
+  return end<=REPLAY_LIMIT && tick-start<=120 && end-tick<=DEFAULT_TAIL;
 }
 
 /** Strip unrelated query data and fragments; links only identify public bouts. */
