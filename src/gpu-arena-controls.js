@@ -66,17 +66,19 @@ export function arenaControls(root,active){
  // Release owned holds before a descendant can consume keyup; never claim the event.
  on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
  on(window,"blur",()=>{focused=false;reset();});
- on(window,"focus",()=>{focused=true;reset();});
+ // Preserve an open input epoch across redundant lifecycle notifications.
+ // An observed closed gate still invalidates pre-boundary ownership.
+ on(window,"focus",()=>{const wasFocused=focused;focused=true;if(!wasFocused||!enabled())reset();});
  on(document,"visibilitychange",()=>{
   if(document.hidden){reset();return;}
   // Visibility restoration can occur without a paired window focus notification.
   focused=document.hasFocus?.()??focused;
-  if(!focused)reset();
+  if(!enabled())reset();
  });
  // Page caching can suspend input without delivering blur or key releases.
  // A focus notification alone cannot reopen a suspended page epoch.
  on(window,"pagehide",()=>{pageActive=false;reset();});
- on(window,"pageshow",()=>{if(!pageActive){focused=document.hasFocus?.()??true;pageActive=true;reset();}});
+ on(window,"pageshow",()=>{if(!pageActive){focused=document.hasFocus?.()??true;pageActive=true;reset();}else if(!enabled())reset();});
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
   if(!accepting()||!lastPad)return;
