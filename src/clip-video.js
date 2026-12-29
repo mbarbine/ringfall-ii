@@ -10,6 +10,7 @@ export function videoFilename(seed,tick,type){
  return "frwf2-"+n+"-tick-"+at+(type.startsWith("video/mp4")?".mp4":".webm");
 }
 export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=64*1024*1024,audioTracks=[],onDone}={}){
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<=0)throw Error("Invalid video size limit");
  if(typeof Recorder!=="function"||typeof canvas?.captureStream!=="function")throw Error("Video capture unavailable");
  const mimeType=chooseVideoType(type=>Recorder.isTypeSupported(type),audioTracks.length>0);
  if(!mimeType)throw Error("No supported video encoder");
