@@ -4,6 +4,7 @@ export function createDeskPrefetch({loadRuntime,active=()=>true,schedule=run=>se
   const complete=new Set();
   let cast=[],work=null;
   const key=actor=>actor.id+(actor.creation?":custom":":original");
+  const needsWarmup=()=>cast.some(actor=>!complete.has(key(actor)));
   function request({ids=[],designs=[]}={}) {
     const unique=new Map();
     for(const [index,id] of ids.entries()) {
@@ -13,14 +14,15 @@ export function createDeskPrefetch({loadRuntime,active=()=>true,schedule=run=>se
     }
     cast=[...unique.values()];
     if(work)return work;
-    if(!active()||cast.every(actor=>complete.has(key(actor))))return Promise.resolve();
+    if(!active()||!needsWarmup())return Promise.resolve();
     // Reserve ownership before calling the scheduler, which may fail or reenter.
     let begin,failed=false;
     const scheduled=new Promise(resolve=>{begin=resolve;});
     const task=scheduled.then(async()=>{
       if(failed)return;
       try {
-        if(!active())return;
+        // The selected cast may have changed while the task was deferred.
+        if(!active()||!needsWarmup())return;
         const warm=await loadRuntime();
         const attempted=new Set();
         while(active()) {
