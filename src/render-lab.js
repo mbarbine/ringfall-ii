@@ -29,6 +29,8 @@ window.addEventListener("pagehide",()=>benchmarkController?.abort());
 
 
 async function measure(renderer,controller,width,height,targetHz,kind) {
+  const check=()=>{if(controller.signal.aborted)throw new Error("Benchmark cancelled or tab hidden");};
+  check();
   preview.append(renderer.domElement);
   renderer.setPixelRatio(1);
   renderer.setSize(width,height,false);
@@ -38,8 +40,11 @@ async function measure(renderer,controller,width,height,targetHz,kind) {
   let fight;
   try {
     if(kind==="fighters")fight=await addFightFixture(scene);
+    check(); // A cancelled actor load still owns its fixture until cleanup.
     advance(0);fight?.advance(0);
+    check();
     await renderer.compileAsync(scene,camera);
+    check();
     let frameRequest;
     const timing=await runRenderSample({
       render:frame=>{advance(frame);fight?.advance(frame); renderer.render(scene,camera);},
