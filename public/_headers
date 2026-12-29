@@ -46,3 +46,11 @@
   Cache-Control: public, max-age=86400, must-revalidate
 /pwa/*
   Cache-Control: public, max-age=86400, must-revalidate
+/motion-lab
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+/motion-lab.html
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer

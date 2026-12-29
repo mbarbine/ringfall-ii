@@ -1,6 +1,6 @@
 # Dockyard Motion Lab
 
-Compare the same legal exchange on Chad and Dale, from approach through both returns to control. Everything here runs offline. The production game, network protocol, replay rules and packaged assets are unchanged.
+Compare the same legal exchange on Chad and Dale, from approach through both returns to control. [Open the live lab](https://frwf2.ja1.io/motion-lab) or use the offline server below. Both run the same browser code. Use only synthetic or authorized non-sensitive samples on the public site. Keep private footage on the isolated local server. The public build bundles the browser dependencies and strips the development import map. Verify it with `node tests/dockyard/route.mjs https://frwf2.ja1.io/motion-lab`. The production game, network protocol, replay rules and packaged assets are unchanged.
 
 ```sh
 node tools/dockyard/serve.mjs
