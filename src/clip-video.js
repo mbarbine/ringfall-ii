@@ -49,6 +49,9 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
    else settle(outcome?.error??Error("Recording canceled"));
   });
   recorder.start(250);
- }catch(error){release();throw error;}
+ }catch(error){
+  // Failed startup has no export owner; retire callbacks before cleanup.
+  closed=true;parts=[];release();throw error;
+ }
  return {finish:()=>stop(true),cancel:(reason="Recording canceled")=>stop(false,Error(reason))};
 }
