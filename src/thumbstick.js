@@ -71,6 +71,18 @@ export function bindStick(el, active, onAim, onFlick) {
   window.addEventListener("pointermove",e=>{
     if(pointer!=null && e.pointerId===pointer)move(e);
   },true);
+  // Reentry can report primary release before any movement arrives. Only
+  // relinquish the matching mouse/pen hold; never synthesize steering or a flick.
+  window.addEventListener("pointerover",e=>{
+    if(pointer!=null && e.pointerId===pointer &&
+       (pointerType==="mouse" || pointerType==="pen") && (e.buttons & 1)===0) reset();
+  },true);
+  // A new primary down for the same mouse/pen implies the old press ended.
+  // Retire a missed release before a different control can inherit steering.
+  window.addEventListener("pointerdown",e=>{
+    if(pointer!=null && e.pointerId===pointer && e.pointerType===pointerType &&
+       (pointerType==="mouse" || pointerType==="pen") && e.button===0 && e.buttons===1) reset();
+  },true);
   const release = e => {
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
   };

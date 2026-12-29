@@ -66,3 +66,42 @@ for(const kind of ['touch','mouse','pen'])test(`${kind}: inactive pointer cannot
  f.fire('pointermove',{kind,x:10});f.fire('pointerup',{kind,buttons:0,stamp:40});
  assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});assert.equal(f.aims(),0);assert.equal(f.flicks.length,0);
 },new DOMException('pointer no longer active','NotFoundError')));
+
+for(const kind of ['mouse','pen'])test(`${kind}: reentry after primary release clears steering without movement`,()=>fixture(f=>{
+ f.fire('pointerdown',{kind,x:99});assert.equal(f.binding.stick.run,true);const n=f.aims();
+ f.fire('pointerover',{kind,id:2,buttons:0,stop:true});assert.equal(f.binding.stick.run,true);
+ f.fire('pointerover',{kind,buttons:1,x:10,stop:true});assert.ok(f.binding.stick.x>0);assert.equal(f.aims(),n);
+ f.fire('pointerover',{kind,buttons:0,stop:true});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+ assert.equal(f.classes.has('tracking'),false);assert.equal(f.aims(),n+1);assert.equal(f.flicks.at(-1),null);
+ f.fire('pointerup',{kind,buttons:0});assert.equal(f.aims(),n+1);
+ f.fire('pointerdown',{kind,x:10});assert.ok(f.binding.stick.x<0);
+ f.fire('pointerup',{kind,buttons:0});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+}));
+test('touch reentry never cancels a held thumb or manufactures a flick',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'touch',x:99});const n=f.aims();
+ f.fire('pointerover',{kind:'touch',buttons:0,stop:true});assert.equal(f.binding.stick.run,true);assert.equal(f.aims(),n);
+ f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
+}));
+
+for(const kind of ['mouse','pen'])test(`${kind}: a fresh press after an unobserved release cannot steer an unrelated control`,()=>fixture(f=>{
+ f.fire('pointerdown',{kind,x:99});assert.equal(f.binding.stick.run,true);const n=f.aims();
+ // No pointerup, hover, blur or movement was delivered between presses.
+ f.fire('pointerdown',{kind,dest:f.outside,x:10,stamp:100});
+ assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});assert.equal(f.aims(),n+1);
+ assert.equal(f.classes.has('tracking'),false);assert.equal(f.flicks.at(-1),null);
+ f.fire('pointermove',{kind,dest:f.outside,x:99});assert.equal(f.aims(),n+1);
+ f.fire('pointerup',{kind,dest:f.outside,buttons:0});assert.equal(f.aims(),n+1);
+ f.fire('pointerdown',{kind,x:10,stamp:150});assert.ok(f.binding.stick.x<0);
+}));
+for(const kind of ['mouse','pen'])test(`${kind}: a fresh press on the pad uses the new direction after missing release`,()=>fixture(f=>{
+ f.fire('pointerdown',{kind,x:99});assert.equal(f.binding.stick.run,true);
+ f.fire('pointerdown',{kind,x:10,stamp:100});assert.ok(f.binding.stick.x<0);
+ assert.equal(f.binding.stick.run,false);assert.equal(f.flicks.at(-1),null);
+ f.fire('pointerup',{kind,buttons:0});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+}));
+test('fresh unrelated pointerdown cannot cancel the active touch stick',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'touch',x:99});const n=f.aims();
+ f.fire('pointerdown',{kind:'mouse',id:2,dest:f.outside});assert.equal(f.aims(),n);
+ assert.equal(f.binding.stick.run,true);
+ f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
+}));
