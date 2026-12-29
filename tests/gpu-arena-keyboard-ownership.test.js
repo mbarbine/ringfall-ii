@@ -51,3 +51,36 @@ test('shift running, ordinary attacks and release events preserve gameplay owner
  assert.deepEqual(controls.sample(),neutral);
  assert.equal(key('KeyJ').defaultPrevented,true);assert.equal(controls.sample().act,'punch');
 });
+
+// Native disclosure widgets and accessible non-button controls own activation.
+for(const [name,selector] of [['native summary','summary'],['ARIA button',"[role='button']"]])test(`${name} retains Space activation without a phantom jump`,t=>{
+ const {controls,key}=fixture(t);
+ const widget={matches:()=>false,closest:query=>query.split(',').includes(selector)?widget:null};
+ const child={matches:()=>false,closest:query=>widget.closest(query)};
+ assert.equal(key('Space',{target:child}).defaultPrevented,false);
+ assert.deepEqual(controls.sample(),neutral);
+ key('Space',{type:'keyup',target:child});
+ assert.equal(key('Space').defaultPrevented,true);
+ assert.deepEqual(controls.sample(),{...neutral,act:'jump',pressId:1});
+});
+
+// Composite widgets own arrow navigation; a previously admitted combat edge
+// must survive unrelated widget navigation without acquiring movement.
+for(const role of ['tablist','radiogroup','menu','tree','grid','toolbar'])test(`${role} retains arrow navigation without moving the wrestler`,t=>{
+ const {controls,key}=fixture(t);
+ const selector=`[role='${role}']`;
+ const widget={matches:()=>false,closest:query=>query.split(',').includes(selector)?widget:null};
+ const child={matches:()=>false,closest:query=>widget.closest(query)};
+ key('KeyE');key('KeyE',{type:'keyup'});
+ for(const code of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']){
+  assert.equal(key(code,{target:child}).defaultPrevented,false,`${role}: ${code}`);
+  assert.equal(controls.sample().act,code==='ArrowLeft'?'action':null);
+  assert.deepEqual(controls.sample(),neutral);
+  key(code,{type:'keyup',target:child});
+ }
+ assert.deepEqual(controls.sample(),neutral);
+ assert.equal(key('ArrowRight').defaultPrevented,true);
+ assert.deepEqual(controls.sample(),{...neutral,x:1});
+ key('ArrowRight',{type:'keyup'});
+ key('KeyK');assert.deepEqual(controls.sample(),{...neutral,act:'kick',pressId:2});
+});

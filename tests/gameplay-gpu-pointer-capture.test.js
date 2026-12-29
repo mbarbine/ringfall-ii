@@ -35,7 +35,25 @@ test('ordinary capture and absent capture retain independent holds until window 
  assert.deepEqual(f.controls.sample(),{x:0,z:-1,run:false,guard:true,act:'punch',pressId:1});
  f.up(1);f.up(2);f.up(3);assert.deepEqual(f.controls.sample(),neutral);
 });
-test('unrelated capture exceptions remain visible',t=>{
- const f=fixture(t);assert.throws(()=>f.down(1,'KeyE',()=>{throw new TypeError('unexpected capture fault');}),/unexpected capture fault/);
- assert.deepEqual(f.controls.sample(),neutral);
+test('unexpected capture faults remain visible without losing ten ordered action edges',t=>{
+ const f=fixture(t),warn=t.mock.method(console,'warn',()=>{});
+ const error=new TypeError('unexpected capture fault');
+ for(let i=0;i<10;i++){
+  f.down(i,i%2?'KeyK':'KeyE',()=>{throw error;});f.up(i);
+ }
+ assert.equal(warn.mock.callCount(),1,'repeated capture failure must not flood the console');
+ assert.equal(warn.mock.calls[0].arguments[1],error,'the original fault remains observable');
+ for(let i=0;i<10;i++)assert.deepEqual(f.controls.sample(),{...neutral,act:i%2?'kick':'action',pressId:i+1});
+ assert.deepEqual(f.controls.sample(),neutral);assert.equal(f.controls.dropped,0);
+});
+test('expected capture failures do not consume the diagnostic budget for an unexpected fault',t=>{
+ const f=fixture(t),warn=t.mock.method(console,'warn',()=>{});
+ f.down(1,'KeyW',inactive);
+ f.down(2,'KeyI',()=>{throw new DOMException('capture unavailable','InvalidStateError');});
+ assert.deepEqual(f.controls.sample(),{...neutral,guard:true});f.up(2);
+ assert.equal(warn.mock.callCount(),0);
+ const error=new TypeError('unexpected capture fault');
+ f.down(3,'KeyK',()=>{throw error;});f.up(3);
+ assert.equal(warn.mock.callCount(),1);assert.equal(warn.mock.calls[0].arguments[1],error);
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:1});assert.deepEqual(f.controls.sample(),neutral);
 });
