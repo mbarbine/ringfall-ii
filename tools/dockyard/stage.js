@@ -1,71 +1,106 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {loadActor} from '../../src/actors.js';
-import {shadeContact} from '../../src/athlete.js';
-import {highlightFrame} from '../../src/highlight-desk.js';
-import {links,joints} from './fit.js';
+import {Arena} from '../../src/arena.js';
+import {venues} from '../../src/league.js';
+import {dressCorners,ropeWrap} from '../../src/arena-dress.js';
+import {contactShadows} from '../../src/contact-shadows.js';
+import {cinemaLens} from '../../src/cinema.js';
+import {cameraPath,detailView,overview} from './shots.js';
+import {dressPose,links,joints} from './fit.js';
 
 const v=(...x)=>new T.Vector3(...x);
 const colors=[0x66d9ff,0xff9367];
-function studio(scene){
-  scene.background=new T.Color(0x111c29);
-  scene.fog=new T.FogExp2(0x111c29,.055);
-  const floor=new T.Group();
-  scene.add(floor);
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=2048;
-  const g=canvas.getContext('2d');
-  g.fillStyle='#627080';g.fillRect(0,0,2048,2048);
-  g.strokeStyle='#748192';g.lineWidth=1;
-  for(let i=0;i<=2048;i+=128){
-    g.beginPath();g.moveTo(i,0);g.lineTo(i,2048);g.moveTo(0,i);g.lineTo(2048,i);g.stroke();
+// Reuse the game ring kit while keeping the match director, crowds,
+// preferences and deck response out of this flat-mat measurement scene.
+async function studio(scene){
+  const venue=venues.dome;
+  scene.background=new T.Color(0x0c1420);
+  scene.fog=new T.FogExp2(0x111c29,.044);
+  const floor=new T.Group(),grid=new T.GridHelper(8,16,0x88ccd7,0xc0dfef);
+  scene.add(floor);floor.add(grid);
+  grid.position.y=.004;grid.material.transparent=true;grid.material.opacity=.26;
+  const {mesh,bar,box,ringRope}=Arena.prototype;
+  const kit={mesh,bar,box,ringRope,venue:floor,ropes:[],quality:'cinematic',
+    touchDisplay:matchMedia('(pointer:coarse)')};
+  const canvas=await new T.TextureLoader().loadAsync('/kit/canvas-worn-ivory.webp');
+  canvas.colorSpace=T.SRGBColorSpace;canvas.anisotropy=8;
+  canvas.wrapS=canvas.wrapT=T.RepeatWrapping;canvas.repeat.set(5.75,4.25);
+  const cloth=new T.MeshStandardMaterial({color:0x8799ac,map:canvas,bumpMap:canvas,bumpScale:.012,roughness:.87});
+  kit.mesh(new T.PlaneGeometry(venue.x*2,venue.z*2),cloth).rotation.x=-Math.PI/2;
+  const badge=document.createElement('canvas');badge.width=badge.height=1024;
+  const g=badge.getContext('2d');g.textAlign='center';
+  g.strokeStyle='#e2edff';g.fillStyle='#e2edff';g.lineWidth=5;
+  for(const r of [375,398]){g.beginPath();g.arc(512,512,r,0,Math.PI*2);g.stroke();}
+  g.font='italic 1000 175px Arial';g.fillText('FRWF',505,568);
+  g.font='bold 29px Arial';g.fillText('F R O N T   R O Y A L   /   V A',512,630);
+  const print=new T.CanvasTexture(badge);print.colorSpace=T.SRGBColorSpace;print.anisotropy=8;
+  kit.mesh(new T.PlaneGeometry(5,5),new T.MeshBasicMaterial({
+    map:print,transparent:true,opacity:.21,depthWrite:false}),0,.002,0).rotation.x=-Math.PI/2;
+  const ink=new T.MeshStandardMaterial({color:0x1a2231});
+  kit.box(0,-.32,0,2*venue.x,.62,2*venue.z,ink);
+  dressCorners(kit,venue,new T.MeshStandardMaterial({color:0x63718b,metalness:.72,roughness:.35}),ink);
+  const wrap=ropeWrap(kit);
+  for(const h of [.48,.9,1.33]){
+    const material=wrap(h===1.33?0xd04741:h===.9?0xf2e6d4:0x314b74);
+    for(const sign of [-1,1]){
+      kit.ringRope(2*venue.x,true,0,h,sign*venue.z,material);
+      kit.ringRope(2*venue.z,false,sign*venue.x,h,0,material);
+    }
   }
-  g.strokeStyle='#96a1aa';g.lineWidth=6;g.strokeRect(64,64,1920,1920);
-  for(const r of [550,580]){g.beginPath();g.arc(1024,1024,r,0,Math.PI*2);g.stroke();}
-  g.fillStyle='#8c97a2';g.font='italic 900 250px Arial';g.textAlign='center';g.fillText('FRWF',1024,1110);
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
-  const mat=new T.Mesh(new T.PlaneGeometry(8,8),new T.MeshStandardMaterial({map,roughness:.94}));
-  mat.rotation.x=-Math.PI/2;mat.receiveShadow=true;floor.add(mat);
-  const postMat=new T.MeshStandardMaterial({color:0x262e3f});
-  for(const x of [-3.8,3.8])for(const z of [-3.8,3.8]){
-    const post=new T.Mesh(new T.CylinderGeometry(.105,.105,1.6,16),postMat);
-    post.position.set(x,.8,z);floor.add(post);
+  // A single wraparound bank of distant practice lights, fixed per seek.
+  const strip=document.createElement('canvas');strip.width=2048;strip.height=512;
+  const wall=strip.getContext('2d');
+  const wash=wall.createLinearGradient(0,0,0,512);
+  wash.addColorStop(0,'#0b101f');wash.addColorStop(.65,'#1c3042');wash.addColorStop(1,'#070e15');
+  wall.fillStyle=wash;wall.fillRect(0,0,2048,512);
+  for(let j=0;j<8;j++){
+    const x=j*256;
+    wall.fillStyle='#101925';wall.fillRect(x+5,42,246,424);
+    const beam=wall.createRadialGradient(x+128,124,2,x+128,124,185);
+    const tint=j%2?'#647fb6':'#d6a271';
+    beam.addColorStop(0,tint+'b0');beam.addColorStop(1,tint+'00');
+    wall.fillStyle=beam;wall.fillRect(x-30,0,316,345);
+    wall.fillStyle='#e9f1ff';
+    for(let col=0;col<7;col++)for(let k=0;k<3;k++)wall.fillRect(x+88+col*12,92+k*12,8,7);
+    wall.fillStyle=tint;wall.fillRect(x+9,370,238,3);wall.fillRect(x+9,379,238,1);
+    wall.font='italic 900 30px Arial';wall.textAlign='center';wall.fillText('FRWF',x+128,317);
   }
-  const ropes=[];
-  for(let axis=0;axis<2;axis++)for(const side of [-1,1])for(const y of [.44,.88,1.32]){
-    const rope=new T.Mesh(new T.CylinderGeometry(.026,.026,7.6,12),
-      new T.MeshStandardMaterial({color:y===1.32?0xe16048:0x9caebf}));
-    rope.rotation[axis?'x':'z']=Math.PI/2;
-    rope.position.set(axis?3.8*side:0,y,axis?0:3.8*side);
-    ropes.push(rope);floor.add(rope);
-  }
-  for(let i=0;i<32;i++){
-    const a=i*Math.PI/16;
-    const glow=new T.Mesh(new T.BoxGeometry(1.65,.08,.11),new T.MeshBasicMaterial({color:i%4?0x34485d:0x9ba79d}));
-    glow.position.set(Math.sin(a)*9,1.45,Math.cos(a)*9);glow.rotation.y=a;floor.add(glow);
-  }
-  scene.add(new T.HemisphereLight(0xe3efff,0xeac9b1,1.17));
-  const key=new T.DirectionalLight(0xffe3ce,2.35);
+  const lights=new T.CanvasTexture(strip);lights.colorSpace=T.SRGBColorSpace;
+  lights.wrapS=T.RepeatWrapping;lights.repeat.x=-4;
+  kit.mesh(new T.CylinderGeometry(10.8,10.8,7.8,72,1,true),
+    new T.MeshBasicMaterial({map:lights,side:T.BackSide}),0,2.85,0);
+  scene.add(new T.HemisphereLight(0xe3efff,0xd0b199,1.1));
+  const key=new T.DirectionalLight(0xffe0c9,2.7);
   key.position.set(2.5,6,3);key.castShadow=true;
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-3.7,right:3.7,top:3.7,bottom:-3.7,near:.2,far:14});
-  key.shadow.normalBias=.009;key.shadow.bias=-.0002;
-  const rim=new T.DirectionalLight(0xadddff,2.45);rim.position.set(-3,3,-4);
+  key.shadow.normalBias=.006;key.shadow.bias=-.0002;
+  const rim=new T.DirectionalLight(0xb7dbff,2.98);rim.position.set(-3,3,-4);
   scene.add(key,rim);
-  return {floor,ropes};
+  return {floor,grid,ropes:kit.ropes,shadows:contactShadows(floor)};
 }
 
-export async function createStage(canvas){
+export async function createStage(canvas,ids=['chad','dale']){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.03,48);
-  const {floor,ropes}=studio(scene);
+  const {floor,grid,ropes,shadows}=await studio(scene);
   const controls=new OrbitControls(camera,canvas);
-  controls.maxPolarAngle=Math.PI*.499;controls.minDistance=.28;controls.maxDistance=12;
-  const actors=await Promise.all(['chad','dale'].map(id=>loadActor(id)));
+  controls.maxPolarAngle=Math.PI*.499;controls.minDistance=.28;controls.maxDistance=24;
+  const actors=await Promise.all(ids.map(id=>loadActor(id)));
   actors.forEach(a=>{scene.add(a.root);a.qualification={};});
+  // Use the existing iris calibration in bind space. The head bone alone
+  // can sit well above eye level. Recompute in world space on every seek.
+  const portraits=actors.map(a=>{
+    const s=a.surfaces.find(s=>s.face?.fit&&s.eyeCenter);
+    if(!s)return null;
+    const mid=s.eyeCenter.clone();
+    mid.set(0,mid.y-.028,mid.z-.02);
+    return a.bones.head.worldToLocal(s.mesh.localToWorld(mid));
+  });
   // Reuse geometry for all overlays and scrubs.
   function line(color,n,segments=false){
     const geo=new T.BufferGeometry();
@@ -73,6 +108,8 @@ export async function createStage(canvas){
     const o=new (segments?T.LineSegments:T.Line)(geo,new T.LineBasicMaterial({color,depthTest:false,depthWrite:false}));
     o.frustumCulled=false;o.renderOrder=5;scene.add(o);
     return pts=>{
+      if(pts.length>geo.attributes.position.count)
+        geo.setAttribute('position',new T.BufferAttribute(new Float32Array(pts.length*3),3));
       o.visible=pts.length>0;
       pts.forEach((p,i)=>geo.attributes.position.setXYZ(i,...p));
       geo.attributes.position.needsUpdate=true;geo.setDrawRange(0,pts.length);
@@ -85,72 +122,115 @@ export async function createStage(canvas){
     return p=>{obj.visible=!!p;if(p)obj.position.fromArray(p);};
   }
   const layers=colors.map(c=>({bones:line(c,links.length*2,true),dots:joints.map(()=>marker(c,.8)),
-    grip:[marker(0xffc244,1.85),marker(0xffc244,1.85)],sole:marker(0xceff49,2),
+    crossing:[marker(0xff5037,1.25),marker(0xff5037,1.25)],
+    loaded:[marker(0xffbd4a,1.3),marker(0xffbd4a,1.3)],surface:line(0xffbd4a,8,true),
+    outline:line(c,384),stance:[marker(c,1),marker(c,1)],feet:line(c,4,true),center:line(0xd8ff68,2),
+    balance:marker(0xd8ff68,1.3),grip:[marker(0xffc244,1.85),marker(0xffc244,1.85)],sole:marker(0xceff49,2),
     trail:[line(c,31),line(c,31)],guide:line(0xd3ff44,28,true)}));
-  let distance=1,mode='',lastAspect=0;
+  const lens=cinemaLens(renderer);
+  const arena={camera,actors,scene,quality:'cinema',immersiveLook:true};
+  let distance=1,mode='',lastAspect=0,shots=null,film=false,rendering=false;
   const redraw=()=>{
     for(const r of ropes)r.visible=camera.position.dot(r.position.clone().setY(0))<2;
-    renderer.render(scene,camera);
+    if(rendering)return;
+    if(film)lens(arena,true);
+    else renderer.render(scene,camera);
   };
   controls.addEventListener('change',redraw);
-  function frameView(row,ep,view,players){
+  function frameView(row,ep,view,players,geometry){
     const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
     if(lastAspect!==aspect || renderer.domElement.width!==Math.floor(canvas.clientWidth*renderer.getPixelRatio())){
-      lastAspect=aspect;mode='';
+      lastAspect=aspect;mode='';shots=null;
       renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
       camera.aspect=aspect;camera.updateProjectionMatrix();
     }
     const angle=view.angle==='cinema'&&view.reduced?'ringside':view.angle;
-    if(mode===angle && !['face','cinema'].includes(angle))return;
+    film=angle==='cinema';
+    if(mode===angle && !['face','hands','boots','cinema'].includes(angle))return;
     mode=angle;
     const target=v(0,1.07,-.1);
     const dirs={ringside:[.38,.22,1],side:[0,.07,1],reverse:[-.28,.19,-1],front:[1,.18,.04],
-      low:[.4,-.15,1],overhead:[0,1,.005]};
+      low:[.4,-.13,1],overhead:[0,1,.005]};
     let dir=v(...(dirs[angle]??dirs.ringside)),d=5.05*Math.max(1,1.45/aspect);
-    if(angle==='face'){
-      const p=players[ep.seat];
-      target.fromArray(p.bones.head);dir.set(Math.sin(p.angle),.1,Math.cos(p.angle));d=.85;
+    if(['face','hands','boots'].includes(angle)){
+      const detail=detailView(angle,ep,row.match.tick,players,geometry,view.actor);
+      if(angle==='face'&&portraits[view.actor]){
+        const head=actors[view.actor].bones.head;
+        detail.target.copy(head.localToWorld(portraits[view.actor].clone()));
+        detail.direction.set(.11,.055,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));
+        detail.distance=.60;
+      }
+      target.copy(detail.target);dir.copy(detail.direction);d=detail.distance*Math.max(1,.85/aspect);
     }else if(angle==='cinema'){
-      const t=row.match.tick,focus=highlightFrame(ep.clip,t,true);
-      const ramp=T.MathUtils.smoothstep(t,0,ep.beat);
-      const after=T.MathUtils.smoothstep(t,ep.beat,ep.beat+36);
-      dir.set((ep.seat?-1:1)*(.52-.39*ramp+.24*after),.26-.17*ramp+.21*after,1);
-      const box=new T.Box3();
-      for(const p of players)for(const point of Object.values(p.bones))box.expandByPoint(v(...point));
-      const center=box.getCenter(v()),size=box.getSize(v());
-      target.lerp(center,.78);
-      const extent=Math.max(size.y+.56,(Math.hypot(size.x,size.z)+.62)/aspect);
-      d=Math.max(extent/(2*Math.tan(camera.fov*Math.PI/360))+.5,d*(focus?.phase==='contact'?.86:.94));
+      shots??=cameraPath(ep,aspect,camera.fov);
+      const shot=shots[row.match.tick];
+      target.copy(shot.target);dir.copy(shot.direction);d=shot.distance;
+    }else if(ep.frames.every(r=>r.players)){
+      const fixed=overview(ep,dir,aspect,camera.fov);
+      target.copy(fixed.target);d=fixed.distance;
+      if(angle==='low')dir.y=Math.max(dir.y,(.09-target.y)/d);
     }
     controls.target.copy(target);
     camera.position.copy(target).addScaledVector(dir.normalize(),d*distance);
     controls.update();
   }
-  function draw(row,ep,view,players,trail,reference){
-    frameView(row,ep,view,players);
+  function draw(row,ep,view,players,trail,reference,geometry,contacts=[]){
+    rendering=true;
+    frameView(row,ep,view,players,geometry);
+    grid.visible=view.support;
+    shadows(view.mesh?actors:[],row.match,venues.dome);
     floor.visible=view.floor;
-    shadeContact(actors,row.match);
+    dressPose(actors,row.match,view.reduced);
     for(const [i,p] of players.entries()){
       actors[i].root.visible=view.mesh;
-      const layer=layers[i];
+      const layer=layers[i],proof=geometry?.[i];
       layer.bones(view.bones?links.flatMap(([a,b])=>[p.bones[a],p.bones[b]]):[]);
       layer.dots.forEach((dot,k)=>dot(view.bones&&p.bones[joints[k]]));
       for(const [k,side] of ['left','right'].entries()){
         const hand=side+'Hand';
-        layer.grip[k](view.contact&&p.grip.some(g=>g.side===(k?1:-1))&&p.bones[hand]);
+        const patch=proof?.hands.find(h=>h.side===2*k-1);
+        layer.grip[k](view.contact&&(patch||p.grip.some(g=>g.side===2*k-1))&&p.bones[hand]);
+        const exact=contacts.find(h=>h.slot===i&&h.side===2*k-1);
+        layer.crossing[k](view.contact&&exact?.intersection&&exact.from);
+        layer.loaded[k](view.contact&&!exact?.intersection&&(exact?.to??patch?.to));
+        const boot=proof?.boots[k];
+        layer.stance[k](view.support&&boot&&Math.abs(boot.y)<=.006&&boot.lowest);
         layer.trail[k](view.trails?trail.map(r=>r[i].bones[hand]):[]);
       }
+      const projected=proof&&[proof.balance[0],.013,proof.balance[2]];
+      layer.surface(view.contact&&proof?proof.hands.slice(0,2).flatMap(h=>[h.palm,h.from,h.from,h.to]):[]);
+      layer.feet(view.support&&proof?proof.boots.flatMap(b=>[b.heel,b.toe]):[]);
+      const outline=proof?.supportArea?.outline;
+      layer.outline(view.support&&outline?.length?[...outline,outline[0]].map(([x,z])=>[x,.011,z]):[]);
+      layer.balance(view.support&&outline?.length&&projected);
+      layer.center(view.support&&outline?.length?[proof.balance,projected]:[]);
       const foot=p.support===0?'leftFoot':'rightFoot';
-      layer.sole(view.support&&p.support!==null&&p.bones[foot]);
+      layer.sole(view.support&&!proof&&p.support!==null&&p.bones[foot]);
       const guide=reference?.actors[i];
-      layer.guide(view.points&&guide?reference.links.flatMap(pair=>pair.map(k=>guide.xyz[k])):[]);
+      layer.guide(view.points&&guide?reference.links.filter(pair=>pair.every(k=>guide.points[k]))
+        .flatMap(pair=>pair.map(k=>v(...(guide.fittedXYZ??guide.xyz)[k]).applyAxisAngle(v(0,1,0),reference.yaw??0).toArray())):[]);
     }
+    rendering=false;
     redraw();
   }
   function zoom(factor){
     distance=T.MathUtils.clamp(distance*factor,.32,2);
     camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();
   }
-  return {actors,draw,zoom,reset(){mode='';distance=1;},
-    release(){controls.dispose();actors.forEach(a=>a.release());renderer.dispose();}};
+  return {actors,camera,draw,zoom,reset(){mode='';distance=1;shots=null;},
+    release(){
+      controls.dispose();lens.dispose();
+      for(const a of actors){scene.remove(a.root);a.release();}
+      const resources=new Set();
+      scene.traverse(node=>{
+        if(node.geometry)resources.add(node.geometry);
+        if(node.material){
+          resources.add(node.material);
+          if(node.material.map)resources.add(node.material.map);
+        }
+        if(node.shadow)resources.add(node.shadow);
+        if(node.isInstancedMesh)resources.add(node);
+      });
+      resources.forEach(o=>o.dispose());scene.clear();renderer.dispose();
+    }};
 }

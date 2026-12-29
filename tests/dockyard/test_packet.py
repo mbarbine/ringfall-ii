@@ -18,7 +18,7 @@ import video
 from integrity import write_json
 
 
-def fixture(folder, native_manifest=None):
+def fixture(folder, native_manifest=None, frame_count=120):
     # The native comparison driver requires an E01 slot. This is always a test pattern.
     clip_id='E01' if native_manifest else 'TEST'
     source=folder/'bars.mp4'
@@ -30,13 +30,13 @@ def fixture(folder, native_manifest=None):
     write_json(folder/'baseline.json',base)
     rigs=[motion.rest_rig(next(r for r in base['roster'] if r['id']==key)) for key in ['chad','dale']]
     frames=[]
-    for i in range(120):
+    for i in range(frame_count):
         actors=[]
         for n,rig in enumerate(rigs):
             q=copy.deepcopy(rig['rest_xyz'])
             for xyz in q:
                 xyz[0]+=n-.5
-            q[5][1]+=.05*min(i,120-i)/60
+            q[5][1]+=.05*min(i,frame_count-i)/(frame_count/2)
             xy=[[160+60*x,160-60*y] for x,y,z in q]
             mask=['interpolated_visible']*15
             if i==12:
@@ -47,7 +47,7 @@ def fixture(folder, native_manifest=None):
                        'telemetry':{'phase':'synthetic_fixture'}})
     clip={'schema':'frwf2.motion-reference.clip.v1','id':clip_id,'label':'Synthetic clock test',
           'kind':'source_guided','fps':30,'joint_order':motion.JOINTS,'frames':frames,
-          'source_start_frame':0,'source_end_frame_exclusive':120,'training_eligible':False}
+          'source_start_frame':0,'source_end_frame_exclusive':frame_count,'training_eligible':False}
     expires=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat()
     manifest={'schema':'frwf2.motion-reference.bundle.v1','source':{'sha256':video.sha256(source),
               'resolution':[320,180],'annotation_resolution':[320,180]},

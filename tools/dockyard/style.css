@@ -77,3 +77,33 @@ dialog input[type=file]{width:100%}
 dialog .controls{margin-top:16px;justify-content:flex-end}
 @media(max-width:940px){main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}#stage{height:52vh}}
 @media(max-width:620px){aside{display:flex}main{gap:12px;margin-top:14px}.title{flex-wrap:wrap}.controls,.cameras{gap:6px}#stamp{top:auto;bottom:12px;right:8px;font-size:10px}#stage{height:43vh;min-height:285px}.transport{padding:12px}.brand i{font-size:21px}.brand b{padding-left:8px}.pill{font-size:10px}#play{min-width:70px}output{font-size:11px}.guideLabel{bottom:42px}#stage.split #world,#stage.split #source{width:100%;height:50%}#stage.split #source{left:0;top:50%}#stage.split{height:75vh}}
+
+#trackLabel{position:absolute;bottom:15px;left:18px;pointer-events:none;color:#fff;font:600 11px var(--mono);letter-spacing:.06em;text-shadow:0 1px 4px #000;background:#0c1119ca;padding:7px 10px;border-radius:5px}
+#trackLabel[data-fit=true]{color:var(--acid)}
+#guideLabel:not([hidden]){bottom:50px;max-width:calc(100% - 28px)}
+#trace{width:100%;height:38px;display:block;cursor:crosshair}
+.traceHead,.tools{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.traceHead{color:var(--muted);font:11px var(--mono);margin-bottom:5px}
+.traceHead i,.traceHead b{color:#66d9ff;font-style:normal;margin-left:6px;font-weight:500}
+.traceHead b{color:#ff9367}
+#traceKey{color:#d1fc52}
+#donor{font:11px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+#contactInfo{font:11px/1.55 var(--mono);white-space:pre-line;color:#cad6e2}
+#metric{font-size:11px}
+#compare{white-space:pre-line;line-height:1.55}
+.tools button{font-size:12px;padding:8px 4px}
+#toggle{width:44%;flex:none}
+#warning:disabled{cursor:default}
+#loading{font:600 13px/1.6 var(--mono);text-align:center;padding:20px}
+@media(min-width:941px){.workspace{position:sticky;top:12px;align-self:start}}
+@media(max-width:620px){#trackLabel{font-size:10px;bottom:12px;left:8px}.traceHead{font-size:10px}}
+
+#meshInfo{font:11px/1.6 var(--mono);color:var(--acid);white-space:pre-wrap}
+#meshInfo[data-warning=true]{color:#ffae83}
+#compare{overflow-wrap:anywhere}
+#source[data-pending=true] video,#source[data-pending=true] canvas{visibility:hidden}
+#source[data-pending=true]::after{content:"Seeking reference…";position:absolute;bottom:12px;right:12px;color:white;background:#171d26;font:12px var(--mono);padding:6px;border-radius:4px}
+#source[data-annotate=true] #landmarks{pointer-events:auto;cursor:crosshair;touch-action:manipulation}
+#noteTools{border-left:2px solid var(--acid);padding-left:10px}
+#noteTools p{font-size:12px;line-height:1.5}
+#noteState{color:var(--acid);overflow-wrap:anywhere}

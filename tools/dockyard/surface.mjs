@@ -1,0 +1,134 @@
+// Narrow phase for the selected fitted regions. Refit the same hierarchy
+// each tick, then evaluate the finite edges of both triangles. Reuses the
+// repository's segment test, independent of the optimizer's 24 hand sites.
+import {Box3,Triangle,Vector3} from 'three';
+import {segmentTriangleDistance} from '../segment-triangle-distance.mjs';
+
+const cache=new WeakMap();
+function build(items){
+  const box=new Box3();
+  if(items.length<=4)return {items,box};
+  const span=new Box3();
+  for(const item of items)span.expandByPoint(item.center);
+  const v=span.getSize(new Vector3());
+  const axis=v.x>=v.y&&v.x>=v.z?'x':v.y>=v.z?'y':'z';
+  items.sort((a,b)=>a.center[axis]-b.center[axis]);
+  const half=Math.floor(items.length/2);
+  return {box,left:build(items.slice(0,half)),right:build(items.slice(half))};
+}
+
+function refit(node,vertex){
+  const {box,items,left,right}=node;
+  box.makeEmpty();
+  if(items){
+    for(const {ids,tri,bounds} of items){
+      tri.a=vertex(ids[0]);tri.b=vertex(ids[1]);tri.c=vertex(ids[2]);
+      bounds.makeEmpty().expandByPoint(tri.a).expandByPoint(tri.b).expandByPoint(tri.c);
+      box.union(bounds);
+    }
+  }else box.union(refit(left,vertex)).union(refit(right,vertex));
+  return box;
+}
+
+function tree(probe,name){
+  const {indices,vertex}=probe.region(name);
+  let node=cache.get(indices);
+  if(!node){
+    const items=[];
+    for(let k=0;k<indices.length;k+=3){
+      const ids=indices.slice(k,k+3);
+      const tri=new Triangle(...ids.map(vertex));
+      items.push({ids,tri,bounds:new Box3(),center:tri.getMidpoint(new Vector3())});
+    }
+    node=build(items);cache.set(indices,node);
+  }
+  refit(node,vertex);
+  return node;
+}
+
+function bound(a,b){
+  const x=Math.max(0,a.min.x-b.max.x,b.min.x-a.max.x);
+  const y=Math.max(0,a.min.y-b.max.y,b.min.y-a.max.y);
+  const z=Math.max(0,a.min.z-b.max.z,b.min.z-a.max.z);
+  return x*x+y*y+z*z;
+}
+
+export function surfaceDistance(hand,body){
+  let gap=Infinity,witness=null;
+  function test(a,b,reverse){
+    for(const [p,q] of [[a.a,a.b],[a.b,a.c],[a.c,a.a]]){
+      const hit=segmentTriangleDistance(p,q,b);
+      if(hit.distance<gap){
+        gap=hit.distance;
+        const {first,second,method}=hit;
+        witness={from:(reverse?second:first).toArray(),to:(reverse?first:second).toArray(),method};
+      }
+      if(gap===0)return;
+    }
+  }
+  function search(a,b){
+    if(bound(a.box,b.box)>=gap*gap)return;
+    if(a.items&&b.items){
+      for(const A of a.items)for(const B of b.items){
+        if(bound(A.bounds,B.bounds)>=gap*gap)continue;
+        test(A.tri,B.tri,false);
+        if(gap===0)return;
+        test(B.tri,A.tri,true);
+        if(gap===0)return;
+      }
+      return;
+    }
+    const splitA=!a.items&&(b.items||a.box.min.distanceToSquared(a.box.max)>=b.box.min.distanceToSquared(b.box.max));
+    const [a1,b1,a2,b2]=splitA?[a.left,b,a.right,b]:[a,b.left,a,b.right];
+    if(bound(a1.box,b1.box)<bound(a2.box,b2.box)){search(a1,b1);search(a2,b2);}
+    else {search(a2,b2);search(a1,b1);}
+  }
+  search(hand,body);
+  if(!Number.isFinite(gap))throw Error('Unresolved surface pair');
+  return {...witness,gap,intersection:gap===0};
+}
+
+export function handQuery(probes,i,k,name){
+  probes[1-i].update();
+  const opponent=tree(probes[1-i],name);
+  return ()=>{
+    probes[i].update();
+    return surfaceDistance(tree(probes[i],k?'rightHand':'leftHand'),opponent);
+  };
+}
+
+export function narrowPhase(probes,geometry){
+  probes.forEach(p=>p.update());
+  return geometry.flatMap((g,i)=>g.hands.map(({name,side})=>{
+    const hit=surfaceDistance(tree(probes[i],side===-1?'leftHand':'rightHand'),tree(probes[1-i],name));
+    return {slot:i,name,side,...hit};
+  }));
+}
+
+export function* checkSurfaces(ep,base,track,applyPose){
+  const {actors,probes,cache,rigs}=base,summary={},frames=[];
+  for(const [t,row] of ep.frames.entries()){
+    const frame=track.frames[t];
+    if(!frame.geometry.some(g=>g.hands.length)){frames.push([]);continue;}
+    cache.restore(row.snapshot);
+    const originals=row.surfaces??=narrowPhase(probes,row.geometry);
+    actors.forEach((a,i)=>applyPose(a,rigs[i],frame.local[i]));
+    const fitted=narrowPhase(probes,frame.geometry);
+    if(fitted.length!==originals.length)throw Error('Bearing windows differ');
+    frames.push(fitted.map((hit,j)=>{
+      const {slot,name,side}=hit,old=originals[j];
+      if(slot!==old.slot||name!==old.name||side!==old.side)throw Error('Grip mapping differs');
+      const r=summary[name]??={pairs:0,beforeMaxM:0,afterMaxM:0,beforeIntersections:0,
+        afterIntersections:0,newIntersectionTicks:[],worstTick:t};
+      r.pairs++;
+      if(old.intersection)r.beforeIntersections++;
+      if(hit.intersection)r.afterIntersections++;
+      if(hit.intersection&&!old.intersection)r.newIntersectionTicks.push(t);
+      r.beforeMaxM=Math.max(old.gap,r.beforeMaxM);
+      if(hit.gap>r.afterMaxM){r.worstTick=t;r.afterMaxM=hit.gap;}
+      return {slot,name,side,old,hit};
+    }));
+    yield (t+1)/track.frames.length;
+  }
+  return {frames,summary,basis:'Minimum finite triangle gap across dominant-weight skin subsets. Intersections are flags, not force or depth estimates.'};
+}

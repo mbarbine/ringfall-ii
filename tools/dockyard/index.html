@@ -27,13 +27,14 @@
       <div id="loading" role="status">Preparing fitted rigs…</div>
       <div class="tag"><strong id="phase">Approach</strong><span id="frame"></span></div>
       <div id="stamp"></div>
+      <div id="trackLabel"></div>
       <div class="guideLabel" id="guideLabel" hidden></div>
     </div>
     <div class="cameras" aria-label="Camera">
       <select id="angle" aria-label="View angle">
         <option value="ringside">Ringside</option><option value="cinema">Cinematic</option>
         <option value="side">Side</option><option value="reverse">Reverse</option><option value="front">Front</option>
-        <option value="overhead">Overhead</option><option value="low">Low angle</option><option value="face">Face detail</option>
+        <option value="overhead">Overhead</option><option value="low">Low angle</option><option value="hands">Grip detail</option><option value="boots">Footwork</option><option value="face">Face detail</option>
       </select>
       <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
       <button id="reset">Reset view</button><span class="spacer"></span>
@@ -41,6 +42,8 @@
     </div>
   </div>
   <div class="transport">
+    <div class="traceHead"><span>Hip height <i>Chad</i> <b>Dale</b></span><span id="traceKey"></span></div>
+    <canvas id="trace" height="38" aria-label="Hip heights and bearing window. Click to seek."></canvas>
     <div class="timeline"><div id="beats"></div><input aria-label="Simulation tick" id="seek" type="range" value="0" min="0" max="280"></div>
     <div class="controls">
       <button id="prev" aria-label="Previous tick">❮</button><button id="play" disabled>▶ Play</button><button id="next" aria-label="Next tick">❯</button>
@@ -57,7 +60,8 @@
     <small>01 &nbsp; / &nbsp; EXCHANGE</small>
     <label>Initiator<select id="seat"><option value="0">Chad → Dale</option><option value="1">Dale → Chad</option></select></label>
     <label>Opening<select id="approach"><option value="1">Walk in</option><option value="0">Close start</option></select></label>
-    <label>Track<select id="variant"><option value="engine">Original fit</option><option id="guided" value="guided" disabled>Source guide</option><option value="corrected" selected>Support fit</option></select></label>
+    <label>Track<select id="variant"><option value="engine">Original fit</option><option value="raw">Guide only</option><option value="native" selected>Rig transfer</option><option value="surface" id="skinStudy">Skin study</option><optgroup label="Earlier comparisons"><option id="guided" value="guided" disabled>Wrist guide</option><option value="corrected">Support fit</option></optgroup></select></label>
+    <div id="donor"></div>
     <div class="checks">
       <label><input type="checkbox" id="mesh" checked> Meshes</label><label><input type="checkbox" id="bones"> Skeleton</label>
       <label><input type="checkbox" id="floor" checked> Mat</label><label><input type="checkbox" id="trails"> Hand paths</label>
@@ -68,12 +72,15 @@
     <small>02 &nbsp; / &nbsp; RIG INSPECTOR</small>
     <div id="stats"></div>
     <div id="metric"></div>
+    <div id="contactInfo"></div>
+    <div id="meshInfo"></div>
+    <details><summary>Motion comparison</summary><p id="compare"></p></details>
     <details><summary>Joint evidence</summary>
       <label>Actor<select id="actor"><option value="0">Chad</option><option value="1">Dale</option></select></label>
       <label>Joint<select id="joint"></select></label>
       <p id="jointInfo"></p>
     </details>
-    <button id="warning">Next warning</button>
+    <div class="tools"><button id="warning">Next warning</button><button id="toggle">Compare ↔</button></div>
     <p id="note"></p>
   </section>
   <section>
@@ -82,8 +89,19 @@
     <div id="reference" hidden>
       <label>View<select id="layout"><option value="off">Off</option><option value="overlay">Overlay</option><option value="split">Side by side</option></select></label>
       <label>Opacity<input id="opacity" type="range" min="0" max="100" value="45"></label>
+      <label id="windowRow" hidden>Review window<select id="window"></select></label>
       <label id="offsetRow">Event at (s)<input id="offset" type="number" min="0" step="0.01"></label>
       <label><input type="checkbox" id="points" checked> Evidence markers</label>
+      <label id="residualRow" hidden><input type="checkbox" id="residuals"> Projection error lines</label>
+      <div id="annotations" hidden>
+        <label><input id="annotate" type="checkbox"> Mark a source joint</label>
+        <div id="noteTools" hidden>
+          <p id="noteState" role="status"></p>
+          <div class="tools"><button id="withhold">Withhold</button><button id="undo">Undo</button></div>
+          <button id="saveNotes">Save private notes</button>
+          <p>White squares are review notes. The raw points and movement stay unchanged. Save before changing the route.</p>
+        </div>
+      </div>
       <button id="clear">Remove reference</button>
     </div>
     <p id="status" role="status">Source off. Video stays in this tab.</p>
@@ -94,13 +112,13 @@
 <dialog id="dialog">
   <form id="import">
     <small>PRIVATE &nbsp; / &nbsp; LOCAL ONLY</small><h2>Compare a reference</h2>
-    <p>Use a muted local video with a verified job packet, or set a manual event time for an approximate visual comparison. Only attach material authorized for review.</p>
+    <p>Use a muted local video with a verified job packet, image-only bookmarks or a manual event time. Bookmarks compare timing only. Only attach material authorized for review.</p>
     <label>Source video <input type="file" id="videoFile" accept="video/*" required></label>
-    <label>Dockyard packet (optional)<input type="file" id="packet" accept=".json"></label>
+    <label>Motion packet or intake.json (optional)<input type="file" id="packet" accept=".json"></label>
     <label id="expiryRow">Original deadline (local)<input type="datetime-local" id="expiry" required></label>
     <label><input type="checkbox" id="authorized" required> I have current permission to review this material.</label>
     <p id="error" role="alert"></p>
-    <div class="controls"><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Attach locally</button></div>
+    <div class="controls"><button type="button" id="cancel">Cancel</button><button id="attach" class="primary" type="submit">Attach locally</button></div>
   </form>
 </dialog>
 </body></html>

@@ -6,7 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {extname,resolve,sep} from 'node:path';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json',
+const mime={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json',
   '.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.glb':'model/gltf-binary'};
 export function serve(port=4179){
   // pnpm links the package directory. Permit only the two Three module
@@ -24,11 +24,11 @@ export function serve(port=4179){
       const ext=extname(path);
       if(!Object.hasOwn(mime,ext)||!/^\/[\w/.\-]+$/.test(path))throw Error();
       if(path.startsWith('/public/'))throw Error();
-      if(/^\/(characters|portraits)\//.test(path))path='/public'+path;
-      const prefix=['/tools/dockyard/','/src/','/node_modules/three/build/',
+      if(path==='/kit/canvas-worn-ivory.webp'||/^\/(characters|portraits)\//.test(path))path='/public'+path;
+      const prefix=['/tools/dockyard/',...(path==='/tools/segment-triangle-distance.mjs'?['/tools/']:[]),'/src/','/node_modules/three/build/',
         '/node_modules/three/examples/jsm/','/public/'].find(x=>path.startsWith(x));
       if(!prefix||path.includes('/.')||path.startsWith('/tools/dockyard/')&&
-        !/^\/tools\/dockyard\/(index.html|style.css|viewer.js|episode.js|fit.js|reference.js|stage.js)$/.test(path))throw Error();
+        !/^\/tools\/dockyard\/(index\.html|style\.css|surface\.mjs|(?:viewer|episode|fit|reference|stage|geometry|guide|grip|retarget|native|quality|alignment|shots)\.js)$/.test(path))throw Error();
       const file=await realpath(resolve(root,'.'+path));
       const modulePath=prefix.startsWith('/node_modules/three/');
       const allowed=modulePath?resolve(three,prefix.slice('/node_modules/three/'.length)):resolve(root,'.'+prefix);

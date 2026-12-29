@@ -1,82 +1,145 @@
 # Dockyard Motion Lab
 
-An offline engineering viewer for the Dockyard Slam and its reversal. Start in the repository root with the locked Node dependencies installed. This tool loads the production GLBs and the existing 60 Hz engine on loopback. It has no entry in the production build, no upload endpoint and no training or release action.
+Compare the same legal exchange on Chad and Dale, from approach through both returns to control. Everything here runs offline. The production game, network protocol, replay rules and packaged assets are unchanged.
 
 ```sh
 node tools/dockyard/serve.mjs
 ```
 
-Open [Motion Lab](http://127.0.0.1:4179/) in a current WebGL2 browser. Stop the local server with Ctrl+C. Use an alternate port as the first argument if needed.
+Open [Motion Lab](http://127.0.0.1:4179/) in a WebGL2 browser. Use a different port as the first argument if necessary. Stop with Ctrl+C. This server binds loopback and serves an allowlist. It has no upload handler. Keep media, annotations, evidence packages and any real derivative outside **all** checkouts, served directories, caches and build artifacts.
 
-## Inspect a movement
+Choose Slam or Reversal, the initiator, and walk-in or close start. Scrub to zero, play once at 1×, then investigate the marked moments. Space toggles playback. Arrow keys move one tick. Drag to orbit, shift-drag to pan, and scroll to zoom. Try Grip detail, Footwork, Overhead, Face detail and the cinematic camera. Switch to Ringside for manual control. Reduce motion suppresses automatic camera movement and speed changes. Blood is off. The lab uses its own neutral stage, not the live arena or a device performance benchmark.
 
-Choose Slam or Reversal, the initiating seat, and either a walk-in or a close start. The opening view pauses during the lift or switch. Jump to Approach or drag the slider to zero to see the entire take. Space plays, arrow keys step by one tick, and the chapters land on actual events. Drag to orbit, shift-drag to pan, or scroll to zoom. Automatic cinematic and face modes own their framing during playback. Switch to Ringside for manual control. Reduce motion removes automatic cinematic motion and rate changes. Blood is off.
+| Track | What drives it | Use |
+| --- | --- | --- |
+| Original fit | Chronological `poseCard` on the actual fitted models | Reference for the exact command tape |
+| Guide only | Same poses plus eligible directions from the paired guide | Isolate the guide before contact corrections |
+| Rig transfer | Same guide, fixed-length IK, support and hand fitting | Inspect the corrected presentation and its failures |
+| Skin study | Experimental Slam solver allowed to offset both wrist goals | Check the tradeoff between visible mesh crossings and lost goal fidelity. Always held |
+| Earlier comparisons | Wrist guide on a reviewed reference, or original ankle-proxy support experiment | Reproduce the earlier comparison separately |
 
-Start at 1×, then inspect slow motion, reverse, low, overhead and face views. The local review stage uses custom lights, mat and guide layers. It is separate from the live arena camera. The cinematic option reads the existing highlight timing curve. The replay continues through both recoveries and 18 more ticks even when the highlight ends earlier.
+The default guide uses the Chelsea and Wrecking Ball rigs replaying the same scripted exchange. This is a **synthetic control**. Toggling tracks retains the same tick. A guide can influence selected free axes or limb swivels. The game owns action legality, roots, hits, life, timers, reversal windows and recovery. The camera reads the highlight and exchange-cinema curves. All variants retain the full exchange and 18 ticks after both players are ready.
 
-- **Original fit** shows chronological `poseCard` solves cached before any review corrections.
-- **Source guide** requires an attached packet. The lime model is the upstream candidate in its own frame. The image overlay uses cyan for manual image observations and amber for inferred landmarks. Missing landmarks are omitted. Inspect individual joint provenance in the inspector. No calibrated camera or physical contact is implied.
-- **Support fit** adds constrained foot IK to the guided pose, or to the engine when no eligible guidance exists. The nearer boot on a stationary, upright, non-rear dome stance is an assumed support only within 18 mm of the bind-ankle plane. Gaps greater than 1 mm can be corrected. Reject an endpoint miss above 1 mm, excessive joint change above 0.16 rad, or worsening error. Preserve the airborne receiver, prone recovery, opposite leg, hand orientation and pair authority. The measurements use an ankle proxy, not a skinned sole mesh.
+## One pipeline, distinct jobs
 
-**Review hold for G02.** The AI Training author reported an initial 7.1% jerk increase for the short grounded guide. [658a3ee](https://github.com/mbarbine/plathorm-FRWF-2/commit/658a3ee838d6a68568279e75505a96055f9049bf) reports 12.19% lower supported-body jerk against the previous output after scoring post-grounding. The private before/after jobs are required to verify either result. Do not combine the percentages. The inventory compares iterations 1 and 2 within one export. It separately retains the scaled-proxy delta, selection scope and source-window metrics where supplied. Missing fields remain null. Neither smoother guides nor the Dockyard ankle estimates qualify source fidelity or contact.
+| Existing owner | Reuse in Dockyard |
+| --- | --- |
+| [AI Training video, motion, native comparison and review](../refinement-video/README.md) | `pipeline.py` calls the original five stages or verifies the complete job. `packet.py --inventory` inspects all supplied candidates. Select the actual comparison clip. E01 is a default, never proof of action equivalence. The BVH adapter, proxy glTF exports and original viewer stay upstream. |
+| [Native motion and fitted review](../../docs/evidence/ai-video-pipeline/NATIVE-FITTING.md) | `exchange.py` calls `native_run.native_pipeline` or verifies a matching native job, preserving the raw fit, optional authored support, vertex audits, native viewer and skinned GLB. The native fit and GLTF exporter are reused when identities agree. |
+| [Gameplay](../../src/simulation.js), [replay](../refinement-video/runtime-adapter.mjs) and [grip tooling](../grip-continuity.mjs) | `episode.js` issues ordinary inputs from a fresh match. `review.mjs` replays the tape independently. `fit.js` and `native.js` cache the chronological solve including face, fingers, gear and hair, then verify cold reverse playback. |
+| [Native candidate contract](../refinement-video/native-review.mjs) and [skin audit](../refinement-video/native-skin-audit.mjs) | `bridge.mjs` folds non-bone ancestors into the pelvis in the fitted parent space, retains the ordered local rotations of all 46 bones and audits engine, guide and corrected tracks against the same fitted capsule. `--export-glb` round-trips the animated game take too. |
+| [Combat atlas](../combat-fitted-review.mjs), [grip sequence](../grip-sequence.mjs), [paired audit](../../src/pair-motion-audit.js), [contact patches](../../src/contact-patches.js) and [segment distance](../segment-triangle-distance.mjs) | Keep existing game and historical fixture checks independent. `geometry.js` and `surface.mjs` add CPU skin distances and explicit mesh crossings to this paired comparison. The strike, clinch and cloth checks still test their respective contracts. |
 
-## Where the motion paths meet
+The [FRWF1 preservation pin](https://github.com/mbarbine/platphorm-frwf/tree/7b11c651b4d881f51f0581bfc4b0b412e327d2b7) informs these choices. The [legacy skin tests](https://github.com/mbarbine/platphorm-frwf/blob/7b11c651b4d881f51f0581bfc4b0b412e327d2b7/src/tests/helpers/skinnedContact.ts) use indexed, dominant-weight hand and boot geometry. This pass builds fitted triangles, prunes distant pairs and measures the remaining surface pairs. The heel/toe split, brace → gather → rise and grip-before-fingers ordering follow the old `soleContactPoint`, `recoveryMotion` and `contactHands` ideas. Reuse FRWF2's existing [heritage hand poses](../../src/heritage/handPose.js), boot construction, joint limits, IK and game dressing. Never transplant old vertex indices, old rest transforms, the proposed −Z skeleton, runtime rules, or archival media. FRWF2's review uses right-handed metres, +Y up and +Z forward.
 
-- [Video intake and candidate generation](../refinement-video/README.md) owns the original PTS, image measurements, cut and crop records, supplied annotations, gap ledger, optional support assumptions, BVH conversion and 60 Hz proxy exports. Its [viewer](../refinement-video/viewer.html) reviews the reference geometry with embedded crops. The author reports 61 pose-guided frames out of 2,161 decoded frames (2.82%), 12 silent exports and nine candidates. The private v2 Library package, execution report and corrected G02 preview are absent from the tracked tree at 658a3ee. Run the inventory on an authorized job to establish actual counts. A source-linked tick can include inferred 2D, authored depth and unobserved joints. A generated entry, continuation or reset supplies no new observation.
-- The [native adapter](../refinement-video/runtime-adapter.mjs) replays a scripted throw. The [comparison](../refinement-video/compare.py) joins E01 to that fixture using authored phase anchors. It has no evidence of move equivalence. The [original GLB inspection](../../docs/evidence/ai-video-pipeline/NATIVE-RIG-INSPECTION.md) maps 15 of 46 joints by name. The abdomen, 30 finger joints and axial twist still require a native solution.
-- Dockyard separately drives the legal Slam and reversal through both recoveries. It reuses the game actor builder and paired pose solver, and joins a verified reference only through an explicit reviewer binding. Seeing the game's skinned procedural pose alongside a proxy does not establish full skinned retargeting of the proxy. The optional wrist guide and foot fit are bounded presentation experiments. This viewer accepts local media only. Successful synthetic playback cannot qualify the private exports.
-- The [fitted atlas](../combat-fitted-review.mjs), [grip continuity](../grip-continuity.mjs), pose, handoff, pair and foot-slide audits cover different slices of the game. Existing [capture requirements](../../docs/FRWF-CAPTURE-PRODUCTION.md) and [training gates](../../docs/REPLAY-RETENTION-AND-TRAINING.md) still apply. No exported guide, simulated episode or review judgment enters a training cohort here.
+## Reproduce a complete run
 
-## Local video and candidate workflow
-
-For video alone, select **Add local reference**, an authorized local video and its original deadline. Confirm current review permission. Set Event at to the clip-relative time in seconds of the impact or reversal. The comparison uses one manual time anchor and the original video aspect ratio. Alignment is approximate. Null or out-of-range video time hides the image.
-
-For the timestamp-linked comparison, use an existing complete [video job](../refinement-video/README.md). Keep input media, job folders, associated rights records and packets outside Git in private storage. Use the same Python environment and packages as that job. Never transmit the files to a service. Run the inventory before choosing a clip.
-
-```sh
-python -B tools/dockyard/packet.py /private/job --inventory
-python -B tools/dockyard/packet.py /private/job --clip CLIP_ID --event slam \
-  --anchor CANDIDATE_FRAME --seat 0 --actors ACTOR_FOR_CHAD ACTOR_FOR_DALE \
-  --rights-ref OPAQUE_PERMISSION_ID --out /private/new-packet.json
-```
-
-Substitute verified values. Choose the event and a source-linked, zero-based frame of the candidate manually. A temporal anchor is a comparison choice and does not establish move equivalence. Use `--event reversal` and/or `--seat 1` for the other fixtures. Never reuse a comparison across different roles. The packet and original video can be attached together. The selected video must match the original SHA-256. The input budgets are 512 MiB for video and 32 MiB for JSON. Attach only trusted packets from the verified job. The local file digest checks identity, not consent.
-
-Unknown near/far anatomy defaults to visualization only. For a reviewed side view, explicitly specify e.g. `--near left right` in Chad/Dale order only when both identities and that anatomical mapping have been verified. This enables a limited wrist experiment during free ready movement. It maps wrist position relative to projected head and pelvis, retains fitted depth, rejects gross discrepancies over 35 cm, limits requests to 35 mm, and preserves joint lengths and hand orientation. It never replaces an authoritative grip, throw or impact. Unsupported points and other phases use the procedural motion.
-
-Use `--hold 12 13 14` to exclude ambiguous original source frames, including uncertain crossings, rapid changes or unverified contacts. Use a smaller `--max-gap` in seconds where appropriate. Default 50 ms permits adjacent 24/30 Hz intervals and excludes longer elapsed gaps. No extrapolation or interpolation across absent endpoints, changed clip IDs, cut guards, timestamp gaps or held samples. Unknown source motion stays unknown. Correct manual anchors in a new authorized reference version with the original deadline and regenerated checksums, then rerun the job. Existing interpolations never become manual observations.
-
-The converter checks job inventory, expiry, source and roster identity, joint order, rigid lengths, swing normalization, sample clock, actor continuity and fill masks. It samples decoded PTS for fractional source indices and subtracts the initial PTS for browser time. Generated entry and reset samples have no source image. Imported proxies retain upstream assumptions, including any prior filtering. The guard policy limits new alignment and guidance, and cannot undo defects in upstream fitting. Coverage counts source frames once per named track. Duration stops at the last decoded PTS. Treat unavailable camera export on VFR separately from measured timestamps. Review the original video for non-square pixels, edit lists and rotation. Browser decoding and seeking are approximate.
-
-Remove the reference on withdrawal. The viewer clears it at the evidence deadline when running and checks on visibility return. A browser cannot delete outside files or independently verify rights. Delete private inputs, copies and derived outputs by their applicable original deadline. Do not renew expiry, use this path for player replays or feed this data to training.
-
-## Export and validation
+Use the repository's locked Node dependencies, the [optional Python environment](../refinement-video/requirements.txt), FFmpeg and FFprobe with H.264 support. Browser checks use Playwright and a local WebGL2 Chromium with video decoding. Set `PYTHON` and `FRWF_CHROMIUM` if necessary. The [Three manifest](three-r188.json) pins source blob identities for 0.188.0. No dependency installation or remote fetch occurs in the lab.
 
 ```sh
-node tools/dockyard/dataset.mjs test-results/new-dockyard-run
-node tools/dockyard/variety.mjs
-node --test tests/dockyard/episode.test.mjs
-python -B -m unittest discover -s tests/dockyard -v
-PYTHON=python FRWF_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/dockyard/browser.mjs
+umask 077
+work=$(mktemp -d)
+python3 -B tools/dockyard/pipeline.py --suite --export-glb --out "$work/controls"
+python3 -B tools/dockyard/pipeline.py --verify "$work/controls"
+node tests/dockyard/capture.mjs "$work/takes"
+for kind in slam reversal
+do
+  take="$work/takes/$kind"
+  python3 -B tools/dockyard/pipeline.py --source "$take/source.mp4" \
+    --reference "$take/reference" --binding "$take/binding.json" \
+    --authored-floor-support --probe-gaps --export-glb --out "$work/run-$kind"
+  python3 -B tools/dockyard/pipeline.py --verify "$work/run-$kind"
+done
 ```
 
-The last two commands require FFmpeg with libx264, FFprobe and the pinned video dependencies. Browser tests generate a temporary synthetic two-person guide over a test pattern, exercise actual Chrome decoding, and leave local screenshots under `test-results/dockyard-browser`. The test compares rewind pixels with tolerance for GPU rounding and checks exact fitted landmarks separately.
+The no-input run defaults to two controls. `--suite` covers both outcomes, both seats and both openings. `--surface-fit` is a separate Slam study. Capture generates two silent, 30 Hz projected roster takes with deliberately missing landmarks. It does not run a detector. Use a fresh private output every time. `--verify` checks local identity and consistency, not a signature, visual quality or clearance to release. Preserve the source deadline on every derivative.
 
-For the optional five-stage regression, set `FRWF2_NATIVE_SOURCE_MANIFEST` to an independently verified [runtime source manifest](../refinement-video/README.md) matching this checkout when running the browser test. It uses the E01 slot for a labeled synthetic fixture, checks the comparison input digest and non-equivalence flag, then checks embedded source seeking and playback in the upstream viewer. No private take is required.
+Each complete run records revision, tree, tool and dependency hashes, dirty state, matched input hashes, permitted output inventory and explicit ineligibility. Inspect `N-report.json` for engine, guide, transfer, skin, hand contacts, handoffs, support, jerk and source residuals. `N-motion.json` joins local and world transforms, cue indices, per-tick edits and distances. `N-episode.json` records legal commands, events, state identity and kinematics. `N-{engine,guide,transfer}-native.json` and the corresponding skin audits are separate. Native GLB reviews carry the capsule geometry. The browser also recreates live dressing and shader state. A GLB cannot certify shader displacement, facial fidelity or runtime frame pacing.
 
-The dataset command writes four exclusive JSON files. Each `frwf2.dockyard.episode.v1` binds revision, card, seats, seed, legal commands, incremental events and receipts, complete state digests, fitted world joints and rotations, derivatives, correction offsets, gaps and diagnostics. Only scripted engine episodes are accepted. The validator reconstructs the same card and rejects duplicate episodes, split leakage, malformed derivatives and altered evidence. Digests cover JSON before adding the digest field. Derivatives use backward differences at 60 Hz and null history. Simulation quantities do not measure performer forces.
+## Review a video without a pose bundle
 
-### Pilot observations on the 511ada0 game sources
+Start with a local file approved for this use. No downloader or external inference service is part of the repository. Determine the SHA-256 and decoded size including any display rotation. Store a specification outside the checkout. The following example uses a placeholder digest. Use the original deletion deadline and replace every illustrative value. Use an empty `windows` array if no moments have been reviewed.
 
-| Walk-in | Event tick | Both ready | Peak support proxy before / after |
-| --- | ---: | ---: | ---: |
-| Slam, seat 0 | 95 | 262 | 13.319 / 0.367 mm |
-| Slam, seat 1 | 95 | 263 | 13.319 / 0.367 mm |
-| Reversal, seat 0 | 34 | 119 | 4.740 / <0.001 mm |
-| Reversal, seat 1 | 34 | 119 | 4.464 / <0.001 mm |
+```json
+{
+  "schema": "frwf2.dockyard.source-windows.v1",
+  "source_sha256": "<64 lowercase hexadecimal characters>",
+  "size": [1280, 720],
+  "expires_at": "<original UTC deadline in ISO 8601>",
+  "windows": [{"id":"attempt","start":20,"marker":105,"end":169,"uncertainty":4}]
+}
+```
 
-The pilot retains suspected early foot slide at tick 2, a fast handoff at tick 25 and additional handoff warnings at reversal recovery tick 119. Check those transitions before any runtime proposal. The throw event has no separate stamped contact. The face view still shows stylized hair, skin and facial detail. Native gameplay, performance, human realism, competitor comparisons and release qualification remain separate.
+```sh
+python3 -B tools/dockyard/pipeline.py --source /private/take.mp4 \
+  --measure-only /private/windows.json --out /private/new-intake
+python3 -B tools/dockyard/pipeline.py --verify /private/new-intake
+```
 
-Fight Lab compares classic and the existing variety strategy on five reciprocal pairs plus 24 evaluation pairs with different seeds across five venues and three difficulty levels. The baseline had nine unique openings in ten bouts. The evaluation had 47 unique openings in 48 bouts under either strategy. Mean control changes increased from 16.19 to 16.96, while mean move families fell from 8.42 to 8.29. This does not justify a policy change. Seed separation here is an experiment, not admission to a participant-disjoint training cohort.
+This calls the existing `video.run_video` with **zero clips**, producing the ordinary full-frame measurements, PTS, coverage, candidate shots and EDL. The sidecar `intake.json` labels every frame unsupported for pose. Windows are ordered, non-overlapping, zero-based half-open frame intervals. The marker is a human timing estimate with symmetric uncertainty in frames. It can bracket a viewpoint change. It does not infer action equivalence. No guide, training labels, character movement or new media are produced.
 
-Rollback consists of stopping the viewer and reverting the isolated tooling commit. No game, archive, dependency lock or provider configuration change is required.
+Use **Add local reference**, the original file and `intake.json`. Select a bookmark for side-by-side timing, or switch to overlay and adjust opacity. A marker aligns to the game event for inspection only. Timeline seeks use decoded PTS relative to the first picture. Outside the window or within a flagged clock gap the comparison is hidden. Unannotated video alone can also be manually offset with an explicit deadline. The browser limits inputs to 512 MiB video and 32 MiB JSON, checks the supplied digest and dimensions, and drops the reference on expiry. Current review permission is a separate requirement.
+
+`intake.py` retains upstream peaks, individual change candidates and timing gaps. A local guard checks absolute luma change ≥18/255 and histogram distance ≥0.10 against twice the median change over 3–5 adjacent samples on either side. Neighbors stop at gaps or 250 ms. Isolated bright pulses and returns are flagged separately. The same flags block interpolation in annotated jobs. Flags can overlap. Cuts, flashes, duplicates, camera motion and occlusion require visual adjudication. These thresholds are conservative heuristics with no established precision or recall.
+
+## Review a video with paired evidence
+
+Reuse existing verified jobs wherever possible.
+
+```sh
+python3 -B tools/dockyard/packet.py /private/job --inventory
+python3 -B tools/dockyard/pipeline.py --job /private/job \
+  --native-job /private/native-job --binding /private/binding.json \
+  --source /private/source.mp4 --probe-gaps --export-glb --out /private/new-review
+```
+
+Pass matching `--authored-floor-support` when reusing the supported derivative. Omit `--native-job` to build the new native job. A fresh reference bundle uses `--reference` and `--source` instead of `--job`. See [comparison and fitting prerequisites](../refinement-video/README.md). Existing material must remain unexpired and pass the upstream integrity checks. A malformed, incomplete or conflicting package should fail, never silently fall back to a new demonstration.
+
+Copy the `binding.json` from a generated control as a format example. Use the real clip ID, source digest, actor IDs in Chad/Dale order, verified anatomical `near` sides, yaw in degrees, event, initiator seat, opening, source type (`synthetic` or `authorized-video`) and an opaque rights reference. A reference token is a reviewer assertion and cannot establish permission. Keep supporting documents private. Use exactly one timing domain.
+
+- `source_frames` provides original decoded frame numbers. The receipt reports the selected candidate indices and timing residuals.
+- `anchors` provides directly reviewed 60 Hz candidate indices. Both actors need source support at each anchor. Use Tie-up, Lift and Impact for the Slam, or Tie-up and Reversal for the counter. Approach for walk-ins and Both ready are optional. Keep every label in chronological order. There is no extrapolation of unsupported tails.
+- `hold` excludes ambiguous original source frames. Set `max_gap` in seconds, default 0.05 and at most 0.10. The contact neighborhood is capped at 0.04 s. Camera changes, missed source samples, rapid turns, ambiguous crossings and absent landmarks constrain interpolation independently of phase timing. Artificial handles remain synthetic. Never stretch an incomplete lift to an arbitrary clip length.
+
+Inspect `source-frames.jsonl` and `source-ledger.json` for coverage by actor, joint, frame, phase, timing and contiguous gap. The native source job supplies fitted directions. A bounded image-plane estimate can inform supported axes. Depth, side assignment, twist, authored support and contact remain independent assumptions. Projection residuals are screen-space proxies. `--probe-gaps` uses bounded, forward/backward patch matching and withheld samples away from contacts. It records proposals and linear baselines separately, and never overwrites observations or silently changes the fitted solve.
+
+Attach the verified `reference.json` to its exact video in the matching opening, seat and branch. On a paused, decoded, source-linked whole frame, choose actor and joint. Click the image to mark or withhold the point. Export review notes. Pass the sidecar back with `--annotations` for a separate review ledger. Notes require matching IDs and PTS. They never replace the input tracks. The earlier `packet.py --clip` workflow remains available for visualization-only comparisons.
+
+### Candidate disposition
+
+Private counts below are author reports. The actual inventory command emits one record per supplied clip and preserves separate supported, proxy and source-window metrics. An inventory from a different source does not establish coverage of the private Library package.
+
+| Evidence | Disposition |
+| --- | --- |
+| First v2 Library delivery | Reported 61 pose-guided frames of 2,161 decoded (2.82%), 12 silent exports and nine guides. Pose-guided includes inference. No private manifests, execution report or corrected preview are bundled. |
+| E01 | Default comparison selector. The upstream [plan](../../docs/evidence/ai-video-pipeline/PLAN.md) describes a fitted 450-frame audit and increased mismatch after support. Repeat on the actual receipt before qualification. A synthetic E01 fixture is a different take. |
+| E02, E03, E04 | Render grouping in `render.py`. Verify each identity, coverage, binding and quality from the actual job. |
+| G02 | Explicit hold. Initial reported jerk increase 7.1%. [658a3ee](https://github.com/mbarbine/plathorm-FRWF-2/commit/658a3ee838d6a68568279e75505a96055f9049bf) reports supported-body jerk 12.19% lower than the preceding output after scoring post-grounding. These use different comparisons. Both require the private artifacts to reproduce. |
+| Remaining slots | Unverified. Do not infer names or eligibility by counting fixture IDs or render filenames. |
+| DEMO_SLAM and DEMO_COUNTER | Synthetic projections for an end-to-end regression. Keep the direct, missing and inferred counts separate from human coverage. |
+
+The native source stage can supply a record for every local rotation even when many are rest values. The game take supplies additional motion from its procedural pose. Neither stage turns inferred depth, contact, a filled gap or a generated 60 Hz tick into a measurement.
+
+## What the measurements establish
+
+- Boot and hand contact compare fitted geometry with the assumed Y=0 mat. The support polygon uses boot vertices within 6 mm, with a signed horizontal margin in metres. Paired torso midpoints and catalogue masses approximate load transfer during carry. They do not establish the true center of mass, impulse or ground reaction.
+- One post angle and reachable wrist serve the recovery interval. A dominant-hand skin floor is distinct from a low fingertip. Inspect palm drift, forearm bend, hair, tape, knee, boot, handoff and ready-state residuals independently. Zero vertices under the static plane does not guarantee zero floating or interpenetration.
+- Separate exact region checks count hand/target triangle crossings in the selected grip windows. An unsigned zero gap can still mean overlap. The goal-preserving Slam retains such crossings. The skin study may remove them by changing wrist goals substantially. The reversal can retain a rapid facing change. Inspect fixed-speed side views first, including failures. No full-body continuous collision or contact-force validation is claimed.
+- `dataset.mjs` verifies scripted engine episodes and fingerprints, checks derivatives, rejects duplicate or conflicting grouped samples and keeps training disabled. `variety.mjs` compares seeded reciprocal bouts and calculates input-response proxies using ordinary commands. A fitted divergence tick is not human reaction time, device latency or an enjoyment score. No live player collection is enabled.
+
+## Tests and evidence
+
+```sh
+node --test --test-concurrency=1 tests/dockyard/*.test.mjs
+python3 -B -m unittest discover -s tests/dockyard -v
+node tools/dockyard/dataset.mjs "$work/episodes"
+node tools/dockyard/variety.mjs > "$work/cohort.json"
+FRWF2_NATIVE_SOURCE_MANIFEST="$work/controls/runtime.json" \
+  FRWF_DOCKYARD_TAKES="$work/takes" FRWF_DOCKYARD_PACKAGES="$work/run" \
+  FRWF_DOCKYARD_SCREENSHOTS="$work/screens" node tests/dockyard/browser.mjs
+node tests/dockyard/film.mjs "$work/films"
+```
+
+The browser exercises local, synthetic media only. Film records normal and cinematic takes from the same scripted event with silent, decoded-frame checks. Include the upstream Python and native suites and the repository's gameplay, replay, contact, fitted atlas and build checks in any integration decision. Never regenerate historical evidence to hide a mismatch. Verify public build exclusion independently.
+
+The lab grants no release, export, likeness or training rights. Follow [capture policy](../../docs/FRWF-CAPTURE-PRODUCTION.md), access and retention limits including applicable 12-hour rules, and the [project gates](../../docs/FRWF2-MASTER-EXECUTION-PLAN.md). Expiry checks stop processing and playback. They do not delete external files. The evidence custodian must remove those on schedule or withdrawal. For rollback stop the server, detach media and revert only the lab commit on a new branch after checking for subsequent consumers. Preserve existing jobs and worktrees.

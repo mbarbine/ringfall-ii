@@ -3,6 +3,11 @@
 import {Vector3,Quaternion} from 'three';
 import {poseCard} from '../../src/ensemble.js';
 import {solveChain} from '../../src/contact.js';
+import {resolveClothContact} from '../../src/cloth-contact.js';
+import {fitGroom} from '../../src/closeup.js';
+import {shadeContact} from '../../src/athlete.js';
+import {surfaceContact} from '../../src/surface-contact.js';
+import {meshClimb} from '../../src/support-map.js';
 import {supportGrip} from '../../src/grip-fit.js';
 import {throwStage} from '../../src/performance.js';
 import {createPairMotionAudit} from '../../src/pair-motion-audit.js';
@@ -24,10 +29,16 @@ const vector=v=>v.toArray().map(x=>{if(!Number.isFinite(x))throw Error('Nonfinit
 export function rigCache(actors){
   const nodes=[];
   for(const actor of actors)actor.root.traverse(n=>nodes.push(n));
-  const uniforms=actors.flatMap(a=>a.surfaces.flatMap(surface=>Object.values(surface)
-    .filter(u=>u && (typeof u.value==='number'||u.value?.isVector2||u.value?.isVector3||u.value?.isVector4))));
+  // Face actions and the hair clock are nested, outside the material's
+  // top-level controls. Omitting them pins eyes, mouth and locks at bind.
+  const uniforms=actors.flatMap(a=>[
+    ...a.surfaces.flatMap(s=>[...Object.values(s),s.face?.eyes,s.face?.mouth]),
+    a.hairMotion,a.hairMotion?.clock,a.hairMotion?.amplitude
+  ].filter(u=>u && (typeof u.value==='number'||u.value?.isVector2||u.value?.isVector3||u.value?.isVector4)));
   return {
-    save:()=>({nodes:nodes.map(n=>[...vector(n.position),...vector(n.quaternion),...vector(n.scale),
+    shape:JSON.stringify([nodes.map(n=>[n.name,n.type,n.morphTargetInfluences?.length??0]),
+      uniforms.map(u=>u.value?.constructor.name)]),
+    save:()=>({visible:nodes.map(n=>n.visible),nodes:nodes.map(n=>[...vector(n.position),...vector(n.quaternion),...vector(n.scale),
       ...(n.morphTargetInfluences??[])]),uniforms:uniforms.map(u=>u.value.clone?.()??u.value)}),
     restore(snapshot){
       uniforms.forEach((u,i)=>{
@@ -35,6 +46,7 @@ export function rigCache(actors){
         else u.value.copy(snapshot.uniforms[i]);
       });
       nodes.forEach((n,i)=>{
+        n.visible=snapshot.visible[i];
         const v=snapshot.nodes[i];
         n.position.fromArray(v);n.quaternion.fromArray(v,3);n.scale.fromArray(v,7);
         n.morphTargetInfluences?.forEach((_,k)=>n.morphTargetInfluences[k]=v[10+k]);
@@ -42,6 +54,25 @@ export function rigCache(actors){
       for(const actor of actors)actor.root.updateWorldMatrix(true,true);
     }
   };
+}
+
+// Run the game's own cloth and appearance passes on the final fitted
+// pair. Previous-frame sweeps are intentionally off for random access.
+// This is display-only. No shader displacement enters the CPU evidence.
+export function dressPose(actors,m,reduced=false){
+  for(const [i,a] of actors.entries()){
+    const f=m.players[i];
+    a.rules=m.version;
+    fitGroom(a);
+    if(reduced&&a.hairMotion){
+      a.hairMotion.amplitude.value=0;
+      a.hairMotion.value.set(0,0);
+    }
+    a.ringwear?.update(f,m.tick,reduced,a.lightRig,actors[f.target]?.bones,true);
+  }
+  resolveClothContact(actors,meshClimb(m),null);
+  surfaceContact(actors,m,true);
+  shadeContact(actors,m);
 }
 
 function fitTip(chain,target,tolerance){
@@ -111,6 +142,17 @@ export function inspect(actor,f,other,edits=[]){
   }
   const {gaps,support}=footEvidence(actor,f);
   const grip=(actor.qualification?.gripPatches??[]).map(({side,residual,name,weight})=>({side,residual,name,weight}));
+  // poseTie stores the residual but not the original target point. Report a
+  // conservative triangle-inequality bound to that fixed world goal. Keep
+  // the stamped residual separately. Carry wrist goals can be recomputed.
+  for(const patch of grip){
+    const change=edits.find(e=>e.basis==='experimental-surface-fit'&&e.side===patch.side);
+    if(change){
+      patch.originalResidual=patch.residual;
+      patch.residual+=change.palmM;
+      patch.bound='upper-bound-to-original-palm-target';
+    }
+  }
   if(f.mode==='throw' && !f.rack && throwStage(f)>=.32 && throwStage(f)<=.49){
     for(const [i,c] of actor.contacts.entries()){
       const target=new Vector3();
@@ -128,6 +170,24 @@ export function inspect(actor,f,other,edits=[]){
 export function bakeFrame(row,actors){
   poseCard(actors,structuredClone(row.match),false,false);
   return actors.map((a,i)=>inspect(a,row.match.players[i],actors[1-i]));
+}
+
+// Never restore a quaternion snapshot between sequential poseCard calls.
+// A quaternion can map to more than one XYZ Euler triple. Restoring it
+// while the animator is still advancing corrupts yaw continuity past pi/2.
+export function* bakeReplay(ep,actors,cache,observe){
+  for(const a of actors)a.qualification={};
+  for(const [t,row] of ep.frames.entries()){
+    row.players=bakeFrame(row,actors);
+    row.snapshot=cache.save();
+    observe?.(row);
+    yield (t+1)/ep.frames.length;
+  }
+  for(const row of ep.frames){
+    cache.restore(row.snapshot);
+    actors.forEach((a,i)=>a.qualification=row.players[i].fit);
+    row.fixed=evaluate(row,actors,'corrected');
+  }
 }
 
 export function evaluate(row,actors,variant,guide){

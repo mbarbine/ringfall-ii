@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {Quaternion,Vector3} from 'three';
 import {fittedActor,preload} from '../grip-continuity.mjs';
 import {simulate} from './episode.js';
-import {audit,bakeFrame,evaluate,joints,links,rigCache} from './fit.js';
+import {audit,bakeReplay,joints,links,rigCache} from './fit.js';
 
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const diff=(a,b)=>a.map((x,i)=>(x-b[i])*60);
@@ -16,7 +16,7 @@ function spin(a,b){
   const angle=2*Math.atan2(v.length(),Math.abs(q.w));
   return v.normalize().multiplyScalar((q.w<0?-60:60)*angle).toArray();
 }
-function features(p,prev){
+export function features(p,prev){
   const velocities={},accelerations={},angular={};
   for(const j of joints){
     velocities[j]=prev?diff(p.bones[j],prev.bones[j]):null;
@@ -30,41 +30,43 @@ export async function collect(options={},revision=execFileSync('git',['rev-parse
   const ep=simulate(options),ids=ep.options.ids;
   await preload(ids);
   const actors=ids.map(fittedActor),cache=rigCache(actors);
-  actors.forEach(a=>a.qualification={});
-  const original=[],corrected=[],samples=[];
-  const key=digest(ep.options);
   try{
-    for(const row of ep.frames){
-      const {match,commands,events,phase}=row;
-      const before=digest(match);
-      const players=bakeFrame(row,actors), snapshot=cache.save();
-      const fixed=evaluate(row,actors,'corrected');
-      cache.restore(snapshot);
-      if(digest(match)!==before)throw Error('Presentation mutated authority');
-      original.push({match,players});
-      corrected.push({match,players:fixed});
-      const tick=match.tick;
-      const receipts=match.players.flatMap(p=>(p.inputReceipts??[]).filter(r=>r.tick===tick)
-        .map(r=>({...r,slot:p.slot})));
-      samples.push({tick,seconds:tick/60,phase,commands,events,receipts,authority:before,
-        nextTick:tick===ep.frames.length-1?null:tick+1,
-        participants:players.map((p,i)=>features({...p,role:i===ep.seat?'initiator':'receiver'},
-          samples.at(-1)?.participants[i])),
-        corrected:fixed.map(p=>({edits:p.edits,soleGapM:p.soleGapM,bones:p.bones,orientations:p.orientations}))});
-    }
-    const data={schema:'frwf2.dockyard.episode.v1',revision,source:'engine-simulation',
-      training_eligible:false,split:'development',sourceGroup:key,participants:ids,
-      options:ep.options,seat:ep.seat,reversal:ep.reversal,approach:ep.approach,
-      units:'right-handed world XYZ, Y up, m, s, xyzw, rad/s',hz:60,joints,links,
-      provenance:{bones:'fitted procedural',orientation:'solver',support:'assumed',
-        contact:'event.contact when present, otherwise unknown',grip:'solver residual',
-        corrected:'review-only IK',kinematics:'backward differences, missing history is null',
-        physicalForce:null,sourceMedia:null,confidence:null},
-      ready:ep.ready,beat:ep.beat,marks:ep.marks,quality:{engine:audit(original),corrected:audit(corrected)},samples};
-    data.id=digest([key,ep.seat,ep.reversal]);
-    data.sha256=digest(data);
-    return data;
+    const baseline=ep.frames.map(row=>digest(row.match));
+    for(const _ of bakeReplay(ep,actors,cache)){} // Drain the shared chronological bake.
+    return episodeData(ep,revision,baseline);
   }finally{actors.forEach(a=>a.release());}
+}
+
+export function episodeData(ep,revision,baseline){
+  const original=[],corrected=[],samples=[],ids=ep.options.ids;
+  const key=digest(ep.options);
+  for(const row of ep.frames){
+    const {match,commands,events,phase,players,fixed}=row;
+    const before=baseline[match.tick];
+    if(digest(match)!==before)throw Error('Presentation mutated authority');
+    original.push({match,players});
+    corrected.push({match,players:fixed});
+    const tick=match.tick;
+    const receipts=match.players.flatMap(p=>(p.inputReceipts??[]).filter(r=>r.tick===tick)
+      .map(r=>({...r,slot:p.slot})));
+    samples.push({tick,seconds:tick/60,phase,commands,events,receipts,authority:before,
+      nextTick:tick===ep.frames.length-1?null:tick+1,
+      participants:players.map((p,i)=>features({...p,role:i===ep.seat?'initiator':'receiver'},
+        samples.at(-1)?.participants[i])),
+      corrected:fixed.map(p=>({edits:p.edits,soleGapM:p.soleGapM,bones:p.bones,orientations:p.orientations}))});
+  }
+  const data={schema:'frwf2.dockyard.episode.v1',revision,source:'engine-simulation',
+    training_eligible:false,split:'development',sourceGroup:key,participants:ids,
+    options:ep.options,seat:ep.seat,reversal:ep.reversal,approach:ep.approach,
+    units:'right-handed world XYZ, Y up, m, s, xyzw, rad/s',hz:60,joints,links,
+    provenance:{bones:'fitted procedural',orientation:'solver',support:'assumed',
+      contact:'event.contact when present, otherwise unknown',grip:'solver residual',
+      corrected:'review-only IK',kinematics:'backward differences, missing history is null',
+      physicalForce:null,sourceMedia:null,confidence:null},
+    ready:ep.ready,beat:ep.beat,marks:ep.marks,quality:{engine:audit(original),corrected:audit(corrected)},samples};
+  data.id=digest([key,ep.seat,ep.reversal]);
+  data.sha256=digest(data);
+  return data;
 }
 
 export function validateEpisodes(episodes){

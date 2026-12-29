@@ -92,3 +92,24 @@ test('paired reference prevents cross-route, forged identity, unsupported source
   const bad=structuredClone(p);bad.frames[1].actors=[...actors].reverse();
   assert.throws(()=>validatePacket(bad,hash));
 });
+
+import {validateIntake,reviewTime} from '../../tools/dockyard/reference.js';
+test('an image bookmark follows VFR display time only, refusing a gap, invented pose or renewed scope',()=>{
+  const hash='f'.repeat(64),now=100;
+  const p={schema:'frwf2.dockyard.intake.v1',source_sha256:hash,mode:'image-only',expires_at:new Date(200).toISOString(),
+    pose_frames:0,training_eligible:false,rig_binding:null,rights_verified:false,size:[320,180],
+    windows:[{id:'early',start:1,marker:3,end:6,uncertainty:2}],pts_s:[4,4.02,4.04,4.1,4.66,4.7],
+    flags:[{frame:4,reasons:['timestamp-gap']}]};
+  assert.equal(validateIntake(p,hash,now),p);
+  assert.equal(reviewTime(p,0,-.02).frame,2);
+  assert.equal(reviewTime(p,0,0).frame,3);
+  assert.equal(reviewTime(p,0,.1),null);
+  assert.equal(reviewTime(p,0,-.2),null);
+  assert.equal(reviewTime(p,0,.56).frame,4);
+  assert.equal(reviewTime(p,0,.8),null);
+  assert.throws(()=>validateIntake(p,'d'.repeat(64),now));
+  assert.throws(()=>validateIntake(p,hash,200));
+  for(const bad of [{training_eligible:true},{rig_binding:{}},{pose_frames:1},{frames:[]},{native:{}},
+    {rights_verified:true},{flags:[{frame:20}]},{pts_s:[4,4,5]},{windows:[{...p.windows[0],marker:4}]}])
+    assert.throws(()=>validateIntake({...p,...bad},hash,now));
+});

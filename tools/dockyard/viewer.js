@@ -1,15 +1,30 @@
 import {simulate} from './episode.js';
-import {audit,bakeFrame,rigCache,evaluate} from './fit.js';
+import {evaluate,rigCache} from './fit.js';
+import {loadActor} from '../../src/actors.js';
+import {applyPose,bakeBase,fitTrack} from './native.js';
+import {stuntPair,bakeDonor,videoGuide} from './guide.js';
+import {measurePose} from './geometry.js';
 import {highlightFrame} from '../../src/highlight-desk.js';
 import {createStage} from './stage.js';
-import {markers,validatePacket,sampleReference,mediaTime} from './reference.js';
+import {validateIntake,reviewTime,markers,displayMatches,rasterMapping,validatePacket,sampleReference,mediaTime} from './reference.js';
 
 const $=id=>document.getElementById(id);
 const video=document.querySelector('video'),waitFrame=()=>new Promise(requestAnimationFrame);
 const fmt=x=>Number(x).toFixed(2);
-let stage,ep,cache,tick=0,playing=false,loading=true,last=0,partial=0,reference=null,sourceGeneration=0;
+let stage,ep,base,cache,tick=0,playing=false,loading=true,last=0,partial=0,reference=null,sourceGeneration=0;
+let outage=null;
 const epoch=Date.now()-performance.now();
-let maxNow=Date.now();
+let maxNow=Date.now(),pendingMetadata=null;
+let presented=null;
+const pending=()=>{$('source').dataset.pending=String(video.seeking||video.readyState<2);noteState();};
+function decoded(_,frame){
+  presented=frame.mediaTime;
+  if(reference)noteState();
+  video.requestVideoFrameCallback(decoded);
+}
+video.requestVideoFrameCallback?.(decoded);
+video.addEventListener('seeked',pending);
+video.addEventListener('loadeddata',pending);
 const now=()=>maxNow=Math.max(maxNow,Date.now(),epoch+performance.now());
 const names=['Pelvis','Chest','Head',...['Near','Far'].flatMap(s=>['shoulder','elbow','wrist'].map(j=>s+' '+j)),
   ...['Near','Far'].flatMap(s=>['hip','knee','ankle'].map(j=>s+' '+j))];
@@ -21,33 +36,68 @@ function play(on){
   playing=on;last=performance.now();partial=0;
   $('play').textContent=playing?'Ⅱ Pause':'▶ Play';
   if(!on)video.pause();
+  if(reference)noteState();
 }
 function fail(e){
   console.error(e);
   $('loading').hidden=false;$('loading').textContent='Review failed · '+e.message;
 }
+async function bake(iterator,label,valid=()=>true){
+  let last=performance.now(),done=false,peak=0;
+  $('loading').textContent=label;
+  await waitFrame();
+  try{
+    for(;;){
+      if(!valid())throw Error('The binding changed or expired.');
+      const result=iterator.next();
+      if(result.done){done=true;return result.value;}
+      peak=Math.max(peak,result.value);
+      if(performance.now()-last>95){
+        $('loading').textContent=label+' · '+Math.round(peak*100)+'%';
+        await waitFrame();
+        last=performance.now();
+      }
+    }
+  }finally{if(!done)iterator.return();}
+}
+
+const blocked=['seat','approach','reverse','slam','play','openSource','variant','toggle','warning','prev','next','seek'];
+function lock(on){
+  loading=on;on=on||!!outage;
+  for(const id of blocked)$(id).disabled=on;
+  $('loading').hidden=!on;
+}
 async function build(reversal){
-  play(false);loading=true;
-  for(const k of ['seat','approach','reverse','slam','play','openSource'])$(k).disabled=true;
-  $('loading').hidden=false;$('loading').textContent='Preparing fitted rigs…';
+  play(false);lock(true);
+  if(reference)clearReference('Route changed. Attach a matching local reference.');
+  $('skinStudy').disabled=reversal;
+  if($('variant').value==='surface')$('variant').value='native';
+  $('loading').textContent='Preparing fitted rigs…';
   $('title').textContent=reversal?'Slam reversal':'Dockyard Slam';
   $('slam').setAttribute('aria-pressed',!reversal);$('reverse').setAttribute('aria-pressed',reversal);
   ep=simulate({seat:Number($('seat').value),reversal,approach:$('approach').value==='1'});
-  if(stage)stage.release();
-  stage=await createStage($('ring'));cache=rigCache(stage.actors);
-  const start=performance.now();
-  for(const [i,row] of ep.frames.entries()){
-    row.players=bakeFrame(row,stage.actors);
-    row.snapshot=cache.save();
-    const alt=evaluate(row,stage.actors,'corrected');
-    row.fixed=alt;cache.restore(row.snapshot);
-    if(i%15===0){
-      $('loading').textContent='Fitting both rigs · '+Math.round(100*i/ep.frames.length)+'%';
-      await waitFrame();
-    }
+  // Keep the GPU rig and its cloned materials for the lifetime of the
+  // renderer. Each take gets a fresh, unrendered pair with no animation
+  // history. Never recycle a partially posed actor as a new bind pose.
+  base?.actors.forEach(a=>a.release());
+  base=null;
+  if(stage)stage.reset();
+  else {stage=await createStage($('ring'));cache=rigCache(stage.actors);}
+  const start=performance.now(),donors=[],bakers=[];
+  try{
+    for(const id of stuntPair)donors.push(await loadActor(id));
+    const guide=await bake(bakeDonor(ep,donors),'01 / 04   Recording the control pair');
+    for(const id of ep.options.ids)bakers.push(await loadActor(id));
+    base=await bake(bakeBase(ep,bakers),'02 / 04   Measuring the original fits');
+    if(cache.shape!==base.cache.shape)throw Error('Displayed and fitted hierarchies differ');
+    ep.guide=ep.demoGuide=guide;
+    ep.demoRaw=ep.raw=await bake(fitTrack(ep,base,guide,{correct:false}),'03 / 04   Applying the control');
+    ep.demo=ep.track=await bake(fitTrack(ep,base,guide),'04 / 04   Solving grips and steps');
+  }finally{
+    donors.forEach(a=>a.release());
+    if(!base)bakers.forEach(a=>a.release());
   }
   ep.bakeMs=performance.now()-start;
-  ep.original=audit(ep.frames);ep.corrected=audit(ep.frames.map(r=>({...r,players:r.fixed})));
   $('seek').max=ep.frames.length-1;
   $('chapters').replaceChildren();$('beats').replaceChildren();
   for(const m of ep.marks){
@@ -56,12 +106,21 @@ async function build(reversal){
     const mark=document.createElement('i');mark.style.left=(m.tick*100/$('seek').max)+'%';$('beats').append(mark);
   }
   for(const k of ['seat','approach','reverse','slam','play','openSource'])$(k).disabled=false;
-  loading=false;$('loading').hidden=true;
+  lock(false);
   seek(reversal?ep.beat:ep.beat-21);
 }
 
 function clearReference(reason='Reference removed.'){
-  sourceGeneration++;reference=null;
+  sourceGeneration++;reference=null;presented=null;
+  $('window').replaceChildren();$('windowRow').hidden=true;
+  $('annotate').checked=false;$('annotations').hidden=true;
+  $('noteTools').hidden=true;$('source').dataset.annotate='false';
+  $('noteState').textContent='';
+  pendingMetadata?.();
+  $('residualRow').hidden=true;$('residuals').checked=false;
+  $('guideLabel').textContent='';$('jointInfo').textContent='';
+  if(ep?.demo){ep.track=ep.demo;ep.raw=ep.demoRaw;ep.guide=ep.demoGuide;ep.study=null;}
+  if($('variant').value==='surface')$('variant').value='native';
   video.pause();const url=video.src;
   video.removeAttribute('src');video.load();if(url)URL.revokeObjectURL(url);
   $('source').hidden=true;$('reference').hidden=true;$('openSource').hidden=false;
@@ -75,9 +134,68 @@ function expire(){
   if(reference && now()>=reference.until){clearReference('Original evidence deadline reached.');return true;}
   return false;
 }
+// A media element can report a requested time while still displaying the
+// previous picture. Require a compositor timestamp for a new observation.
+function noteState(){
+  const packet=reference?.packet;
+  const editing=!!packet?.native&&$('annotate').checked;
+  $('annotations').hidden=!packet?.native;
+  $('noteTools').hidden=!editing;
+  $('source').dataset.annotate='false';
+  if(!editing)return null;
+  const ref=sampleReference(packet,ep,tick);
+  const valid=!playing&&!loading&&!$('source').hidden&&!video.seeking&&video.readyState>=2&&
+    Number.isInteger(ref?.source)&&!ref.hold&&!ref.synthetic&&Number.isFinite(presented)&&
+    Math.abs(presented-ref.time)<.001&&Math.abs(video.currentTime-ref.time)<.001&&now()<reference.until;
+  const actor=ref?.actors[Number($('actor').value)]?.id,joint=names[Number($('joint').value)];
+  $('source').dataset.annotate=String(valid);
+  $('withhold').disabled=!valid;
+  $('undo').disabled=$('saveNotes').disabled=!reference.notes.length;
+  const msg=valid?'Click the video for '+actor+' · '+joint+' · frame '+ref.source:
+    video.requestVideoFrameCallback?'Pause on a linked whole video frame to mark a joint.':'Frame callbacks unavailable. Notes disabled.';
+  $('noteState').textContent=msg+' · '+reference.notes.length+' edits';
+  return valid?{actor,joint:joint.toLowerCase().replace(' ','_'),source_frame:ref.source,pts:ref.pts}:null;
+}
+function writeNote(xy){
+  const stamp=noteState();
+  if(!stamp||expire())return;
+  reference.notes.push({...stamp,kind:xy?'manual_visible':'withhold',xy});
+  draw();
+}
+function notes(){
+  const byPoint=new Map();
+  for(const p of reference.notes)byPoint.set(JSON.stringify([p.source_frame,p.actor,p.joint]),p);
+  return [...byPoint.values()];
+}
+$('landmarks').onclick=e=>{
+  if(!noteState())return;
+  const rect=$('landmarks').getBoundingClientRect();
+  const xy=rasterMapping(rect.width,rect.height,video,reference.packet).pixel(e.clientX-rect.left,e.clientY-rect.top);
+  if(xy)writeNote(xy);
+};
+$('annotate').onchange=()=>{
+  if($('annotate').checked){
+    play(false);$('layout').value='split';$('points').checked=true;
+  }
+  draw();
+};
+$('withhold').onclick=()=>writeNote(null);
+$('undo').onclick=()=>{if(reference&&!expire()){reference.notes.pop();draw();}};
+$('saveNotes').onclick=()=>{
+  if(!reference?.packet?.native||expire()||!reference.notes.length)return;
+  const p=reference.packet;
+  const stamp=Object.fromEntries(['source_sha256','candidate_sha256','job_fingerprint','clip_id','rights_ref','expires_at'].map(k=>[k,p[k]]));
+  const file={schema:'frwf2.dockyard.annotations.v1',...stamp,source_kind:p.native.sourceKind,training_eligible:false,points:notes()};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(file)+'\n'],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='dockyard-notes.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+
 function syncVideo(ref,rate){
   const packet=reference.packet,offset=Number($('offset').value);
-  const time=mediaTime(tick,ep,offset,packet);
+  const intake=reference.intake;
+  const cue=intake?reviewTime(intake,$('window').selectedIndex,(tick-ep.beat)/ep.hz,offset):null;
+  const time=intake?(cue?.time??null):mediaTime(tick,ep,offset,packet);
   const layout=$('layout').value;
   const visible=layout!=='off'&&time!==null&&time>=0&&time<video.duration;
   $('source').hidden=!visible;
@@ -85,7 +203,7 @@ function syncVideo(ref,rate){
   $('source').style.opacity=layout==='split'?1:Number($('opacity').value)/100;
   if(!visible)video.pause();
   else {
-    if(!playing||packet){
+    if(!playing||packet||intake){
       video.pause();
       if(Math.abs(video.currentTime-time)>.0002)video.currentTime=time;
     }else{
@@ -97,35 +215,182 @@ function syncVideo(ref,rate){
   if(packet && ref){
     const pts=ref.actors.flatMap(a=>a.points),manual=pts.filter(p=>p?.kind==='manual').length;
     const inferred=pts.filter(p=>p?.kind==='inferred').length;
+    const synthetic=packet.native?.sourceKind==='synthetic';
     $('guideLabel').hidden=false;
     $('guideLabel').textContent=packet.clip_id+' · Guide '+ref.index+' · '+(ref.synthetic?'Synthetic':
       ref.source===null?'No source link':'Source '+fmt(ref.source)+' · PTS '+ref.pts.toFixed(4))+
-      ' · '+manual+' manual / '+inferred+' inferred / '+(30-manual-inferred)+' absent';
-    $('status').textContent='Lime = fitted proxy. Cyan = manual 2D. Amber = inferred. Depth and support unverified. '+(ref.hold??'');
+      ' · '+(synthetic?(manual+inferred)+' synthetic':manual+' manual / '+inferred+' inferred')+
+      ' / '+(30-manual-inferred)+' absent';
+    $('status').textContent=(synthetic?'Lilac · synthetic projection. ':
+      'Cyan · manual 2D. Amber · inferred. ')+'Lime · authored depth. '+(ref.hold??'')+
+      ($('residuals').checked?' Squares · approximate projection in source pixels.':'');
   }else{
     $('guideLabel').hidden=true;
-    $('status').textContent=packet?'No linked candidate on this tick or route. Procedural fallback.':
+    $('status').textContent=intake?visible?
+      'Timing only · frame '+cue.frame+' · PTS '+cue.pts.toFixed(3)+' s'+
+      (cue.uncertainty?' · manual cue ±'+cue.uncertainty+' frames':'')+
+      (cue.reasons.length?' · review boundary near '+cue.reasons.join(' / '):'')+' · No pose link.':
+      'Image only · hidden, outside the window or in a clock gap.':
+      packet?'No linked candidate on this tick or route. Procedural fallback.':
       visible?'Manual alignment · '+fmt(time)+' s · Uncalibrated image space.':'Video hidden or outside the selected interval.';
   }
-  markers($('landmarks'),video,packet,$('points').checked?ref:null);
+  const key=({engine:'engine',native:'retarget',raw:'retarget',surface:'retarget'})[$('variant').value];
+  $('residualRow').hidden=!packet?.native||!key;
+  pending();
+  markers($('landmarks'),video,packet,$('points').checked&&visible?ref:null,
+    key&&$('residuals').checked?selected().frames[tick].projection:null,key,$('annotate').checked?notes():[]);
 }
 function speed(){
   const cinema=$('angle').value==='cinema'&&!$('reduced').checked;
   return Number($('rate').value)*(highlightFrame(ep.clip,tick,cinema)?.rate??1);
 }
+function selected(){
+  const kind=$('variant').value;
+  return kind==='raw'?ep.raw:kind==='surface'&&ep.study?ep.study:ep.track;
+}
+async function chooseTrack(){
+  if($('variant').value!=='surface'||ep.study)return draw();
+  play(false);
+  lock(true);
+  const generation=sourceGeneration;
+  const valid=()=>generation===sourceGeneration&&(!reference||now()<reference.until);
+  try{
+    ep.study=await bake(fitTrack(ep,base,ep.guide,{surface:true}),'Checking experimental wrist offsets',valid);
+  }catch(error){
+    $('variant').value='native';
+    if(valid())throw error;
+    expire();
+  }finally{
+    lock(false);
+    draw();
+  }
+}
+function diagnostic(){
+  const track=$('variant').value;
+  if(!['native','raw','surface','engine'].includes(track))return {alerts:[]};
+  const proof=track!=='engine'?selected().metrics:ep.metrics;
+  const alerts=[...proof.alerts];
+  if(track==='surface')for(const f of selected().frames){
+    if(f.players.some(p=>p.edits.some(e=>e.basis==='experimental-surface-fit'&&Math.hypot(...e.offset)>.04)))
+      alerts.push({tick:f.tick,code:'wrist moved over 40 mm'});
+  }
+  const key=track!=='engine'?'hit':'old';
+  for(const [tick,list] of selected().surfaces.frames.entries()){
+    if(list.some(r=>r[key].intersection))alerts.push({tick,code:'intersecting grip surfaces'});
+    else if(list.some(r=>r[key].gap>.015))alerts.push({tick,code:'grip separation'});
+  }
+  for(const r of proof.recovery)
+    for(const tick of r.unbracedRiseTicks)alerts.push({tick,code:'rise without a nearby boot or hand'});
+  return {alerts:alerts.sort((a,b)=>a.tick-b.tick)};
+}
+
+function trace(rows){
+  const canvas=$('trace'),w=canvas.width=Math.round(canvas.clientWidth*devicePixelRatio);
+  const h=canvas.height=Math.round(38*devicePixelRatio);
+  if(!w||!h)return;
+  const ctx=canvas.getContext('2d'),x=t=>t*w/(rows.length-1);
+  const held=selected().metrics.transfer.loadedTicks;
+  if(held.length){
+    ctx.fillStyle='#d1fc5222';
+    ctx.fillRect(x(held[0]),0,x(held.at(-1)+1)-x(held[0]),h);
+  }
+  for(const [i,color] of ['#66d9ff','#ff9367'].entries()){
+    ctx.strokeStyle=color;ctx.lineWidth=1.6*devicePixelRatio;ctx.beginPath();
+    rows.forEach((r,t)=>ctx.lineTo(x(t),h*(1-r.players[i].bones.pelvis[1]/1.75)));
+    ctx.stroke();
+  }
+  for(const a of diagnostic().alerts){
+    ctx.fillStyle='#ffb45e';ctx.fillRect(x(a.tick)-1,h*.8,2*devicePixelRatio,h*.2);
+  }
+  ctx.fillStyle='#eaffb1';ctx.fillRect(x(tick)-1,0,devicePixelRatio*1.5,h);
+  $('traceKey').textContent=held.length?'Hold '+held[0]+'–'+held.at(-1):'No bearing samples';
+}
+$('trace').onclick=e=>{
+  if(!loading)seek(Math.round(e.offsetX/$('trace').clientWidth*(ep.frames.length-1)));
+};
+$('toggle').onclick=()=>{
+  $('variant').value=['native','surface','raw'].includes($('variant').value)?'engine':'native';draw();
+};
+
+const mm=v=>v==null?'—':(v*1000).toFixed(1);
+function metrics(variant,geometry,ref,contacts){
+  const active=selected(),frame=active.frames[tick],native=['native','raw','surface'].includes(variant),m=active.metrics;
+  const original=ep.metrics,cmp=active.comparison,proof=diagnostic();
+  const alerts=proof.alerts,warning=alerts.find(a=>a.tick===tick);
+  const source=reference?.packet?.native;
+  const linked=frame.players.some(p=>p.edits.some(e=>Array.isArray(e.basis)));
+  $('trackLabel').dataset.fit=String(native);
+  $('trackLabel').textContent=variant==='surface'?'SKIN STUDY  /  OFFSETS':variant==='raw'?'GUIDE ONLY  /  '+(source?'VIDEO':'SCRIPTED'):native?source?
+    linked?'VIDEO GUIDE  /  FITTED':'PROCEDURAL FALLBACK  /  FITTED':
+    'RIG TRANSFER  /  SCRIPTED':$('variant').selectedOptions[0].textContent.toUpperCase();
+  $('donor').textContent=!native?'Same 60 Hz command tape':source?
+    (source.sourceKind==='synthetic'?'Synthetic video':'Local guide')+' · '+reference.packet.clip_id+
+    (reference.packet.nativeSource?' · fitted FK':'')+' · authored depth':
+    'Chelsea + Wrecking Ball → Chad + Dale · scripted control';
+  $('toggle').textContent=native?'Show original':'Show transfer';
+  $('metric').textContent='Boot depth  '+mm(original.support.penetrationM)+' → '+mm(m.support.penetrationM)+' mm';
+  const gap=geometry.flatMap(g=>g.hands.map(h=>h.gap));
+  const post=geometry.find(g=>g.post)?.post;
+  const transfer=geometry[m.transfer.holder];
+  const lead=transfer.leadProjection,margin=transfer.supportArea?.marginM;
+  $('contactInfo').textContent='Sole L/R  '+geometry.map(g=>g.boots.map(b=>mm(b.y)).join('/')).join('  ·  ')+' mm\n'+
+    (gap.length?'Sampled  '+gap.map(mm).join(' / ')+' mm':'No loaded grip sample')+
+    (post?'\nAssumed '+post.side+' brace  '+mm(post.floorM)+' mm · palm skin':'')+
+    (lead===null?'':'\nLead projection  '+(lead*100).toFixed(0)+'% · torso proxy')+
+    (margin==null?'':'\nBoot hull  '+mm(Math.abs(margin))+' mm '+(margin<0?'outside':'inside'));
+  $('meshInfo').dataset.warning=String(contacts.some(c=>c.intersection));
+  $('meshInfo').textContent=contacts.map(h=>(h.slot?'Dale':'Chad')+' '+(h.side<0?'L':'R')+' • '+h.name+'  '+
+    (h.intersection?'mesh crossing':mm(h.gap)+' mm')).join('\n');
+  const name=m.transfer.bearing,exact=active.surfaces.summary[name];
+  $('compare').textContent='Original → '+(variant==='surface'?'skin study':variant==='raw'?'guide only':'rig transfer')+'\n'+
+    'Peak '+name+' gap  '+mm(exact?.beforeMaxM)+' → '+mm(exact?.afterMaxM)+' mm\n'+
+    'Crossings  '+exact?.beforeIntersections+' → '+exact?.afterIntersections+' / '+exact?.pairs+' hand samples\n'+
+    'Gait slide  '+mm(original.support.gait.peakSlide)+' → '+mm(m.support.gait.peakSlide)+' mm\n'+
+    'Body jerk  '+cmp.jerkChangePct.body.toFixed(1)+'%  ·  Hands  '+cmp.jerkChangePct.hands.toFixed(1)+'%\n'+
+    'Both ready  T '+ep.both+'  ·  '+m.guideActorTicks+' guided actor-ticks\n'+
+    'Gaps use selected skin triangles. Lead projection estimates balance only.';
+  $('warning').textContent=!['engine','raw','native','surface'].includes(variant)?'Comparison only':
+    alerts.length?'Next warning · '+new Set(alerts.map(a=>a.tick)).size:'No flagged ticks';
+  $('warning').disabled=!alerts.length;
+  const actor=ref?.actors[Number($('actor').value)],j=Number($('joint').value);
+  $('jointInfo').textContent=actor?[
+    !actor.points[j]?'2D absent':source?.sourceKind==='synthetic'?'Synthetic projection':'2D '+actor.points[j].kind,
+    actor.fill[j],actor.depth,'Support '+(actor.support?.mode??'unknown'),'Confidence unavailable'
+  ].join(' · '):'No linked observation. Pose supplied by the scripted control or native performance.';
+  const projection=native&&source&&frame.projection;
+  $('note').textContent=(warning?'T '+tick+' · '+warning.code+'. ':'')+
+    (variant==='surface'&&cmp.surfaceFit?'Review hold · Wrist offsets up to '+mm(cmp.surfaceFit.maxWristM)+' mm. Original grip goals changed. ':
+      native&&cmp.holds.length?'Review hold · '+cmp.holds.join(', ')+'. ':'')+
+    (projection?'Approx. image RMS '+fmt(projection.engineRmsPx)+' → '+fmt(projection.retargetRmsPx)+' px.':
+    variant==='guided'?'Wrist-only image guide. Unverified depth.':
+    'Flat mat assumption. No force or collision proof.');
+}
+
 function draw(){
-  if(loading)return;
+  if(loading||outage)return;
   expire();
-  const row=ep.frames[tick],settings=view(),variant=$('variant').value;
+  const row=ep.frames[tick],settings={...view(),actor:Number($('actor').value)},variant=$('variant').value;
   const ref=sampleReference(reference?.packet,ep,tick);
   if(reference)syncVideo(ref,speed());
   cache.restore(row.snapshot);
-  let players=row.players;
-  if(variant!=='engine'){
-    for(const [i,a] of stage.actors.entries())a.qualification=row.players[i].fit;
-    players=evaluate(row,stage.actors,variant,ref?.guide);
+  let players=row.players,geometry=row.geometry,rows=ep.frames;
+  for(const [i,a] of stage.actors.entries())a.qualification=row.players[i].fit;
+  if(['native','raw','surface'].includes(variant)){
+    rows=selected().frames;
+    const frame=rows[tick];
+    stage.actors.forEach((a,i)=>applyPose(a,selected().rigs[i],frame.local[i]));
+    players=frame.players;geometry=frame.geometry;
+  }else if(variant!=='engine'){
+    base.cache.restore(row.snapshot);
+    base.actors.forEach((a,i)=>a.qualification=row.players[i].fit);
+    players=evaluate(row,base.actors,variant,ref?.guide);
+    geometry=measurePose(base.actors,base.probes,row,players);
+    cache.restore(base.cache.save());
   }
-  stage.draw(row,ep,settings,players,ep.frames.slice(Math.max(0,tick-30),tick+1).map(r=>r.players),ref);
+  const contacts=['native','raw','surface','engine'].includes(variant)?
+    selected().surfaces.frames[tick].map(r=>variant!=='engine'?r.hit:r.old):[];
+  stage.draw(row,ep,settings,players,rows.slice(Math.max(0,tick-30),tick+1).map(r=>r.players),ref,geometry,contacts);
+  trace(rows);
   $('seek').value=tick;$('phase').textContent=row.phase;$('frame').textContent='T '+tick;
   $('clock').textContent=fmt(tick/60)+' / '+fmt((ep.frames.length-1)/60)+' s';
   $('stamp').textContent='60 Hz · '+speed().toFixed(2)+'×';
@@ -137,25 +402,15 @@ function draw(){
     name.textContent=p.id;mode.textContent=p.mode;
     line.append(name,mode,document.createTextNode(fmt(p.hp)+' HP'));return line;
   }));
-  const gap=q=>(q.peakGapM*1000).toFixed(2);
-  $('metric').textContent='Peak sole gap · '+gap(ep.original)+' → '+gap(ep.corrected)+' mm';
-  const report=variant==='corrected'?ep.corrected:ep.original;
-  const warning=report.alerts.find(a=>a.tick===tick);
-  const edits=players.flatMap(p=>p.edits);
-  $('warning').textContent='Next warning · '+report.alerts.length;
-  $('warning').disabled=!report.alerts.length;
-  const guide=ref?.actors[Number($('actor').value)],j=Number($('joint').value);
-  $('jointInfo').textContent=guide?[
-    '2D '+(guide.points[j]?.kind??'absent'),guide.fill[j],guide.depth,
-    'Support '+(guide.support?.mode??'unknown'),'Confidence unavailable'
-  ].join(' · '):'Engine-generated poses. No linked source evidence on this tick.';
-  $('note').textContent=(warning?warning.code+' · ':'')+
-    (edits.length?edits.map(e=>e.joint+' '+fmt(1000*Math.hypot(...e.offset))+' mm').join(', '):
-     'Both ready at '+ep.both)+'. Ankle proxy on a flat mat. Grip and surface contacts require visual review.';
+  metrics(variant,geometry,ref,contacts);
 }
 function seek(t){play(false);if(!loading){tick=Math.max(0,Math.min(ep.frames.length-1,t));draw();}}
 function animate(at){
   if(!loading && playing){
+    // A stalled decoder must not show marks from a later frame over old pixels.
+    if((reference?.packet||reference?.intake)&&!$('source').hidden&&video.seeking){
+      last=at;requestAnimationFrame(animate);return;
+    }
     const elapsed=Math.min(100,at-last);last=at;partial+=elapsed*.06;
     const before=tick;
     while(partial>=1/speed()){
@@ -169,7 +424,7 @@ function animate(at){
   requestAnimationFrame(animate);
 }
 $('warning').onclick=()=>{
-  const {alerts}=$('variant').value==='corrected'?ep.corrected:ep.original;
+  const {alerts}=diagnostic();
   seek((alerts.find(x=>x.tick>tick)??alerts[0]).tick);
 };
 $('play').onclick=()=>{if(tick===ep.frames.length-1)seek(0);play(!playing);};
@@ -177,7 +432,8 @@ $('prev').onclick=()=>seek(tick-1);$('next').onclick=()=>seek(tick+1);
 $('seek').oninput=e=>seek(Number(e.target.value));
 $('zoomIn').onclick=()=>stage?.zoom(.85);$('zoomOut').onclick=()=>stage?.zoom(1/.85);
 $('reset').onclick=()=>{stage?.reset();draw();};
-for(const id of ['actor','joint','variant','mesh','floor','bones','trails','support','contact','angle','reduced','rate','points','layout','opacity','offset'])
+$('variant').oninput=()=>chooseTrack().catch(fail);
+for(const id of ['actor','joint','mesh','floor','bones','trails','support','contact','angle','reduced','rate','points','residuals','layout','opacity','offset','window'])
   $(id).oninput=draw;
 for(const id of ['slam','reverse','seat','approach']){
   const change=()=>{if(!loading)build(id==='reverse'||id!=='slam'&&ep.reversal).catch(fail);};
@@ -191,44 +447,119 @@ document.onkeydown=e=>{
 $('openSource').onclick=()=>{play(false);$('error').textContent='';$('dialog').showModal();};
 $('packet').onchange=()=>{$('expiryRow').hidden=!!$('packet').files.length;$('expiry').required=!$('expiryRow').hidden;};
 $('cancel').onclick=()=>$('dialog').close();
-$('dialog').onclose=()=>{sourceGeneration++;$('import').reset();$('packet').onchange();};
+$('dialog').onclose=()=>{
+  if(!reference){
+    clearReference('Reference canceled.');
+    if(ep?.demo){lock(false);draw();}
+  }
+  $('attach').disabled=false;
+  $('import').reset();$('packet').onchange();
+};
 $('clear').onclick=()=>{clearReference();draw();};
 $('import').onsubmit=async event=>{
   event.preventDefault();
+  if($('attach').disabled||reference||loading)return;
+  $('attach').disabled=true;
   const generation=++sourceGeneration;
   const file=$('videoFile').files[0],json=$('packet').files[0];
   let url=null;
   try{
     if(!file||file.size>512*1024*1024||json?.size>32*1024*1024||!$('authorized').checked)
       throw Error('Check authorization and file size (512 MiB video, 32 MiB packet).');
-    let packet=null;
+    let packet=null,intake=null;
     if(json){
       const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
       const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
-      packet=validatePacket(JSON.parse(await json.text()),hash,now());
+      const data=JSON.parse(await json.text());
+      if(data?.schema==='frwf2.dockyard.intake.v1')intake=validateIntake(data,hash,now());
+      else packet=validatePacket(data,hash,now());
     }
-    const deadline=packet?Date.parse(packet.expires_at):new Date($('expiry').value).getTime();
+    const deadline=packet||intake?Date.parse((packet??intake).expires_at):new Date($('expiry').value).getTime();
     if(!Number.isFinite(deadline)||deadline<=now())throw Error('Evidence has expired or has no original deadline.');
     if(sourceGeneration!==generation)return;
     url=URL.createObjectURL(file);
     await new Promise((resolve,reject)=>{
-      video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('This browser cannot decode the video.'));
+      const finish=error=>{
+        clearTimeout(timer);video.onloadedmetadata=null;video.onerror=null;
+        pendingMetadata=null;
+        if(error)reject(error);else resolve();
+      };
+      pendingMetadata=()=>finish(Error('Reference canceled.'));
+      const timer=setTimeout(()=>finish(Error('Timed out reading local media.')),15000);
+      video.onloadedmetadata=()=>finish();
+      video.onerror=()=>finish(Error('This browser cannot decode the video.'));
       video.src=url;
     });
     if(sourceGeneration!==generation||deadline<=now()||!Number.isFinite(video.duration))throw Error('Source unavailable.');
-    reference={packet,until:deadline};
-    $('guided').disabled=!packet;$('offsetRow').hidden=!!packet;
-    $('offset').value=String(ep.beat/60);$('layout').value='overlay';
+    if(intake&&intake.pts_s.at(-1)-intake.pts_s[0]>=video.duration+.001)throw Error('Video clock mismatch.');
+    if((packet||intake)&&!displayMatches(packet??intake,video.videoWidth,video.videoHeight))
+      throw Error('Decoded display size differs from the reference.');
+    if(packet?.native){
+      const guide=videoGuide(ep,packet);
+      if(!guide)throw Error('Choose the matching route, seat and opening first.');
+      lock(true);
+      const live=()=>generation===sourceGeneration&&deadline>now();
+      const raw=await bake(fitTrack(ep,base,guide,{correct:false}),'Applying the reviewed guide',live);
+      const track=await bake(fitTrack(ep,base,guide),'Checking the corrected take',live);
+      if(!track.metrics.guideActorTicks)throw Error('No usable joint directions.');
+      ep.raw=raw;ep.track=track;ep.guide=guide;ep.study=null;
+      $('variant').value='native';
+    }
+    if(generation!==sourceGeneration||deadline<=now()||!$('dialog').open)throw Error('Source unavailable.');
+    reference={packet,intake,until:deadline,notes:[]};
+    $('windowRow').hidden=!intake?.windows.length;
+    for(const w of intake?.windows??[])$('window').add(new Option(w.id+' · '+(intake.pts_s[w.marker]-intake.pts_s[0]).toFixed(2)+' s',w.id));
+    $('guided').disabled=!packet||packet.clip_id==='G02'||packet.quality?.status!=='structural review only';$('offsetRow').hidden=!!packet||!!intake?.windows.length;
+    $('offset').value=String(ep.beat/60);$('layout').value=intake?'split':'overlay';
     $('reference').hidden=false;$('openSource').hidden=true;
-    $('dialog').close();draw();
+    lock(false);$('dialog').close();draw();
   }catch(err){
     if(url)URL.revokeObjectURL(url);
+    if(sourceGeneration!==generation)return;
+    $('attach').disabled=false;
+    if(!reference){
+      video.pause();video.removeAttribute('src');video.load();
+      ep.raw=ep.demoRaw;ep.track=ep.demo;ep.guide=ep.demoGuide;ep.study=null;lock(false);draw();
+    }
     $('error').textContent=err.message;
   }
 };
 setInterval(()=>{if(expire())draw();},500);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false);else draw();});
-window.addEventListener('pagehide',()=>{play(false);clearReference();});
+window.addEventListener('pagehide',()=>{play(false);clearReference();if(ep?.demo){lock(false);draw();}});
+// A browser may never restore a lost context. Replace just the render
+// surface after a timeout, keeping the fitted take, private source and tick.
+function watchGraphics(canvas){
+  function resume(){
+    if(outage!==canvas)return;
+    outage=null;
+    lock(loading);
+    if(!loading)draw();
+  }
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();
+    if(canvas!==$('ring')||outage)return;
+    outage=canvas;play(false);lock(loading);
+    $('loading').textContent='Restoring graphics…';
+    setTimeout(async()=>{
+      if(outage!==canvas||canvas!==$('ring')||!stage)return;
+      try{
+        canvas.removeEventListener('webglcontextrestored',resume);
+        const replacement=canvas.cloneNode(false);
+        canvas.replaceWith(replacement);
+        watchGraphics(replacement);
+        const fresh=await createStage(replacement);
+        const next=rigCache(fresh.actors);
+        if(next.shape!==cache.shape)throw Error('Restored render rig differs');
+        stage.release();
+        stage=fresh;cache=next;
+        resume();
+      }catch(error){fail(error);}
+    },1600);
+  });
+  canvas.addEventListener('webglcontextrestored',resume);
+}
+watchGraphics($('ring'));
 new ResizeObserver(()=>draw()).observe($('world'));
 requestAnimationFrame(animate);
 build(false).catch(fail);
