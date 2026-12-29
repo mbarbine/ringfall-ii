@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
-import {join} from "node:path";
+import {dirname,join} from "node:path";
 import test from "node:test";
 
 test("checkout lock excludes concurrent installs and tests and releases after failure", t => {
@@ -16,8 +16,16 @@ test("checkout lock excludes concurrent installs and tests and releases after fa
     spawnSync(command, args, {cwd, env:{...env,...extra}, encoding:"utf8"});
   const suite = [join(process.cwd(), "tools/test-suite.mjs")];
   mkdirSync(join(cwd, "tests"));
-  mkdirSync(join(cwd, "tools/tests"), {recursive:true});
-  writeFileSync(join(cwd, "tools/tests/pwa-build.test.mjs"), '// Isolated runner fixture; no PWA acceptance is asserted.\n');
+  for(const path of [
+    "tools/tests/pwa-build.test.mjs", "tools/tests/static-cache-policy.test.mjs",
+    "tools/tests/repo-snapshot.test.mjs", "tools/tests/repo-capsule.test.mjs",
+    "tools/tests/test-suite.test.mjs", "tests/build-observe.test.mjs",
+    "tests/dockyard/episode.test.mjs", "tests/dockyard/native.test.mjs",
+    "tests/dockyard/response.test.mjs", "tests/dockyard/decision.test.mjs",
+  ]){
+    mkdirSync(dirname(join(cwd,path)),{recursive:true});
+    writeFileSync(join(cwd,path),'// Isolated lock fixture; no component acceptance is asserted.\n');
+  }
   writeFileSync(join(cwd, "tests/fail.test.js"), 'throw Error("fixture failure");');
   const failed = run(process.execPath, suite);
   assert.equal(failed.status, 1);

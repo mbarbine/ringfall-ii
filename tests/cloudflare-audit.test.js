@@ -2,12 +2,12 @@
 // Exercise the real read-only observer with bounded local HTTP response fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {copyFile, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {auditTarget, observeCloudflare, parseAuditArgs, writeAudit} from '../tools/cloudflare-audit.mjs';
+import {auditSource, auditTarget, observeCloudflare, parseAuditArgs, writeAudit} from '../tools/cloudflare-audit.mjs';
 
 const account = 'ab'.repeat(16), token = 'test-only-bearer-' + 't'.repeat(24);
 const credentials = {CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token};
@@ -223,12 +223,28 @@ test('receipt creation refuses overwrites before any observation starts and CLI 
   await assert.rejects(writeAudit(file, async () => {reads++; return {retained: false};}), {code: 'EEXIST'});
   assert.equal(reads, 1); assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), {retained: true});
   const command = fileURLToPath(new URL('../tools/cloudflare-audit.mjs', import.meta.url));
+  // Source observation belongs to an actual isolated checkout, so exported
+  // source trees can exercise the CLI without inventing a repository identity.
+  assert.equal(auditSource(directory).status,'unobserved');
+  await mkdir(join(directory,'tools'));
+  const fixtureCommand=join(directory,'tools','cloudflare-audit.mjs');
+  await copyFile(command,fixtureCommand);
+  const git=(...args)=>{
+    const result=spawnSync('git',args,{cwd:directory,encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+    return result.stdout.trim();
+  };
+  git('init','--quiet');git('add','tools/cloudflare-audit.mjs');
+  git('-c','user.name=Audit Fixture','-c','user.email=audit@example.test',
+    '-c','commit.gpgsign=false','commit','--quiet','-m','Isolated CLI source observation');
+  const revision=git('rev-parse','HEAD');
   const output = resolve(directory, 'missing.json');
-  const run = spawnSync(process.execPath, [command, '--output', output], {encoding: 'utf8', timeout: 10000,
+  const run = spawnSync(process.execPath, [fixtureCommand, '--output', output], {encoding: 'utf8', timeout: 10000,
     env: {...process.env, CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', CLOUDFLARE_API_KEY: token}});
   assert.equal(run.status, 1, run.stderr);
   const receipt = JSON.parse(await readFile(output, 'utf8'));
   assert.equal(receipt.status, 'not-run'); assert.equal(receipt.source.status, 'observed');
+  assert.equal(receipt.source.revision,revision);
   assert.match(receipt.source.revision, /^[a-f0-9]{40}$/); assert.equal(typeof receipt.source.dirty, 'boolean');
   assert.equal((run.stdout + run.stderr).includes(token), false);
 });

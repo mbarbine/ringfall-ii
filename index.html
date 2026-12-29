@@ -175,6 +175,12 @@
                 <option value="hard">Hard</option>
               </select>
             </div>
+            <div id="combat-learning-settings">
+              <label class="combat-learning-toggle" for="cpu-learning"><input id="cpu-learning" type="checkbox" checked> Local CPU learning</label>
+              <p>For new local singles bouts. Opponents adapt their punch and kick choices from resolved exchanges on this device. No data is uploaded.</p>
+              <button id="clear-combat-learning" type="button">Reset learning history</button>
+              <p id="combat-learning-summary" role="status"></p>
+            </div>
             <div id="drill-field" hidden>
               <label for="drill">Training drill</label
               ><select id="drill"></select>
@@ -195,6 +201,8 @@
           <button id="counter-clinic">Practice counters</button>
           <button id="throw-clinic">Practice throws</button>
           <button id="mat-defense-clinic">Practice mat defense</button>
+          <button id="motion-lab-practice">Motion Lab · Save the Slam</button>
+          <a class="motion-lab-link" href="/motion-lab">Open Motion Lab review</a>
           <button id="gym">Open Gym</button>
           <button id="open-mat-practice">Open Mat Practice</button>
         </div>
@@ -254,6 +262,7 @@
         <div class="clock">
           <b id="clock">5:00</b><span id="reserve" hidden></span><span id="tally" aria-label="Falls" hidden></span><small id="venue-name"></small
           ><small id="range"></small><small id="daily-live" hidden></small>
+          <small id="combat-learning-status" aria-label="Local CPU learning status" hidden></small>
         </div>
       </div>
       <div id="fall-card" role="status" hidden>

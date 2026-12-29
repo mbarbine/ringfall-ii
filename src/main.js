@@ -81,6 +81,7 @@ import {
   unlockCode,
   balance,
   moves,
+  moveAt,
 } from "./league.js";
 import {
   houseSpots,
@@ -163,6 +164,7 @@ import {createMatchCinema} from "./match-cinema.js";
 import {createArenaFieldSession,settleArenaFieldResult} from "./arena-field.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
 import {checkpointChanged} from "./world-checkpoint.js";
+import {createLocalCombatLearning,combatLearningStorageKey} from "./combat-learning.js";
 const $ = (id) => document.getElementById(id);
 const storage = {
   get(k, f) {
@@ -180,6 +182,11 @@ const storage = {
     }
   },
 };
+const combatLearning=createLocalCombatLearning({
+  enabled:storage.get("cpu-learning-enabled",true)!==false,
+  read:()=>JSON.parse(localStorage.getItem("ringfall2."+combatLearningStorageKey)),
+  write:value=>localStorage.setItem("ringfall2."+combatLearningStorageKey,JSON.stringify(value)),
+});
 let mode = "singles",
   screen = "desk",
   arena,
@@ -203,6 +210,8 @@ import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchang
 import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
 import {throwClinicLesson,createThrowClinic,throwClinicCue,throwClinicPartner,observeThrowClinic} from "./throw-clinic.js";
 import {matDefenseLesson,createMatDefense,matDefenseCue,matDefensePartner,observeMatDefense} from "./mat-defense-clinic.js";
+import {motionLabLesson,createMotionLabDrill,motionLabCue,motionLabPartner,observeMotionLab} from "./motion-lab-drill.js";
+import {motionLabOptions} from "./motion-lab-exchange.js";
 let gym=null;
 let takeover=null, chances=null;
 let highlights = new Highlight(),
@@ -314,6 +323,37 @@ async function watchRetainedReplay(id){
     return;
   }
   void play(tape.options,tape);
+}
+async function reviewRetainedMotion(id){
+  const token=epoch,back=restoreOverlay;
+  const unavailable=message=>{
+    if(token!==epoch)return;
+    overlay("Motion Lab","Review unavailable",message,
+      [...(back?[["Back to result",back]]:[]),["Match desk",leave]]);
+  };
+  try{
+    const tape=await replayLibrary.get(id);
+    if(token!==epoch)return;
+    if(!tape||tape.schema!==1||tape.v!==39||tape.options.mode!=="singles"||tape.options.ids.length!==2){
+      unavailable("This review needs an unexpired recording of a two-fighter singles bout.");
+      return;
+    }
+    // A separate page cannot read this tab's memory-only fallback. Persist the
+    // same validated tape without changing its identity or retention deadline.
+    const stored=await replayLibrary.save(tape);
+    if(token!==epoch)return;
+    if(!stored.durable){
+      unavailable("The recording could not be retained for Motion Lab. Return to the result to check whether its local replay is still available.");
+      return;
+    }
+    if(pwa&&!pwa.canNavigate()){
+      unavailable("Finish the pending app update or offline operation before opening Motion Lab.");
+      return;
+    }
+    location.assign("/motion-lab?"+new URLSearchParams({replay:id}));
+  }catch{
+    unavailable("The recording expired or could not be saved for Motion Lab.");
+  }
 }
 let focusUntil = 0, pendingImpact = null, pendingNeutral = false;
 let updateAt = performance.now(), frameAt = updateAt,
@@ -1169,6 +1209,7 @@ function switchPage(page) {
   return true;
 }
 function leave() {
+  retireCombatLearning();
   suspendCombatLiveness();
   closeLocalReservations();
   runtimeBoundary.clear();
@@ -1331,8 +1372,19 @@ function previewCounter() {
   if (reply?.stage==="reply") paintCounter(reply);
 }
 
+function retireCombatLearning() {
+  combatLearning.start(null);
+  const indicator=$("combat-learning-status");
+  indicator.hidden=true;indicator.textContent="";indicator.title="";
+}
+function paintCombatLearning(m=match) {
+  const state=combatLearning.status(m),indicator=$("combat-learning-status");
+  indicator.hidden=!state.active;
+  if(state.active){label(indicator,state.label);indicator.title=state.detail;}
+}
 function paintHud(m = match) {
   if (!m) return;
+  paintCombatLearning(m);
   paintFall(m);
   if(m.race) {
     const {task,goal}=targets[m.options.contract];
@@ -2009,6 +2061,7 @@ function drawArena(...args){
 function beginView() {
   // A menu window must not start a match after consenting to an app update.
   if(pwa && !pwa.canNavigate())return null;
+  retireCombatLearning();
   closeLocalReservations();
   $("game").classList.remove("eliminated-seat");
   runtimeBoundary.clear();
@@ -2074,6 +2127,7 @@ function beginView() {
 }
 function problem(e, token) {
   if(token!==epoch)return;
+  retireCombatLearning();
   const message=e?.message || "Match resources are unavailable.";
   // Browsers can remember a failed lazy import for the life of this document.
   // Never loop a match startup, delete storage, or force an update over another session.
@@ -2196,7 +2250,8 @@ async function play(
       $("hud").hidden = true;
     } else {
       focusUntil = 0;
-      const {localMat,...gameOptions}=selected;
+      const {localMat,...initialOptions}=selected;
+      let gameOptions=initialOptions;
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
       if(!saved && !branch && !options.gymId && !presentation.recordedBooking &&
           gameOptions.mode!=="training" && !Object.hasOwn(gameOptions,"adrenaline"))
@@ -2225,6 +2280,9 @@ async function play(
         gameOptions.directRoutes="ring-v2";
         gameOptions.gripPolicy=gripPolicy;
       }
+      const learningContext={replay:!!saved,branch:!!branch,practice:!!options.gymId,
+        recorded:!!presentation.recordedBooking&&!presentation.refreshLearning,online:false};
+      gameOptions=combatLearning.prepare(gameOptions,learningContext);
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
       const capture=!saved&&!branch&&!options.gymId
@@ -2255,6 +2313,7 @@ async function play(
                 game.options.format==="standard")chances=new TurningPoints();
       if(playback?.expired())throw Error("Replay retention has expired");
       match = game;replayCapture=capture;replayPlayback=playback;
+      combatLearning.start(game,{...learningContext,humanSlots:[0]});
       if(capture)recording=capture.changes;
       if(!saved && !branch && !options.gymId && !titleRun && !outing && game.options.mode==="singles")
         rememberBooking(game.options);
@@ -2265,7 +2324,8 @@ async function play(
         const matMode=isOpenMat?localMat?.mode??"passive":"passive";
         const matCast=isOpenMat?normalizeOpenMatCast(...game.options.ids):null;
         gym={lesson,practice:!!guide||isOpenMat||openRules,guide,rate:isOpenMat?localMat?.rate??1:1,
-          next:0,matMode,matCast,matDraft:matCast,openRulesCard:openRules?gameOptions:null};
+          next:0,matMode,matCast,matDraft:matCast,openRulesCard:openRules?gameOptions:null,
+          motionLabCard:lesson===motionLabLesson?structuredClone(gameOptions):null};
         seat=isOpenMat?openMatSeat(matMode):lesson.seat??0;
         showGym();
       }
@@ -2309,6 +2369,7 @@ function finish() {
     replayed = !!replay,
     online=!!ws;
   music.pause();
+  const learned=(!replayed&&!online&&!takeover)?combatLearning.finish(m):null;
   let finishedReplayId=null;
   if (!replayed && !online && !takeover) {
     finishedReplayId=saveLocalReplay(m);
@@ -2433,7 +2494,8 @@ function finish() {
     if (!campaign)
       actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options.mode === "training" ? m.options :
         { ...m.options, seed: crypto.getRandomValues(new Uint32Array(1))[0],
-          reply:m.result.winner===0?story?.adjustment():undefined }, null, null, excursion,null,{recordedBooking:true})]);
+          reply:m.result.winner===0?story?.adjustment():undefined }, null, null, excursion,null,
+        {recordedBooking:true,refreshLearning:true})]);
     if(story && !campaign && !excursion && m.options.mode==="singles") {
       const rows=story.rows(m,m.players.map(displayName));
       actions.push(["Timeline",()=>{
@@ -2451,6 +2513,8 @@ function finish() {
     else if(!takeover && (finishedReplayId||replay?.schema===1)){
       const id=finishedReplayId??replay.id;
       actions.push(["Watch replay",()=>watchRetainedReplay(id)]);
+      if(m.version===39&&m.options.mode==="singles"&&m.players.length===2)
+        actions.push(["Review in Motion Lab",()=>reviewRetainedMotion(id)]);
     }
   }
   if (highlights.best) actions.push(["Impact replay", openImpact]);
@@ -2465,6 +2529,12 @@ function finish() {
         m.players.reduce((n,p)=>n+p.hits,0)+" hits landed · "+m.result.method+(timing?.summary() ?? ""),
       actions,
     );
+    if(learned&&m.options.cpuPolicy==="brain-v2-learning"){
+      const note=document.createElement("span");
+      note.className="combat-learning-result";
+      note.textContent=learned.label+" · "+learned.detail;
+      $("overlay-text").append(note);
+    }
     scoreTable($("scorecard"),m,scoreNote || (!replayed && !online && !campaign ? rematchCue(m,seat) : ""));
   };
   restoreOverlay();
@@ -2581,7 +2651,7 @@ function groundPrompt(venue) {
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
 function preserveMovingStrike(now,painting,seat=0) {
   const pose=movingStrikePaint(match,replay,ws,now,painting,credit,DT,seat) ??
-    exchangePaint(match,replay,ws,moves,now,painting,credit,DT,seat);
+    exchangePaint(match,replay,ws,moveAt,now,painting,credit,DT,seat);
   if(pose?.resetInterpolation)localPrevious=null;
   if(pose?.hold)pendingImpact=pose.hold;
 }
@@ -2728,7 +2798,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           const openMat=gym.practice&&gym.lesson===freeMountLesson;
           const activeSeat=openMat?openMatSeat(gym.matMode):gym.lesson.seat??0;
           const cmd=gym.practice?runtimeBoundary.stage("input",()=>takePendingNeutral(match.version)??input.sample(match.players[activeSeat],match.version)):gym.lesson.script[match.tick]??{};
-          if(gym.practice && activeSeat===0 && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
+          if(gym.practice && (activeSeat===0||gym.lesson.waitForPlayer) && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
             credit=0;
             break;
           }
@@ -2739,10 +2809,12 @@ function advancePlay(now, singleStep = false, painting = false) {
           frameStage("simulation",()=>gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner}));
           if(gym.practice && match.version>=39)observeLocalInput(match.players[activeSeat]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
+          preserveMovingStrike(now,painting,activeSeat);
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
             gym.next=now+(gym.practice?1400:680);
             break;
           }
+          if(pendingImpact)break;
           continue;
         }
         if (ws) {
@@ -2814,7 +2886,10 @@ function advancePlay(now, singleStep = false, painting = false) {
         const beforeStep=match.tick;
         frameStage("simulation",()=>step(match, { 0: cmd }));
         if(replay)runtimeBoundary.stage("replay",()=>replayPlayback.advanced(match,beforeStep));
-        else replayCapture?.observe(match);
+        else {
+          replayCapture?.observe(match);
+          combatLearning.observe(match);
+        }
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           if(match.version<39 && frameStatsRequested() && cmd.act && capturedAt!=null &&
@@ -3514,18 +3589,23 @@ const openRulesLesson=Object.freeze({
   hint:"Fight the CPU. Mount a downed opponent with Guard + Punch.",
   script:Object.freeze({})
 });
-const gymLessons=[firstExchangeLesson,counterClinicLesson,throwClinicLesson,matDefenseLesson,freeMountLesson,openRulesLesson,...sequences];
+const gymLessons=[firstExchangeLesson,counterClinicLesson,throwClinicLesson,matDefenseLesson,motionLabLesson,freeMountLesson,openRulesLesson,...sequences];
 const guideByLesson=new Map([
   [firstExchangeLesson,{create:createFirstExchange,cue:firstExchangeCue,partner:firstExchangePartner,observe:observeFirstExchange}],
   [counterClinicLesson,{create:createCounterClinic,cue:counterClinicCue,partner:counterClinicPartner,observe:observeCounterClinic}],
   [throwClinicLesson,{create:createThrowClinic,cue:throwClinicCue,partner:throwClinicPartner,observe:observeThrowClinic}],
   [matDefenseLesson,{create:createMatDefense,cue:matDefenseCue,partner:matDefensePartner,observe:observeMatDefense}],
+  [motionLabLesson,{create:createMotionLabDrill,cue:motionLabCue,partner:motionLabPartner,observe:observeMotionLab}],
 ]);
 const makeGymGuide=(lesson,m)=>guideByLesson.get(lesson)?.create(m)??null;
 const gymGuideCue=g=>guideByLesson.get(g.lesson).cue(g.guide,match,input.aim.guard);
 const gymGuidePartner=(g,m)=>guideByLesson.get(g.lesson).partner(g.guide,m);
 const observeGymGuide=(g,m,cmd)=>guideByLesson.get(g.lesson).observe(g.guide,m,cmd);
 const gymOptions=(lesson,localMat={})=>{
+  if(lesson===motionLabLesson){
+    const cast=cardCast("singles");
+    return {...motionLabOptions({ids:[...cast.ids].reverse(),designs:[...cast.designs].reverse(),approach:false}),gymId:lesson.id};
+  }
   if(lesson===openRulesLesson){
     const {adrenaline:_,...practiceCard}=card("singles");
     return {...practiceCard,mode:"singles",format:"standard",gymId:lesson.id};
@@ -3577,7 +3657,7 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
-  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy,traversal:meshPolicy,holdCorner:true});
+  match=createMatch(gym.openRulesCard??gym.motionLabCard??{...gameOptions,equipmentPolicy,traversal:meshPolicy,holdCorner:true});
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
   // Restarted ticks and action serials must not borrow the preceding card's evidence.
   visualAudit?.reset();
@@ -3608,6 +3688,7 @@ $("first-exchange").onclick=()=>play(gymOptions(firstExchangeLesson));
 $("counter-clinic").onclick=()=>play(gymOptions(counterClinicLesson));
 $("throw-clinic").onclick=()=>play(gymOptions(throwClinicLesson));
 $("mat-defense-clinic").onclick=()=>play(gymOptions(matDefenseLesson));
+$("motion-lab-practice").onclick=()=>play(gymOptions(motionLabLesson));
 $("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
 $("open-mat-practice").onclick=()=>play(gymOptions(freeMountLesson));
@@ -3632,7 +3713,7 @@ $("gym-choice").onchange=()=>{
   if(!lesson || previous===lesson)return;
   // Crossing the Open Mat boundary can change both rigs. Use the normal
   // awaited setCard lifecycle instead of a simulation-only reset.
-  if([freeMountLesson,openRulesLesson].includes(lesson) || [freeMountLesson,openRulesLesson].includes(previous)){
+  if([freeMountLesson,openRulesLesson,motionLabLesson].includes(lesson) || [freeMountLesson,openRulesLesson,motionLabLesson].includes(previous)){
     play(gymOptions(lesson));
     return;
   }
@@ -3653,6 +3734,20 @@ $("gym-speed").onclick=()=>{
   if(gym){gym.rate=cycle([1,.5,.25],gym.rate);showGym();}
 };
 $("gym-exit").onclick=leave;
+$("cpu-learning").checked=combatLearning.status().enabled;
+$("cpu-learning").onchange=event=>{
+  const enabled=combatLearning.setEnabled(event.currentTarget.checked);
+  storage.set("cpu-learning-enabled",enabled);
+  $("combat-learning-summary").textContent=enabled
+    ?"Learning is on for new local singles bouts. Earlier recorded matches keep their original behavior."
+    :"Learning is off for new local singles bouts. Saved history is retained.";
+};
+$("clear-combat-learning").onclick=()=>{
+  const state=combatLearning.clear();
+  $("combat-learning-summary").textContent=state.persistence==="memory-only"
+    ?"Learning reset for this session. This browser could not update the saved history."
+    :"Local learning history reset. New bouts start without earlier outcomes.";
+};
 $("desk").removeAttribute("inert");
 document.querySelector(".mast").removeAttribute("inert");
 $("desk-startup").hidden=true;

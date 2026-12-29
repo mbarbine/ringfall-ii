@@ -49,8 +49,10 @@ export function movingStrikePaint(match,replay,network,now,painting,credit,dt,se
 }
 
 // A slow local paint can skip the entire strike-extension pose between the
-// wind-up and recovery. Submit contact on its actual tick, or the authored
-// apex on a miss. Never wait for the browser on behalf of a room or replay.
+// wind-up and recovery. Submit the actual resolved attempt, or the authored
+// apex on a miss. A resolver keeps the live rules' timing aligned with the
+// authority and rig; explicit timing maps remain supported by older callers.
+// Never wait for the browser on behalf of a room or replay.
 export function exchangePaint(match,replay,network,moves,now,painting,credit,dt,seat=0){
  if(!match || match.version<39 || match.phase!=="live" || replay || network)return null;
  const tick=match.tick;
@@ -65,8 +67,10 @@ export function exchangePaint(match,replay,network,moves,now,painting,credit,dt,
        (e.outcome==="hit" || e.outcome==="block" || e.outcome==="evade" || e.outcome==="miss"));
    if(f.mode!=="attack" || (f.strikeKey!=="P" && f.strikeKey!=="K"))return false;
    if(f.hit)return match.events.some(e=>e.t===tick && (e.attacker??e.slot)===f.slot &&
-     (e.outcome==="hit" || e.outcome==="block"));
-   return f.age===Math.ceil(moves[f.action]?.anticipationDuration*60);
+     (e.move==null || e.move===f.action) &&
+     (e.outcome==="hit" || e.outcome==="block" || e.outcome==="evade" || e.outcome==="miss"));
+   const move=typeof moves==="function"?moves(f.action,match.version):moves[f.action];
+   return f.age===Math.ceil(move?.anticipationDuration*60);
  });
  return due?paintOnce(match,now,painting,credit,dt):null;
 }

@@ -1,10 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {collect,validateEpisodes} from '../../tools/dockyard/dataset.mjs';
 import {mediaTime,sampleReference,validatePacket} from '../../tools/dockyard/reference.js';
 import {bakeFrame,rigCache,evaluate,links} from '../../tools/dockyard/fit.js';
 import {fittedActor} from '../../tools/grip-continuity.mjs';
+
+// A Git-verified source export can supply its exact detached commit. Normal
+// checkouts retain the exporter’s original HEAD provenance requirement.
+const revision=()=>{
+  const supplied=process.env.FRWF_EVIDENCE_REVISION;
+  if(supplied!==undefined){assert.match(supplied,/^[a-f0-9]{40}$/);return supplied;}
+  return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+};
 
 for(const seat of [0,1])for(const reversal of [false,true]){
   test('legal close start, both recoveries and deterministic replay '+seat+' / '+reversal,()=>{
@@ -20,7 +29,7 @@ for(const seat of [0,1])for(const reversal of [false,true]){
     assert.equal(ep.frames.at(-1).match.tick,ep.both+18);
   });
   test('full walk-in, original vs corrected GLBs '+seat+' / '+reversal,async()=>{
-    const e=await collect({seat,reversal});
+    const e=await collect({seat,reversal},revision());
     assert.equal(validateEpisodes([e]),1);
     assert.equal(e.beat,reversal?34:95);
     assert.equal(e.samples.filter(r=>r.events.some(x=>x.type==='throw')).length,reversal?0:1);
@@ -43,7 +52,7 @@ for(const seat of [0,1])for(const reversal of [false,true]){
       const bad=structuredClone(e);bad.samples[1].commands[0].x=0;
       assert.throws(()=>validateEpisodes([bad]),/lineage/);
       assert.throws(()=>validateEpisodes([{...e,training_eligible:true}]));
-      const other=await collect({seat:1,reversal:true});
+      const other=await collect({seat:1,reversal:true},revision());
       assert.throws(()=>validateEpisodes([e,{...other,split:'holdout'}]),/leakage/);
     }
   });

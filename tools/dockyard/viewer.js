@@ -9,6 +9,17 @@ import {highlightFrame} from '../../src/highlight-desk.js';
 import {createStage} from './stage.js';
 import {validateIntake,reviewTime,markers,displayMatches,rasterMapping,validatePacket,sampleReference,mediaTime} from './reference.js';
 
+const requestedReplay=new URLSearchParams(location.search);
+if(requestedReplay.has('replay')){
+  import('./replay-viewer.js').then(({openRecordedBout})=>openRecordedBout(requestedReplay.get('replay'))).catch(error=>{
+    const title=document.createElement('h1'),message=document.createElement('p'),home=document.createElement('a');
+    title.textContent='Recorded bout unavailable';
+    message.textContent=error?.message||'The recorded bout viewer could not load.';
+    message.setAttribute('role','alert');
+    home.href='/';home.textContent='Return to match desk';
+    document.body.replaceChildren(title,message,home);
+  });
+}else{
 const $=id=>document.getElementById(id);
 const video=document.querySelector('video'),waitFrame=()=>new Promise(requestAnimationFrame);
 const fmt=x=>Number(x).toFixed(2);
@@ -624,3 +635,4 @@ watchGraphics($('ring'));
 new ResizeObserver(()=>draw()).observe($('world'));
 requestAnimationFrame(animate);
 build(false).catch(fail);
+}
