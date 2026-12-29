@@ -1,8 +1,13 @@
 // Renderer lab only: scheduling policy kept independent of Three, DOM and WebGPU.
-export function summarizeFrames(samples) {
-  if (!samples.length || samples.some(n => !Number.isFinite(n) || n < 0)) {
-    throw new TypeError("Expected nonnegative timing samples");
+const validClock=n=>Number.isFinite(n)&&n>=0;
+function validateSamples(samples) {
+  if (!Array.isArray(samples) || !samples.length) throw new TypeError("Expected nonnegative timing samples");
+  for (let i=0;i<samples.length;i++) {
+    if (!Object.hasOwn(samples,i) || !validClock(samples[i])) throw new TypeError("Expected nonnegative timing samples");
   }
+}
+export function summarizeFrames(samples) {
+  validateSamples(samples);
   const sorted = [...samples].sort((a,b) => a-b);
   const rank = p => sorted[Math.ceil(p * sorted.length)-1];
   return {count:sorted.length, p50:rank(.5), p95:rank(.95), max:sorted.at(-1)};
@@ -14,7 +19,7 @@ export const renderLabProfiles=Object.freeze({
   desktop:Object.freeze([1920,1080]),
 });
 export function frameBudget(samples,targetHz) {
-  summarizeFrames(samples); // Validate real nonnegative frame intervals.
+  validateSamples(samples); // Deadline counts do not require a percentile sort.
   if(![30,60,120].includes(targetHz))throw new RangeError("Unsupported frame target");
   const budgetMs=1000/targetHz;
   const late=samples.filter(value=>value>budgetMs*1.08).length;
@@ -43,14 +48,19 @@ export async function runRenderSample({
     throw new RangeError("Expected positive benchmark sample counts");
   }
   const frameIntervals = [], renderCpu = [];
-  let previous;
+  let previous, previousEnd;
   for (let i = 0; i < warmup + count; i++) {
     if (interrupted()) throw new Error("Benchmark cancelled or tab hidden");
     const timestamp = await nextFrame();
     if (interrupted()) throw new Error("Benchmark cancelled or tab hidden");
+    if (!validClock(timestamp) || (previous!==undefined && timestamp<previous)) throw new Error("Invalid frame clock");
     const start = now();
+    if (!validClock(start) || (previousEnd!==undefined && start<previousEnd)) throw new Error("Invalid CPU clock");
     render(i);
     const end = now();
+    if (interrupted()) throw new Error("Benchmark cancelled or tab hidden");
+    if (!validClock(end) || end<start) throw new Error("Invalid CPU clock");
+    previousEnd=end;
     if (i >= warmup) {
       frameIntervals.push(timestamp - previous);
       renderCpu.push(end - start);
