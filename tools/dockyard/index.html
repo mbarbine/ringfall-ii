@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dockyard · FRWF Motion Lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/tools/dockyard/style.css">
+<script nonce="dockyard" type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="/tools/dockyard/viewer.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><i>FRWF<span>2</span></i><b>Motion Lab</b></div>
+  <div class="pill"><em></em> LOCAL REVIEW</div>
+</header>
+<main>
+<section class="workspace">
+  <div class="title">
+    <div><small>PAIRED COMBAT &nbsp; / &nbsp; 01</small><h1 id="title">Dockyard Slam</h1></div>
+    <div class="tabs"><button id="slam" aria-pressed="true">Slam</button><button id="reverse" aria-pressed="false">Reversal</button></div>
+  </div>
+  <div class="screen">
+    <div id="stage">
+      <div id="world"><canvas id="ring" aria-label="3D replay. Drag to orbit, shift-drag to pan and scroll to zoom."></canvas></div>
+      <div id="source" hidden><video muted playsinline preload="metadata" disablepictureinpicture></video><canvas id="landmarks"></canvas></div>
+      <div id="loading" role="status">Preparing fitted rigs…</div>
+      <div class="tag"><strong id="phase">Approach</strong><span id="frame"></span></div>
+      <div id="stamp"></div>
+      <div class="guideLabel" id="guideLabel" hidden></div>
+    </div>
+    <div class="cameras" aria-label="Camera">
+      <select id="angle" aria-label="View angle">
+        <option value="ringside">Ringside</option><option value="cinema">Cinematic</option>
+        <option value="side">Side</option><option value="reverse">Reverse</option><option value="front">Front</option>
+        <option value="overhead">Overhead</option><option value="low">Low angle</option><option value="face">Face detail</option>
+      </select>
+      <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="reset">Reset view</button><span class="spacer"></span>
+      <label><input type="checkbox" id="reduced"> Reduce motion</label>
+    </div>
+  </div>
+  <div class="transport">
+    <div class="timeline"><div id="beats"></div><input aria-label="Simulation tick" id="seek" type="range" value="0" min="0" max="280"></div>
+    <div class="controls">
+      <button id="prev" aria-label="Previous tick">❮</button><button id="play" disabled>▶ Play</button><button id="next" aria-label="Next tick">❯</button>
+      <output id="clock">0.00 s</output><span class="spacer"></span>
+      <label><input id="loop" type="checkbox" checked> Loop</label>
+      <select id="rate" aria-label="Review speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    </div>
+    <div id="chapters"></div>
+  </div>
+  <footer>Space to play &nbsp; · &nbsp; ← → step &nbsp; · &nbsp; Drag to orbit &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Wheel to zoom</footer>
+</section>
+<aside>
+  <section>
+    <small>01 &nbsp; / &nbsp; EXCHANGE</small>
+    <label>Initiator<select id="seat"><option value="0">Chad → Dale</option><option value="1">Dale → Chad</option></select></label>
+    <label>Opening<select id="approach"><option value="1">Walk in</option><option value="0">Close start</option></select></label>
+    <label>Track<select id="variant"><option value="engine">Original fit</option><option id="guided" value="guided" disabled>Source guide</option><option value="corrected" selected>Support fit</option></select></label>
+    <div class="checks">
+      <label><input type="checkbox" id="mesh" checked> Meshes</label><label><input type="checkbox" id="bones"> Skeleton</label>
+      <label><input type="checkbox" id="floor" checked> Mat</label><label><input type="checkbox" id="trails"> Hand paths</label>
+      <label><input type="checkbox" id="support"> Support</label><label><input type="checkbox" id="contact"> Grip targets</label>
+    </div>
+  </section>
+  <section>
+    <small>02 &nbsp; / &nbsp; RIG INSPECTOR</small>
+    <div id="stats"></div>
+    <div id="metric"></div>
+    <details><summary>Joint evidence</summary>
+      <label>Actor<select id="actor"><option value="0">Chad</option><option value="1">Dale</option></select></label>
+      <label>Joint<select id="joint"></select></label>
+      <p id="jointInfo"></p>
+    </details>
+    <button id="warning">Next warning</button>
+    <p id="note"></p>
+  </section>
+  <section>
+    <small>03 &nbsp; / &nbsp; SOURCE COMPARISON</small>
+    <button class="primary" id="openSource">+ &nbsp; Add local reference</button>
+    <div id="reference" hidden>
+      <label>View<select id="layout"><option value="off">Off</option><option value="overlay">Overlay</option><option value="split">Side by side</option></select></label>
+      <label>Opacity<input id="opacity" type="range" min="0" max="100" value="45"></label>
+      <label id="offsetRow">Event at (s)<input id="offset" type="number" min="0" step="0.01"></label>
+      <label><input type="checkbox" id="points" checked> Evidence markers</label>
+      <button id="clear">Remove reference</button>
+    </div>
+    <p id="status" role="status">Source off. Video stays in this tab.</p>
+    <p class="caution">G02 on hold · Reported jerk rose 7.1% initially. The revised guide reportedly fell 12.2% vs the prior output. Private comparison unverified.</p>
+  </section>
+</aside>
+</main>
+<dialog id="dialog">
+  <form id="import">
+    <small>PRIVATE &nbsp; / &nbsp; LOCAL ONLY</small><h2>Compare a reference</h2>
+    <p>Use a muted local video with a verified job packet, or set a manual event time for an approximate visual comparison. Only attach material authorized for review.</p>
+    <label>Source video <input type="file" id="videoFile" accept="video/*" required></label>
+    <label>Dockyard packet (optional)<input type="file" id="packet" accept=".json"></label>
+    <label id="expiryRow">Original deadline (local)<input type="datetime-local" id="expiry" required></label>
+    <label><input type="checkbox" id="authorized" required> I have current permission to review this material.</label>
+    <p id="error" role="alert"></p>
+    <div class="controls"><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Attach locally</button></div>
+  </form>
+</dialog>
+</body></html>

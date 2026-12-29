@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {simulate} from '../../tools/dockyard/episode.js';
+import {collect,validateEpisodes} from '../../tools/dockyard/dataset.mjs';
+import {mediaTime,sampleReference,validatePacket} from '../../tools/dockyard/reference.js';
+import {bakeFrame,rigCache,evaluate,links} from '../../tools/dockyard/fit.js';
+import {fittedActor} from '../../tools/grip-continuity.mjs';
+
+for(const seat of [0,1])for(const reversal of [false,true]){
+  test('legal close start, both recoveries and deterministic replay '+seat+' / '+reversal,()=>{
+    const ep=simulate({seat,reversal,approach:false});
+    assert.deepEqual(ep,simulate({seat,reversal,approach:false}));
+    assert.equal(ep.beat,reversal?10:71);
+    assert.equal(ep.both,reversal?95:238+seat);
+    assert.deepEqual(ep.frames.flatMap(r=>r.events.map(e=>e.type)),reversal?
+      ['grip','reversal']:['grip','lift','throw']);
+    const players=ep.frames.at(-1).match.players;
+    assert.equal(players[seat].inputReceipts.at(-1).status,reversal?'canceled':'started');
+    assert.equal(players[1-seat].hp<100,!reversal);
+    assert.equal(ep.frames.at(-1).match.tick,ep.both+18);
+  });
+  test('full walk-in, original vs corrected GLBs '+seat+' / '+reversal,async()=>{
+    const e=await collect({seat,reversal});
+    assert.equal(validateEpisodes([e]),1);
+    assert.equal(e.beat,reversal?34:95);
+    assert.equal(e.samples.filter(r=>r.events.some(x=>x.type==='throw')).length,reversal?0:1);
+    const {engine,corrected}=e.quality;
+    assert.ok(corrected.supported>0 && corrected.corrections>0);
+    assert.ok(corrected.peakGapM<.001 && corrected.peakGapM<engine.peakGapM);
+    for(const k of ['peakGripM','peakTravelM','penetrationM'])assert.ok(corrected[k]<=engine[k]+1e-6,k);
+    assert.ok(corrected.handoff.peakLocalSpeed<=engine.handoff.peakLocalSpeed+1e-6);
+    for(const r of e.samples)for(const p of r.participants){
+      const c=r.corrected[p.slot];
+      if(['thrown','down'].includes(p.mode))assert.deepEqual(c.bones,p.bones);
+      for(const [u,v] of links){
+        const length=b=>Math.hypot(...b[u].map((x,i)=>x-b[v][i]));
+        assert.ok(Math.abs(length(c.bones)-length(p.bones))<1e-5);
+      }
+      for(const k of ['leftHand','rightHand','pelvis','head'])assert.deepEqual(c.bones[k],p.bones[k]);
+    }
+    if(!seat&&!reversal){
+      assert.throws(()=>validateEpisodes([e,e]),/duplicate/);
+      const bad=structuredClone(e);bad.samples[1].commands[0].x=0;
+      assert.throws(()=>validateEpisodes([bad]),/lineage/);
+      assert.throws(()=>validateEpisodes([{...e,training_eligible:true}]));
+      const other=await collect({seat:1,reversal:true});
+      assert.throws(()=>validateEpisodes([e,{...other,split:'holdout'}]),/leakage/);
+    }
+  });
+}
+
+test('backward seek, arm guide, unknown side fallback, and unchanged authority',()=>{
+  const ep=simulate(),actors=ep.options.ids.map(fittedActor),cache=rigCache(actors);
+  try{
+    const row=ep.frames[0],before=structuredClone(row);
+    const original=bakeFrame(row,actors),snapshot=cache.save();
+    for(const r of ep.frames.slice(1,29))bakeFrame(r,actors);
+    cache.restore(snapshot);
+    const b=original[0].bones;
+    const guide={verifiedSides:true};
+    for(const k of ['pelvis','head','leftHand'])guide[k]={x:200+b[k][0]*100,y:220-b[k][1]*100,kind:'manual'};
+    guide.leftHand.x+=2;
+    const p=evaluate(row,actors,'guided',[guide])[0];
+    assert.equal(p.edits[0]?.basis,'inferred-2d-guide');
+    assert.ok(p.edits[0].errorAfterPx<p.edits[0].errorBeforePx);
+    cache.restore(snapshot);
+    const q=evaluate(row,actors,'guided',[{...guide,verifiedSides:false}])[0];
+    assert.deepEqual(q.bones,original[0].bones);
+    assert.deepEqual(row,before);
+  }finally{actors.forEach(a=>a.release());}
+});
+
+test('paired reference prevents cross-route, forged identity, unsupported source and expiry',()=>{
+  const hash='4'.repeat(64),ep={beat:5,reversal:false,seat:0,hz:60};
+  const actors=['A','B'].map(id=>({id,xyz:Array(15).fill([0,0,0]),points:Array(15).fill(null),
+    fill:Array(15).fill('unknown')}));
+  const p={schema:'frwf2.dockyard.reference.v1',source_sha256:hash,expires_at:'2099-01-01T00:00:00Z',
+    event:'slam',seat:0,training_eligible:false,anchor:1,near:['unknown','unknown'],size:[640,480],
+    rights_ref:'test',candidate_sha256:'b'.repeat(64),
+    frames:[{index:0,synthetic:true,pts:null,time:null,source:null,actors},
+      {index:1,synthetic:false,pts:12.4,time:2.4,source:48,actors}]};
+  assert.equal(validatePacket(p,hash),p);
+  assert.equal(mediaTime(5,ep,0,p),2.4);
+  assert.equal(mediaTime(4,ep,0,p),null);
+  assert.equal(mediaTime(6,ep,0,p),null);
+  assert.equal(mediaTime(65,ep,2,null),3);
+  assert.equal(sampleReference(p,{...ep,reversal:true},5),null);
+  assert.equal(sampleReference(p,{...ep,seat:1},5),null);
+  assert.throws(()=>validatePacket(p,hash,Date.parse(p.expires_at)));
+  assert.throws(()=>validatePacket(p,'0'.repeat(64)));
+  assert.throws(()=>validatePacket({...p,training_eligible:true},hash));
+  const bad=structuredClone(p);bad.frames[1].actors=[...actors].reverse();
+  assert.throws(()=>validatePacket(bad,hash));
+});
