@@ -41,8 +41,32 @@ export function compareRenderResults(a,b) {
     webGpuMinusWebGlCpuP95Ms:b.renderCpuMs.p95-a.renderCpuMs.p95};
 }
 
+// An animation frame may never arrive after the document becomes hidden.
+// Settle the wait on abort and retire only this sample's outstanding request.
+function waitForFrame(nextFrame,signal,cancelFrame) {
+  if(!signal)return nextFrame();
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=(callback,value)=>{
+      if(settled)return;
+      settled=true;
+      signal.removeEventListener('abort',abort);
+      callback(value);
+    };
+    const abort=()=>{
+      if(settled)return;
+      finish(reject,new Error("Benchmark cancelled or tab hidden"));
+      try{cancelFrame?.();}catch{/* Preserve cancellation. */}
+    };
+    if(signal.aborted){finish(reject,new Error("Benchmark cancelled or tab hidden"));return;}
+    signal.addEventListener('abort',abort,{once:true});
+    try{Promise.resolve(nextFrame()).then(value=>finish(resolve,value),error=>finish(reject,error));}
+    catch(error){finish(reject,error);}
+  });
+}
+
 export async function runRenderSample({
-  render, nextFrame, now, warmup = 30, count = 120, targetHz, interrupted = () => false
+  render, nextFrame, now, warmup = 30, count = 120, targetHz, interrupted = () => false, signal, cancelFrame
 }) {
   if (!Number.isInteger(warmup) || warmup < 1 || !Number.isInteger(count) || count < 1) {
     throw new RangeError("Expected positive benchmark sample counts");
@@ -50,15 +74,15 @@ export async function runRenderSample({
   const frameIntervals = [], renderCpu = [];
   let previous, previousEnd;
   for (let i = 0; i < warmup + count; i++) {
-    if (interrupted()) throw new Error("Benchmark cancelled or tab hidden");
-    const timestamp = await nextFrame();
-    if (interrupted()) throw new Error("Benchmark cancelled or tab hidden");
+    if (signal?.aborted || interrupted()) throw new Error("Benchmark cancelled or tab hidden");
+    const timestamp = await waitForFrame(nextFrame,signal,cancelFrame);
+    if (signal?.aborted || interrupted()) throw new Error("Benchmark cancelled or tab hidden");
     if (!validClock(timestamp) || (previous!==undefined && timestamp<previous)) throw new Error("Invalid frame clock");
     const start = now();
     if (!validClock(start) || (previousEnd!==undefined && start<previousEnd)) throw new Error("Invalid CPU clock");
     render(i);
     const end = now();
-    if (interrupted()) throw new Error("Benchmark cancelled or tab hidden");
+    if (signal?.aborted || interrupted()) throw new Error("Benchmark cancelled or tab hidden");
     if (!validClock(end) || end<start) throw new Error("Invalid CPU clock");
     previousEnd=end;
     if (i >= warmup) {
