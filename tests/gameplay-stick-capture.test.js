@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bindStick} from '../src/thumbstick.js';
 
-function fixture(run){
+function fixture(run,captureError=Error('capture unavailable')){
  const saved=new Map(['window','document'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  const target=()=>({listeners:new Map(),addEventListener(type,fn,opts){
   const list=this.listeners.get(type)??[];list.push({fn,capture:opts===true||opts?.capture===true});this.listeners.set(type,list);
  }});
  const win=target(),doc=target(),pad=target(),child=target(),outside=target();
  const classes=new Set(),flicks=[];let aims=0,active=true;
- Object.assign(pad,{style:{setProperty(){},removeProperty(){}},classList:{add(...xs){xs.forEach(x=>classes.add(x));},remove(...xs){xs.forEach(x=>classes.delete(x));},toggle(x,on){if(on)classes.add(x);else classes.delete(x);}},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture(){throw Error('capture unavailable');},hasPointerCapture:()=>false,contains:x=>x===pad||x===child});
+ Object.assign(pad,{style:{setProperty(){},removeProperty(){}},classList:{add(...xs){xs.forEach(x=>classes.add(x));},remove(...xs){xs.forEach(x=>classes.delete(x));},toggle(x,on){if(on)classes.add(x);else classes.delete(x);}},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture(){throw captureError;},hasPointerCapture:()=>false,contains:x=>x===pad||x===child});
  try{
   Object.defineProperties(globalThis,{window:{configurable:true,value:win},document:{configurable:true,value:doc}});
   const binding=bindStick(pad,()=>active,()=>aims++,flick=>flicks.push(flick));
@@ -58,3 +58,11 @@ test('pen hover from a different pointer cannot cancel active touch steering',()
  f.fire('pointermove',{id:2,kind:'pen',buttons:2});assert.equal(f.binding.stick.run,true);assert.equal(f.aims(),n);
  f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
 }));
+
+for(const kind of ['touch','mouse','pen'])test(`${kind}: inactive pointer cannot latch steering after capture rejection`,()=>fixture(f=>{
+ f.fire('pointerdown',{kind,x:99});
+ assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+ assert.equal(f.classes.has('tracking'),false);assert.equal(f.aims(),0);assert.equal(f.flicks.length,0);
+ f.fire('pointermove',{kind,x:10});f.fire('pointerup',{kind,buttons:0,stamp:40});
+ assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});assert.equal(f.aims(),0);assert.equal(f.flicks.length,0);
+},new DOMException('pointer no longer active','NotFoundError')));
