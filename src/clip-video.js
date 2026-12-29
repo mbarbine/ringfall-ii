@@ -17,10 +17,18 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  let recorder,bytes=0,parts=[],outcome=null,closed=false;
  // Own captured and cloned tracks even if stream admission fails or membership changes.
  const ownedTracks=new Set(stream.getTracks());
- const release=()=>{for(const track of ownedTracks)track.stop();ownedTracks.clear();};
+ const release=()=>{
+  let failure=null;
+  // A failed stop must not prevent release of the remaining owned tracks.
+  for(const track of ownedTracks){
+   try{track.stop();}catch(cause){failure??=Error("Video track cleanup failed",{cause});}
+  }
+  ownedTracks.clear();return failure;
+ };
  const settle=(error,blob=null)=>{
   if(closed)return;
-  closed=true;release();parts=[];onDone?.(error,blob);
+  closed=true;const cleanupError=release();parts=[];
+  const failure=error??cleanupError;onDone?.(failure,failure?null:blob);
  };
  const stop=(save,error)=>{
   if(closed)return;
