@@ -72,7 +72,8 @@ export function commitCinemaEvidence(evidence,before,after,owner='arena') {
   // A final pass consumes its draw even if no render counter advanced.
   // A later unrelated pass must not publish that draw.
   evidence.pendingOpen=false;
-  if(!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after<=before)return false;
+  if(!Number.isSafeInteger(before) || before<0 || !Number.isSafeInteger(after) || after<=before)return false;
+  if(owner!=='arena' && owner!=='portrait' && owner!=='tabletop')return false;
   evidence.pending.renderBefore=before;
   evidence.pending.renderFrame=after;
   copy(evidence.visible,evidence.pending);
