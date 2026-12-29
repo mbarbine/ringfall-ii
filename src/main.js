@@ -2798,8 +2798,11 @@ function advancePlay(now, singleStep = false, painting = false) {
             if(packed!==lastInput){recording.push([match.tick,cmd]);lastInput=packed;}
           }
         }
-        if (!replay && cmd.act) localPrevious=null;
-        else if (credit < DT)
+        // The pre-step snapshot is the renderer's interpolation bridge. It
+        // is kept on local action steps too: sampleFrame presents the new
+        // action from its own tick, so blending through a press keeps every
+        // position continuous instead of jumping whole ticks between paints.
+        if (credit < DT)
           localPrevious = {
             ...match,
             pin: match.pin && { ...match.pin },
@@ -2814,7 +2817,6 @@ function advancePlay(now, singleStep = false, painting = false) {
         else replayCapture?.observe(match);
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
-          localPrevious=null;
           if(match.version<39 && frameStatsRequested() && cmd.act && capturedAt!=null &&
              match.players[0].inputFeedback?.pressedAt===match.tick) {
             rememberStroke(match.tick,capturedAt);
@@ -2825,9 +2827,11 @@ function advancePlay(now, singleStep = false, painting = false) {
         if (match.version >= 9 && match.phase === "live") {
           const impact = match.events.findLast(e => e.t === match.tick &&
             (e.outcome === "hit" || e.outcome === "block" || e.type === "corner-hit"));
-          // A normal exchange must not wait for a paint between consecutive ticks.
+          // A normal exchange must not wait for a paint between consecutive
+          // ticks, and it keeps the interpolation snapshot: the sampler shows
+          // the contact on its own tick inside the blend. Heavier contacts
+          // below still owe the exact-tick paint, so only they discard it.
           if(impact && match.version>=32 && (impact.outcome==="block" || ["punch","kick"].includes(impact.type))) {
-            localPrevious=null;
           } else if (impact) {
             if (!realTime && !settings.reduced && match.options.mode !== "training" &&
                 (match.version<31 || !impact.outcome || !["punch","kick"].includes(impact.type) || impact.pressure===3) &&
