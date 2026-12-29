@@ -38,9 +38,9 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
   }
   recorder=new Recorder(stream,{mimeType,videoBitsPerSecond:6000000,...(audioTracks.length?{audioBitsPerSecond:128000}:{})});
   recorder.addEventListener("dataavailable",event=>{
-   if(closed||!event.data?.size)return;
+   if(closed||outcome?.save===false||!event.data?.size)return;
    bytes+=event.data.size;
-   if(bytes>maxBytes){parts=[];outcome={save:false,error:Error("Video size limit exceeded")};if(recorder.state!=="inactive")recorder.stop();return;}
+   if(bytes>maxBytes){parts=[];stop(false,Error("Video size limit exceeded"));return;}
    if(!outcome||outcome.save)parts.push(event.data);
   });
   recorder.addEventListener("error",event=>settle(event.error??Error("Video encoder failed")));
