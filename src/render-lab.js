@@ -40,9 +40,11 @@ async function measure(renderer,controller,width,height,targetHz,kind) {
     if(kind==="fighters")fight=await addFightFixture(scene);
     advance(0);fight?.advance(0);
     await renderer.compileAsync(scene,camera);
+    let frameRequest;
     const timing=await runRenderSample({
       render:frame=>{advance(frame);fight?.advance(frame); renderer.render(scene,camera);},
-      nextFrame:()=>new Promise(r=>requestAnimationFrame(r)),now:()=>performance.now(),
+      nextFrame:()=>new Promise(r=>{frameRequest=requestAnimationFrame(r);}),now:()=>performance.now(),
+      signal:controller.signal,cancelFrame:()=>cancelAnimationFrame(frameRequest),
       targetHz,interrupted:()=>controller.signal.aborted || document.hidden,
     });
     const drawCalls = renderer.info.render.drawCalls ?? renderer.info.render.calls;
