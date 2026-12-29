@@ -1,5 +1,23 @@
 # FRWF2 current-state and gap ledger
 
+## December 29 detached handoff reconciliation
+
+Published branch heads did not identify every pending change: newer work existed as detached commits and trees. Integration now preserves main `54e1985e28058c56591473b6d2560989c3a4a663`, including gameplay candidate `c9bb80943a8124bf0887e586f321415ae05da11e`, the presentation changes and the earlier AI handoff. The qualified presentation reconciliation `2627301375d9c1a6b0b3c5a9d9cd717427e79a89` is retained as a merge parent. The newer AI source comes from exact tree `04677248ffdf4fda1ff24c1614337cf0d029275e`; its original commit identity was unavailable, so this tree is the provenance record.
+
+The remaining provider change validates reused persisted receipts with the existing authentication helper and checks their outcome and actual cost against the stored row. Invalid stored receipts produce a constant error while admission retains its observed clock. No new permit or policy promotion is granted. The strengthened one-shot retention fixture checks both a shrinking known-expiry deadline and the ordinary idle retry when no expiry exists. Current main's recording-size cleanup, `/motion` routing, gameplay controls and presentation fixes are preserved.
+
+| Final combined verification | Result |
+| --- | --- |
+| Gameplay controls and thumbstick coverage | 162/162 passed |
+| Complete refinement test glob plus replay analysis | 444/444 passed, including the new persisted-receipt tests |
+| Presentation diagnostics and actual Arena render-boundary components | 104/104 passed |
+| Combined serial Node v24.24.0 run | 710/710 passed; zero failures, cancellations or skips; 83.392 seconds |
+| Source inventory before and after execution | 1,751 materialized files unchanged; all matched the planned tree |
+
+The tested source tree is `ff1527e0a753fbb48d2348cf50a0e9962d5c6ed7`; this ledger entry is the only subsequent source-tree change. The actual Arena component imports used the pinned Three 0.188.0 modules. Initial gameplay and refinement runs retained two event-fixture failures and one outdated retry expectation respectively. The published capture-phase and typed-sort fixture corrections were preserved, and the final suite above reran all selected files together. The explicit `test:refinement` shortcut does not include every newer fixture, so this pass used `tests/refinement*.test.js` with `tests/replay-analysis.test.js`.
+
+This is scoped source and component qualification. The full root test/fight-card run, complete local application build, native browser/GPU and physical-device checks, endurance, production served bytes and whole-program F00–F10 acceptance were not rerun. Build delivery is verified separately against the resulting commit; historical failures and held acceptance gates below remain retained.
+
 ## December 29 main reconciliation and Dockyard test gate
 
 The integration preserves the playable counter drill, one-command replay comparisons and loaded-foot support through `b14fc7f688dbca76addf57cd6fd7ed4b62bdfe95`, plus the standalone Motion Lab route added by `4f71321ba7d8a3c1ebeb9b3b4645135b0cc58643`. The [playable motion design](architecture/PLAYABLE-MOTION.md), [dated motion evidence](architecture/PLAYABLE-MOTION-EVIDENCE.md) and [lab guide](../tools/dockyard/README.md) retain their separate source, synthetic-data and release limits. The active AI, gameplay and edge-performance workstream heads were already ancestors of main; this pass preserves their integrated work.

@@ -1,6 +1,6 @@
 // tools/refinement-provider-execution.mjs — Durable zero-cost synthetic execution admission and receipts.
 import { createHash, createPrivateKey, createPublicKey, randomUUID, sign } from 'node:crypto';
-import { authenticateSyntheticCommand, providerReceiptMessage } from './refinement-provider-dispatch.mjs';
+import { authenticateSyntheticCommand, authenticateSyntheticReceipt, providerReceiptMessage } from './refinement-provider-dispatch.mjs';
 
 const digest = v => createHash('sha256').update(v).digest('hex');
 const hash = v => digest(JSON.stringify(v));
@@ -10,7 +10,6 @@ const int = (v,min,max) => Number.isSafeInteger(v) && v >= min && v <= max;
 const pub = k => k?.type === 'public' ? k : createPublicKey(k);
 const priv = k => k?.type === 'private' ? k : createPrivateKey(k);
 const fingerprint = k => digest(k.export({type:'spki',format:'der'}));
-const receiptResult = row => ({execute:false,reason:row.outcome,receipt:JSON.parse(row.receipt),promotionAuthorized:false});
 
 // One private durable database per provider and policy. A returned permit is NOT an actual execution receipt.
 // Never reissue a permit after an uncertain launch. Actual execution and hard zero-cost enforcement belong to the trusted runner.
@@ -36,6 +35,13 @@ export function createSyntheticExecutionLedger(db,{provider,commandPublicKey,rec
   const currentTime=()=>{const at=now(),seen=db.prepare('SELECT seen_at FROM synthetic_execution_policy WHERE id=1').get().seen_at;
     if(!int(at,0,Number.MAX_SAFE_INTEGER)||at<seen)throw Error('Execution clock invalid or regressed');
     db.prepare('UPDATE synthetic_execution_policy SET seen_at=? WHERE id=1').run(at);return at;};
+  const receiptResult=(command,row)=>{
+    try{
+      const {receipt}=authenticateSyntheticReceipt(command,JSON.parse(row.receipt),{provider,commandPublicKey:commandKey,receiptPublicKey});
+      if(receipt.payload.outcome!==row.outcome||receipt.payload.actualMicros!==row.actual)throw Error('Stored receipt state mismatch');
+      return {execute:false,reason:row.outcome,receipt,promotionAuthorized:false};
+    }catch{throw Error('Stored execution receipt invalid');}
+  };
   const signed=(key,commandSha256,outcome,actualMicros,artifactSha256)=>{
     const payload={schema:1,kind:'frwf2.synthetic-provider-receipt',key,commandSha256,outcome,actualMicros,artifactSha256};
     return {payload,signature:sign(null,providerReceiptMessage(payload),receiptKey).toString('base64url')};
@@ -50,7 +56,8 @@ export function createSyntheticExecutionLedger(db,{provider,commandPublicKey,rec
       // An authenticated conflict must not roll back the observed admission cutoff.
       // Database failures still roll back; no conflicting command receives a permit.
       if(row&&row.command_digest!==sha)return {conflict:true};
-      if(row)return receiptResult(row);
+      // A corrupt persisted receipt must not undo the observed admission cutoff.
+      if(row){try{return receiptResult(c,row);}catch{return {invalidReceipt:true};}}
       if(at>=p.job.leaseUntil)return {execute:false,reason:'expired',promotionAuthorized:false};
       if(p.maxCostMicros!==0)return {execute:false,reason:'paid-disabled',promotionAuthorized:false};
       // A signed reuse of another shard's lease is a protocol conflict, not a database failure.
@@ -62,12 +69,12 @@ export function createSyntheticExecutionLedger(db,{provider,commandPublicKey,rec
       const permit=randomUUID(),receipt=signed(p.key,sha,'submitted',null,null);
       add(c,sha,permit,'submitted',receipt,null);
       return {execute:true,permit,receipt,promotionAuthorized:false};
-    });if(result.conflict)throw Error('Conflicting signed command');if(result.leaseConflict)throw Error('Conflicting signed lease');return result;},
+    });if(result.conflict)throw Error('Conflicting signed command');if(result.leaseConflict)throw Error('Conflicting signed lease');if(result.invalidReceipt)throw Error('Stored execution receipt invalid');return result;},
     // Authenticated lookup is safe after expiry; it never yields a second execution permit.
-    lookup(command){const c=verify(command),row=existing(c,hash(c));return row?receiptResult(row):null;},
+    lookup(command){const c=verify(command),row=existing(c,hash(c));return row?receiptResult(c,row):null;},
     // Exclude only before a permit exists, even if an authenticated command has expired. The tombstone is irrevocable.
     exclude(command){const c=verify(command),p=c.payload,sha=hash(c);return tx(()=>{
-      const row=existing(c,sha);if(row)return receiptResult(row);
+      const row=existing(c,sha);if(row)return receiptResult(c,row);
       const prior=previous.get(p.job.plan,p.job.start);
       if(prior&&(prior.attempt>=p.job.attempt||!['failed','not-submitted'].includes(prior.outcome)))throw Error('Conflicting shard attempt');
       const receipt=signed(p.key,sha,'not-submitted',0,null);add(c,sha,null,'not-submitted',receipt,0);
@@ -80,7 +87,7 @@ export function createSyntheticExecutionLedger(db,{provider,commandPublicKey,rec
           (outcome==='passed'?!hex(artifactSha256):artifactSha256!==null))throw Error('Invalid execution result');
       return tx(()=>{const row=existing(c,sha);if(!row||row.permit_digest!==digest(permit))throw Error('Execution permit not recognized');
         const receipt=signed(p.key,sha,outcome,actualMicros,artifactSha256);
-        if(row.outcome!=='submitted'){if(row.receipt!==JSON.stringify(receipt))throw Error('Conflicting execution result');return receiptResult(row);}
+        if(row.outcome!=='submitted'){if(row.receipt!==JSON.stringify(receipt))throw Error('Conflicting execution result');return receiptResult(c,row);}
         db.prepare('UPDATE synthetic_execution_job SET outcome=?,receipt=?,actual=? WHERE key=?').run(outcome,JSON.stringify(receipt),actualMicros,p.key);
         return {execute:false,reason:outcome,receipt,promotionAuthorized:false};});
     },

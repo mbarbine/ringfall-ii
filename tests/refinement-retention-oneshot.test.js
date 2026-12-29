@@ -66,12 +66,25 @@ test('a consumed retry is reported unavailable without recursively arming timers
 });
 
 
-test('a later independent maintenance failure resets the consumed delay while retaining known expiry', () => {
+test('a later maintenance failure resets the consumed-timer retry but preserves the known expiry', () => {
   const f = fixture({ fireOnRegistration: [1, 2] });
+  assert.equal(f.scheduler.start(), false);
+  f.advance(1005);
+  f.fail();
+  assert.equal(f.scheduler.wake(), false);
+  assert.deepEqual(f.delays, [20, 1, 15]);
+  assert.deepEqual(f.scheduler.status(), { running: true, ready: false, nextAt: null });
+  assert.deepEqual([...f.jobs.keys()], [3]);
+  f.scheduler.stop();
+});
+
+test('a later failure with no known expiry uses idle polling instead of the consumed-timer retry', () => {
+  const f = fixture({ fireOnRegistration: [1, 2] });
+  f.rows.length = 0;
   assert.equal(f.scheduler.start(), false);
   f.fail();
   assert.equal(f.scheduler.wake(), false);
-  assert.deepEqual(f.delays, [20, 1, 20]);
+  assert.deepEqual(f.delays, [60, 1, 60]);
   assert.deepEqual(f.scheduler.status(), { running: true, ready: false, nextAt: null });
   assert.deepEqual([...f.jobs.keys()], [3]);
   f.scheduler.stop();
