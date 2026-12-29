@@ -51,7 +51,8 @@ export function syncDeskPwa(document,state) {
 export function installDeskNavigation({document,window,navigator,onHost,onJoin,onCustomize,
   describeSelection=()=>"",roomKind=()=>"online",canNavigate=()=>true,onRoomKind=()=>{}}) {
   const get=id=>document.getElementById(id),panel=get("friends-panel");
-  const reveal=(id,options)=>revealDeskSection(document,id,options);
+  let disposed=false;
+  const reveal=(id,options)=>!disposed&&revealDeskSection(document,id,options);
   const listeners=[];
   const listen=(target,type,handler)=>{target.addEventListener(type,handler);listeners.push(()=>target.removeEventListener(type,handler));};
   const targetHash=hash=>{try{return decodeURIComponent(hash.slice(1));}catch{return "";}};
@@ -65,6 +66,7 @@ export function installDeskNavigation({document,window,navigator,onHost,onJoin,o
 
   const refreshSelection=()=>{get("friends-selection").textContent=describeSelection(get("friend-kind").value);};
   const open=()=>{
+    if(disposed||panel.open)return;
     get("friends-status").textContent="";
     get("friend-kind").value=roomKind()==="online-tag"?"online-tag":"online";
     refreshSelection();
@@ -81,12 +83,13 @@ export function installDeskNavigation({document,window,navigator,onHost,onJoin,o
   };
   listen(get("play-friends"),"click",open);
   listen(get("friends-close"),"click",()=>panel.close());
-  listen(get("friend-kind"),"change",()=>{refreshSelection();onRoomKind(get("friend-kind").value);});
+  listen(get("friend-kind"),"change",()=>{if(panel.open){refreshSelection();onRoomKind(get("friend-kind").value);}});
   listen(get("friend-customize"),"click",()=>{
+    if(!panel.open)return;
     const kind=get("friend-kind").value;
     panel.close();onCustomize(kind);reveal("custom-match",{focus:true,scroll:true});
   });
-  listen(get("friend-code"),"input",()=>{get("friends-status").textContent="";});
+  listen(get("friend-code"),"input",()=>{if(panel.open)get("friends-status").textContent="";});
   listen(get("friend-host-form"),"submit",event=>{
     event.preventDefault();
     if(!panel.open||!ready())return;
@@ -104,5 +107,10 @@ export function installDeskNavigation({document,window,navigator,onHost,onJoin,o
     if(!ready())return;
     panel.close();onJoin(code);
   });
-  return {reveal,open,dispose:()=>listeners.splice(0).forEach(cleanup=>cleanup())};
+  return {reveal,open,dispose(){
+    if(disposed)return;
+    disposed=true;
+    listeners.splice(0).forEach(cleanup=>cleanup());
+    if(panel.open)panel.close();
+  }};
 }
