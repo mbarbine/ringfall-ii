@@ -20,3 +20,38 @@ test("nested entry never double steps the authority",()=>{
  }),true);
  assert.equal(calls,1);
 });
+
+test("a synchronous desk reset cannot release a running frame's exclusive slot",()=>{
+ const b=createRuntimeBoundary(()=>{});let calls=0,nested;
+ assert.equal(b.run("frame",()=>null,()=>{
+   calls++;b.clear();nested=b.run("input",()=>null,()=>calls++);
+ }),true);
+ assert.equal(nested,false);assert.equal(calls,1);
+ b.clear();assert.equal(b.run("frame",()=>null,()=>calls++),true);
+ assert.equal(calls,2);
+});
+
+test("a desk reset during fault cleanup preserves the original stage attribution",()=>{
+ const b=createRuntimeBoundary(()=>{});
+ assert.equal(b.run("frame",()=>null,()=>{
+   try{b.stage("simulation",()=>{throw Error("contact failure");});}
+   finally{b.clear();}
+ }),false);
+ assert.equal(b.failure.stage,"simulation");
+ assert.equal(b.failure.message,"contact failure");
+});
+
+test("a reporter cannot clear the fault latch or mask the original error",()=>{
+ let nestedCalls=0,nested;
+ const b=createRuntimeBoundary(()=>{
+   b.clear();nested=b.run("input",()=>null,()=>nestedCalls++);
+   throw Error("overlay unavailable");
+ });
+ assert.equal(b.run("frame",()=>null,()=>{throw Error("original fault");}),false);
+ assert.equal(nested,false);assert.equal(nestedCalls,0);
+ assert.equal(b.failure.message,"original fault");
+ assert.equal(b.failure.reportError,"overlay unavailable");
+ assert.equal(b.run("frame",()=>null,()=>nestedCalls++),false);
+ b.clear();assert.equal(b.run("frame",()=>null,()=>nestedCalls++),true);
+ assert.equal(nestedCalls,1);
+});
