@@ -124,7 +124,8 @@ export function makeHighlightClip(mark, recordedThrough) {
 
 /** No simulation controls here: a replay-only timing multiplier and camera hint. */
 export function highlightFrame(clip,tick,cinematic) {
-  if (!clip) return null;
+  // Interpolated render ticks are valid, but never direct a frame before the trim.
+  if (!clip || !Number.isFinite(tick) || tick<clip.start) return null;
   const delta = tick-clip.tick, profile=cameraProfile(clip);
   const [,hold,,min,angle,cutLead]=profile;
   const phase = tick>=clip.end?"end":delta < -cutLead?"setup":delta<=Math.max(hold,12)?"contact":"aftermath";
@@ -136,7 +137,7 @@ export function highlightFrame(clip,tick,cinematic) {
 
 /** Real elapsed time (in nominal frame units) owed for one recorded tick. */
 export function highlightTickCost(clip,tick,cinematic) {
-  return clip && cinematic && tick<clip.end ? 1/impactRate(tick+.5-clip.tick,cameraProfile(clip)) : 1;
+  return clip && cinematic && Number.isFinite(tick) && tick>=clip.start && tick<clip.end ? 1/impactRate(tick+.5-clip.tick,cameraProfile(clip)) : 1;
 }
 
 const PUBLIC_CARD_FIELDS=["a","b","format","venue","seed","rules","strategy"];
