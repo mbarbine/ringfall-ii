@@ -59,7 +59,13 @@ export function arenaControls(root,active){
    if(e.code==="Enter"&&e.repeat&&arenaButton&&root.contains(arenaButton)&&Object.hasOwn(actions,arenaButton.dataset.control))e.preventDefault();
    return;
   }
-  if(!movement.has(e.code)&&!Object.hasOwn(actions,e.code))return;
+  // Non-button native and ARIA widgets retain their activation key. Arena
+ // buttons have already applied their own repeat/activation handling above.
+ if(e.code==="Space"&&e.target?.closest?.("summary,a[href],[role='button'],[role='link'],[role='checkbox'],[role='switch'],[role='radio'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio']"))return;
+ // Composite navigation keys belong to the focused widget, not movement.
+ // Keep ordinary arrow movement on the arena's own control buttons.
+ if(e.code?.startsWith("Arrow")&&!arenaButton&&e.target?.closest?.("[role='tablist'],[role='radiogroup'],[role='menu'],[role='menubar'],[role='tree'],[role='treegrid'],[role='grid'],[role='toolbar']"))return;
+ if(!movement.has(e.code)&&!Object.hasOwn(actions,e.code))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
@@ -82,7 +88,10 @@ export function arenaControls(root,active){
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
   if(!accepting()||!lastPad)return;
-  if(lastPad.index===e.gamepad?.index){resetPad();return;}
+  // A delayed notification for a different model in the same slot cannot
+  // invalidate the already observed replacement. Same-model reconnections
+  // remain conservative because their physical identity is indistinguishable.
+  if(lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){resetPad();return;}
   // A new lower slot can temporarily replace the selected pad between polls.
   // Observe ownership only; poll() still exclusively claims action edges.
   const selected=readPad();
