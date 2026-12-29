@@ -282,8 +282,11 @@ intake.measure(out,d/'bars.mp4',sample_spec(d/'bars.mp4',sample['expires_at']),
   await nativeVideo('reversal',34);
   await tick(80);await angle('hands');await page.check('#contact');
   assert.match(await page.innerText('#meshInfo'),/waist/);
+  const comparison=page.locator('details').filter({has:page.locator('#compare')}).locator('summary');
+  if(!await page.isVisible('#compare'))await comparison.click();
   assert.match(await page.innerText('#compare'),/Planted drift\s+0\.0 mm · 57\/57 ticks/);
   await angle('boots');await tick(53);await capture('waist-plant');
+  await comparison.click();
   await tick(80);await angle('hands');
   await capture('waist');await page.uncheck('#contact');await tick(34);
   await angle('reverse');await page.check('#bones');await capture('reversal');
