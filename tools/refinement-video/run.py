@@ -35,6 +35,44 @@ def fingerprint(inputs: dict) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
+    if not isinstance(job, dict) or job.get("schema") != SCHEMA:
+        raise ValueError("Unknown job schema.")
+    inputs = job.get("inputs")
+    required_inputs = {"source_sha256", "reference_files", "baseline_sha256", "code", "expires_at",
+                       "render_media", "profiles", "support_hints", "native_manifest_sha256"}
+    if not isinstance(inputs, dict) or not required_inputs.issubset(inputs):
+        raise ValueError("Job input receipt is incomplete.")
+    if job.get("input_fingerprint") != fingerprint(inputs):
+        raise ValueError("Job input receipt does not match its fingerprint.")
+    if not isinstance(job.get("expires_at"), str) or job["expires_at"] != inputs["expires_at"]:
+        raise ValueError("Job lifetime must match the original input receipt.")
+    require_live(job["expires_at"])
+    expected = {"video", "motion", "review"}
+    native_identity = inputs["native_manifest_sha256"]
+    if native_identity is not None:
+        if not isinstance(native_identity, str) or len(native_identity) != 64 or any(c not in "0123456789abcdef" for c in native_identity):
+            raise ValueError("Native source manifest identity is invalid.")
+        expected |= {"native", "comparison"}
+    stages = job.get("stages")
+    if not isinstance(stages, dict) or not set(stages).issubset(expected):
+        raise ValueError("Job contains an unknown stage.")
+    if job.get("status") not in {"running", "failed", "complete"}:
+        raise ValueError("Job status is invalid.")
+    if completed and job["status"] != "complete":
+        raise ValueError("Job is incomplete.")
+    if (completed or job["status"] == "complete") and set(stages) != expected:
+        raise ValueError("Job is missing a required stage.")
+    for stage in stages.values():
+        if not isinstance(stage, dict) or stage.get("status") not in {"running", "failed", "complete"}:
+            raise ValueError("Stage receipt is invalid.")
+        if (completed or job["status"] == "complete") and stage["status"] != "complete":
+            raise ValueError("Stage is incomplete.")
+        if stage["status"] == "complete" and (not isinstance(stage.get("artifacts"), dict) or not stage["artifacts"]):
+            raise ValueError("Completed stage has no artifact receipt.")
+    return expected
+
+
 def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume: bool = False,
              render_media: bool = True, native_repo: Path | None = None,
              native_manifest: Path | None = None, profiles: list[str] | None = None,
@@ -68,9 +106,9 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         if not resume or not path.is_file():
             raise FileExistsError("Use a new output directory, or --resume for a matching job.")
         job = load_json(path)
-        if job.get("schema") != SCHEMA or job.get("input_fingerprint") != identity:
+        validate_job_receipt(job)
+        if job.get("input_fingerprint") != identity or job["inputs"] != inputs:
             raise ValueError("Resume inputs, code, settings, or lifetime changed; start a new job.")
-        require_live(job["expires_at"])
     else:
         out.mkdir(parents=True, exist_ok=True, mode=0o700)
         job = {"schema": SCHEMA, "input_fingerprint": identity, "inputs": inputs,
@@ -82,8 +120,11 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
     lock = out / ".running"
     fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     os.close(fd)
+    active_stage = None
 
     def stage(name: str, action):
+        nonlocal active_stage
+        active_stage = name
         require_live(expires)
         previous = job["stages"].get(name)
         target = out / name
@@ -108,6 +149,8 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         return result
 
     try:
+        job["status"] = "running"
+        write_json(path, job)
         from video import run_video
         from motion import run_motion
         from render import run_review
@@ -124,7 +167,12 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             stage("comparison", lambda p: run_compare(out/"motion/clips/E01.json", out/"native", p))
         stage("review", lambda p: run_review(reference, out/"motion", out/"video", p, render_media=render_media))
         job["status"] = "complete"
-        job["completed_at"] = datetime.now(timezone.utc).isoformat()
+        finished = datetime.now(timezone.utc).isoformat()
+        job.setdefault("completed_at", finished)
+        if resume:
+            job["last_resumed_at"] = finished
+        if "failure" in job:
+            job["last_recovered_failure"] = job.pop("failure")
         job["qualification"] = {"image_measurement": "complete", "motion_candidate_timeline": "complete",
             "source_movement_fidelity": "not-established", "native_authority_fixture": "passed" if native_repo else "not-run",
             "native_rendered_retargeting": "not-run", "live_animation_replacement": "not-qualified",
@@ -133,7 +181,10 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         return job
     except Exception as exc:
         job["status"] = "failed"
-        job["failure"] = {"type": type(exc).__name__, "message": str(exc)}
+        job["failure"] = {"stage": active_stage, "type": type(exc).__name__, "message": str(exc)}
+        failed_stage = job["stages"].get(active_stage)
+        if failed_stage and failed_stage.get("status") == "running":
+            failed_stage["status"] = "failed"
         write_json(path, job)
         raise
     finally:
@@ -142,16 +193,15 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
 
 def verify_job(out: Path) -> dict:
     job = load_json(out/"job.json")
-    if job.get("schema") != SCHEMA:
-        raise ValueError("Unknown job schema.")
-    require_live(job["expires_at"])
-    if job.get("status") != "complete":
-        raise ValueError("Job is incomplete.")
+    validate_job_receipt(job, completed=True)
+    if (out/".running").exists():
+        raise ValueError("A running job cannot be verified as a finished artifact.")
     for name, stage in job["stages"].items():
-        if stage.get("status") != "complete":
-            raise ValueError("Stage is incomplete.")
         verify_inventory(out/name, stage["artifacts"])
-    return {"status": "verified", "stages": len(job["stages"]), "input_fingerprint": job["input_fingerprint"], "expires_at": job["expires_at"]}
+    require_live(job["expires_at"])
+    return {"status": "verified", "stages": len(job["stages"]), "input_fingerprint": job["input_fingerprint"],
+            "expires_at": job["expires_at"], "verification_scope": "recorded_job_structure_and_stage_artifact_bytes",
+            "input_sources_rechecked": False, "runtime_execution_replayed": False}
 
 
 def main() -> None:

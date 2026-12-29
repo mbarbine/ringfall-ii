@@ -20,9 +20,13 @@ from typing import Any
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
+from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 FPS = 60
+SMOOTHING_SIGMAS = (0., .65, 1.1, 1.8)
+SOURCE_CHANGE_RMS_HEIGHT_FRACTION = .03
+SOURCE_CHANGE_MAX_HEIGHT_FRACTION = .15
 JOINTS = ["pelvis", "chest", "head", "near_shoulder", "near_elbow", "near_wrist",
           "far_shoulder", "far_elbow", "far_wrist", "near_hip", "near_knee",
           "near_ankle", "far_hip", "far_knee", "far_ankle"]
@@ -33,7 +37,7 @@ LIMITATIONS = [
     "Full stature, shoulder and hip widths match catalog targets in the rest rig; segment proportions are authored, not fitted source-GLB measurements.",
     "Near/far branches are not verified anatomical left/right. Native bone mapping remains an explicit review step.",
     "Constant-length kinematic projection and a floor envelope are not contact IK, joint-limit qualification, balance, or collision simulation.",
-    "Smoothing and a generated reset bridge improve numerical continuity; this does not establish anatomical or source fidelity.",
+    "Filtering is scored after support assumptions, with explicit source-change limits; numerical continuity does not establish anatomical or source fidelity.",
     "No hits, damage, forces, model training, or authoritative FRWF2 match outcomes are inferred.",
 ]
 
@@ -173,11 +177,60 @@ def _ease_source_times(nframes: int, fps: float, output_fps: int = FPS) -> np.nd
     return times
 
 
-def _resample(array: np.ndarray, times: np.ndarray, input_fps: float) -> np.ndarray:
+def _resample(array: np.ndarray, times: np.ndarray, input_fps: float, method: str = "linear") -> np.ndarray:
     source_times = np.arange(len(array)) / input_fps
+    if method == "pchip":
+        return PchipInterpolator(source_times, array, axis=0)(np.clip(times, source_times[0], source_times[-1]))
+    if method != "linear":
+        raise ValueError("Unknown motion interpolation method")
     flat = array.reshape(len(array), -1)
     values = np.stack([np.interp(times, source_times, col) for col in flat.T], axis=-1)
     return values.reshape((len(times),) + array.shape[1:])
+
+
+def _source_sample_mask(clip: dict, times: np.ndarray) -> np.ndarray:
+    """Source linkage is a selection denominator, never a claim of observed 3D."""
+    return np.array([not _source_lineage(clip, float(t))["synthetic"] for t in times], dtype=bool)
+
+
+def _window_kinematics(poses: np.ndarray, sample_mask: np.ndarray) -> dict[str, Any]:
+    """A derivative contributes only when all its samples belong to this scope."""
+    result = {"frame_count": int(sample_mask.sum())}
+    for order, name, unit in [(1, "speed", "m_s"), (2, "acceleration", "m_s2"), (3, "jerk", "m_s3")]:
+        count = max(0, len(poses) - order)
+        valid = np.ones(count, dtype=bool)
+        for offset in range(order + 1):
+            valid &= sample_mask[offset:offset + count]
+        values = (np.diff(poses, n=order, axis=0) * FPS**order)[valid]
+        result[f"{name}_window_count"] = int(valid.sum())
+        result[f"joint_{name}_rms_{unit}"] = float(np.sqrt(np.mean(values * values))) if values.size else None
+    return result
+
+
+def _source_change(poses: np.ndarray, baseline: np.ndarray, source: np.ndarray,
+                   sample_mask: np.ndarray, actors: list[str], rigs: list[dict]) -> tuple[dict, list[str]]:
+    """Bound extra filtering change separately from required rig/support changes."""
+    report, rejected = {}, []
+    for a, actor in enumerate(actors):
+        height = rigs[a]["standing_height_m"]
+        delta = np.linalg.norm((poses - baseline)[sample_mask, a], axis=-1)
+        total = np.linalg.norm((poses - source)[sample_mask, a], axis=-1)
+        rms = float(np.sqrt(np.mean(delta * delta))) if delta.size else 0.
+        maximum = float(delta.max()) if delta.size else 0.
+        rms_limit = SOURCE_CHANGE_RMS_HEIGHT_FRACTION * height
+        max_limit = SOURCE_CHANGE_MAX_HEIGHT_FRACTION * height
+        passed = rms <= rms_limit + 1e-12 and maximum <= max_limit + 1e-12
+        report[actor] = {"sampled_frames": int(sample_mask.sum()),
+                         "additional_joint_displacement_rms_m": rms,
+                         "additional_joint_displacement_max_m": maximum,
+                         "additional_joint_displacement_rms_limit_m": rms_limit,
+                         "additional_joint_displacement_max_limit_m": max_limit,
+                         "total_proxy_joint_displacement_rms_m": float(np.sqrt(np.mean(total * total))) if total.size else None,
+                         "total_proxy_joint_displacement_max_m": float(total.max()) if total.size else None,
+                         "within_additional_change_limits": passed}
+        if not passed:
+            rejected.append(f"{actor}: additional source-proxy change exceeds review limit")
+    return report, rejected
 
 
 def kinematic_metrics(poses: np.ndarray, rigs: list[dict], fps: int = FPS) -> dict[str, Any]:
@@ -508,22 +561,50 @@ def fit_clip(clip: dict, profiles: dict[str, dict], expires_at: str, bridge_seco
     input0 = _resample(scaled, uniform_times, fps)
     fixed1, _ = _project_series(input0, rigs)
     times = _ease_source_times(len(raw), fps)
-    smoothing_trials=[]
-    candidates=[]
-    for sigma in [.65,1.1,1.8]:
-        smooth=gaussian_filter1d(scaled,sigma=sigma,axis=0,mode="nearest")
-        input2=_resample(smooth,times,fps)
-        fitted,lift=_project_series(input2,rigs)
-        fitted,lift,synthetic_spans=_refit_synthetic_phases(fitted,lift,times,clip,rigs)
-        metrics=kinematic_metrics(fitted,rigs)
-        # This selects numerical continuity only; source agreement remains a separate reported value.
-        smoothing_trials.append({"sigma_input_frames":sigma,"sigma_seconds":sigma/fps,
-                                 "body_jerk_rms_m_s3":metrics["joint_jerk_rms_m_s3"],
-                                 "body_acceleration_rms_m_s2":metrics["joint_acceleration_rms_m_s2"]})
-        candidates.append((fitted,lift,synthetic_spans))
-    chosen=int(np.argmin([x["body_jerk_rms_m_s3"] for x in smoothing_trials]))
-    fixed2,lifts,synthetic_spans=candidates[chosen]
-    fixed2,support_records=apply_support_hints(fixed2,times,fps,actors,rigs,support_hints)
+    source_mask = _source_sample_mask(clip, times)
+    selection_mask = source_mask if source_mask.any() else np.ones(len(times), dtype=bool)
+    selection_basis = "source_linked_action_windows" if source_mask.any() else "authored_body_without_source_linkage"
+    source_proxy = _resample(scaled, times, fps)
+    smoothing_trials, candidates = [], []
+    baseline_supported = None
+    objective_key = None
+    for sigma in SMOOTHING_SIGMAS:
+        smooth = gaussian_filter1d(scaled, sigma=sigma, axis=0, mode="nearest") if sigma else scaled
+        for interpolation in ("linear", "pchip"):
+            input2 = _resample(smooth, times, fps, interpolation)
+            fitted, lift = _project_series(input2, rigs)
+            fitted, lift, synthetic_spans = _refit_synthetic_phases(fitted, lift, times, clip, rigs)
+            before_support = kinematic_metrics(fitted, rigs)
+            fitted, support_records = apply_support_hints(fitted, times, fps, actors, rigs, support_hints)
+            metrics = kinematic_metrics(fitted, rigs)
+            window_metrics = _window_kinematics(fitted, selection_mask)
+            if baseline_supported is None:
+                baseline_supported = fitted.copy()
+                # Short source islands may support acceleration or speed, but not jerk.
+                objective_key = next((key for key in ("joint_jerk_rms_m_s3", "joint_acceleration_rms_m_s2", "joint_speed_rms_m_s")
+                                      if window_metrics[key] is not None), None)
+            change, rejected = _source_change(fitted, baseline_supported, source_proxy, selection_mask, actors, rigs)
+            if metrics["floor_penetrating_joint_samples"] or metrics["max_bone_length_error_m"] > 1e-7:
+                rejected.append("joint-envelope or fixed-segment invariant failed")
+            if objective_key is None and (sigma or interpolation != "linear"):
+                rejected.append("insufficient contiguous source samples to rank a filter")
+            smoothing_trials.append({"sigma_input_frames": sigma, "sigma_seconds": sigma / fps,
+                                     "interpolation": interpolation,
+                                     "body_jerk_before_support_rms_m_s3": before_support["joint_jerk_rms_m_s3"],
+                                     "body_jerk_rms_m_s3": metrics["joint_jerk_rms_m_s3"],
+                                     "body_acceleration_rms_m_s2": metrics["joint_acceleration_rms_m_s2"],
+                                     "min_joint_envelope_clearance_m": metrics["min_joint_envelope_clearance_m"],
+                                     "floor_penetrating_joint_samples": metrics["floor_penetrating_joint_samples"],
+                                     "selection_window_metrics": window_metrics,
+                                     "selection_objective_value": window_metrics[objective_key] if objective_key else 0.,
+                                     "source_change": change, "eligible": not rejected, "rejection_reasons": rejected})
+            candidates.append((fitted, lift, synthetic_spans, support_records))
+    eligible = [i for i, trial in enumerate(smoothing_trials) if trial["eligible"]]
+    if not eligible:
+        raise ValueError("No motion candidate satisfies fixed-rig, envelope and source-change gates")
+    chosen = min(eligible, key=lambda i: (smoothing_trials[i]["selection_objective_value"],
+                                         smoothing_trials[i]["body_jerk_rms_m_s3"], i))
+    fixed2, lifts, synthetic_spans, support_records = candidates[chosen]
     body_count = len(fixed2)
     # Generated entry and exit create a complete candidate timeline around partial observations.
     guard=[]
@@ -597,12 +678,28 @@ def fit_clip(clip: dict, profiles: dict[str, dict], expires_at: str, bridge_seco
                   "synthetic_entry_frames": entry_count,
                   "synthetic_reset_frames": len(bridge),
                   "source_proxy_displacement_rms_m": rms_fit,
+                  "source_proxy_displacement_denominator": "all body coordinates, including inherited generated frames; source-only joint distances are reported separately",
                   "source_proxy_displacement_basis": "change from baseline-scaled supplied 3D tracks; not independent ground-truth error" if is_mocap else "change from uniformly scaled authored 3D proxy; not ground-truth error",
                   "source_scale_estimates": dict(zip(actors, scales)), "scene_scale_estimate": scene_scale,
                   "source_scale_basis": "declared input units converted to meters, then median-chain stature fit to roster" if is_mocap else "median chain-length estimate; camera meters are uncalibrated",
                   "floor_projection_max_m": float(all_lifts.max()),
                   "smoothing_trials":smoothing_trials,"selected_smoothing":smoothing_trials[chosen],
-                  "smoothing_selection_objective":"lowest candidate-body RMS jerk among three bounded filters; source fidelity not optimized or validated",
+                  "smoothing_selection_objective": "lowest final supported derivative RMS over contiguous source-linked windows, within additional source-change limits; generated-only bodies are explicitly separate",
+                  "selection_scope": {"basis": selection_basis, "objective_metric": objective_key,
+                                      "source_linked_body_frames": int(source_mask.sum()),
+                                      "excluded_generated_body_frames": int((~source_mask).sum()) if source_mask.any() else 0,
+                                      "entry_and_reset_excluded": True,
+                                      "measurement_basis": "authored or supplied track kinematics; source linkage does not validate 3D accuracy"},
+                  "source_change_limits": {"basis": "additional filtering/interpolation change from an unsmoothed fixed-rig candidate with the same support assumptions; engineering review caps, not validated fidelity tolerances",
+                                           "distance_definition": "Euclidean distance per joint; RMS across selected frames and joints, separately per actor",
+                                           "rms_height_fraction": SOURCE_CHANGE_RMS_HEIGHT_FRACTION,
+                                           "maximum_height_fraction": SOURCE_CHANGE_MAX_HEIGHT_FRACTION,
+                                           "scope": selection_basis,
+                                           "selected": smoothing_trials[chosen]["source_change"]},
+                  "source_window_metrics": {"scaled_proxy": _window_kinematics(input0, _source_sample_mask(clip, uniform_times)),
+                                            "unsmoothed_fixed_supported": _window_kinematics(baseline_supported, source_mask),
+                                            "selected_supported": _window_kinematics(fixed2, source_mask)},
+                  "body_jerk_change_from_scaled_proxy_percent": 100 * (iterations["iteration_2_smoothed_body"]["joint_jerk_rms_m_s3"] / iterations["iteration_0_scaled_proxy"]["joint_jerk_rms_m_s3"] - 1) if iterations["iteration_0_scaled_proxy"]["joint_jerk_rms_m_s3"] else None,
                   "source_tracking_coverage":coverage,
                   "synthetic_phase_refits":synthetic_spans,
                   "support_hints_applied":support_hints,

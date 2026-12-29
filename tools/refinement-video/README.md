@@ -17,14 +17,16 @@ Python 3.12, the pinned optional dependencies, FFmpeg/FFprobe with H.264, and su
 
 The reference bundle must use `frwf2.motion-reference.bundle.v1`, identify the exact source SHA-256 and decoded frame ranges, carry 2D guide coordinates where available, and preserve the original evidence deadline. No pose-estimation model is implicitly installed or run. A different input video needs its own matching observations; reusing old coordinates with a new file is rejected.
 
-To resume the same job, run the same command with `--resume`. Inputs, code, options, support assumptions and original deadline must match; successful stage files are checked before reuse. To verify a finished job:
+To resume the same job, run the same command with `--resume`. Inputs, code, options, support assumptions and original deadline must match; successful stage files are checked before reuse. Resuming preserves the first completion time, records the latest resume separately, and labels any recovered failure as historical. To verify a finished job:
 
 ```bash
-# Verifies all recorded stage bytes and the original lifetime.
+# Verifies the complete stage set, receipt identity, exact file inventories and original lifetime.
 python tools/refinement-video/run.py --verify /private/new-job
 ```
 
-A running lock prevents concurrent writers. Failed generated stages can be rebuilt without touching input files. The lock is not a scheduler or a physical deletion service.
+Verification rejects missing stages, unrecorded files, symbolic links, altered bytes, inconsistent input fingerprints and renewed lifetimes. A native-enabled job requires both native and comparison artifacts. This command checks the saved receipt and stage files; it does not re-read original input files, replay authority, authenticate the receipt's author or establish additional qualification.
+
+A running lock prevents concurrent writers and holds finished-job verification while work is active. Failed generated stages can be rebuilt without touching input files. The lock is not a scheduler or a physical deletion service.
 
 ## Outputs and actual consumers
 
@@ -53,13 +55,21 @@ The configuration declares `id`, `source_units` (`m`, `cm`, `mm`), signed `sourc
 
 The current glTF exports animated reference geometry. The world swing tracks do not recover axial twist or replace native local joint rotations. Native skinned retargeting remains a separate qualification gate.
 
+## Original native rig inspection
+
+`native_rig.py` reads the exact original GLB selected by a trusted Git blob ID and emits `frwf2.native-rig-inspection.v1`. It records all native skin joints, explicit anatomical mapping, CPU bind-space bounds and raw rest lengths at the selected catalogue height. See [native rig inspection](../../docs/evidence/ai-video-pipeline/NATIVE-RIG-INSPECTION.md) for the command and actual Chad/Dale results.
+
+The 15 reference joints map by name to 15 of the original 46 skin joints. Abdomen and 30 finger joints remain outside the reference tracks. Raw bind-space sizing is not the runtime `buildActor` result: body fitting, reparenting, local rotations, twist, skin playback and contact still require native qualification.
+
 ## Support assumptions and honest gap filling
 
 A complete candidate contains generated entry, action data, recovery/continuation and a forward-time return. It records `timeline_complete=true` separately from `observed_complete_movement`. Generated intervals, unknown 3D, occluded joints and authored support remain visible in per-joint masks and the gap ledger.
 
 The support-hint file must use `frwf2.authored-support-hints.v1`, identify the same source hash and original expiry, and list only known clips. Grounding and low support postures are opt-in authoring assumptions. They must not be imposed on an airborne take or used as evidence of verified physical contact. Keep performer-specific hint files private.
 
-Wrestler dimensions are fitted once from the catalogue. Zoom only changes the view; crouching and rolling do not resize the wrestler. Catalogue segment factors are dimensionless; actual native GLB bone lengths still require measurement. Full-body crop coverage refers to the tracked visible landmarks, not unseen or unmarked anatomy. Detail crops intentionally omit some body regions.
+Wrestler dimensions are fitted once from the catalogue. Zoom only changes the view; crouching and rolling do not resize the wrestler. Catalogue segment factors are dimensionless. Original GLB rest lengths can be inspected, while fitted runtime lengths remain a separate measurement. Full-body crop coverage refers to the tracked visible landmarks, not unseen or unmarked anatomy. Detail crops intentionally omit some body regions.
+
+The motion search evaluates eight bounded filtering/interpolation choices after the declared support pass. It ranks contiguous source-linked derivative windows and excludes generated entry/return and generated body gaps from that scope. Generated-only takes have a separate explicit objective. Each actor's extra change from the unsmoothed fixed-rig/support baseline is capped at 3% of standing height RMS and 15% maximum per-joint distance. These are engineering review caps, not validated reconstruction tolerances. The report preserves rejected choices, before/after support metrics, and total source-proxy displacement.
 
 Video intensity, sharpness, cuts and duplicate flags are pixel proxies/candidates. Camera output scaling adds no captured detail. Variable-rate input metadata is measured, while unsupported camera resampling is explicitly held. No original audio is added to review outputs.
 

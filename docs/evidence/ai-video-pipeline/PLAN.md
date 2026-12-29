@@ -11,14 +11,14 @@ Capture complete movement data, fill missing intervals explicitly, normalize it 
 | V01 — source intake | Full video decode, original PTS, measured frame statistics, candidate cuts and source identity | Actual uploaded file processed; no pose model inference claimed |
 | V02 — clipping and cameras | Exact source intervals, wide/follow/detail framing, cut-bounded context and inverse crop telemetry | Encoded clips checked for frame count, cadence and silent output |
 | V03 — coverage contract | Manual/interpolated guides, unannotated intervals and per-joint masks | Full video coverage distinguished from sparse pose support |
-| V04 — wrestler baseline | Catalogue height/shoulder/hip/reach and immutable reference rig | Matches default Chad/Dale dimensions; native GLB segments remain a later gate |
+| V04 — wrestler baseline | Catalogue height/shoulder/hip/reach, immutable reference rig and original native GLB inspection | Matches default Chad/Dale envelopes; original 46-joint inventories and raw rest lengths inspected; fitted runtime segments remain a later gate |
 | V05 — complete candidates | Entry, fitted action, generated continuation, exit/reset and loop | Complete candidate timelines; real movement completeness still unestablished |
-| V06 — iteration | Fixed lengths, bounded smoothing, direction interpolation, seam and body quality metrics | Before/after numerical metrics plus source-proxy displacement retained |
+| V06 — iteration | Fixed lengths, support-aware bounded search, shape-preserving interpolation, seam and source-window metrics | Final supported choices scored with per-actor displacement limits; generated gaps cannot dilute source-window scores |
 | V07 — supplied mocap | Explicit BVH parser and full-frame 3D-track conversion | Authored parser fixtures tested; no user BVH was present in this source set |
 | V08 — review/export | Offline viewer, source crops, metre-scale animation, JSON/CSV/glTF and silent previews | Structural/viewer-script checks; actual browser media and native skinned rendering separately reported |
 | V09 — real downstream consumer | Legal native sequence, full authority tape and deterministic replay | Actual source-verified headless engine result; no video-to-game move equivalence |
 | V10 — comparison | Candidate output joins native telemetry through explicit phase anchors | Complete comparison dataset with separate events and measurable discrepancies |
-| V11 — job control | Pinned inputs, stage receipts, checksummed resume and nonrenewing expiry | Reuse verified artifacts; no silently refreshed evidence or physical-deletion claim |
+| V11 — job control | Pinned inputs, exact stage/file inventories, failed-stage recovery and nonrenewing expiry | Incomplete/mutated receipts fail; successful artifacts reused; first completion time preserved; no authentication or physical-deletion claim |
 
 Run-specific counts, test totals, metrics, source commits and merges belong in the accompanying execution report. This plan must not imply that a future gate has passed merely because its tooling exists.
 
@@ -35,6 +35,8 @@ Use the full source coverage ledger to pick contiguous action windows that inclu
 ### 2. Fit the actual shipped wrestler rigs
 
 Load the exact original GLBs and run the existing actor builder. Capture neutral joint positions, native parent hierarchy, local axes, segment lengths and body bounds for each baseline profile. Map named source joints to the actual articulated skeleton, including the native abdomen and verified anatomical left/right. Solve local rotations and twist explicitly.
+
+The original Chad/Dale asset read and CPU bind-space inspection are complete. Both 46-joint inventories and the 31 joints outside the reference mapping are recorded in [native rig inspection](NATIVE-RIG-INSPECTION.md). Executing the actual actor builder, fitted hierarchy, local rotation solve and skinned playback remain the uncompleted part of this gate.
 
 **Exit evidence:** rest-pose envelope matches the roster; bone lengths remain invariant across the take; handedness/axes are verified; crouches and rolls preserve the same wrestler dimensions; no mesh clipping introduced by the mapping. Export a true native/skinned candidate rather than labeling independent joint geometry as a finished rig.
 

@@ -37,6 +37,7 @@ Video and BVH are separate observation sources. They converge at a common motion
 | `video.py` | Exact source video and reference bundle | Stream metadata, every-frame measurements, shot/clip ledger, crop tracks, silent clips | Preserve presentation timestamps and distinguish direct observations, interpolation, and unannotated spans |
 | `mocap.py` | Supplied BVH and explicit conversion configuration | Common 3D joint-track bundle | Parse hierarchy/channels, forward kinematics, units, axes, joint/side mapping, and source-motion sample identity |
 | `baseline.py` | Catalogue bytes and revision | Roster sizing baseline | Read actual height/width/reach values without treating dimensionless proportions as metres |
+| `native_rig.py` | Exact original GLB, trusted blob ID, catalogue profile and explicit sides | Full native joint inventory, CPU bind-space bounds and scaled raw rest geometry | Establish original asset structure and expose unmapped joints without claiming fitted runtime playback |
 | `motion.py` | Reference or supplied 3D tracks and roster baseline | Complete 60 Hz candidate, per-joint provenance, iteration telemetry, glTF | Fit immutable proportions, fill declared gaps, generate entry/return and measure continuity |
 | `runtime-adapter.mjs` | Verified source closure and legal command driver | Every-tick authority state, input tape, native events, match telemetry, replay proof | Demonstrate a real game consumer without claiming the video already defines a canonical move |
 | `compare.py` | Candidate and native movement window | Phase-bound comparison JSONL and discrepancies | Keep reference and authority evidence separate while making their differences inspectable |
@@ -100,7 +101,9 @@ The reference rig matches an existing roster profile once, in its rest configura
 
 The catalogue contains 23 profiles. Camera zoom changes projection only. The current reference rig uses authored internal segment ratios; the catalogue's `armLength`, `legLength`, and `torsoLength` are dimensionless factors, not measured limb lengths.
 
-The next retargeting gate must use the actual fitted native GLB and `actor.contacts` arm/leg lengths. Native bone names include pelvis, abdomen, chest, head and bilateral upper arm, forearm, hand, thigh, shin and foot. The native move-atlas sample order differs from the reference's order, so import must use an explicit named mapping.
+The original Chad and Dale GLBs have now been inspected from exact Git blobs. Each contains 46 skin joints, including the abdomen and 30 finger joints omitted by the 15-joint reference. The inspector supplies bind-space bounds, named mapping and raw segment lengths at catalogue height. Name coverage does not establish captured movement coverage. See [the native inspection receipt](NATIVE-RIG-INSPECTION.md).
+
+The next retargeting gate must still use the actual fitted native GLB and `actor.contacts` arm/leg lengths. `buildActor` fits the body and reparents the original skeleton, so raw asset measurements cannot substitute for its output. Native bone names include pelvis, abdomen, chest, head and bilateral upper arm, forearm, hand, thigh, shin and foot. The native move-atlas sample order differs from the reference's order, so import must use an explicit named mapping.
 
 World swing quaternions align each reference bone with its sampled direction. They do not recover axial twist, local native joint rotations, skin weights, handedness or the native abdomen partition. The current glTF is animated geometry, not a replacement skinned asset.
 
@@ -118,7 +121,9 @@ Use constraints to generate reviewable hypotheses, not to conceal absent evidenc
 8. Compare iterations on the action body and the complete loop separately.
 9. Keep candidates whose numerical continuity improves available for review, while recording fidelity and contact as unresolved where necessary.
 
-The current smoothing search chooses among a small fixed set of filter widths using candidate-body RMS jerk. It does not optimize reconstruction accuracy. An accurate implementation must report the tradeoff: less acceleration variation can also remove real movement detail or change the timing of an apparent interaction.
+The current smoothing search evaluates four filter widths, including an unfiltered baseline, with linear and shape-preserving PCHIP interpolation. Every choice is fitted and supported before scoring. Contiguous source-linked windows define the derivative objective; generated entry/return and generated body gaps cannot dilute that score. Short source islands fall back from jerk to acceleration or speed, and an unrankable source retains the baseline. Generated-only takes are labeled and ranked separately.
+
+Filtering/interpolation changes are constrained per actor relative to the unsmoothed fixed-rig candidate with the same support assumptions: RMS joint displacement may not exceed 3% of standing height and the maximum may not exceed 15%. These are explicit engineering review limits, not measured fidelity tolerances. Total displacement from the scaled input proxy, rejected candidates, fixed-length/envelope failures, source-window counts and whole-body metrics remain visible. The search does not establish reconstruction accuracy: less acceleration variation can also remove real movement detail or change apparent interaction timing.
 
 ### Minimum metric set
 

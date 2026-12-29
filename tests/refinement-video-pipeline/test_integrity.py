@@ -44,6 +44,24 @@ class IntegrityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 integrity.verify_inventory(root, receipt)
 
+    def test_inventory_requires_exact_files_and_rejects_internal_links(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); data = root/"sample.json"; data.write_text('{"a":1}')
+            receipt = integrity.inventory(root)
+            extra = root/"unrecorded.json"; extra.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "file set"):
+                integrity.verify_inventory(root, receipt)
+            extra.unlink()
+            data.rename(root/"moved.json")
+            data.symlink_to(root/"moved.json")
+            with self.assertRaisesRegex(ValueError, "symbolic links"):
+                integrity.verify_inventory(root, receipt)
+            data.unlink()
+            with self.assertRaisesRegex(ValueError, "file set"):
+                integrity.verify_inventory(root, receipt)
+            with self.assertRaisesRegex(ValueError, "real directory"):
+                integrity.verify_inventory(root/"missing", {})
+
     def test_json_rejects_nonfinite_data(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/"bad.json"; path.write_text('{"x":NaN}')

@@ -81,7 +81,15 @@ def inventory(root: Path, *, exclude: set[str] | None = None) -> dict[str, dict]
 
 
 def verify_inventory(root: Path, entries: dict[str, dict]) -> None:
+    if root.is_symlink() or not root.is_dir() or not isinstance(entries, dict):
+        raise ValueError("Artifact inventory requires a real directory and a recorded file map.")
     for relative, expected in entries.items():
-        path = contained(root, relative)
-        if not path.is_file() or path.stat().st_size != expected["bytes"] or digest(path) != expected["sha256"]:
+        if not isinstance(relative, str) or not isinstance(expected, dict):
+            raise ValueError("Artifact inventory has an invalid entry.")
+        contained(root, relative)
+    actual = inventory(root)
+    if actual.keys() != entries.keys():
+        raise ValueError("Cached stage file set changed: missing or unrecorded artifacts.")
+    for relative, expected in entries.items():
+        if actual[relative] != expected:
             raise ValueError(f"Cached stage artifact failed verification: {relative}")
