@@ -55,3 +55,18 @@ test("urgent notices reveal the recovery controls without collapsing the user's 
   assert.equal(section.open,true);assert.equal(section.notice,false);
   assert.equal(summary.textContent,"Ready for offline local play");
 });
+
+test("unsupported browsers do not advertise offline installation or readiness",()=>{
+  for(const state of [{online:true},{online:false},{installed:true},{offline:{ready:true}}]){
+    assert.deepEqual(deskPwaNotice({supported:false,registration:"unsupported",...state}),
+      {urgent:false,text:"Offline support unavailable here"});
+  }
+});
+
+test("unsupported offline capability does not obscure a pending invite or error",()=>{
+  const state={supported:false,registration:"unsupported"};
+  assert.deepEqual(deskPwaNotice({...state,pendingLaunch:"/?room=1"}),
+    {urgent:true,text:"A game invite is waiting"});
+  assert.deepEqual(deskPwaNotice({...state,error:"Offline error"}),
+    {urgent:true,text:"Offline support needs attention"});
+});

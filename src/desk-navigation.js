@@ -33,6 +33,7 @@ export function deskPwaNotice(state) {
     state.update==="activating"||state.update==="reload"&&state.reloadReady===false?"Update activation is finishing":
     state.update==="reload"?"Reload to finish the update":state.update==="available"?"Game update available":
     state.admission==="checking"?"Checking offline support…":state.updateLocked?"An update or download operation is finishing":
+    state.supported===false?"Offline support unavailable here":
     state.offline?.downloading?"Downloading the game…":state.offline?.ready===true?"Ready for offline local play":
     state.online===false?"Offline · full game download not ready":state.installed?"Installed on this device":"Keep the game on this device";
   return {urgent,text};
