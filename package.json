@@ -11,6 +11,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node tools/test-suite.mjs",
+    "test:dockyard": "node --test --test-concurrency=1 tests/dockyard/*.test.mjs",
+    "test:dockyard:python": "python3 -B -m unittest discover -s tests/dockyard -v",
     "qualify": "node tools/qualify-release.mjs",
     "test:refinement": "node --test --test-concurrency=1 tests/refinement.test.js tests/refinement-proxy-export.test.js tests/refinement-proxy-dispatch.test.js tests/refinement-replay-admission.test.js tests/refinement-replay-producer.test.js tests/replay-analysis.test.js tests/refinement-retention-scheduler.test.js tests/refinement-provider-budget.test.js tests/refinement-provider-dispatch.test.js tests/refinement-provider-execution.test.js tests/refinement-provider-runner.test.js tests/refinement-provider-scheduler.test.js tests/refinement-provider-outbox.test.js tests/refinement-local-driver.test.js tests/refinement-holdout-compare.test.js tests/refinement-balance-harness.test.js tests/refinement-native-authority.test.js",
     "refine:cycle": "node tools/refinement-cycle.mjs",

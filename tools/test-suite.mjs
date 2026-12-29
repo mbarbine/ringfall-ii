@@ -9,6 +9,10 @@ const requiredToolTests = [
   "tools/tests/repo-snapshot.test.mjs", "tools/tests/repo-capsule.test.mjs",
   "tools/tests/test-suite.test.mjs", "tests/build-observe.test.mjs",
 ];
+const requiredDockyardTests = [
+  "tests/dockyard/episode.test.mjs", "tests/dockyard/native.test.mjs",
+  "tests/dockyard/response.test.mjs", "tests/dockyard/decision.test.mjs",
+];
 const nested = process.env.FRWF_DEPLOY_LOCK === "held";
 if (!nested) {
   try {
@@ -27,12 +31,12 @@ function run(args) {
 }
 
 try {
-  // Release and private source-transfer contracts outside the root glob are mandatory.
+  // Release, source-transfer and Dockyard contracts outside the root glob are mandatory.
   // Node's test discovery can otherwise ignore an absent explicit file.
-  for (const file of requiredToolTests) {
+  for (const file of [...requiredToolTests, ...requiredDockyardTests]) {
     if (!statSync(file).isFile()) throw Error(`Required build test is not a regular file: ${file}`);
   }
-  process.exitCode = run(["--test", "--test-concurrency=1", "tests/*.test.js", ...requiredToolTests]) ||
+  process.exitCode = run(["--test", "--test-concurrency=1", "tests/*.test.js", "tests/dockyard/*.test.mjs", ...requiredToolTests]) ||
     run([process.env.npm_execpath, "run", "test:card"]);
 } finally {
   if (!nested) rmdirSync(lock);
