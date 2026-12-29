@@ -72,3 +72,28 @@ test('touch compatibility clicks with detail zero cannot duplicate a captured ac
  click('KeyK');assert.deepEqual(controls.sample(),{...neutral,act:'kick',pressId:2});
  assert.deepEqual(controls.sample(),neutral);
 });
+
+for(const kind of ['mouse','pen'])test(`${kind} reentry without primary contact releases stale ownership before movement`,t=>{
+ const {controls,pointer}=fixture(t);
+ for(const [code,expected] of [['KeyW',{z:-1}],['KeyI',{guard:true}],['ShiftLeft',{run:true}]]){
+  pointer(code,{kind});assert.deepEqual(controls.sample(),{...neutral,...expected});
+  pointer(code,{kind,type:'pointerover',button:-1,buttons:1});assert.deepEqual(controls.sample(),{...neutral,...expected});
+  const reentry=pointer(code,{kind,type:'pointerover',button:-1,buttons:0});
+  assert.equal(reentry.defaultPrevented,false);assert.deepEqual(controls.sample(),neutral);
+  pointer(code,{kind});assert.deepEqual(controls.sample(),{...neutral,...expected});
+  pointer(code,{kind,type:'pointerup',buttons:0});assert.deepEqual(controls.sample(),neutral);
+ }
+});
+test('pointer reentry preserves independent touch holds and captured action order',t=>{
+ const {controls,pointer}=fixture(t);
+ pointer('KeyW',{id:2,kind:'touch'});pointer('KeyI',{kind:'mouse'});
+ pointer('KeyE',{id:3,kind:'touch'});
+ pointer('KeyI',{kind:'mouse',type:'pointerover',id:7,buttons:0});assert.equal(controls.sample().guard,true);
+ pointer('KeyK',{id:4,kind:'touch'});
+ pointer('KeyI',{kind:'mouse',type:'pointerover',buttons:2});
+ assert.deepEqual(controls.sample(),{...neutral,z:-1,guard:true,act:'kick',pressId:2});
+ assert.deepEqual(controls.sample(),{...neutral,z:-1});
+ pointer('KeyW',{id:2,kind:'touch',type:'pointerover',buttons:0});assert.equal(controls.sample().z,-1);
+ pointer('KeyW',{id:2,kind:'touch',type:'pointerup',buttons:0});assert.deepEqual(controls.sample(),neutral);
+ assert.equal(controls.dropped,0);
+});

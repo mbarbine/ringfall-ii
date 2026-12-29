@@ -55,11 +55,14 @@ export function bindStick(el, active, onAim, onFlick) {
     e.preventDefault();
     bounds = el.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
+    // An inactive pointer has no future release to observe. Other capture
+    // failures can still use the global movement/release fallback.
+    try { el.setPointerCapture(e.pointerId); }
+    catch (error) { if (error?.name === "NotFoundError") return; }
     pointer = e.pointerId;
     pointerType = e.pointerType;
     startedAt=e.timeStamp;sampled=false;
     onFlick?.(null);
-    try { el.setPointerCapture(pointer); } catch { /* Global release still applies. */ }
     el.classList.add("tracking");
     move(e);
   });
@@ -68,11 +71,18 @@ export function bindStick(el, active, onAim, onFlick) {
   window.addEventListener("pointermove",e=>{
     if(pointer!=null && e.pointerId===pointer)move(e);
   },true);
+  // Reentry can report primary release before any movement arrives. Only
+  // relinquish the matching mouse/pen hold; never synthesize steering or a flick.
+  window.addEventListener("pointerover",e=>{
+    if(pointer!=null && e.pointerId===pointer &&
+       (pointerType==="mouse" || pointerType==="pen") && (e.buttons & 1)===0) reset();
+  },true);
   const release = e => {
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
   };
-  // Capture is best-effort. Releases outside the pad must still clear intent.
-  for (const event of ["pointercancel","pointerup"])
+  // Capture is best-effort. A disconnected pad may lose capture at document.
+  // Observe the retargeted release before descendants can swallow it.
+  for (const event of ["pointercancel","pointerup","lostpointercapture"])
     window.addEventListener(event, release, true);
   el.addEventListener("lostpointercapture", release);
   // Safari may end a touch without delivering the expected pointer release.
