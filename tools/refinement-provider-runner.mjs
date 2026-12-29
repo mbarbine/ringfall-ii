@@ -16,10 +16,16 @@ export { isExactSyntheticCheckout };
 function writePrivate(path,bytes){const fd=openSync(path,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}}
 function readBoundedPrivate(path,limit,invalid,oversized){
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
-  try{const info=fstatSync(fd);if(!info.isFile()||(info.mode&0o077)!==0||info.size>limit)throw Error(invalid);
+  try{const info=fstatSync(fd,{bigint:true});
+    // A second hard link can retain private evidence outside its intended journal.
+    if(!info.isFile()||info.nlink!==1n||(info.mode&0o077n)!==0n||info.size>BigInt(limit))throw Error(invalid);
     const buffer=Buffer.allocUnsafe(limit+1);let size=0;
     while(size<buffer.length){const n=readSync(fd,buffer,size,buffer.length-size,null);if(n===0)break;size+=n;}
-    if(size>limit)throw Error(oversized);return buffer.subarray(0,size);
+    if(size>limit)throw Error(oversized);
+    const after=fstatSync(fd,{bigint:true});
+    if(!after.isFile()||after.nlink!==1n||BigInt(size)!==info.size||
+      !['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'].every(key=>info[key]===after[key]))throw Error(invalid);
+    return buffer.subarray(0,size);
   }finally{closeSync(fd);}
 }
 function readShard(path){return readBoundedPrivate(path,MAX_SHARD,'Invalid shard artifact','Shard exceeds budget');}
