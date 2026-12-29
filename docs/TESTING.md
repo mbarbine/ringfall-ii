@@ -1,5 +1,17 @@
 # Testing, Playwright and release evidence
 
+## Dockyard regression gate — December 29
+
+The mandatory `npm test` runner now includes `tests/dockyard/*.test.mjs` alongside the existing root tests and required tool suites, under the same checkout lock and serial Node execution. It checks that the episode, native, response and decision suites exist before starting. Additional Dockyard `.test.mjs` files are discovered automatically. Any failure prevents the downstream fight card; nested deployment runs preserve their caller's lock.
+
+```sh
+# package.json — focused Dockyard checks
+npm run test:dockyard
+npm run test:dockyard:python
+```
+
+The first command runs the Node component suites with the real fitted roster assets and Git source identity. The second runs the existing Python unittest discovery separately, honors `PYTHON` with a `python3` fallback, and requires the optional pipeline environment and FFmpeg described in the [Motion Lab guide](../tools/dockyard/README.md). Python is not an implicit dependency of the ordinary Node gate. Browser, public-route, native-device and full release checks remain separate. See the [December 29 reconciliation](CURRENT-STATE.md#december-29-main-reconciliation-and-dockyard-test-gate) for source pins and scoped results.
+
 ## December 26 modernization checks
 
 Run `npm run test:refinement` (offline cohort analysis, transactional scheduling, exact-checkout runner) and `npm run test:platform-audit` (read-only provider fixtures). On the integrated runtime branch additionally run `npm run test:infra` and the original mandatory build, native, browser, visual, room, replay, device and soak commands. The scoped reruns passed 9/9 refinement and 39/39 infrastructure; the most recent exact PWA component rerun was 204/205, with one prior-pack preparation failure and a diagnostic-only 205/205 repeat. Keep both results. Neither fixture coverage nor provider builds establish full release acceptance. The six-hour ledger, evidence schema and promotion boundary are in [AI refinement and scheduling](AI-REFINEMENT-AND-SCHEDULING.md). Full-scope development is approved, but F00–F10 user invitation and independent runtime promotion remain gated.
