@@ -14,7 +14,16 @@ const cases = [
   ["tests/pwa.test.js", "pwa-client"],
   ["tests/pwa-worker.test.js", "pwa-worker"],
   ["tests/pwa-secondary.test.js", "pwa-secondary"],
-  [buildTest, "pwa-build"]
+  [buildTest, "pwa-build"],
+  ["tools/tests/static-cache-policy.test.mjs", "static-cache-policy"],
+  ["tools/tests/repo-snapshot.test.mjs", "repo-snapshot"],
+  ["tools/tests/repo-capsule.test.mjs", "repo-capsule"],
+  ["tools/tests/test-suite.test.mjs", "test-suite"],
+  ["tests/build-observe.test.mjs", "build-observe"],
+  ["tests/dockyard/episode.test.mjs", "dockyard-episode"],
+  ["tests/dockyard/native.test.mjs", "dockyard-native"],
+  ["tests/dockyard/response.test.mjs", "dockyard-response"],
+  ["tests/dockyard/decision.test.mjs", "dockyard-decision"]
 ];
 
 function fixture(t, {failBuild = false} = {}) {
