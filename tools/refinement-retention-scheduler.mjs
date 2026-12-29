@@ -10,7 +10,7 @@ export function createReplayRetentionScheduler(store, {
     throw Error('Invalid retention scheduler configuration');
   }
   let running = false, ready = false, timer = null, generation = 0, nextAt = null;
-  let lastSeen = -1, refreshing = false;
+  let lastSeen = -1, refreshing = false, timerConsumed = false;
   function disarm() {
     generation++;
     const old = timer;
@@ -20,14 +20,19 @@ export function createReplayRetentionScheduler(store, {
   }
   function arm(at, delay) {
     const token = generation;
+    timerConsumed = false;
     const handle = setTimer(() => {
-      if (running && token === generation) refresh();
+      if (!running || token !== generation) return;
+      // A one-shot delivered during refresh cannot be serviced recursively.
+      if (refreshing) { timerConsumed = true; return; }
+      refresh();
     }, delay);
     if (handle === null || handle === undefined) throw Error('Timer not scheduled');
     // A synchronous lifecycle hook may stop the scheduler before registration returns.
     if (!running || token !== generation) { clearTimer(handle); return false; }
     timer = handle;
     nextAt = at === null ? null : at + delay;
+    if (timerConsumed) { disarm(); throw Error('Timer consumed during registration'); }
     return true;
   }
   function reportFailure(code) {
@@ -45,6 +50,7 @@ export function createReplayRetentionScheduler(store, {
   function refresh() {
     if (!running || refreshing) return false;
     refreshing = true;
+    timerConsumed = false;
     ready = false;
     let retryDelay = maxPollMs;
     try {
@@ -77,6 +83,7 @@ export function createReplayRetentionScheduler(store, {
         // do not authorize a timer that could miss the original expiry.
         const armedAt = readClock();
         if (!running) return false;
+        if (timerConsumed) throw Error('Timer consumed during readiness check');
         const latestDue = armedAt + delay;
         if (deadline !== null && latestDue > deadline) {
           disarm();
@@ -91,6 +98,7 @@ export function createReplayRetentionScheduler(store, {
       throw Error('Retention maintenance could not catch up');
     } catch {
       if (!running) return false;
+      if (timerConsumed) retryDelay = 1;
       reportFailure('retention-maintenance-failed');
       try {
         disarm();
