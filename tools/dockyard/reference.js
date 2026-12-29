@@ -209,6 +209,14 @@ export function validateIntake(p,hash,now=Date.now()){
         f.reasons.some(r=>typeof r!=='string'||!/^[a-z0-9-]{1,32}$/.test(r)))bad();
     prev=f.frame;
   }
+  if(p.cells!==undefined){
+    const cuts=new Set(flags.map(f=>f.frame));
+    if(!Array.isArray(p.cells)||p.cells.length!==pts.length)bad();
+    p.cells.forEach((pair,i)=>{
+      const reset=!i||cuts.has(i)||pts[i]-pts[i-1]>.085;
+      if(reset?pair!==null:!Array.isArray(pair)||pair.length!==2||pair.some(x=>!finite(x)||x<0||x>255))bad();
+    });
+  }
   return p;
 }
 

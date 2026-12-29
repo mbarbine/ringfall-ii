@@ -125,9 +125,18 @@ def evaluate(source,meta,schedule):
                 row['linear_error_px']=float(np.linalg.norm(baseline-test['truth_px']))
             if result['status']=='proposal':
                 xy=(row.pop('prediction')+.5)/scale-.5
+                # Constant velocity prior with adaptive innovation gain in raster units.
+                # Never use withheld truth, or accept a rejected match.
+                innovation=float(np.linalg.norm((xy-baseline)*scale))
+                noise=.25+result['disagreement_px']**2+result['roundtrip_px']**2
+                gain=innovation**2/(innovation**2+noise) if innovation<.5 else 1.
+                adaptive=baseline+gain*(xy-baseline)
+                row['adaptive_px']=adaptive.tolist()
+                row['adaptive_gain']=gain
                 row['proposed_px']=xy.tolist()
                 row['offset_from_linear_px']=float(np.linalg.norm(xy-baseline))
                 if test['truth_px'] is not None:
+                    row['adaptive_error_px']=float(np.linalg.norm(adaptive-test['truth_px']))
                     row['error_px']=float(np.linalg.norm(xy-test['truth_px']))
             rows.append(row)
     if count!=len(pts):
@@ -137,6 +146,8 @@ def evaluate(source,meta,schedule):
         errors=[s['error_px'] for s in samples]
         return {'count':len(errors),'median_px':float(np.median(errors)) if errors else None,
                 'p90_px':float(np.percentile(errors,90)) if errors else None,
+                'adaptive_median_px':float(np.median([s['adaptive_error_px'] for s in samples])) if samples else None,
+                'adaptive_p90_px':float(np.percentile([s['adaptive_error_px'] for s in samples],90)) if samples else None,
                 'linear_median_px':float(np.median([s['linear_error_px'] for s in samples])) if samples else None}
     cohorts=defaultdict(list)
     for row in valid:

@@ -106,3 +106,17 @@ class GapTrials(unittest.TestCase):
         self.assertEqual(sample['endpoint_pts_s'],[1.53,1.57])
         self.assertIsNone(sample['confidence'])
         self.assertIsNone(sample['upstream_interpolation_span_s'])
+
+class CellReview(unittest.TestCase):
+    def test_motion_noise_and_boundaries(self):
+        from grid import stream, restore
+        x=np.full((36,64),50,dtype=np.uint8)
+        x[:,32:]=200
+        self.assertLess(abs(restore(x).mean()-125),.01)
+        self.assertGreater(restore(x)[0,32]-restore(x)[0,31],145)
+        a=list(stream([x,x+1,x+40,x,x],[0,.03,.06,.09,.3],{3}))
+        self.assertLess(a[1][1],a[1][0])
+        self.assertGreater(a[2][1],35)
+        self.assertEqual(a[3:],[None,None])
+        with self.assertRaises(ValueError):
+            list(stream([x],[0,.03],set()))

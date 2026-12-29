@@ -12,6 +12,7 @@ from statistics import median
 
 from integrity import digest, inventory, load_json, require_live, verify_reference
 from video import run_video
+import grid
 
 SCHEMA = 'frwf2.dockyard.intake.v1'
 SOURCE = 'frwf2.dockyard.source-windows.v1'
@@ -133,7 +134,16 @@ def inspect_intake(root, spec):
                 raise ValueError('Unsupported landmark claim in image-only mode')
     flags = boundary_flags(meta,shots,out/'frames.csv')
     counts = Counter(reason for row in flags for reason in row['reasons'])
-    return {**spec,'schema':SCHEMA,**DECISIONS,'pts_s':pts, 'flags':flags,'rule':RULE,
+    cells=load_json(root/'cells.json')
+    cuts={f['frame'] for f in flags}
+    if len(cells)!=n:
+        raise ValueError('Cell clock mismatch')
+    for i,pair in enumerate(cells):
+        reset=i==0 or i in cuts or pts[i]-pts[i-1]>.085
+        if (pair is not None if reset else not isinstance(pair,list) or len(pair)!=2 or
+                any(type(v) not in (int,float) or not 0<=v<=255 for v in pair)):
+            raise ValueError('Invalid cell measurement')
+    return {**spec,'cells':cells,'schema':SCHEMA,**DECISIONS,'pts_s':pts, 'flags':flags,'rule':RULE,
             'raster':{key:meta[key] for key in ('sample_aspect_ratio','display_rotation_degrees')},
             'counts':dict(counts), 'upstream_peaks':len(shots['cuts']),
             'duplicate_candidates':summary['duplicate_downsample_candidates'],
@@ -147,6 +157,10 @@ def measure(root, source, spec, write, revision):
     write(root/'reference'/'manifest.json',empty_bundle(spec))
     verify_reference(root/'reference',source)
     run_video(source,root/'reference',root/'video')
+    out=root/'video'
+    meta=load_json(out/'metadata.json')
+    flags=boundary_flags(meta,load_json(out/'shots.json'),out/'frames.csv')
+    write(root/'cells.json',grid.trace(source,{'pts_s':meta['pts_s'],'flags':flags}),32*1024*1024)
     if digest(source) != spec['source_sha256']:
         raise ValueError('Source changed during image measurement')
     write(root/'intake.json',inspect_intake(root,spec),32*1024*1024)
@@ -159,7 +173,7 @@ def measure(root, source, spec, write, revision):
 
 def tool_hashes():
     import video
-    return {p.name:digest(p) for p in (Path(video.__file__),Path(__file__),Path(__file__).with_name('pipeline.py'))}
+    return {p.name:digest(p) for p in (Path(video.__file__),Path(grid.__file__),Path(__file__),Path(__file__).with_name('pipeline.py'))}
 
 
 def verify_intake(root):

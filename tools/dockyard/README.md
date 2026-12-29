@@ -164,3 +164,26 @@ Run the decision study from the clean, matching source revision. Use separate pr
 The browser exercises local, synthetic media only. Film records normal and cinematic takes from the same scripted event with silent, decoded-frame checks. Include the upstream Python and native suites and the repository's gameplay, replay, contact, fitted atlas and build checks in any integration decision. Never regenerate historical evidence to hide a mismatch. Verify public build exclusion independently.
 
 The lab grants no release, export, likeness or training rights. Follow [capture policy](../../docs/FRWF-CAPTURE-PRODUCTION.md), access and retention limits including applicable 12-hour rules, and the [project gates](../../docs/FRWF2-MASTER-EXECUTION-PLAN.md). Expiry checks stop processing and playback. They do not delete external files. The evidence custodian must remove those on schedule or withdrawal. For rollback stop the server, detach media and revert only the relevant lab commits on a new branch after checking for subsequent consumers. Preserve existing jobs and worktrees.
+
+### Local image comparison
+
+New image-only intakes include a cells array aligned one-to-one with pts_s.
+A pair gives raw and reconstructed mean absolute luma change (0–255) on
+the same 64 × 36 grid. A null resets history on first picture, any flagged
+boundary or spacing over 85 ms. Older browser packets omit the chart.
+The offline verifier pins tool hashes, so verify archived jobs with their
+original tools. The extra streaming decode costs time. No full grids persist.
+
+The design adapts platphorm-ascii's compact cells, platphorm-v2a's adaptive
+temporal gain, platphorm-a2v's fixed-size time-indexed playback and
+platphorm-deascii's edge-aware luminance reconstruction. It does not require
+glyph rendering or their runtimes. Use a local production preview and
+run node tests/dockyard/signal.mjs http://127.0.0.1:4198/motion-lab VIDEO INTAKE
+for windows containing the event at tick 95. Use only permitted local inputs.
+
+For --probe-gaps, compare adaptive_px with proposed_px and linear_px on
+the same accepted trials. Only sub-half-pixel analysis corrections shrink
+toward constant velocity. This cutoff was selected after examining the
+two synthetic controls. Test unseen moves before promotion. Camera motion,
+lighting and occlusion confound the image signal. Neither path supplies
+combat inputs, ground truth, or new training permission.

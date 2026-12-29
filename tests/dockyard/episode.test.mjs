@@ -101,6 +101,10 @@ test('an image bookmark follows VFR display time only, refusing a gap, invented 
     windows:[{id:'early',start:1,marker:3,end:6,uncertainty:2}],pts_s:[4,4.02,4.04,4.1,4.66,4.7],
     flags:[{frame:4,reasons:['timestamp-gap']}]};
   assert.equal(validateIntake(p,hash,now),p);
+  const cells=[null,[2,1],[1,1],[3,2],null,[2,1]];
+  validateIntake({...p,cells},hash,now);
+  for(const invalid of [cells.slice(1),cells.with(4,[1,1]),cells.with(1,[1,NaN])])
+    assert.throws(()=>validateIntake({...p,cells:invalid},hash,now));
   assert.equal(reviewTime(p,0,-.02).frame,2);
   assert.equal(reviewTime(p,0,0).frame,3);
   assert.equal(reviewTime(p,0,.1),null);
