@@ -71,8 +71,9 @@ export function bindStick(el, active, onAim, onFlick) {
   const release = e => {
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
   };
-  // Capture is best-effort. Releases outside the pad must still clear intent.
-  for (const event of ["pointercancel","pointerup"])
+  // Capture is best-effort. A disconnected pad may lose capture at document.
+  // Observe the retargeted release before descendants can swallow it.
+  for (const event of ["pointercancel","pointerup","lostpointercapture"])
     window.addEventListener(event, release, true);
   el.addEventListener("lostpointercapture", release);
   // Safari may end a touch without delivering the expected pointer release.
