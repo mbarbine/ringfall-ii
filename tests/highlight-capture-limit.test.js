@@ -43,3 +43,22 @@ test('exact-limit capture remains valid',()=>{
   recorder.data(2);capture.finish();recorder.data(2);recorder.stopped();
   assert.equal(results[0].error,null);assert.equal(results[0].blob.size,4);assert.equal(released(),1);
 });
+
+test('repeated cancellation preserves the first terminal rejection',()=>{
+  const {recorder,capture,results,released}=setup();
+  capture.cancel('Original user cancellation');capture.cancel('Later cleanup');capture.finish();recorder.stopped();
+  assert.equal(recorder.calls,1);assert.equal(results.length,1);
+  assert.equal(results[0].error.message,'Original user cancellation');assert.equal(results[0].blob,null);assert.equal(released(),1);
+});
+test('overflow rejection survives later cleanup cancellation',()=>{
+  const {recorder,capture,results,released}=setup();
+  recorder.data(5);capture.cancel('Later cleanup');recorder.stopped();
+  assert.equal(recorder.calls,1);assert.equal(results.length,1);
+  assert.equal(results[0].error.message,'Video size limit exceeded');assert.equal(results[0].blob,null);assert.equal(released(),1);
+});
+test('pending finish may be canceled once but never revived or replaced',()=>{
+  const {recorder,capture,results,released}=setup();
+  recorder.data(2);capture.finish();capture.cancel('Abandoned export');capture.cancel('Later cleanup');capture.finish();recorder.data(2);recorder.stopped();
+  assert.equal(recorder.calls,1);assert.equal(results.length,1);
+  assert.equal(results[0].error.message,'Abandoned export');assert.equal(results[0].blob,null);assert.equal(released(),1);
+});

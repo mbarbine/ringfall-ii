@@ -24,7 +24,7 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  };
  const stop=(save,error)=>{
   if(closed)return;
-  if(outcome){if(!save)outcome={save:false,error};return;}
+  if(outcome){if(outcome.save&&!save)outcome={save:false,error};return;}
   outcome={save,error};
   if(recorder?.state!=="inactive"){
    try{recorder.stop();}catch(e){settle(e);}
