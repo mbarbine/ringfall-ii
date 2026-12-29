@@ -7,6 +7,7 @@ export function arenaControls(root,active){
  const edges=new ArenaEdges(),held=new Set(),touch=new Map(),padHeld=new Set();
  let lastPad=null,analog={x:0,z:0,run:false,guard:false};
  let focused=document.hasFocus?.()??true,disposed=false,pageActive=true;
+ let captureFaultReported=false;
  const enabled=()=>!disposed&&pageActive&&focused&&!document.hidden&&active();
  const controller=new AbortController(),opts={signal:controller.signal};
  const on=(target,event,fn,extra={})=>target.addEventListener(event,fn,{...opts,...extra});
@@ -31,7 +32,9 @@ export function arenaControls(root,active){
  const accepting=()=>{if(enabled()){pruneTouch();return true;}reset();return false;};
  const readPad=()=>{
   try{return Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}
-  catch(error){if(error?.name!=="SecurityError")throw error;return null;}
+  // A failed optional device query must not interrupt the keyboard/touch path.
+  // Match standard input fallback; polling still rearms the controller on recovery.
+  catch{return null;}
  };
  const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
  const padAim=pad=>({x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(pad,10),guard:pressed(pad,5)});
@@ -59,7 +62,13 @@ export function arenaControls(root,active){
    if(e.code==="Enter"&&e.repeat&&arenaButton&&root.contains(arenaButton)&&Object.hasOwn(actions,arenaButton.dataset.control))e.preventDefault();
    return;
   }
-  if(!movement.has(e.code)&&!Object.hasOwn(actions,e.code))return;
+  // Non-button native and ARIA widgets retain their activation key. Arena
+ // buttons have already applied their own repeat/activation handling above.
+ if(e.code==="Space"&&e.target?.closest?.("summary,a[href],[role='button'],[role='link'],[role='checkbox'],[role='switch'],[role='radio'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio']"))return;
+ // Composite navigation keys belong to the focused widget, not movement.
+ // Keep ordinary arrow movement on the arena's own control buttons.
+ if(e.code?.startsWith("Arrow")&&!arenaButton&&e.target?.closest?.("[role='tablist'],[role='radiogroup'],[role='menu'],[role='menubar'],[role='tree'],[role='treegrid'],[role='grid'],[role='toolbar']"))return;
+ if(!movement.has(e.code)&&!Object.hasOwn(actions,e.code))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
   held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
  });
@@ -82,7 +91,10 @@ export function arenaControls(root,active){
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
   if(!accepting()||!lastPad)return;
-  if(lastPad.index===e.gamepad?.index){resetPad();return;}
+  // A delayed notification for a different model in the same slot cannot
+  // invalidate the already observed replacement. Same-model reconnections
+  // remain conservative because their physical identity is indistinguishable.
+  if(lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){resetPad();return;}
   // A new lower slot can temporarily replace the selected pad between polls.
   // Observe ownership only; poll() still exclusively claims action edges.
   const selected=readPad();
@@ -100,8 +112,16 @@ export function arenaControls(root,active){
   // cannot own a continuous hold, but its action edge is still valid.
   let canHold=true;
   try{btn.setPointerCapture?.(e.pointerId);}
-  catch(error){if(error?.name!=="NotFoundError")throw error;canHold=false;}
-  if(canHold&&ownsButton(btn))touch.set(e.pointerId,{code,button:btn});
+  // Other capture failures still have the global release fallback.
+  catch(error){
+   if(error?.name==="NotFoundError")canHold=false;
+   else if(error?.name!=="InvalidStateError"&&!captureFaultReported){
+    // Preserve unexpected fault visibility without interrupting valid combat edges.
+    captureFaultReported=true;
+    console.warn("FRWF2 pointer capture failed; using global release fallback",error);
+   }
+  }
+  if(canHold&&ownsButton(btn))touch.set(e.pointerId,{code,button:btn,pointerType:e.pointerType});
   if(Object.hasOwn(actions,code))edges.press(actions[code],captureAim());
  });
  // Pointer input is captured on down. Only trusted non-pointer native activation
@@ -116,6 +136,12 @@ export function arenaControls(root,active){
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
  // Release before descendants consume the event, including capture loss retargeted after removal.
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(window,event,releasePointer,{capture:true});
+ // Touch compatibility events can outlive missing pointer releases. Clear only
+ // touch owners when every touch has ended; never guess pointer/touch ID mapping.
+ for(const event of ["touchend","touchcancel"])on(window,event,e=>{
+  if(!accepting()||e.touches?.length!==0)return;
+  for(const [id,owner] of touch)if(owner.pointerType==="touch")touch.delete(id);
+ },{capture:true,passive:true});
  // Mouse and pen chords can release their initiating primary input before pointerup.
  on(window,"pointermove",e=>{
   if((e.pointerType==="mouse"||e.pointerType==="pen")&&(e.buttons&1)===0)releasePointer(e);
