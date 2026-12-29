@@ -1,5 +1,17 @@
 # FRWF2 current-state and gap ledger
 
+## December 29 combat fidelity, playable Motion Lab and local learning
+
+Qualified source candidate `b8ebab16f1823352dbeca01439f74001553055e4` integrates the combat presentation corrections, a playable Motion Lab counter drill, retained-bout Motion Lab review and bounded local CPU outcome learning. The [detailed receipt](evidence/combat-gameplay-integration-2026-12-29.md) records exact scope, original failures and limits. Runtime bytes are identical to `f8e3e8c5bcd21c7923f093959b0fd1c4a6e56c04`; the last source change only completes an isolated test-runner fixture. Current main's concurrent render-lab, private-link and replay-capture repairs are preserved.
+
+Final focused verification: **325/325 tests passed**, zero failures/skips/cancellations, with 3,190 materialized files verified against the planned Git blobs. A separate **252/252 CPU-booking** card across seven formats, nine-entrypoint modern boundary, production build and Worker dry run passed. The initial broad run remains **11,221 passed / 28 failed**; all 28 failures have passing corrected regressions, but a clean final full `npm test` was not rerun or claimed.
+
+The user-described Holly Claw/red cap matches the original roster gear. Forty-two targeted ordinary-input/skin cases pass; no cap, wardrobe or shared-rig freeze was reproduced. A real browser keyboard jab produced three rendered frames and no gameplay faults. Exact-runtime Motion Lab captures show Holly moving into a genuine head punch at its resolved tick in a fully verified ordinary command recording. The live six-case browser run remains **3 passed / 3 screenshot-timeout failures** despite passing functional assertions; successful reconstructed captures do not replace those failed live captures.
+
+Practice now offers **Motion Lab · Save the Slam**; eligible results offer **Review in Motion Lab**. **Local CPU learning** observes resolved outcomes, pins bounded history per bout, and demonstrably changes eligible existing punch/kick choices. Practice, replays, online and abandoned bouts do not update that history. Strict replay validation and the original retention deadline remain intact.
+
+This is scoped source integration. Native GPU/device smoothness, two-device/WAN play, endurance, the original user's exact live symptom and complete F00–F10 acceptance remain open. Production delivery is checked separately against the publication commit; no user-testing acceptance or full-program release signoff is inferred.
+
 ## December 29 detached handoff reconciliation
 
 Published branch heads did not identify every pending change: newer work existed as detached commits and trees. Integration now preserves main `54e1985e28058c56591473b6d2560989c3a4a663`, including gameplay candidate `c9bb80943a8124bf0887e586f321415ae05da11e`, the presentation changes and the earlier AI handoff. The qualified presentation reconciliation `2627301375d9c1a6b0b3c5a9d9cd717427e79a89` is retained as a merge parent. The newer AI source comes from exact tree `04677248ffdf4fda1ff24c1614337cf0d029275e`; its original commit identity was unavailable, so this tree is the provenance record.
