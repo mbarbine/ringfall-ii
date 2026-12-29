@@ -70,3 +70,24 @@ test("unsupported offline capability does not obscure a pending invite or error"
   assert.deepEqual(deskPwaNotice({...state,error:"Offline error"}),
     {urgent:true,text:"Offline support needs attention"});
 });
+
+test("storage removal never advertises stale offline readiness while maintenance is busy",()=>{
+  const state={admission:"ready",supported:true,busy:true,online:true,offline:{ready:true,downloading:false}};
+  assert.deepEqual(deskPwaNotice(state),{urgent:false,text:"Offline storage operation is finishing"});
+  assert.deepEqual(deskPwaNotice({...state,busy:false,offline:{ready:false}}),
+    {urgent:false,text:"Keep the game on this device"});
+});
+
+test("maintenance before the first progress report is not presented as an idle desk",()=>{
+  const state={admission:"ready",supported:true,busy:true,online:true,offline:null};
+  assert.deepEqual(deskPwaNotice(state),{urgent:false,text:"Offline storage operation is finishing"});
+  assert.deepEqual(deskPwaNotice({...state,offline:{downloading:true}}),
+    {urgent:false,text:"Downloading the game…"});
+});
+
+test("busy storage preserves urgent recovery and update notices",()=>{
+  const state={admission:"ready",supported:true,busy:true,offline:{ready:true}};
+  assert.deepEqual(deskPwaNotice({...state,recoveryAvailable:true}),{urgent:true,text:"Check a pending operation"});
+  assert.deepEqual(deskPwaNotice({...state,pendingLaunch:"/?room=1"}),{urgent:true,text:"A game invite is waiting"});
+  assert.deepEqual(deskPwaNotice({...state,update:"available"}),{urgent:true,text:"Game update available"});
+});
