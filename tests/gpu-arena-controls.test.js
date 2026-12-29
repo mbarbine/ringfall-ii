@@ -124,3 +124,37 @@ test('ten mixed physical edges retain independent modifiers and order before one
  f.pads([pad()]);assert.deepEqual(expected.map(()=>f.controls.sample()),expected);
  assert.deepEqual(f.controls.sample(),neutral);assert.equal(f.controls.dropped,0);
 });
+
+test('delayed connection for a different model in the selected slot cannot suppress fresh attacks',t=>{
+ const f=fixture(t),old=pad({id:'controller-a'});f.pads([old]);f.controls.sample();
+ f.pads([pad({id:'controller-b'})]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad({id:'controller-b',buttons:[0]})]);f.emit(f.win,'gamepadconnected',{gamepad:old});
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'punch',pressId:1});
+ assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad({id:'controller-b'})]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad({id:'controller-b',buttons:[1]})]);f.emit(f.win,'gamepadconnected',{gamepad:old});
+ assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2});
+ assert.deepEqual(f.controls.sample(),neutral);
+});
+test('delayed prior-model connection preserves ten ordered mixed keyboard/controller actions',t=>{
+ const f=fixture(t),old=pad({id:'controller-a'});f.pads([old]);f.controls.sample();
+ f.pads([pad({id:'controller-b'})]);f.controls.sample();
+ for(let i=0;i<5;i++){
+  f.emit(f.win,'keydown',{code:'KeyE'});f.emit(f.win,'keyup',{code:'KeyE'});
+  f.pads([pad({id:'controller-b',buttons:[1]})]);f.emit(f.win,'gamepadconnected',{gamepad:old});
+  assert.deepEqual(f.controls.sample(),{...neutral,act:'action',pressId:2*i+1});
+  assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:2*i+2});
+  f.pads([pad({id:'controller-b'})]);assert.deepEqual(f.controls.sample(),neutral);
+ }
+ assert.equal(f.controls.dropped,0);
+});
+test('same-model reconnect and actual selected-slot replacement still rearm held buttons',t=>{
+ const f=fixture(t),old=pad({id:'controller-a'});f.pads([old]);f.controls.sample();
+ let replacement=pad({id:'controller-a',buttons:[0]});f.pads([replacement]);f.emit(f.win,'gamepadconnected',{gamepad:replacement});
+ assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad()]);assert.deepEqual(f.controls.sample(),neutral);
+ replacement=pad({id:'controller-b',buttons:[0]});f.pads([replacement]);f.emit(f.win,'gamepadconnected',{gamepad:replacement});
+ assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad({id:'controller-b'})]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad({id:'controller-b',buttons:[0]})]);assert.deepEqual(f.controls.sample(),{...neutral,act:'punch',pressId:1});
+});

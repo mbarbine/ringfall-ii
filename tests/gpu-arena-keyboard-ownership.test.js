@@ -51,3 +51,15 @@ test('shift running, ordinary attacks and release events preserve gameplay owner
  assert.deepEqual(controls.sample(),neutral);
  assert.equal(key('KeyJ').defaultPrevented,true);assert.equal(controls.sample().act,'punch');
 });
+
+// Native disclosure widgets and accessible non-button controls own activation.
+for(const [name,selector] of [['native summary','summary'],['ARIA button',"[role='button']"]])test(`${name} retains Space activation without a phantom jump`,t=>{
+ const {controls,key}=fixture(t);
+ const widget={matches:()=>false,closest:query=>query.split(',').includes(selector)?widget:null};
+ const child={matches:()=>false,closest:query=>widget.closest(query)};
+ assert.equal(key('Space',{target:child}).defaultPrevented,false);
+ assert.deepEqual(controls.sample(),neutral);
+ key('Space',{type:'keyup',target:child});
+ assert.equal(key('Space').defaultPrevented,true);
+ assert.deepEqual(controls.sample(),{...neutral,act:'jump',pressId:1});
+});
