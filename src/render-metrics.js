@@ -24,8 +24,12 @@ export function createRenderMetrics(renderer){
   function remove(query){try{gl.deleteQuery(query);}catch{}}
   function clearPending(){for(const row of pending)remove(row.query);pending.length=0;}
   function clearSamples(){samples.length=0;sampleSummary=null;lastSampleAt=null;}
+  function ownsActiveQuery(){
+    return active!==null&&gl.getQuery(extension.TIME_ELAPSED_EXT,gl.CURRENT_QUERY)===active;
+  }
   function fail(reason){
-    if(active){try{gl.endQuery(extension.TIME_ELAPSED_EXT);}catch{}remove(active);active=null;}
+    // A failed or replaced query must not terminate another observer's timer.
+    if(active){try{if(ownsActiveQuery())gl.endQuery(extension.TIME_ELAPSED_EXT);}catch{}remove(active);active=null;}
     clearPending();clearSamples();extension=null;status=reason;
   }
   function poll(){
@@ -81,6 +85,7 @@ export function createRenderMetrics(renderer){
       if(!before)return;
       try{
         if(active){
+          if(!ownsActiveQuery())throw Error('elapsed query ownership lost');
           gl.endQuery(extension.TIME_ELAPSED_EXT);
           if(succeeded)pending.push({query:active,at:sequence});else remove(active);
           active=null;
