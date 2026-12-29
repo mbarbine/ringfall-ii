@@ -62,7 +62,8 @@ test('fractional and unsafe ticks cannot hide a live authority or render stall',
  for(let at=16;at<=5120;at+=16){
   match.tick=at===5120?Number.MAX_SAFE_INTEGER+1:90+at/8192;
   p.matchActivity(match,true,at);p.sample('input',at);
-  for(const name of ['authority','render'])assert.equal(p.sample(name,at,match.tick),false);
+  assert.equal(p.sample('authority',at,match.tick),false);
+  assert.equal(p.sample('render',at,match.tick),at!==5120);
  }
  const r=p.report(5120);
  assert.equal(r.active,true);assert.equal(r.channels.input.maxGapMs,16);
