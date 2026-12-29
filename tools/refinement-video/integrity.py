@@ -1,0 +1,87 @@
+# tools/refinement-video/integrity.py — Keep private jobs reproducible without renewing their evidence lifetime.
+"""Shared job integrity, path containment, and nonrenewing reference lifetime."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+def digest(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".partial")
+    with temporary.open("w", encoding="utf-8") as f:
+        json.dump(value, f, indent=2, allow_nan=False)
+        f.write("\n")
+    os.replace(temporary, path)
+
+
+def load_json(path: Path) -> Any:
+    with path.open(encoding="utf-8") as f:
+        return json.load(f, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"Nonfinite JSON: {value}")))
+
+
+def contained(root: Path, relative: str) -> Path:
+    path = (root / relative).resolve()
+    if Path(relative).is_absolute() or not path.is_relative_to(root.resolve()):
+        raise ValueError("Artifact path escapes its declared root.")
+    return path
+
+
+def require_live(deadline: str, *, now: datetime | None = None) -> datetime:
+    expiry = datetime.fromisoformat(deadline.replace("Z", "+00:00"))
+    if expiry.tzinfo is None:
+        raise ValueError("Expiry must include a timezone.")
+    if (now or datetime.now(timezone.utc)) >= expiry:
+        raise ValueError("Source-derived job expired; processing and export are held. Original deadline is not renewed.")
+    return expiry
+
+
+def verify_reference(reference: Path, source: Path) -> dict:
+    manifest = load_json(reference / "manifest.json")
+    if manifest.get("schema") != "frwf2.motion-reference.bundle.v1":
+        raise ValueError("Unsupported reference bundle schema.")
+    require_live(manifest["private_raw_reference_delete_no_later_than_utc"])
+    if digest(source) != manifest["source"]["sha256"]:
+        raise ValueError("The selected source does not match the reference landmarks.")
+    for item in manifest["clips"]:
+        clip = load_json(contained(reference, item["clip_path"]))
+        if clip.get("training_eligible") is not False:
+            raise ValueError("Reference-only processing requires explicit training_eligible=false.")
+    checksum_file = reference / "SHA256SUMS"
+    if checksum_file.exists():
+        for line in checksum_file.read_text().splitlines():
+            if not line.strip():
+                continue
+            expected, name = line.split(maxsplit=1)
+            if digest(contained(reference, name.lstrip("*"))) != expected:
+                raise ValueError(f"Reference checksum mismatch: {name}")
+    return manifest
+
+
+def inventory(root: Path, *, exclude: set[str] | None = None) -> dict[str, dict]:
+    entries = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("Generated output must not contain symbolic links.")
+        if path.is_file() and path.name not in (exclude or set()):
+            entries[str(path.relative_to(root))] = {"bytes": path.stat().st_size, "sha256": digest(path)}
+    return entries
+
+
+def verify_inventory(root: Path, entries: dict[str, dict]) -> None:
+    for relative, expected in entries.items():
+        path = contained(root, relative)
+        if not path.is_file() or path.stat().st_size != expected["bytes"] or digest(path) != expected["sha256"]:
+            raise ValueError(f"Cached stage artifact failed verification: {relative}")

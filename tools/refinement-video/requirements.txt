@@ -1,3 +1,4 @@
 # tools/refinement-video/requirements.txt — Optional offline tooling; versions exercised in the pipeline runner.
 numpy==2.3.5
 Pillow==13.0.0
+scipy==1.17.0

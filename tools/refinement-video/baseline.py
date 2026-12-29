@@ -1,0 +1,48 @@
+# tools/refinement-video/baseline.py — Read wrestler scale from a pinned local catalogue, never from camera zoom.
+"""Generate an explicit reference-sizing baseline from FRWF2 catalogue bytes."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+
+
+def from_catalog(path: Path, revision: str) -> dict:
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("Provide the exact source revision; the catalogue bytes remain independently identified.")
+    raw = path.read_bytes()
+    catalog = json.loads(raw)
+    roster, seen = [], set()
+    for entry in catalog["roster"]:
+        key, physics = entry["id"], entry["physics"]
+        if key in seen or not re.fullmatch(r"[a-z][a-z0-9_]*", key):
+            raise ValueError("Invalid or duplicate roster ID.")
+        seen.add(key)
+        for field in ["standingHeightM", "shoulderWidthM", "hipWidthM", "reachM"]:
+            value = physics.get(field)
+            if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"Missing explicit positive metre baseline: {key}.{field}")
+        roster.append({"id": key, "name": entry["name"], "physics": physics})
+    if not {"chad", "dale"}.issubset(seen):
+        raise ValueError("Default pair is absent; use a reviewed roster baseline.")
+    return {"schema": "frwf2.roster-sizing-baseline.v1", "revision": revision,
+            "repository": "mbarbine/plathorm-FRWF-2",
+            "catalog_blob": hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest(),
+            "catalog_sha256": hashlib.sha256(raw).hexdigest(), "revision_attestation": "caller supplied; verify catalogue blob against that revision before promotion",
+            "axes": {"up": "Y", "ground_plane": ["X", "Z"], "forward_at_yaw_zero": "+Z"},
+            "units": {"standingHeightM": "m", "shoulderWidthM": "m", "hipWidthM": "m", "reachM": "m",
+                      "armLength": "dimensionless factor", "legLength": "dimensionless factor", "torsoLength": "dimensionless factor"},
+            "default_pair": ["chad", "dale"], "roster": roster,
+            "fitting": "Match neutral standing-envelope dimensions once per actor; keep scale and limb lengths fixed throughout motion. Fitted native GLB segment lengths are not supplied by the catalogue."}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("catalog", type=Path); parser.add_argument("revision"); parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    result = from_catalog(args.catalog, args.revision)
+    with args.output.open("x") as handle:
+        json.dump(result, handle, indent=2, allow_nan=False); handle.write("\n")

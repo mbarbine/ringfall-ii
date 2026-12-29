@@ -1,27 +1,77 @@
-# FRWF2 video-to-motion pipeline
+# FRWF2 video-to-combat pipeline
 
-This optional offline tool turns supplied reference material into traceable review artifacts. It does not change the game bundle, its 60 Hz authority, live animations, action registry, or training policy.
+Optional offline tooling for complete movement candidates, source review, supplied mocap, and a real native-authority comparison. These tools do not modify the live action registry or animations.
 
-## Video intake
+## One reproducible video job
 
 ```bash
-# Repository root; use private paths outside the Git checkout for all media and outputs.
-python tools/refinement-video/video.py /private/source.mp4 /private/reference-bundle /private/new-video-review
+# Repository root; every media, reference and output path is private and outside this checkout.
+python -m pip install -r tools/refinement-video/requirements.txt
+python tools/refinement-video/baseline.py src/data/catalog.json EXACT_SOURCE_REVISION /private/roster-baseline.json
+python tools/refinement-video/run.py /private/source.mp4 /private/reference-bundle /private/roster-baseline.json /private/new-job --native-repo /path/to/exact-frwf2-checkout --native-manifest /private/source-closure.json --support-hints /private/reviewed-support-hints.json
 ```
 
-The reference bundle must use `frwf2.motion-reference.bundle.v1`, identify the exact source SHA-256, contain source frame ranges and 2D guide coordinates, and carry the original nonrenewing evidence expiry. Expired evidence, a source mismatch, unsafe clip paths and conflicting output directories are rejected. Existing source bytes are never overwritten.
+Python 3.12, the pinned optional dependencies, FFmpeg/FFprobe with H.264, and supported Node are required. The game bundle does not acquire a Python dependency. The native options and support hints are optional. Without native inputs, native execution is honestly recorded as not run; without support hints, motion is not automatically grounded.
 
-Install the optional Python dependencies from this directory's `requirements.txt`. FFmpeg and FFprobe with H.264 encoding are also required. The game itself does not acquire a Python runtime dependency.
+`source-closure.json` is an exact Git-blob manifest for the authority and telemetry dependency closure, supplied with the private execution packet. It must match the checkout: changes to its modules require a fresh verified manifest and run. A source-byte verification failure must not be bypassed to claim a new native result. The standalone native adapter reports its exact source revision, script inputs and limits.
 
-The intake records every decoded presentation timestamp and frame's image metrics, candidate cuts, duplicate/downsample candidates and timestamp gaps. It emits source coverage and unannotated intervals explicitly. It makes exact-frame wide, annotation-following full-body, detail, and cut-bounded context clips. Detail framing intentionally crops some anatomy; cropping and output scaling do not recover new captured detail. All review media is silent; audio presence and stream metadata remain in the report.
+The reference bundle must use `frwf2.motion-reference.bundle.v1`, identify the exact source SHA-256 and decoded frame ranges, carry 2D guide coordinates where available, and preserve the original evidence deadline. No pose-estimation model is implicitly installed or run. A different input video needs its own matching observations; reusing old coordinates with a new file is rejected.
 
-Sharpness, exposure and changes are image proxies. Candidate cut boundaries are not verified semantic edits. Source pose guides remain manual or interpolated; there is no automatic pose model, calibrated 3D, contact inference or training admission in video intake. Variable frame rates remain measurable, but camera export is held until an explicit resampling policy is supplied. Re-encoding a source as CFR does not establish that its original capture had no missing movement.
-
-## Local verification
+To resume the same job, run the same command with `--resume`. Inputs, code, options, support assumptions and original deadline must match; successful stage files are checked before reuse. To verify a finished job:
 
 ```bash
-# Real FFmpeg fixtures test decoded timing, exact clips, crops and negative input paths.
+# Verifies all recorded stage bytes and the original lifetime.
+python tools/refinement-video/run.py --verify /private/new-job
+```
+
+A running lock prevents concurrent writers. Failed generated stages can be rebuilt without touching input files. The lock is not a scheduler or a physical deletion service.
+
+## Outputs and actual consumers
+
+| Directory | Output | Next consumer |
+|---|---|---|
+| `video/` | Original PTS and stream metadata; all-frame CSV; cuts, EDL, pose/gap ledger; wide/follow/detail/context clips and crop transforms | Source review, annotation, coverage decisions |
+| `motion/` | Complete 60 Hz candidates, per-joint provenance, fixed roster rig, world swing quaternions, glTF, telemetry and iteration report | Local viewer, DCC import, native rig fitting, comparison adapter |
+| `native/` | Ordinary input tape, every-tick state, actual events, incremental telemetry and deterministic replay proof | Actual game regression and separate comparison evidence |
+| `comparison/` | Every-native-tick JSONL joining candidate lookup to real authority, with separate events and authored phase anchors | Rig/phase discrepancy review; eventual animation replacement evidence |
+| `review/` | Offline HTML with embedded source crops; silent side-by-side MP4s | Human motion review and iteration |
+| `job.json` | Input/code identity, timing, checksums, expiry and explicit qualification status | Verified resume and reproducibility |
+
+The HTML runs without network dependencies. Play/pause, step/scrub, speed, orbit, source framing, independent zoom and JSON export use the same candidate data. Source PTS are preserved; generated frames have no source-video timestamp. Expired or malformed lifetimes hold playback/export. The HTML cannot physically remove downloaded copies.
+
+## Supplied mocap
+
+The BVH importer reads every supplied sample, performs declared-channel-order forward kinematics and converts to metres, +Y up and +Z forward. It requires exact mapping rather than guessing joint names, units or anatomy.
+
+```bash
+# Import a supplied BVH with an explicit conversion configuration, then build complete candidates.
+python tools/refinement-video/mocap.py /private/take.bvh /private/bvh-config.json /private/new-mocap-reference
+python tools/refinement-video/motion.py /private/new-mocap-reference /private/roster-baseline.json /private/new-mocap-candidates
+```
+
+The configuration declares `id`, `source_units` (`m`, `cm`, `mm`), signed `source_up_axis` and `source_forward_axis`, `source_handedness` (`right`), `near_side`, `far_side`, all 15 exact `joint_map` names, and the original `expires_at`. The canonical joint order is pelvis, chest, head, near shoulder/elbow/wrist, far shoulder/elbow/wrist, near hip/knee/ankle, far hip/knee/ankle. Missing, duplicate, nonfinite or unsupported mappings fail rather than filling unlabelled anatomy. Supplied 3D does not by itself establish calibrated/verified capture.
+
+The current glTF exports animated reference geometry. The world swing tracks do not recover axial twist or replace native local joint rotations. Native skinned retargeting remains a separate qualification gate.
+
+## Support assumptions and honest gap filling
+
+A complete candidate contains generated entry, action data, recovery/continuation and a forward-time return. It records `timeline_complete=true` separately from `observed_complete_movement`. Generated intervals, unknown 3D, occluded joints and authored support remain visible in per-joint masks and the gap ledger.
+
+The support-hint file must use `frwf2.authored-support-hints.v1`, identify the same source hash and original expiry, and list only known clips. Grounding and low support postures are opt-in authoring assumptions. They must not be imposed on an airborne take or used as evidence of verified physical contact. Keep performer-specific hint files private.
+
+Wrestler dimensions are fitted once from the catalogue. Zoom only changes the view; crouching and rolling do not resize the wrestler. Catalogue segment factors are dimensionless; actual native GLB bone lengths still require measurement. Full-body crop coverage refers to the tracked visible landmarks, not unseen or unmarked anatomy. Detail crops intentionally omit some body regions.
+
+Video intensity, sharpness, cuts and duplicate flags are pixel proxies/candidates. Camera output scaling adds no captured detail. Variable-rate input metadata is measured, while unsupported camera resampling is explicitly held. No original audio is added to review outputs.
+
+## Verification
+
+```bash
+# Parser, real FFmpeg, geometry, provenance, clock, comparison and integrity tests.
 python -m unittest discover -s tests/refinement-video-pipeline -p 'test_*.py' -v
+# Actual authority cases require the independently verified checkout and manifest.
+FRWF2_NATIVE_SOURCE_ROOT=/path/to/exact-frwf2-checkout FRWF2_NATIVE_SOURCE_MANIFEST=/private/source-closure.json node --test tests/refinement-video-pipeline/runtime-adapter.test.mjs
 ```
 
-No raw performer video, reference coordinates or source-derived outputs belong in Git. Keep private artifacts at their inherited expiry. Export checks do not physically delete copied downloads.
+Native tests explicitly skip the authority cases when the required source fixture is absent. A skipped case is not a passed native run. Viewer script/DOM-stub tests are not a real browser video-playback or GPU result. Keep component tests, exact-source authority evidence, native rig rendering, hardware qualification, provider build and live serving separate.
+
+Read the [architecture](../../docs/evidence/ai-video-pipeline/ARCHITECTURE.md) and [execution plan](../../docs/evidence/ai-video-pipeline/PLAN.md) for the path to actual animation replacement. No original or derived performer media belongs in Git; all private artifacts preserve their original, nonrenewing deadline.
