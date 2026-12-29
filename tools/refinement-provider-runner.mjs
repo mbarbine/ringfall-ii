@@ -62,7 +62,8 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   // Exclusive creation prevents overwriting a previous attempt; failures leave the admission unresolved.
   mkdirSync(dir,{mode:0o700});
   syncDirectory(output);
-  writePrivate(join(dir,'admission.json'),json({schema:1,command:c,permit:admission.permit,receipt:admission.receipt}));
+  const admissionBytes=json({schema:1,command:c,permit:admission.permit,receipt:admission.receipt});
+  writePrivate(join(dir,'admission.json'),admissionBytes);
   writePrivate(planFile,planBytes);
   syncDirectory(dir);
   if(!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed before execution');
@@ -75,6 +76,11 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   const env={PATH:process.env.PATH??'',LANG:'C',TZ:'UTC'};
   if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
   const result=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(j.start),'--count',String(j.count),'--output',shardFile],{cwd:root,env,encoding:'utf8',timeout:limit,maxBuffer:MAX_LOG,killSignal:'SIGKILL',stdio:['ignore','pipe','pipe']});
+  // The child must not invalidate the durable admission journal before settlement.
+  // A compromised journal leaves the original permit unresolved for operator review.
+  privateDirectory(output);privateDirectory(dir);
+  if(!readPrivate(planFile,16*MAX_SHARD).equals(Buffer.from(planBytes))||
+    !readPrivate(join(dir,'admission.json'),MAX_SHARD).equals(Buffer.from(admissionBytes)))throw Error('Execution journal changed before settlement');
   // If launch/termination is ambiguous, do not settle or retry. A trusted operator must reconcile the journal.
   const stdout=Buffer.from(result.stdout??''),stderr=Buffer.from(result.stderr??'');
   writePrivate(join(dir,'stdout.log'),stdout);writePrivate(join(dir,'stderr.log'),stderr);

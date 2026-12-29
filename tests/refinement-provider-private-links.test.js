@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 
-async function setup(t,{linkedArtifact=false}={}){
+async function setup(t,{linkedArtifact=false,journalMutation=""}={}){
   const dir=mkdtempSync(join(tmpdir(),'frwf-private-links-')),root=join(dir,'repo'),tools=join(root,'tools'),output=join(dir,'output');
   mkdirSync(tools,{recursive:true});mkdirSync(output,{mode:0o700});t.after(()=>rmSync(dir,{recursive:true,force:true}));
   copyFileSync(new URL('../tools/refinement-provider-runner.mjs',import.meta.url),join(tools,'refinement-provider-runner.mjs'));
   // Only the filesystem/subprocess boundary is under test. No claim of signature, checkout or native match validation.
   writeFileSync(join(tools,'refinement-provider-dispatch.mjs'),`export const authenticateSyntheticCommand=c=>c;export const verifySyntheticCommand=c=>c;export const authenticateSyntheticReceipt=(c,receipt)=>({receipt,receiptSha256:'fixture'});`);
   writeFileSync(join(tools,'refinement-proxy-dispatch.mjs'),`export const verifiedShard=(p,j,b)=>JSON.parse(b);`);
-  writeFileSync(join(tools,'refinement-proxy-export.mjs'),`import {writeFileSync,linkSync} from 'node:fs';import {dirname,join} from 'node:path';import {pathToFileURL} from 'node:url';export const createProxyPlan=p=>p;export const isExactSyntheticCheckout=()=>true;if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const file=process.argv[process.argv.indexOf('--output')+1];writeFileSync(file,JSON.stringify({status:'passed'}),{mode:0o600,flag:'wx'});${linkedArtifact?"linkSync(file,join(dirname(dirname(file)),'alias.json'));":''}}`);
+  writeFileSync(join(tools,'refinement-proxy-export.mjs'),`import {writeFileSync,linkSync,appendFileSync,chmodSync} from 'node:fs';import {dirname,join} from 'node:path';import {pathToFileURL} from 'node:url';export const createProxyPlan=p=>p;export const isExactSyntheticCheckout=()=>true;if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const file=process.argv[process.argv.indexOf('--output')+1];writeFileSync(file,JSON.stringify({status:'passed'}),{mode:0o600,flag:'wx'});${linkedArtifact?"linkSync(file,join(dirname(dirname(file)),'alias.json'));":''}${journalMutation}}`);
   const {runSyntheticProviderShard,recoverSyntheticProviderShard,verifyCompletedSyntheticProviderShard}=await import(pathToFileURL(join(tools,'refinement-provider-runner.mjs')).href);
   const plan={revision:'a'.repeat(40),planSha256:'b'.repeat(64),pairs:Array.from({length:1380},(_,i)=>i)};
   const command={payload:{key:'fixture',revision:plan.revision,maxCostMicros:0,job:{plan:plan.planSha256,start:0,count:8,leaseUntil:2000}}};
@@ -31,4 +31,18 @@ test('hard-linked shard is not accepted as a successful private artifact',async 
 for(const name of ['plan.json','admission.json','result.json','stdout.log','stderr.log','shard.json','receipt.json']){
   test('recovery rejects hard-linked '+name+' before settlement',async t=>{const f=await setup(t);assert.equal(f.run().status,'passed');f.alias(name);const before=f.finishes();assert.throws(()=>f.recover(),/Invalid (private recovery journal|shard artifact)/);assert.equal(f.finishes(),before);});
   test('assembly rejects hard-linked '+name,async t=>{const f=await setup(t);assert.equal(f.run().status,'passed');f.alias(name);assert.throws(()=>f.verify(),/Invalid (private recovery journal|shard artifact)/);});
+}
+
+// A child can produce a valid shard while its original durable admission is lost.
+for(const [name,journalMutation] of [
+  ['plan bytes',"appendFileSync(join(dirname(file),'plan.json'),'!');"],
+  ['admission bytes',"appendFileSync(join(dirname(file),'admission.json'),'!');"],
+  ['attempt directory privacy',"chmodSync(dirname(file),0o755);"],
+  ['output directory privacy',"chmodSync(dirname(dirname(file)),0o755);"],
+]){
+  test('execution leaves permit unresolved when child changes '+name,async t=>{
+    const f=await setup(t,{journalMutation});
+    assert.throws(()=>f.run(),/Execution journal changed before settlement|Private nonsymlink journal directory required/);
+    assert.equal(f.finishes(),0);
+  });
 }
