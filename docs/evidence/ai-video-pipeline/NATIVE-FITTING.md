@@ -15,7 +15,7 @@ The fitting path uses the original supported null texture arguments and no DOM. 
 
 The adapter checks import coverage, package version agreement, declared source and asset identities, bounded files, and path containment. Missing files or mismatches fail. It neither installs packages nor fetches network resources. The original GLBs must be self-contained and contain no texture images for this headless path.
 
-The executed fixture verified 708 game files and both original GLBs at `cee3193f672f6062e9b318ac70e4841789d50898`, plus seven official Three files at `ef8cc6431ec0caea30aa9326dcf5d55d83f77391` (`r188`). Dependency files are temporary local runtime inputs, not vendored copies added to this repository.
+The initial executed fixture verified 708 game files and both original GLBs at `cee3193f672f6062e9b318ac70e4841789d50898`, plus seven official Three files at `ef8cc6431ec0caea30aa9326dcf5d55d83f77391` (`r188`). The downstream review manifest adds the exact official `GLTFExporter.js` as its eighth file while retaining the original seven bytes. Each job uses one manifest consistently and records its digest. Dependency files are temporary local runtime inputs, not vendored copies added to this repository.
 
 ## Produce fitted data
 

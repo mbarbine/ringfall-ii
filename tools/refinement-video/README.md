@@ -43,6 +43,61 @@ A running lock prevents concurrent writers and holds finished-job verification w
 | `review/` | Offline HTML with embedded source crops; silent side-by-side MP4s | Human motion review and iteration |
 | `job.json` | Input/code identity, timing, checksums, expiry and explicit qualification status | Verified resume and reproducibility |
 
+## Feed the completed job into native motion
+
+`native_run.py` consumes the complete, verified v2 job above. It preserves that job, reuses its selected motion artifact, and runs the actual fitted-wrestler path without decoding the source video again.
+
+```bash
+# One exact Three manifest includes the original fitting dependencies and GLTFExporter.
+python tools/refinement-video/native_run.py /private/completed-video-job /private/new-native-job \
+  --clip E01 --repo /private/exact-frwf2-checkout \
+  --source-manifest /private/native-fitting-source-closure.json \
+  --three-manifest /private/three-with-exporter-manifest.json \
+  --near-sides left left --authored-floor-support
+```
+
+The native fitting manifest is distinct from the earlier authority fixture. It pins the actual `src/actors.js`/`src/league.js` import closure and original GLBs. The installed Three files must match the exact manifest and the repository's `0.188.0` dependency. The tool never downloads or silently substitutes dependencies. Near/far mapping is an explicit anatomical authoring choice, not proof of the performer's side in the footage.
+
+| Stage | Useful output | Evidence boundary |
+|---|---|---|
+| `native-fit` | Fitted 46-joint receipts and complete native skin capsules | Actual actor builder, null textures and no DOM; GPU appearance unverified |
+| `retarget` | Full local quaternion/root tracks and target residuals | Eleven local orientations inferred/authored; 35 retain rest; none newly measured |
+| `raw-audit` | Every-frame, every-vertex native CPU skin measurements | Raw floor penetration remains visible and the candidate is preserved |
+| `authored-support` | Separate root-only floor correction and search ledger | Optional explicit assumption; 0.35 m maximum lift and 0.02 m extra-clearance bound |
+| `supported-audit` | Fresh native skin evaluation of the corrected candidate | Required when support is requested; clearance does not establish foot planting or grasp |
+| `native-review` | Self-contained native mesh viewer and animated skinned GLB | CPU reconstruction and sampled GLB round-trip checks; browser/GPU playback separately reported |
+
+The support pass never lowers an airborne pose. It retains rotations, native offsets/scales, source observations, gaps, and the original expiry. It reports how far the root moved and how the mapped-point discrepancy changed. Passing a floor plane does not validate pair contact, source fidelity, training data or runtime replacement.
+
+Use the same command with `--resume` to reuse exact completed stages. The runner fingerprints its actual stage code, input artifact inventories, settings, runtime versions and pinned native/dependency bytes. It preserves failed attempts in numbered directories and refuses unowned files instead of deleting or overwriting earlier evidence.
+
+```bash
+# Rechecks upstream job artifacts, native/dependency bytes, exact code and all output inventories.
+python tools/refinement-video/native_run.py --verify /private/new-native-job
+```
+
+Native verification does not replay successful execution and does not reprocess the source video. All source-derived output keeps the original nonrenewing deadline. See [native fitting](../../docs/evidence/ai-video-pipeline/NATIVE-FITTING.md) for fitted geometry and audit contracts.
+
+### Silent native mesh preview
+
+The optional software preview uses actual Three CPU skin positions with simple review lighting. It requires a C++17 compiler (`g++`), Pillow and FFmpeg. Keep preview output outside the strict native job root.
+
+```bash
+# Export every vertex at30 fps from the verified60 Hz native candidate.
+node tools/refinement-video/native-preview.mjs \
+  --candidate /private/new-native-job/authored-support/E01-native-supported.json \
+  --fitted /private/new-native-job/native-fit \
+  --three /private/exact-frwf2-checkout/node_modules/three \
+  --three-manifest /private/three-with-exporter-manifest.json \
+  --out /private/new-preview-geometry.bin --step 2
+# Two review repetitions of one take; repetition adds no source observations.
+python tools/refinement-video/native_preview.py /private/new-preview-geometry.bin \
+  /private/new-native-job/authored-support/E01-native-supported.json /private/new-preview \
+  --source /private/source.mp4 --upstream-job /private/completed-video-job --loops 2
+```
+
+The source inset is optional. When present, the candidate must descend from the exact motion artifact in the verified upstream job, and the video must match that job's original source hash. It displays the nearest decoded original frame only during source-linked intervals. Generated intervals have no source inset. The preview receipt records unique sampled frames separately from repeated video frames, geometry identity, camera parameters, audio absence and code/tool identities. Software lighting does not reproduce native textures, GPU effects or device performance.
+
 The HTML runs without network dependencies. Play/pause, step/scrub, speed, orbit, source framing, independent zoom and JSON export use the same candidate data. Source PTS are preserved; generated frames have no source-video timestamp. Expired or malformed lifetimes hold playback/export. The HTML cannot physically remove downloaded copies.
 
 ## Supplied mocap
@@ -57,13 +112,13 @@ python tools/refinement-video/motion.py /private/new-mocap-reference /private/ro
 
 The configuration declares `id`, `source_units` (`m`, `cm`, `mm`), signed `source_up_axis` and `source_forward_axis`, `source_handedness` (`right`), `near_side`, `far_side`, all 15 exact `joint_map` names, and the original `expires_at`. The canonical joint order is pelvis, chest, head, near shoulder/elbow/wrist, far shoulder/elbow/wrist, near hip/knee/ankle, far hip/knee/ankle. Missing, duplicate, nonfinite or unsupported mappings fail rather than filling unlabelled anatomy. Supplied 3D does not by itself establish calibrated/verified capture.
 
-The current glTF exports animated reference geometry. The world swing tracks do not recover axial twist or replace native local joint rotations. Native skinned retargeting remains a separate qualification gate.
+The reference glTF exports animated guide geometry. Its world swing tracks do not recover axial twist or replace native local rotations. The downstream native path exports actual fitted skins and complete local tracks with explicit twist/distal assumptions. This is usable conversion output; source fidelity and live replacement remain separate gates.
 
 ## Original native rig inspection
 
 `native_rig.py` reads the exact original GLB selected by a trusted Git blob ID and emits `frwf2.native-rig-inspection.v1`. It records all native skin joints, explicit anatomical mapping, CPU bind-space bounds and raw rest lengths at the selected catalogue height. See [native rig inspection](../../docs/evidence/ai-video-pipeline/NATIVE-RIG-INSPECTION.md) for the command and actual Chad/Dale results.
 
-The 15 reference joints map by name to 15 of the original 46 skin joints. Abdomen and 30 finger joints remain outside the reference tracks. Raw bind-space sizing is not the runtime `buildActor` result: body fitting, reparenting, local rotations, twist, skin playback and contact still require native qualification.
+The 15 reference joints map by name to 15 of the original 46 skin joints. Abdomen and 30 finger joints remain outside the reference observations. The separate native fitting adapter now executes `buildActor` and exports its actual body fitting, reparenting and local transforms. The raw inspector remains useful as an earlier asset representation; it must not be substituted for fitted measurements. GPU skin playback and contact remain separate qualification gates.
 
 ## Support assumptions and honest gap filling
 
@@ -71,7 +126,7 @@ A complete candidate contains generated entry, action data, recovery/continuatio
 
 The support-hint file must use `frwf2.authored-support-hints.v1`, identify the same source hash and original expiry, and list only known clips. Grounding and low support postures are opt-in authoring assumptions. They must not be imposed on an airborne take or used as evidence of verified physical contact. Keep performer-specific hint files private.
 
-Wrestler dimensions are fitted once from the catalogue. Zoom only changes the view; crouching and rolling do not resize the wrestler. Catalogue segment factors are dimensionless. Original GLB rest lengths can be inspected, while fitted runtime lengths remain a separate measurement. Full-body crop coverage refers to the tracked visible landmarks, not unseen or unmarked anatomy. Detail crops intentionally omit some body regions.
+Wrestler dimensions are fitted once from the catalogue. Zoom only changes the view; crouching and rolling do not resize the wrestler. Catalogue segment factors are dimensionless. Original GLB rest lengths and actual fitted runtime lengths have separate receipts; downstream retargeting preserves the fitted native offsets and scales. Full-body crop coverage refers to the tracked visible landmarks, not unseen or unmarked anatomy. Detail crops intentionally omit some body regions.
 
 The motion search evaluates eight bounded filtering/interpolation choices after the declared support pass. It ranks contiguous source-linked derivative windows and excludes generated entry/return and generated body gaps from that scope. Generated-only takes have a separate explicit objective. Each actor's extra change from the unsmoothed fixed-rig/support baseline is capped at 3% of standing height RMS and 15% maximum per-joint distance. These are engineering review caps, not validated reconstruction tolerances. The report preserves rejected choices, before/after support metrics, and total source-proxy displacement.
 

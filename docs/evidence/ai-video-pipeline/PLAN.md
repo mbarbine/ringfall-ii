@@ -22,7 +22,22 @@ Capture complete movement data, fill missing intervals explicitly, normalize it 
 
 Run-specific counts, test totals, metrics, source commits and merges belong in the accompanying execution report. This plan must not imply that a future gate has passed merely because its tooling exists.
 
-## Next implementation order
+## Native downstream increment
+
+The earlier output now has a functioning native consumer. Actual `buildActor` fitting, all 46 local tracks per actor, exact native CPU skin evaluation and a separate authored support derivative are implemented. An offline native viewer, skinned animation export and silent CPU preview make the result available to additional tools. The original v2 job and prior saved deliverables remain intact.
+
+| Work | Current boundary | Evidence needed for the next gate |
+|---|---|---|
+| Actual wrestler baseline | Fitted Chad 1.9100 m and Dale 1.9304 m; complete 46-joint hierarchies | Additional profiles need their own exact fitting receipts |
+| Full native track records | Every candidate tick has all local rotations and root motion | Source observations remain sparse; 11 rotations are inferred and 35 retain rest orientation per actor |
+| Native floor audit | Every frame and every fitted mesh vertex evaluated on the CPU | GPU displacement, support state, sliding and pair intersection remain separate |
+| Bounded floor correction | Raw candidate preserved; authored lift quantified; corrected candidate independently audited | Review fidelity/contact tradeoffs before considering runtime use |
+| Useful downstream output | Native review, true skinned animation and measured preview | Browser/GPU playback and target-hardware performance still require execution |
+| Repeatability | Existing verified v2 artifact feeds a separate resumable native job | Preserve exact code, source/dependency manifests and original expiry on every derivative |
+
+For the first E01 candidate, the uncorrected native mesh penetrated the authored plane by 13.21 cm and 25.50 cm. The supported derivative passes 450 complete frames and 41,958,900 native vertex evaluations with a 1 mm minimum clearance. The positional mismatch with the source proxy increases, so this is a measured support improvement, not a claim of more accurate recovered movement. Run-specific receipts remain authoritative.
+
+## Remaining implementation order
 
 ### 1. Improve full-take source coverage
 
@@ -32,15 +47,15 @@ Use the full source coverage ledger to pick contiguous action windows that inclu
 
 **Owner:** intelligence tooling, with presentation review of visibility and camera framing. **Dependency:** source access and enough useful frames. Existing pipeline and manual/BVH paths remain usable while this improves.
 
-### 2. Fit the actual shipped wrestler rigs
+### 2. Qualify the native motion and visual output
 
 Load the exact original GLBs and run the existing actor builder. Capture neutral joint positions, native parent hierarchy, local axes, segment lengths and body bounds for each baseline profile. Map named source joints to the actual articulated skeleton, including the native abdomen and verified anatomical left/right. Solve local rotations and twist explicitly.
 
-The original Chad/Dale asset read and CPU bind-space inspection are complete. Both 46-joint inventories and the 31 joints outside the reference mapping are recorded in [native rig inspection](NATIVE-RIG-INSPECTION.md). Executing the actual actor builder, fitted hierarchy, local rotation solve and skinned playback remain the uncompleted part of this gate.
+The original asset inspection, actual actor construction, fitted hierarchy, complete local track solve and CPU skin evaluation are implemented. Both 46-joint inventories and the 31 joints outside the reference mapping remain recorded. [Native fitting](NATIVE-FITTING.md) supersedes the earlier raw-only measurement boundary without rewriting its historical receipt. Complete measured fingers, feet, head direction and axial twist are not established by retaining rest orientations.
 
-**Exit evidence:** rest-pose envelope matches the roster; bone lengths remain invariant across the take; handedness/axes are verified; crouches and rolls preserve the same wrestler dimensions; no mesh clipping introduced by the mapping. Export a true native/skinned candidate rather than labeling independent joint geometry as a finished rig.
+**Remaining exit evidence:** inspect the true skinned export in the native renderer, verify anatomical-side choices, enforce joint limits, inspect hands/feet/twist and complete paired interaction, and measure GPU/texture/cloth appearance. Retain the demonstrated rest envelope and invariant lengths. A round-trip asset check proves interoperability only for its measured samples; it is not visual or contact acceptance.
 
-**Owner:** presentation/native anatomy, with intelligence conversion tooling. **Dependency:** exact fitted GLB and rig measurements. This is the first mandatory gate before an animation replacement can be admitted.
+**Owner:** presentation/native anatomy, with intelligence conversion tooling. **Dependency:** exported fitted rig, local tracks and complete native audit. Runtime promotion remains pending until the remaining gate is evidenced.
 
 ### 3. Replace assumption-only support with constrained interaction
 

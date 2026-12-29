@@ -50,7 +50,7 @@ The next consumer must therefore:
 2. Solve native local rotations, abdomen distribution, twist, hands, fingers, and feet while preserving the fitted bind pose and segment lengths.
 3. Inspect skinned playback and measure pair contact, floor clearance, release, and recovery before replacing any runtime animation.
 
-The current runner has no installed Three dependency or working local browser executable. Those steps were not run. The output fields `fitted_runtime_actor_evaluated`, `native_skin_animation_validated`, `native_contact_validated`, and `replacement_eligible` remain false.
+At this raw-inspection checkpoint, the runner had no installed Three dependency or working local browser executable; those steps were not run. This historical inspector's output fields remain false. The subsequent [native fitting and CPU skin audit](NATIVE-FITTING.md) executes the original actor builder with exact Three 0.188.0 and produces separate fitted receipts. It does not retroactively change the raw inspection or establish GPU/contact/replacement acceptance.
 
 ## Validation
 

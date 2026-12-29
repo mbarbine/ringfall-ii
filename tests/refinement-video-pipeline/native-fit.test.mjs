@@ -40,7 +40,8 @@ test('source byte mismatch is rejected before native module import',async()=>{
 test('exact original native builder fits both roster envelopes without DOM stubs',actualOptions,async()=>{
   const r=await runtime();
   assert.equal(r.T.REVISION,'188');assert.equal(typeof document,'undefined');
-  assert.ok(r.identity.source_import_files>600);assert.equal(r.identity.three.files.length,7);
+  assert.ok(r.identity.source_import_files>600);
+  for(const path of ['package.json','LICENSE','build/three.module.js','build/three.core.js','examples/jsm/loaders/GLTFLoader.js','examples/jsm/utils/SkeletonUtils.js','examples/jsm/utils/BufferGeometryUtils.js'])assert.ok(r.identity.three.files.some(file=>file.path===path),'Missing fitting dependency '+path);
   for(const id of ['chad','dale']){
     const built=await adapter.buildFittedActor(r,id);
     try{
