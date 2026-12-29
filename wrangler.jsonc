@@ -23,7 +23,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/motion", "/motion/"],
   },
   "durable_objects": {
     "bindings": [
