@@ -9,11 +9,13 @@ export class FramePhaseSamples {
   #next=0;
   #pending=empty();
   #unavailable=0;
+  #scratch=null;
+  #summary=null;
   constructor(limit=180){
     if(!Number.isSafeInteger(limit)||limit<1||limit>180)throw new RangeError('invalid frame phase limit');
     this.#limit=limit;
   }
-  reset(){this.#frames=[];this.#next=0;this.#pending=empty();this.#unavailable=0;}
+  reset(){this.#frames=[];this.#next=0;this.#pending=empty();this.#unavailable=0;this.#summary=null;}
   noteUnavailable(){this.#unavailable=Math.min(Number.MAX_SAFE_INTEGER,this.#unavailable+1);}
   record(phase,ms){
     if(!phases.includes(phase)||!Number.isFinite(ms)||ms<0)return false;
@@ -24,6 +26,7 @@ export class FramePhaseSamples {
     return true;
   }
   frame(){
+    this.#summary=null;
     // Timer work belongs to the next sampled frame; never clear it at rAF entry.
     if(this.#frames.length<this.#limit){
       this.#frames.push(this.#pending);
@@ -41,22 +44,31 @@ export class FramePhaseSamples {
   summary(){
     const frames=this.#frames.length;
     if(!frames)return null;
-    return {frames,...(this.#unavailable?{unavailable:this.#unavailable}:{}),phases:Object.fromEntries(phases.map(name=>{
-      // Zero-duration buckets still count toward the percentile denominator,
-      // but need no sort work. Keep positive durations in their original
-      // ascending summation order so evidence remains exactly comparable.
-      const values=[];
-      let calls=0;
-      for(const frame of this.#frames){
-        const phase=frame[name];
-        calls+=phase.calls;
-        if(phase.ms>0)values.push(phase.ms);
-      }
-      if(values.length>1)values.sort((a,b)=>a-b);
-      const rank=Math.ceil(frames*.95)-1-(frames-values.length);
-      return [name,{calls,meanMs:values.reduce((sum,ms)=>sum+ms,0)/frames,
-        p95Ms:rank<0?0:values[rank]}];
-    }))};
+    // Only completed frames change the numeric window. Keep the live
+    // unavailable counter and returned snapshots separate from cached data.
+    if(!this.#summary){
+      const values=this.#scratch??=new Float64Array(this.#limit);
+      this.#summary=Object.fromEntries(phases.map(name=>{
+        // Zero-duration buckets still count toward the percentile denominator,
+        // but need no sort work. Keep positive durations in their original
+        // ascending summation order so evidence remains exactly comparable.
+        // Reuse one bounded numeric buffer for all three phase summaries.
+        let count=0,calls=0;
+        for(const frame of this.#frames){
+          const phase=frame[name];
+          calls+=phase.calls;
+          if(phase.ms>0)values[count++]=phase.ms;
+        }
+        if(count>1)values.subarray(0,count).sort();
+        let sum=0;
+        for(let i=0;i<count;i++)sum+=values[i];
+        const rank=Math.ceil(frames*.95)-1-(frames-count);
+        return [name,{calls,meanMs:sum/frames,
+          p95Ms:rank<0?0:values[rank]}];
+      }));
+    }
+    return {frames,...(this.#unavailable?{unavailable:this.#unavailable}:{}),
+      phases:Object.fromEntries(phases.map(name=>[name,{...this.#summary[name]}]))};
   }
 }
 
