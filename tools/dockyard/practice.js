@@ -3,8 +3,8 @@
 // The input, alternative and score never leave this module or enter storage.
 import {loadActor} from '../../src/actors.js';
 import {highlightFrame} from '../../src/highlight-desk.js';
-import {bakeFrame,rigCache} from './fit.js';
-import {scenario,beginTrial,contrast,lastAge} from './decision.js';
+import {audit,bakeFrame,rigCache} from './fit.js';
+import {scenario,beginTrial,contrast,fittedDifference,lastAge} from './decision.js';
 
 const $=id=>document.getElementById(id),label=(id,text)=>{
   if($(id).textContent!==text)$(id).textContent=text;
@@ -47,7 +47,7 @@ function facts(entries){
   }));
 }
 
-function summary(ep,{sweep,fork,result,other}){
+function summary(ep,{sweep,fork,result,other,alternative,difference,warnings},inspect){
   const {age,receipt,deltaTicks,closest}=result;
   const n=Math.abs(deltaTicks);
   label('scoreLabel','01  /  YOUR RESULT');
@@ -64,6 +64,7 @@ function summary(ep,{sweep,fork,result,other}){
     const bar=document.createElement('span');
     if(r.outcome==='reversal')bar.classList.add('win');
     if(r.age===age)bar.classList.add('pressed');
+    if(r.age===alternative.age)bar.classList.add('alt');
     bar.title='Tick +'+r.age+' · '+r.outcome;
     return bar;
   }));
@@ -72,14 +73,50 @@ function summary(ep,{sweep,fork,result,other}){
   label('other','Other · '+outcome(other));
   const change=fork.change==='omit'?'Omit your grab':fork.change==='retime'?
     'Move your grab to tick '+fork.alternative:'Add a grab at tick '+fork.alternative;
-  label('contrast',change+' and the result becomes a '+outcome(other).toLowerCase()+
+  const sameResult=ep.reversal===other.reversal;
+  const message=sameResult?' and the result stays a ':' and the result becomes a ';
+  label('contrast',change+message+outcome(other).toLowerCase()+
     '. Both takes have the same attacker inputs and identical game states through tick '+fork.commonThrough+'.');
+  const choices=[null,...sweep.trials.slice(1).map(x=>x.age)].filter(t=>t!==age);
+  $('branchAge').replaceChildren(...choices.map(t=>{
+    const option=document.createElement('option');
+    option.value=String(t??0);
+    option.textContent=t===null?'No grab':'Grab +'+t+' tick'+(t===1?'':'s');
+    option.selected=t===alternative.age;
+    return option;
+  }));
+  $('tryBranch').disabled=true;
+  const input=alternative.age===null?'No grab':'+'+alternative.age+' · '+(alternative.receipt?.reason??'No receipt');
+  label('branchReceipt',input+' · T '+other.beat+' · Ready T '+alternative.returnToControl);
+  const first=difference.first.flatMap((v,i)=>v?[{...v,name:fighter[i]}]:[]).sort((a,b)=>a.tick-b.tick);
+  const detected=first[0];
+  const part=detected?.joint.replace(/[A-Z]/g,x=>' '+x.toLowerCase());
+  label('firstDelta',detected?
+    'First 1 cm change among seven markers per rig · '+detected.name+' · '+part+' at T '+detected.tick+
+      ' (+'+detected.delayTicks+' ticks from input change).':
+    'No 1 cm difference among seven markers per rig from T '+difference.start+' to '+difference.end+'.');
+  $('toChange').hidden=!detected;
+  $('toChange').onclick=detected?()=>inspect(1,detected.tick,detected.name+' · '+part+' · ≥ 1 cm'):null;
+  let warningIndex=0;
+  $('toAlert').hidden=!warnings.length;
+  label('toAlert',warnings.length?'Check poses · '+warnings.length:'');
+  label('alertSummary','');
+  $('toAlert').onclick=warnings.length?()=>{
+    const item=warnings[warningIndex];
+    const which=item.tick<=fork.commonThrough?'both takes':item.index?'alternative':'your take';
+    inspect(item.index,item.tick,'Check '+fighter[item.slot]+' · '+item.bone.replace(/[A-Z]/g,x=>' '+x.toLowerCase()));
+    label('alertSummary',(warningIndex+1)+' / '+warnings.length+' · Suspected snap · '+which+
+      ' at T '+item.tick+' · '+fighter[item.slot]+' · '+item.from.mode+' → '+item.to.mode+
+      ' · '+item.bone.replace(/[A-Z]/g,x=>' '+x.toLowerCase())+'.');
+    warningIndex=(warningIndex+1)%warnings.length;
+  }:null;
   label('fork','Lavender shows the other pose at the same tick. It ends when that take ends.');
 }
 
 export function practiceController({getStage,getCache,available,returnToReview}){
   let state='closed',round=0,wins=0,played=0,generation=0,trial=null,card=null,writer=null;
   let pair=null,index=0,tick=0,elapsed=0,last=null,rolling=false,readyAt=0;
+  let inspection=null;
   const current=()=>pair?.takes[index];
   const active=()=>state!=='closed';
   function phase(to){
@@ -87,6 +124,7 @@ export function practiceController({getStage,getCache,available,returnToReview})
     $('drillDeck').dataset.state=to;
     $('attempt').hidden=to==='replay';
     $('filmDesk').hidden=to!=='replay';
+    $('branchTools').hidden=$('bodyDelta').hidden=to!=='replay';
     $('pace').disabled=to!=='armed'&&to!=='idle';
     $('begin').disabled=!['armed','playing','paused'].includes(to);
     $('counter').disabled=to!=='playing';
@@ -119,6 +157,7 @@ export function practiceController({getStage,getCache,available,returnToReview})
       label('readout','T '+tick+' / '+(ep.frames.length-1));
       label('liveTag',(index?'ALTERNATIVE':'YOUR TAKE')+'   /   '+outcome(ep).toUpperCase()+'   ·   '+rate().toFixed(2)+'×');
       const fork=pair.meta.fork;
+      if(inspection){say(inspection);return;}
       say(tick<=fork.commonThrough?'Same opening':tick===fork.firstChangedInput?'Input changes':
         tick===ep.beat?outcome(ep):row.phase,tick===ep.beat?'go':'');
       return;
@@ -154,7 +193,10 @@ export function practiceController({getStage,getCache,available,returnToReview})
   function discard(){
     generation++;
     writer?.release();
-    writer=trial=pair=null;
+    writer=trial=pair=inspection=null;
+    $('branchAge').replaceChildren();
+    $('toChange').onclick=$('toAlert').onclick=null;
+    label('alertSummary','');
     stopFilm();
   }
   function leave(){
@@ -164,8 +206,9 @@ export function practiceController({getStage,getCache,available,returnToReview})
     $('practice').setAttribute('aria-pressed','false');
     label('practice','Play the counter ↗');
     $('sweep').replaceChildren();facts([]);
-    for(const id of ['record','instruction','explain','result','fork','contrast','liveTag','mine','other','readout','cadence'])
+    for(const id of ['record','instruction','explain','result','fork','contrast','liveTag','mine','other','readout','cadence','branchReceipt','firstDelta','toAlert','scoreLabel'])
       label(id,'');
+    $('reviewTick').max=0;
     $('reviewTick').value=0;
     round=wins=played=0;
     getStage()?.reset();
@@ -255,6 +298,8 @@ export function practiceController({getStage,getCache,available,returnToReview})
   function choose(i,t){
     if(!pair)return;
     stopFilm();
+    inspection=null;
+    label('alertSummary','');
     index=i;
     const end=current().frames.length-1;
     tick=Math.min(end,Math.max(0,t));
@@ -269,25 +314,34 @@ export function practiceController({getStage,getCache,available,returnToReview})
     getStage().reset();
     draw();
   }
-  async function check(){
-    const token=generation;
+  function inspect(i,t,detail=null){
+    if(state!=='replay')return;
+    $('filmAngle').value='ringside';
+    $('ghost').checked=true;
+    choose(i,t);
+    inspection=detail;
+    if(detail)say(detail);
+    // On narrow devices the comparison controls are below the stage.
+    // Return the inspected pose to view without smooth motion.
+    if(matchMedia('(max-width:940px)').matches)$('stage').scrollIntoView({block:'start',behavior:'instant'});
+  }
+  async function check(requested=undefined){
+    const token=++generation,initial=requested===undefined;
+    const mine=initial?trial.finish():pair.takes[0];
+    stopFilm();
     phase('checking');
-    writer.release();writer=null;
+    writer?.release();writer=null;
     say('Checking both outcomes');
     label('prompt','Replaying the same opening with one changed response…');
     await nextFrame();
     if(token!==generation)return;
-    const mine=trial.finish(),meta=contrast(card,mine),other=meta.other;
+    const meta=contrast(card,mine,requested),other=meta.other;
     const scratch=await recording();
     try{
       let at=performance.now();
       for(const row of other.frames){
         if(token!==generation)return;
         scratch.record(row);
-        const t=row.match.tick;
-        if(t<=meta.fork.commonThrough&&row.players.some((p,i)=>
-          JSON.stringify(p.bones)!==JSON.stringify(mine.frames[t].players[i].bones)))
-          throw Error('Different fitted opening');
         if(performance.now()-at>13){await nextFrame();at=performance.now();}
       }
     }finally{scratch.release();}
@@ -295,24 +349,33 @@ export function practiceController({getStage,getCache,available,returnToReview})
     // The fixed cameras share one spatial envelope, including both tails.
     // The cinematic path is chosen only after the real exchange is over.
     mine.envelope=other.envelope={frames:[...mine.frames,...other.frames]};
-    pair={takes:[mine,other],meta};
+    meta.difference=fittedDifference(mine,other,meta.fork);
+    const takes=[mine,other];
+    meta.warnings=takes.flatMap((take,index)=>audit(take.frames).alerts
+      .filter(a=>a.code==='suspected-pose-handoff-snap'&&(!index||a.tick>meta.fork.commonThrough))
+      .map(w=>({...w,index})))
+      .sort((a,b)=>Number(b.to.mode==='ready')-Number(a.to.mode==='ready')||a.tick-b.tick);
+    pair={takes,meta};
     const scoreable=!trial.interrupted;
-    if(scoreable){played++;wins+=Number(mine.reversal);}
+    if(initial&&scoreable){played++;wins+=Number(mine.reversal);}
     score();
-    summary(mine,meta);
+    summary(mine,meta,inspect);
     const timing=trial.timing;
     label('cadence','Frame intervals · peak '+Math.round(timing.peakDecisionMs)+' ms before decision, '+
       Math.round(timing.peakPlaybackMs)+' ms after. '+timing.slowFrames+' over 150 ms.');
     $('cadence').hidden=false;
     if(!scoreable)label('scoreLabel','INTERRUPTED  /  UNSCORED');
     phase('replay');
-    choose(0,mine.beat);
+    if(initial)choose(0,mine.beat);
+    else inspect(1,meta.fork.firstChangedInput);
   }
   function toggle(){
     if(state!=='replay')return;
     if(rolling)stopFilm();
     else{
       if(tick===current().frames.length-1)tick=0;
+      inspection=null;
+      label('alertSummary','');
       rolling=true;last=performance.now();label('roll','Ⅱ Pause');draw();
     }
   }
@@ -330,6 +393,12 @@ export function practiceController({getStage,getCache,available,returnToReview})
   $('begin').onclick=()=>state==='playing'?pause():start();
   $('counter').onpointerdown=e=>{if(e.button===0&&e.isPrimary)defend();};
   $('counter').onclick=e=>{if(e.detail===0)defend();};
+  const requestedAge=()=>Number($('branchAge').value)||null;
+  $('branchAge').onchange=()=>{$('tryBranch').disabled=!pair||requestedAge()===pair.meta.alternative.age;};
+  $('tryBranch').onclick=()=>{
+    if(state!=='replay'||!pair||requestedAge()===pair.meta.alternative.age)return;
+    check(requestedAge()).catch(fail);
+  };
   $('mine').onclick=()=>choose(0,tick);
   $('other').onclick=()=>choose(1,tick);
   $('reviewTick').oninput=e=>choose(index,Number(e.target.value));

@@ -73,6 +73,29 @@ async function visit(mobile){
   await page.waitForFunction(t=>Number(document.querySelector('#reviewTick').value)>t,Number(fork)+70);
   await page.click('#roll');
   await page.click('#toReady');
+  assert.equal(await page.locator('#branchAge option').count(),28);
+  assert.ok(await page.isDisabled('#tryBranch'));
+  const second=Number(fork)-68===9?'10':'9';
+  await page.selectOption('#branchAge',second);
+  await page.click('#tryBranch');await mode('replay');
+  assert.match(await page.innerText('#contrast'),/result stays a reversal/);
+  assert.match(await page.innerText('#branchReceipt'),/reversal/);
+  assert.match(await page.innerText('#firstDelta'),/First 1 cm/);
+  assert.equal(await page.inputValue('#filmAngle'),'ringside');
+  assert.ok(await page.isChecked('#ghost'));
+  assert.equal(await page.locator('#sweep .alt').count(),1);
+  assert.match(await page.innerText('#record'),/1 \/ 1 reversed/);
+  await page.click('#toChange');
+  assert.match(await page.innerText('#instruction'),/1 cm/);
+  assert.equal(await page.inputValue('#reviewTick'),String(Math.min(Number(fork),68+Number(second))));
+  assert.ok(await page.isVisible('#toAlert'));
+  await page.click('#toAlert');
+  assert.match(await page.innerText('#alertSummary'),/Suspected snap.*ready/);
+  assert.match(await page.innerText('#instruction'),/Check/);
+  const stage=await page.locator('#stage').boundingBox();
+  assert.ok(stage.y>=-1&&stage.y+stage.height<=viewport.height);
+  console.log('Compared a second legal reversal. Inspecting turn at',await page.inputValue('#reviewTick'));
+  await shot(mobile?'mobile-moved':'moved');
   if(!mobile){
     await page.click('#retry');await mode('armed');
     await page.selectOption('#pace','read');
@@ -87,15 +110,43 @@ async function visit(mobile){
     assert.match(await page.innerText('#contrast'),/Add a grab/);
     assert.equal(await page.locator('#sweep .pressed').count(),0);
     await shot('unopposed');
+    await page.selectOption('#branchAge','28');
+    await page.click('#tryBranch');await mode('replay');
+    assert.match(await page.innerText('#contrast'),/result stays a slam/);
+    assert.match(await page.innerText('#branchReceipt'),/busy/);
+    assert.match(await page.innerText('#firstDelta'),/No 1 cm/);
+    assert.equal(await page.isVisible('#toChange'),false);
+    assert.ok(await page.isVisible('#toAlert'));
+    await page.click('#toAlert');
+    assert.match(await page.innerText('#alertSummary'),/both takes at T 68/);
+    assert.match(await page.innerText('#scoreLabel'),/UNSCORED/);
+    assert.match(await page.innerText('#record'),/1 \/ 1 reversed/);
+    await shot('rejected');
     await page.click('#again');await mode('armed');
     assert.match(await page.innerText('#roundTitle'),/02/);
     assert.match(await page.innerText('#facts'),/Close start/);
+    await page.selectOption('#pace','real');
+    await page.click('#begin');
+    await page.waitForFunction(()=>document.getElementById('counter').dataset.tone==='go',null,{timeout:11000,polling:'raf'});
+    await page.keyboard.press('g');await mode('replay');
+    assert.match(await page.innerText('#result'),/reversed/);
+    assert.match(await page.innerText('#record'),/2 \/ 2 reversed/);
+    assert.match(await page.innerText('#explain'),/4–20/);
+    observed.push({viewport,pace:'match',round:2,
+      result:await page.innerText('#result'),contrast:await page.innerText('#contrast'),cadence:await page.innerText('#cadence')});
+    await shot('real');
+    // Leave while a fresh paired rig is loading. A late completion cannot
+    // revive a practice frame over the ordinary review.
+    await page.selectOption('#branchAge','28');
+    await page.click('#tryBranch');await mode('checking');
   }
   await page.click('#practice');
   assert.equal(await page.inputValue('#seek'),tick);
   assert.ok(await page.isVisible('#labTransport'));
   assert.equal(await page.isVisible('#drillHud'),false);
   assert.equal(await page.locator('#facts div').count(),0);
+  assert.equal(await page.locator('#branchAge option').count(),0);
+  assert.equal(await page.textContent('#firstDelta'),'');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
   await page.close();
 }

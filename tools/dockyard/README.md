@@ -20,6 +20,18 @@ Choose Slam or Reversal, the initiator, and walk-in or close start. Scrub to zer
 
 The default guide uses the Chelsea and Wrecking Ball rigs replaying the same scripted exchange. This is a **synthetic control**. Toggling tracks retains the same tick. A guide can influence selected free axes or limb swivels. The game owns action legality, roots, hits, life, timers, reversal windows and recovery. The camera reads the highlight and exchange-cinema curves. All variants retain the full exchange and 18 ticks after both players are ready.
 
+## Play the counter
+
+From the same viewer, select **Play the counter** and **Start round**. Detach any local reference first. The exercise uses only game poses on the original fitted rigs. You defend against the Dockyard Slam.
+
+- Choose **Learn** for half-speed cues, **Match** for full speed or **Read the move** for full speed without the timing prompt. The clock still advances in 60 Hz match steps.
+- After a visible tie-up, press **G** or tap **Guard + Grab** once. The button sends the existing guarded grapple for the next available tick. Earlier presses do not buffer. The exercise listens on ticks +1 through +28. The legal reversal interval is narrower and depends on the initiating seat.
+- After both players recover, change takes at a common tick, seek to the decision or recovery and enable the lavender skeleton. The other rig disappears at its own endpoint. Cinematic framing follows one take, with slow motion and camera movement disabled by Reduce motion. The live attempt always uses fixed ringside framing.
+- Under **The replay**, select any different grab tick or no grab and choose **Compare**. Inspect the receipt even if the winner stays the same. **Inspect movement** seeks to the first difference of at least 1 cm among hands, feet, pelvis, chest and head on either rig through the first changed input +45 ticks. Absence of a crossing is specific to those samples. **Check poses** cycles suspected handoff snaps, showing recovery first and shared opening warnings once.
+- **Retry** keeps the same scripted opening. **Next round** rotates the initiator, starting distance and delay. The order is reproducible. Interrupted decisions are unscored. A frame above 150 ms during the decision pauses the exercise. Return to review with **Esc** or **Motion review** to clear the session.
+
+The branch is a replay of one altered response from a new match. Both takes must agree on the original opening, all attacker commands and the state, events and fitted poses up to the first differing command. Every prediction is checked against an independent timing sweep using the existing game. The scripted evaluation has no access to your attempts. See the [architecture, next experiments and owner gates](../../docs/architecture/PLAYABLE-MOTION.md).
+
 ## One pipeline, distinct jobs
 
 | Existing owner | Reuse in Dockyard |
@@ -38,17 +50,19 @@ Use the repository's locked Node dependencies, the [optional Python environment]
 
 ```sh
 umask 077
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHON="${PYTHON:-python3}"
 work=$(mktemp -d)
-python3 -B tools/dockyard/pipeline.py --suite --export-glb --out "$work/controls"
-python3 -B tools/dockyard/pipeline.py --verify "$work/controls"
+"${PYTHON:-python3}" -B tools/dockyard/pipeline.py --suite --export-glb --out "$work/controls"
+"${PYTHON:-python3}" -B tools/dockyard/pipeline.py --verify "$work/controls"
 node tests/dockyard/capture.mjs "$work/takes"
 for kind in slam reversal
 do
   take="$work/takes/$kind"
-  python3 -B tools/dockyard/pipeline.py --source "$take/source.mp4" \
+  "${PYTHON:-python3}" -B tools/dockyard/pipeline.py --source "$take/source.mp4" \
     --reference "$take/reference" --binding "$take/binding.json" \
     --authored-floor-support --probe-gaps --export-glb --out "$work/run-$kind"
-  python3 -B tools/dockyard/pipeline.py --verify "$work/run-$kind"
+  "${PYTHON:-python3}" -B tools/dockyard/pipeline.py --verify "$work/run-$kind"
 done
 ```
 
@@ -71,9 +85,9 @@ Start with a local file approved for this use. No downloader or external inferen
 ```
 
 ```sh
-python3 -B tools/dockyard/pipeline.py --source /private/take.mp4 \
+"${PYTHON:-python3}" -B tools/dockyard/pipeline.py --source /private/take.mp4 \
   --measure-only /private/windows.json --out /private/new-intake
-python3 -B tools/dockyard/pipeline.py --verify /private/new-intake
+"${PYTHON:-python3}" -B tools/dockyard/pipeline.py --verify /private/new-intake
 ```
 
 This calls the existing `video.run_video` with **zero clips**, producing the ordinary full-frame measurements, PTS, coverage, candidate shots and EDL. The sidecar `intake.json` labels every frame unsupported for pose. Windows are ordered, non-overlapping, zero-based half-open frame intervals. The marker is a human timing estimate with symmetric uncertainty in frames. It can bracket a viewpoint change. It does not infer action equivalence. No guide, training labels, character movement or new media are produced.
@@ -87,8 +101,8 @@ Use **Add local reference**, the original file and `intake.json`. Select a bookm
 Reuse existing verified jobs wherever possible.
 
 ```sh
-python3 -B tools/dockyard/packet.py /private/job --inventory
-python3 -B tools/dockyard/pipeline.py --job /private/job \
+"${PYTHON:-python3}" -B tools/dockyard/packet.py /private/job --inventory
+"${PYTHON:-python3}" -B tools/dockyard/pipeline.py --job /private/job \
   --native-job /private/native-job --binding /private/binding.json \
   --source /private/source.mp4 --probe-gaps --export-glb --out /private/new-review
 ```
@@ -131,15 +145,21 @@ The native source stage can supply a record for every local rotation even when m
 
 ```sh
 node --test --test-concurrency=1 tests/dockyard/*.test.mjs
-python3 -B -m unittest discover -s tests/dockyard -v
+"${PYTHON:-python3}" -B -m unittest discover -s tests/dockyard -v
 node tools/dockyard/dataset.mjs "$work/episodes"
 node tools/dockyard/variety.mjs > "$work/cohort.json"
 FRWF2_NATIVE_SOURCE_MANIFEST="$work/controls/runtime.json" \
   FRWF_DOCKYARD_TAKES="$work/takes" FRWF_DOCKYARD_PACKAGES="$work/run" \
   FRWF_DOCKYARD_SCREENSHOTS="$work/screens" node tests/dockyard/browser.mjs
 node tests/dockyard/film.mjs "$work/films"
+node tests/dockyard/practice.mjs "$work/practice"
+node tools/dockyard/decision-report.mjs "$work/controls" "$work/decisions.json"
+node tools/dockyard/decision-report.mjs "$work/controls" "$work/decisions.json" --verify
+node tests/dockyard/study.mjs "$work/decisions.json"
 ```
+
+Run the decision study from the clean, matching source revision. Use separate private output outside any checkout and the control package. Its four no-input controls and 112 interventions use the first four practice openings. Simultaneous input at tie-up is assessed separately in the timing sweep. The compact table stores outcome, receipt, recovery, trajectory hashes and fitted kinematics on key ticks. The episode file above provides full dense examples. The study verifier reconstructs all 116 trials. The negative test checks rehashed mutations. Neither proves consent or qualifies a model.
 
 The browser exercises local, synthetic media only. Film records normal and cinematic takes from the same scripted event with silent, decoded-frame checks. Include the upstream Python and native suites and the repository's gameplay, replay, contact, fitted atlas and build checks in any integration decision. Never regenerate historical evidence to hide a mismatch. Verify public build exclusion independently.
 
-The lab grants no release, export, likeness or training rights. Follow [capture policy](../../docs/FRWF-CAPTURE-PRODUCTION.md), access and retention limits including applicable 12-hour rules, and the [project gates](../../docs/FRWF2-MASTER-EXECUTION-PLAN.md). Expiry checks stop processing and playback. They do not delete external files. The evidence custodian must remove those on schedule or withdrawal. For rollback stop the server, detach media and revert only the lab commit on a new branch after checking for subsequent consumers. Preserve existing jobs and worktrees.
+The lab grants no release, export, likeness or training rights. Follow [capture policy](../../docs/FRWF-CAPTURE-PRODUCTION.md), access and retention limits including applicable 12-hour rules, and the [project gates](../../docs/FRWF2-MASTER-EXECUTION-PLAN.md). Expiry checks stop processing and playback. They do not delete external files. The evidence custodian must remove those on schedule or withdrawal. For rollback stop the server, detach media and revert only the relevant lab commits on a new branch after checking for subsequent consumers. Preserve existing jobs and worktrees.

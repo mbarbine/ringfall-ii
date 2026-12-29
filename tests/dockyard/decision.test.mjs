@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {openExchange,simulate} from '../../tools/dockyard/episode.js';
-import {scenario,beginTrial,contrast,runTrial,defenseSweep,describeTrial,compareExchange} from '../../tools/dockyard/decision.js';
+import {scenario,beginTrial,contrast,runTrial,defenseSweep,describeTrial,compareExchange,fittedDifference,markers} from '../../tools/dockyard/decision.js';
 
 const digest=ep=>createHash('sha256').update(JSON.stringify(ep)).digest('hex');
 const legacy=[
@@ -120,4 +120,33 @@ test('a late display cannot accept an unseen grip or score an interrupted decisi
   assert.equal(fresh.timing.slowFrames,1);
   assert.equal(fresh.row.match.tick,tie+11);
   assert.equal(fresh.row.match.events.at(-1).type,'reversal');
+});
+
+test('moving a command can leave the same winner and must preserve a null response',()=>{
+  const card=scenario(0),take=runTrial(card,6);
+  assert.throws(()=>contrast(card,take,6),/contrasting/);
+  for(const later of [5,7,20,21]){
+    const {other,fork,alternative}=contrast(card,take,later);
+    assert.ok(other.reversal&&take.reversal);
+    assert.equal(alternative.receipt.reason,'reversal');
+    assert.equal(fork.change,'retime');
+    assert.equal(fork.commonThrough,Math.min(alternative.press,take.beat)-1);
+  }
+  assert.throws(()=>contrast(card,take,0),/intervention/);
+  const a=runTrial(card),{other:b,fork,alternative}=contrast(card,a,28);
+  assert.equal(alternative.receipt.status,'rejected');
+  assert.equal(a.beat,b.beat);
+  const installs=ep=>ep.frames.forEach(f=>{
+    f.players=[0,1].map(()=>({bones:Object.fromEntries(markers.map(n=>[n,[0,0,0]])),orientations:{}}));
+  });
+  installs(a);installs(b);
+  const diff=fittedDifference(a,b,fork);
+  assert.deepEqual(diff.first,[null,null]);
+  const start=diff.start;
+  b.frames[start+4].players[1].bones.pelvis[0]=.01;
+  b.frames[start+3].players[1].bones.chest[0]=.009;
+  assert.deepEqual(fittedDifference(a,b,fork).first[1],
+    {tick:start+4,delayTicks:4,joint:'pelvis',distanceM:.01});
+  b.frames[start-1].players[0].orientations.head=[0,1,0,0];
+  assert.throws(()=>fittedDifference(a,b,fork),/opening/);
 });

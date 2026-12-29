@@ -218,6 +218,8 @@ intake.measure(out,d/'bars.mp4',sample_spec(d/'bars.mp4',sample['expires_at']),
     await ready();await decoded();
     assert.equal(await page.inputValue('#variant'),'native');
     assert.match(await page.innerText('#donor'),/Synthetic video/);
+    assert.equal(await page.isDisabled('#practice'),true);
+    assert.match(await page.getAttribute('#practice','title'),/Remove the local reference/);
     assert.match(await page.innerText('#guideLabel'),/synthetic/);
     const check=async n=>{
       await tick(n);await decoded();
@@ -271,6 +273,7 @@ intake.measure(out,d/'bars.mp4',sample_spec(d/'bars.mp4',sample['expires_at']),
     await page.click('#clear');assert.equal(await page.locator('video').getAttribute('src'),null);
     assert.match(await page.innerText('#donor'),/scripted control/);
     assert.equal(await page.inputValue('#videoFile'),'');
+    assert.equal(await page.isEnabled('#practice'),true);
     console.log('Verified synthetic native guide, projection, play, backward seek, held tail and cleanup for '+event);
   };
   await nativeVideo('slam',95);

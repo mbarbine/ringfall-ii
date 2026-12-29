@@ -1,29 +1,11 @@
 // Matched legal command ablations. A fitted divergence is a simulation-clock
 // response proxy. It cannot measure device, human or display latency.
-import {replay,defenseSweep} from './decision.js';
-export {defenseSweep};
+import {replay,defenseSweep,observeResponse,markers,threshold} from './decision.js';
+export {defenseSweep,observeResponse,markers,threshold};
 import {createGameplayEvidence} from '../../src/gameplay-evidence.js';
 import {fittedActor,preload} from '../grip-continuity.mjs';
 import {bakeFrame} from './fit.js';
 import {simulate} from './episode.js';
-
-export const markers=['leftHand','rightHand','leftFoot','rightFoot','chest','head','pelvis'];
-export const threshold=.01;
-
-export function observeResponse(first,players,baseline,t,pressedAt){
-  for(const [i,p] of players.entries()){
-    if(first[i])continue;
-    for(const j of markers){
-      const expected=baseline[i].bones[j];
-      const gap=Math.hypot(...p.bones[j].map((x,k)=>x-expected[k]));
-      if(!Number.isFinite(gap)||t<pressedAt&&gap>1e-7)throw Error('Divergent response prefix');
-      if(gap>=threshold){
-        first[i]={tick:t,delayTicks:t-pressedAt,joint:j,distanceM:gap};
-        break;
-      }
-    }
-  }
-}
 
 function onset(ep,poses,receipt){
   const {pressedAt,slot}=receipt,first=[null,null];

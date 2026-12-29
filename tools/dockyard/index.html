@@ -105,14 +105,27 @@
       <div class="traceHead"><span>Ticks after tie-up</span><span>60 Hz</span></div>
       <div id="sweep"></div>
       <div id="scale"><span>1</span><span>7</span><span>14</span><span>21</span><span>28</span></div>
-      <p><i></i> Reversible &nbsp; <b></b> Your input</p>
+      <p><i></i> Reversible &nbsp; <b></b> Your input <em></em> Other grab</p>
     </div>
     <dl id="facts"></dl>
   </section>
   <section>
     <small>02 &nbsp; / &nbsp; THE REPLAY</small>
+    <div id="branchTools" hidden>
+      <div class="controls">
+        <select id="branchAge" aria-label="Alternative grab tick after the tie-up"></select>
+        <button id="tryBranch">Compare</button>
+      </div>
+      <p id="branchReceipt" aria-live="polite"></p>
+    </div>
     <p id="contrast">After the recovery, switch takes at the same tick to see how one defensive input changes the outcome.</p>
     <p id="fork"></p>
+    <div id="bodyDelta" hidden>
+      <p id="firstDelta"></p>
+      <button id="toChange" hidden>Inspect movement</button>
+      <button id="toAlert" hidden></button>
+      <p id="alertSummary" aria-live="polite"></p>
+    </div>
     <p id="cadence" hidden></p>
     <label><input id="quiet" type="checkbox"> Reduce motion</label>
     <p>Game poses on fitted rigs. No video input. Attempts stay in this tab and are cleared when you exit practice.</p>

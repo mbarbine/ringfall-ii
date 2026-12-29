@@ -79,10 +79,11 @@ function pressAt(ep){
 }
 
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export function compareExchange(a,b){
+export function compareExchange(a,b,{allowSameOutcome=false}={}){
   if(!same(a.options,b.options)||a.seat!==b.seat||a.approach!==b.approach)throw Error('Different opening');
   const slot=a.seat,press=pressAt(a),alternative=pressAt(b);
-  if(a.reversal===b.reversal||press===alternative)throw Error('No contrasting outcome');
+  if(press===alternative||(!allowSameOutcome&&a.reversal===b.reversal))
+    throw Error('No contrasting outcome');
   const fork=Math.min(press??Infinity,alternative??Infinity),limit=Math.max(a.frames.length,b.frames.length);
   for(let t=0;t<limit;t++){
     const left=a.frames[t],right=b.frames[t];
@@ -117,12 +118,51 @@ export function describeTrial(ep,baseline,sweep){
     creditedTo:outcome.slot,advised:trial?.advised??null};
 }
 
-export function contrast(card,ep){
+// With no requested age, choose the nearest different outcome. A reviewer
+// can also try another tick that leaves the result unchanged. An identical
+// command is never accepted as an alternative.
+export function contrast(card,ep,requested=undefined){
   const baseline=simulate(card),sweep=defenseSweep(baseline);
   const result=describeTrial(ep,baseline,sweep);
-  const other=ep.reversal?baseline:runTrial(card,result.closest);
-  const fork=compareExchange(ep,other);
-  return {result,sweep,fork,other};
+  const age=requested===undefined?(ep.reversal?null:result.closest):requested;
+  const other=age===null?baseline:runTrial(card,age);
+  const fork=compareExchange(ep,other,{allowSameOutcome:requested!==undefined});
+  const alternative=describeTrial(other,baseline,sweep);
+  return {result,alternative,sweep,fork,other};
+}
+
+export const markers=['leftHand','rightHand','leftFoot','rightFoot','chest','head','pelvis'];
+export const threshold=.01;
+
+export function observeResponse(first,players,baseline,t,pressedAt){
+  for(const [i,p] of players.entries()){
+    if(first[i])continue;
+    for(const j of markers){
+      const expected=baseline[i].bones[j];
+      const gap=Math.hypot(...p.bones[j].map((x,k)=>x-expected[k]));
+      if(!Number.isFinite(gap)||t<pressedAt&&gap>1e-7)throw Error('Divergent response prefix');
+      if(gap>=threshold){
+        first[i]={tick:t,delayTicks:t-pressedAt,joint:j,distanceM:gap};
+        break;
+      }
+    }
+  }
+}
+
+// Compare two observed fitted trajectories. The first divergent command
+// can precede the alternate press or produce no visible motion at all.
+export function fittedDifference(a,b,fork){
+  const start=fork.firstChangedInput,first=[null,null];
+  const end=Math.min(start+45,a.frames.length-1,b.frames.length-1);
+  if(!Number.isInteger(start)||start<1||start>end||fork.commonThrough!==start-1)
+    throw Error('Invalid common interval');
+  for(let t=0;t<=end;t++){
+    const left=a.frames[t].players,right=b.frames[t].players;
+    if(t<start&&left.some((p,i)=>!same(p.bones,right[i].bones)||!same(p.orientations,right[i].orientations)))
+      throw Error('Different fitted opening');
+    if(t>=start)observeResponse(first,left,right,t,start);
+  }
+  return {start,end,first};
 }
 
 // Fixed tick sampling. Display speed controls wall time only. A stalled tab

@@ -125,7 +125,7 @@ dialog .controls{margin-top:16px;justify-content:flex-end}
 #counter{margin-left:auto;touch-action:manipulation;font-weight:700;font-size:15px;min-width:195px;padding:11px 18px}
 #counter:disabled{cursor:default}
 kbd{font:700 13px/1.4 var(--mono);border:1px solid;border-radius:4px;padding:2px 6px;margin-right:5px}
-#lesson section{padding:20px}
+#lesson section{padding:16px 18px}
 #lesson h2{font-size:23px;line-height:1.12;letter-spacing:-.025em}
 #lesson p,#prompt{font-size:13px;line-height:1.55;color:#bbc6cf}
 #lesson label{justify-content:flex-start;margin:16px 0}
@@ -156,3 +156,19 @@ kbd{font:700 13px/1.4 var(--mono);border:1px solid;border-radius:4px;padding:2px
 #filmDesk .tabs{width:100%}#filmDesk .tabs button{flex:1}#filmDesk button,#filmDesk select{font-size:12px;padding:9px}
 #filmDesk .spacer{display:none}#filmDesk .controls{justify-content:space-between}#filmDesk #roll{min-width:56px}#filmDesk #readout{font-size:10px}
 #lesson section{padding:14px 16px}}
+
+#branchTools{margin-top:12px}
+#branchTools select{flex:1;min-width:0}
+#branchTools #branchReceipt{color:#dce7f1;font-size:12px}
+#branchTools button{border-color:#8874b0;width:auto;margin:0}
+#branchTools button:disabled{cursor:default}
+#firstDelta{font-size:12px!important}
+#bodyDelta button{width:auto;font-size:12px;padding:8px;margin:4px 3px 4px 0}
+#toAlert,#lesson #alertSummary{color:#ffc494}
+#windowChart em{display:inline-block;height:4px;width:8px;border-radius:2px;background:#afcfff}
+#lesson #alertSummary:empty{display:none}
+#sweep .alt{box-shadow:0 4px #afcfff}
+#lesson .controls{gap:6px}
+#cadence{font-size:11px!important}
+@media(min-width:941px) and (min-height:850px){.practice .workspace{align-self:start;position:sticky;top:0}}
+@media(max-width:940px){.practice #stage{scroll-margin-top:12px}}
