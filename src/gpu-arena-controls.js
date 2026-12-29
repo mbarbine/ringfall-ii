@@ -82,7 +82,10 @@ export function arenaControls(root,active){
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
   if(!accepting()||!lastPad)return;
-  if(lastPad.index===e.gamepad?.index){resetPad();return;}
+  // A delayed notification for a different model in the same slot cannot
+  // invalidate the already observed replacement. Same-model reconnections
+  // remain conservative because their physical identity is indistinguishable.
+  if(lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){resetPad();return;}
   // A new lower slot can temporarily replace the selected pad between polls.
   // Observe ownership only; poll() still exclusively claims action edges.
   const selected=readPad();
