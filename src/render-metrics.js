@@ -8,7 +8,7 @@ export function createRenderMetrics(renderer){
   let gl,extension=null,status='unavailable',closed=false,sequence=0,active=null;
   let before=null,autoReset=null,latest=null,rendererLabel=null;
   const pending=[],samples=[];
-  let sampleSummary=null;
+  let sampleSummary=null,lastSampleAt=null;
   try{
     gl=renderer.getContext?.();
     extension=gl?.getExtension('EXT_disjoint_timer_query_webgl2')??null;
@@ -23,7 +23,7 @@ export function createRenderMetrics(renderer){
 
   function remove(query){try{gl.deleteQuery(query);}catch{}}
   function clearPending(){for(const row of pending)remove(row.query);pending.length=0;}
-  function clearSamples(){samples.length=0;sampleSummary=null;}
+  function clearSamples(){samples.length=0;sampleSummary=null;lastSampleAt=null;}
   function fail(reason){
     if(active){try{gl.endQuery(extension.TIME_ELAPSED_EXT);}catch{}remove(active);active=null;}
     clearPending();clearSamples();extension=null;status=reason;
@@ -39,13 +39,18 @@ export function createRenderMetrics(renderer){
     if(gl.getParameter(extension.GPU_DISJOINT_EXT)){
       clearPending();clearSamples();status='disjoint';return false;
     }
+    // No pending query is required for a stale interval: another observer
+    // or a refused allocation can prevent new timing submissions entirely.
+    if(lastSampleAt!==null&&sequence-lastSampleAt>MAX_AGE){
+      clearSamples();status='timed out';
+    }
     if(ready){
       // Keep ownership until the result read succeeds; fail() retires the
       // pending query if the driver throws while retrieving its value.
       const row=pending[0],ns=gl.getQueryParameter(row.query,gl.QUERY_RESULT);
       pending.shift();remove(row.query);
       if(Number.isFinite(ns)&&ns>=0){
-        samples.push(ns/1e6);if(samples.length>WINDOW)samples.shift();sampleSummary=null;status='measured';
+        samples.push(ns/1e6);if(samples.length>WINDOW)samples.shift();sampleSummary=null;lastSampleAt=row.at;status='measured';
       }else{
         // An invalid driver result cannot leave an older measurement looking current.
         clearSamples();status='invalid result';
