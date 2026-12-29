@@ -125,10 +125,20 @@ start.addEventListener("click",async()=>{
           reason:String(error?.message ?? error)};
       } finally {
         if(renderer) {
-          renderer.domElement.remove();
-          renderer.dispose();
+          // A cleanup fault invalidates this measurement and further backend admission.
+          const cleanupErrors=[];
+          for(const dispose of [()=>renderer.domElement.remove(),()=>renderer.dispose()]) {
+            try{dispose();}catch(error){cleanupErrors.push(String(error?.message ?? error));}
+          }
+          if(cleanupErrors.length) {
+            const result=report[backend];
+            report[backend]={status:result?.status==="cancelled"?"cancelled":"failed",
+              reason:result?.status==="measured"?cleanupErrors[0]:result?.reason??cleanupErrors[0],cleanupErrors};
+            report.partial=true;
+          }
         }
       }
+      if(report.partial)break;
     }
     if(controller.signal.aborted) report.partial=true;
     report.comparison=compareRenderResults(report.WebGL,report.WebGPU);
