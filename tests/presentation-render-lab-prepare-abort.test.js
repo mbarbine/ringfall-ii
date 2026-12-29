@@ -11,15 +11,15 @@ const end=source.indexOf('\ndownload.addEventListener',start);
 assert.ok(start>=0&&end>start,'measure source boundary');
 const measureSource=source.slice(start,end);
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-function harness({load,compile,advance}={}){
+function harness({load,compile,advance,closeFight,closeScene}={}){
  const controller=new AbortController(),calls=[];
- const fight={advance:()=>calls.push('fight pose'),close:()=>calls.push('fight close')};
+ const fight={advance:()=>calls.push('fight pose'),close:()=>{calls.push('fight close');closeFight?.();}};
  const renderer={domElement:{},setPixelRatio:()=>{},setSize:()=>{},
   compileAsync:()=>{calls.push('compile');return compile?.()??Promise.resolve();},
   info:{render:{drawCalls:2,triangles:30}}};
  const measure=runInNewContext(`(${measureSource})`,{
   preview:{append:()=>calls.push('append')},T:{ACESFilmicToneMapping:4},
-  fixture:()=>({scene:{},camera:{},advance:()=>{calls.push('pose');advance?.();},close:()=>calls.push('scene close')}),
+  fixture:()=>({scene:{},camera:{},advance:()=>{calls.push('pose');advance?.();},close:()=>{calls.push('scene close');closeScene?.();}}),
   addFightFixture:async()=>{calls.push('load');await load?.();return fight;},
   runRenderSample:async()=>{calls.push('sample');return {frameIntervalMs:{count:120,p95:16},renderCpuMs:{count:120,p95:2}};},
  });
@@ -46,4 +46,20 @@ test('uncancelled preparation retains order, submitted geometry and timing',asyn
 test('compile rejection preserves original error and closes fixture',async()=>{
  const error=new Error('compile failed'),h=harness({compile:()=>Promise.reject(error)});
  await assert.rejects(h.run(),e=>e===error);assert.deepEqual(h.calls,['append','load','pose','fight pose','compile','fight close','scene close']);
+});
+
+test('a failed actor cleanup still closes the scene and rejects the sample',async()=>{
+ const error=new Error('actor cleanup failed'),h=harness({closeFight:()=>{throw error;}});
+ await assert.rejects(h.run(),e=>e===error);
+ assert.deepEqual(h.calls,['append','load','pose','fight pose','compile','sample','fight close','scene close']);
+});
+test('compile failure remains primary even if both fixture disposers fail',async()=>{
+ const error=new Error('compile failed'),h=harness({compile:()=>Promise.reject(error),closeFight:()=>{throw Error('actor cleanup');},closeScene:()=>{throw Error('scene cleanup');}});
+ await assert.rejects(h.run(),e=>e===error);
+ assert.deepEqual(h.calls,['append','load','pose','fight pose','compile','fight close','scene close']);
+});
+test('scene cleanup failure alone cannot admit measured output',async()=>{
+ const error=new Error('scene cleanup failed'),h=harness({closeScene:()=>{throw error;}});
+ await assert.rejects(h.run(),e=>e===error);
+ assert.deepEqual(h.calls,['append','load','pose','fight pose','compile','sample','fight close','scene close']);
 });

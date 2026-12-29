@@ -37,7 +37,7 @@ async function measure(renderer,controller,width,height,targetHz,kind) {
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.03;
   const {scene,camera,advance,close}=fixture(width,height);
-  let fight;
+  let fight, failed=false;
   try {
     if(kind==="fighters")fight=await addFightFixture(scene);
     check(); // A cancelled actor load still owns its fixture until cleanup.
@@ -56,8 +56,16 @@ async function measure(renderer,controller,width,height,targetHz,kind) {
     const triangles = renderer.info.render.triangles;
     if (!(drawCalls > 0 && triangles > 0)) throw new Error("The fixture did not report any submitted geometry");
     return {...timing,drawCalls,triangles};
+  } catch(error) {
+    failed=true;
+    throw error;
   } finally {
-    fight?.close();close();
+    // Both fixtures retain independent cleanup obligations; keep the primary failure.
+    let cleanupFailed=false,cleanupError;
+    for(const dispose of [()=>fight?.close(),close]) {
+      try{dispose();}catch(error){if(!cleanupFailed){cleanupFailed=true;cleanupError=error;}}
+    }
+    if(!failed&&cleanupFailed)throw cleanupError;
   }
 }
 
