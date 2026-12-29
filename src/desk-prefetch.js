@@ -14,7 +14,11 @@ export function createDeskPrefetch({loadRuntime,active=()=>true,schedule=run=>se
     cast=[...unique.values()];
     if(work)return work;
     if(!active()||cast.every(actor=>complete.has(key(actor))))return Promise.resolve();
-    work=new Promise(resolve=>schedule(resolve)).then(async()=>{
+    // Reserve ownership before calling the scheduler, which may fail or reenter.
+    let begin,failed=false;
+    const scheduled=new Promise(resolve=>{begin=resolve;});
+    const task=scheduled.then(async()=>{
+      if(failed)return;
       try {
         if(!active())return;
         const warm=await loadRuntime();
@@ -35,10 +39,17 @@ export function createDeskPrefetch({loadRuntime,active=()=>true,schedule=run=>se
         // Import failure must leave the desk and ordinary load path available.
       } finally {
         // Release the slot before the async callback settles to admit a new selection.
-        work=null;
+        if(work===task)work=null;
       }
-    },()=>{work=null;});
-    return work;
+    });
+    work=task;
+    try {schedule(()=>begin());}
+    catch {
+      failed=true;
+      if(work===task)work=null;
+      begin();
+    }
+    return task;
   }
   return {request};
 }
