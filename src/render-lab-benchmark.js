@@ -95,16 +95,22 @@ export async function runRenderSample({
     ...(targetHz===undefined?{}:{frameBudget:frameBudget(frameIntervals,targetHz)})};
 }
 
-export async function qualifyWebGPU({supported, create, initialize, native, dispose}) {
+export async function qualifyWebGPU({supported, create, initialize, native, dispose, signal}) {
+  const cancelled=()=>({status:"cancelled",reason:"Benchmark cancelled or tab hidden"});
+  if(signal?.aborted)return cancelled();
   if (!supported) return {status:"unavailable", reason:"WebGPU is not exposed in this context"};
   let renderer;
+  // Keep ownership until the outstanding operation settles; never dispose during init.
+  const check=()=>{if(signal?.aborted)throw new Error("Benchmark cancelled or tab hidden");};
   try {
     renderer = await create();
+    check();
     await initialize(renderer);
+    check();
     if (!native(renderer)) throw new Error("Three selected a fallback backend, not native WebGPU");
     return {status:"ready", renderer};
   } catch (error) {
     try { if (renderer) dispose(renderer); } catch { /* keep the original failure */ }
-    return {status:"unavailable", reason:String(error?.message ?? error)};
+    return signal?.aborted?cancelled():{status:"unavailable", reason:String(error?.message ?? error)};
   }
 }

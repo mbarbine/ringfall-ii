@@ -94,7 +94,7 @@ start.addEventListener("click",async()=>{
         if(backend==="WebGL")renderer=new T.WebGLRenderer({antialias:true});
         else {
           const attempt=await qualifyWebGPU({
-            supported:Boolean(navigator.gpu),
+            supported:Boolean(navigator.gpu),signal:controller.signal,
             create:async()=>{
               const {WebGPURenderer}=await import("three/webgpu");
               return new WebGPURenderer({antialias:true});
