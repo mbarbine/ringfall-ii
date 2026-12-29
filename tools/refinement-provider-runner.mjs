@@ -34,7 +34,7 @@ const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 const exact = (value,keys) => value!==null && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
 const clock = value => Number.isSafeInteger(value) && value>=0;
 const hex = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
-function privateDirectory(dir){const info=lstatSync(dir);if(!info.isDirectory()||(info.mode&0o077)!==0)throw Error('Private nonsymlink journal directory required');}
+function privateDirectory(dir,expected){const info=lstatSync(dir,{bigint:true});if(!info.isDirectory()||(info.mode&0o077n)!==0n)throw Error('Private nonsymlink journal directory required');if(expected&&(info.dev!==expected.dev||info.ino!==expected.ino))throw Error('Execution journal directory identity changed');return info;}
 function syncDirectory(dir){if(process.platform==='win32')return;const fd=openSync(dir,constants.O_RDONLY);try{fsyncSync(fd);}finally{closeSync(fd);}}
 function readPrivate(path,limit){return readBoundedPrivate(path,limit,'Invalid private recovery journal','Recovery journal exceeds budget');}
 function receiptFile(dir,receipt){const file=join(dir,'receipt.json'),bytes=Buffer.from(json(receipt));try{writePrivate(file,bytes);}catch(error){if(error.code!=='EEXIST'||!readPrivate(file,MAX_SHARD).equals(bytes))throw error;}syncDirectory(dir);}
@@ -55,16 +55,21 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   const {root,output}=context(c,commandPublicKey,provider,outputDir);
   const canonical=canonicalPlan(plan,p);
   const planBytes=json(canonical);if(Buffer.byteLength(planBytes)>16*MAX_SHARD)throw Error('Plan exceeds budget');
+  const outputIdentity=privateDirectory(output);
   const admission=ledger.admit(c);
   if(!admission.execute)return {status:admission.reason,receipt:admission.receipt??null,promotionAuthorized:false};
   const dir=join(output,p.key),planFile=join(dir,'plan.json'),shardFile=join(dir,'shard.json');
   // A durable private journal preserves the original permit for trusted manual reconciliation after a crash.
   // Exclusive creation prevents overwriting a previous attempt; failures leave the admission unresolved.
+  privateDirectory(output,outputIdentity);
   mkdirSync(dir,{mode:0o700});
+  const attemptIdentity=privateDirectory(dir);
   syncDirectory(output);
-  writePrivate(join(dir,'admission.json'),json({schema:1,command:c,permit:admission.permit,receipt:admission.receipt}));
+  const admissionBytes=json({schema:1,command:c,permit:admission.permit,receipt:admission.receipt});
+  writePrivate(join(dir,'admission.json'),admissionBytes);
   writePrivate(planFile,planBytes);
   syncDirectory(dir);
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   if(!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed before execution');
   const startedAt=now();
   if(startedAt<checkedAt)throw Error('Execution clock regressed');
@@ -75,6 +80,15 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   const env={PATH:process.env.PATH??'',LANG:'C',TZ:'UTC'};
   if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
   const result=spawnSync(process.execPath,['tools/refinement-proxy-export.mjs','--action','run','--plan',planFile,'--start',String(j.start),'--count',String(j.count),'--output',shardFile],{cwd:root,env,encoding:'utf8',timeout:limit,maxBuffer:MAX_LOG,killSignal:'SIGKILL',stdio:['ignore','pipe','pipe']});
+  // The child must not invalidate the durable admission journal before settlement.
+  // A compromised journal leaves the original permit unresolved for operator review.
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
+  if(!readPrivate(planFile,16*MAX_SHARD).equals(Buffer.from(planBytes))||
+    !readPrivate(join(dir,'admission.json'),MAX_SHARD).equals(Buffer.from(admissionBytes)))throw Error('Execution journal changed before settlement');
+  // Only the runner may publish terminal markers; even a dangling link is a conflict.
+  for(const name of ['stdout.log','stderr.log','unresolved.json','result.json','receipt.json']){
+    try{lstatSync(join(dir,name));throw Error('Unexpected execution journal entry: '+name);}catch(error){if(error.code!=='ENOENT')throw error;}
+  }
   // If launch/termination is ambiguous, do not settle or retry. A trusted operator must reconcile the journal.
   const stdout=Buffer.from(result.stdout??''),stderr=Buffer.from(result.stderr??'');
   writePrivate(join(dir,'stdout.log'),stdout);writePrivate(join(dir,'stderr.log'),stderr);
