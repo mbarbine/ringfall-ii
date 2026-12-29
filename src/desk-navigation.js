@@ -60,8 +60,13 @@ export function installDeskNavigation({document,window,navigator,onHost,onJoin,o
   const followHash=()=>{const id=targetHash(window.location.hash);if(id)reveal(id,{scroll:true});};
   listen(window,"hashchange",followHash);
   listen(document,"click",event=>{
+    // Only ordinary in-document navigation should expand the current desk.
+    if(event.defaultPrevented||(event.button??0)!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target.closest?.('a[href^="#"]');
-    if(link){const id=targetHash(link.getAttribute("href"));if(id)reveal(id);}
+    if(!link||link.hasAttribute("download"))return;
+    const target=link.getAttribute("target");
+    if(target&&target.toLowerCase()!=="_self")return;
+    const id=targetHash(link.getAttribute("href"));if(id)reveal(id);
   });
   followHash();
 
