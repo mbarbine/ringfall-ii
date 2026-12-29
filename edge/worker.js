@@ -181,6 +181,9 @@ export default {
     }
     if (url.pathname.startsWith("/api/"))
       return reply({ error: "Unknown route" }, 404);
+    // The Motion Lab lives at /motion-lab; /motion is its short address.
+    if(url.pathname==="/motion"||url.pathname==="/motion/")
+      return Response.redirect(new URL("/motion-lab"+url.search,url.origin),301);
     return env.ASSETS.fetch(request);
   },
 };
