@@ -12,7 +12,8 @@ export function createRuntimeBoundary(report,measureStage=null){
  };
  return {
   get failure(){return failure;},
-  clear(){failure=null;owner=null;stageFailure=null;},
+  // Only an idle boundary can reset; callbacks cannot release an active frame or fault.
+  clear(){if(owner!==null)return;failure=null;stageFailure=null;},
   stage(stage,operation){
    if(!owner)return operation();
    // A sibling operation may throw the same value after a recovered fault.
