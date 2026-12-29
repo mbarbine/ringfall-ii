@@ -15,24 +15,29 @@ export function createDeskPrefetch({loadRuntime,active=()=>true,schedule=run=>se
     if(work)return work;
     if(!active()||cast.every(actor=>complete.has(key(actor))))return Promise.resolve();
     work=new Promise(resolve=>schedule(resolve)).then(async()=>{
-      if(!active())return;
-      const warm=await loadRuntime();
-      const attempted=new Set();
-      while(active()) {
-        const actor=cast.find(item=>!complete.has(key(item))&&!attempted.has(key(item)));
-        if(!actor)return;
-        const identity=key(actor);
-        attempted.add(identity);
-        try {
-          await warm(actor.id,actor.creation);
-          complete.add(identity);
-        } catch {
-          // The shared source cache removes failures; normal Start can retry.
+      try {
+        if(!active())return;
+        const warm=await loadRuntime();
+        const attempted=new Set();
+        while(active()) {
+          const actor=cast.find(item=>!complete.has(key(item))&&!attempted.has(key(item)));
+          if(!actor)return;
+          const identity=key(actor);
+          attempted.add(identity);
+          try {
+            await warm(actor.id,actor.creation);
+            complete.add(identity);
+          } catch {
+            // The shared source cache removes failures; normal Start can retry.
+          }
         }
+      } catch {
+        // Import failure must leave the desk and ordinary load path available.
+      } finally {
+        // Release the slot before the async callback settles to admit a new selection.
+        work=null;
       }
-    }).catch(()=>{
-      // Import failure must leave the desk and the ordinary load path available.
-    }).finally(()=>{work=null;});
+    },()=>{work=null;});
     return work;
   }
   return {request};
