@@ -2,6 +2,7 @@
 
 ## Current modernization entry points
 
+- [December 29 reconciliation and Dockyard regression gate](CURRENT-STATE.md#december-29-main-reconciliation-and-dockyard-test-gate): latest main integration, mandatory lab discovery and exact component evidence.
 - [Player-informed AI refinement and schedule engineering](AI-REFINEMENT-AND-SCHEDULING.md): implemented offline cohort analysis, resumable ledger, native runner, provider architecture and privacy boundaries.
 - [Cloudflare headroom and nested settings](CLOUDFLARE-HEADROOM.md): scoped infrastructure audit, cache/media/SQL candidates and actual verification.
 - [Current-state ledger](CURRENT-STATE.md) and [testing](TESTING.md): exact scope, candidate status and missing acceptance evidence.

@@ -1,5 +1,25 @@
 # FRWF2 current-state and gap ledger
 
+## December 29 main reconciliation and Dockyard test gate
+
+The integration preserves the playable counter drill, one-command replay comparisons and loaded-foot support through `b14fc7f688dbca76addf57cd6fd7ed4b62bdfe95`, plus the standalone Motion Lab route added by `4f71321ba7d8a3c1ebeb9b3b4645135b0cc58643`. The [playable motion design](architecture/PLAYABLE-MOTION.md), [dated motion evidence](architecture/PLAYABLE-MOTION-EVIDENCE.md) and [lab guide](../tools/dockyard/README.md) retain their separate source, synthetic-data and release limits. The active AI, gameplay and edge-performance workstream heads were already ancestors of main; this pass preserves their integrated work.
+
+The ordinary test runner previously omitted the Dockyard Node suites. Source candidate **`ad52ccc79a055b1b92d21946a2f9d535444153cd`**, tree **`62cab4543bc31f74c04b8ea56caca536e8fb4175`**, adds the four-suite preflight and automatic discovery of future `tests/dockyard/*.test.mjs` files. A missing or failing required suite blocks the downstream fight card. Checkout locking, deployment-owned locks, serial execution and exit statuses retain their existing behavior. Focused commands are documented in [testing](TESTING.md#dockyard-regression-gate--december-29).
+
+| Verification | Exact scope | Result |
+| --- | --- | --- |
+| Runner regression baseline | Original `b14fc7f6` runner with the enhanced subprocess fixtures | 8/16 passed; eight failures reproduce omitted or ungated Dockyard suites |
+| Corrected runner | Candidate runner and fixture bytes in `ad52ccc7` | 16/16 passed, zero failures, cancellations or skips |
+| `npm run test:dockyard` | All four real Node suites on `ad52ccc7`, Node v24.24.0, exact Three 0.188.0 modules and original roster models | 30/30 passed, zero failures, cancellations or skips; 229.950 seconds |
+| `npm run test:dockyard:python` | Existing synthetic source, native fit, skin, package-integrity and tracking checks on `ad52ccc7`, Python 3.12.16 | 17/17 passed, zero failures or skips; 217.959 seconds |
+| Final Python command selection | Actual npm invocation with unset/empty `PYTHON` and a selected interpreter path containing spaces | 3/3 dispatch checks passed; arguments and nonzero interpreter status preserved |
+
+The final Python shortcut retains the lab guide's existing `PYTHON` selection with a `python3` fallback. That dispatch adjustment was verified separately after the real pipeline run; its default interpreter and unittest arguments are unchanged. Independent source review approved the required-file checks, wildcard discovery and lock/failure handling.
+
+The computational runs used a Git-verified sparse checkout with **all 1,615 `src` files**, the original required GLBs and the nine pinned Three modules. Preparatory source-export attempts were stopped when Git identity was unavailable; they are not passing results. The complete reruns above used the actual candidate commit identity. The later standalone-route change affects build routing and documentation, not the tested lab or game source modules.
+
+These are scoped integration results. The complete root `npm test`/fight card, full local application build, public-route/browser journeys, native GPU, physical-device, endurance and production served-byte checks were not rerun in this pass. Historical failed or held gates below remain retained. F00–F10 acceptance and the full user-testing invitation remain open.
+
 ## December 27 audit and execution priorities
 
 See the [current project status, stabilization table and high-impact plan](PROJECT-STATUS-2026-12-27.md), with exact main and candidate build receipts, 539/539 ID accounting (all quality signoffs open), and the new scheduler/assembly component receipt. Historical evidence below retains its original source pin and scope.

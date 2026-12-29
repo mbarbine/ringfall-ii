@@ -144,9 +144,12 @@ The native source stage can supply a record for every local rotation even when m
 
 ## Tests and evidence
 
+The mandatory `npm test` gate also runs every Dockyard Node `.test.mjs` suite once and refuses to start if the episode, native, response or decision suite is missing. New Node suites in this directory are discovered automatically. The separate Python command honors `PYTHON` when set and otherwise uses `python3`, with the optional environment described above. The Node gate does not install or invoke Python.
+
 ```sh
-node --test --test-concurrency=1 tests/dockyard/*.test.mjs
-"${PYTHON:-python3}" -B -m unittest discover -s tests/dockyard -v
+# package.json — focused Dockyard checks
+npm run test:dockyard
+npm run test:dockyard:python
 node tools/dockyard/dataset.mjs "$work/episodes"
 node tools/dockyard/variety.mjs > "$work/cohort.json"
 FRWF2_NATIVE_SOURCE_MANIFEST="$work/controls/runtime.json" \
