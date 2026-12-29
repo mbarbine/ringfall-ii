@@ -8,9 +8,9 @@ export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
     throw new TypeError("Invalid recorded exhibition");
   const clips=[];
   let cursor=0;
-  for(const mark of [...marks].sort((a,b)=>a.tick-b.tick||b.score-a.score).slice(0,18)){
-    const clip=makeHighlightClip(mark,recordedThrough);
-    if(!clip)continue;
+  // Admit recorded intervals before ranking so malformed rows cannot consume the clip budget.
+  const admitted=marks.map(mark=>makeHighlightClip(mark,recordedThrough)).filter(Boolean);
+  for(const clip of admitted.sort((a,b)=>a.tick-b.tick||b.score-a.score).slice(0,18)){
     const start=Math.max(clip.start,clips.at(-1)?.sourceOut??0);
     if(start>clip.tick||start>=clip.end)continue;
     const shots=[];
