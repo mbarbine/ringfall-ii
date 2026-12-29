@@ -74,6 +74,7 @@ test('actual overrun is recorded but quarantines the scheduler claim',t=>{
 test('legacy local ledger retains expiration and cannot switch to provider mode',t=>{
   const dir=mkdtempSync(join(tmpdir(),'frwf-legacy-mode-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const file=join(dir,'legacy.sqlite'),db=new DatabaseSync(file);
   db.exec('CREATE TABLE config(id INTEGER PRIMARY KEY CHECK(id=1),capacity INTEGER NOT NULL); INSERT INTO config VALUES(1,1)');db.close();
+  chmodSync(file,0o600);
   const l=new ProxyDispatch(file);t.after(()=>l.close());assert.equal(l.mode,'local');assert.throws(()=>new ProxyDispatch(file,1,{mode:'provider'}),/mode differs/);
   const p=createProxyPlan({...config,rosterIds:['a','b'],venueIds:['dome']}),id=l.register(p),a=l.claim(id,1),b=l.claim(id,a.leaseUntil);assert.equal(b.start,8);assert(!l.settle(a,{now:a.leaseUntil,receipt:hash('stale')}));assert(l.settle(b,{now:a.leaseUntil+1,receipt:hash('failed')}));
 });

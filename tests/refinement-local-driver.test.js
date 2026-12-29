@@ -180,14 +180,14 @@ test('standalone exporter rejects exposed and symlinked plan inputs',async t=>{
   const run=(input,name)=>spawnSync(process.execPath,[script,'--action','run','--plan',input,'--start','0','--count','1','--output',join(f.stateDir,name)],{encoding:'utf8',timeout:5000});
   const ok=run(plan,'valid.json');assert.equal(ok.status,0,ok.stderr);assert.equal(JSON.parse(readFileSync(join(f.stateDir,'valid.json'))).rows.length,2);
   const redirected=run(link,'redirected.json');chmodSync(plan,0o644);const exposed=run(plan,'exposed.json');
-  for(const r of [redirected,exposed]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private bounded input|ELOOP/);}
+  for(const r of [redirected,exposed]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Error: Private external regular input required/);}
   for(const name of ['redirected.json','exposed.json'])assert.equal(readFileSync(join(f.stateDir,name)).length,0);
 });
 test('standalone assembly rejects a plan inside the source checkout',async t=>{
   const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs'),plan=join(f.root,'plan.json'),shard=join(f.stateDir,'shard.json');
   writeFileSync(plan,JSON.stringify(f.plan),{mode:0o600});writeFileSync(shard,'{}',{mode:0o600});
   const r=spawnSync(process.execPath,[script,'--action','assemble','--plan',plan,'--shard',shard,'--output',join(f.stateDir,'data.json')],{encoding:'utf8',timeout:5000});
-  assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private external input/);
+  assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Error: Private external regular input required/);
 });
 test('standalone assembly refuses redirected, exposed and nonregular shard files',async t=>{
   const f=await fixture(t),script=join(f.root,'tools/refinement-proxy-export.mjs'),plan=join(f.stateDir,'plan.json'),shard=join(f.stateDir,'shard.json');
@@ -195,7 +195,7 @@ test('standalone assembly refuses redirected, exposed and nonregular shard files
   const link=join(f.stateDir,'link.json'),fifo=join(f.stateDir,'fifo');symlinkSync(shard,link);execFileSync('mkfifo',['-m','600',fifo]);
   const run=(input,name)=>spawnSync(process.execPath,[script,'--action','assemble','--plan',plan,'--shard',input,'--output',join(f.stateDir,name)],{encoding:'utf8',timeout:5000});
   const redirected=run(link,'redirected.json'),nonregular=run(fifo,'fifo.json');chmodSync(shard,0o644);const exposed=run(shard,'exposed.json');
-  for(const r of [redirected,nonregular,exposed]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private bounded input|ELOOP/);}
+  for(const r of [redirected,nonregular,exposed]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Error: Private external regular input required/);}
 });
 
 
@@ -216,5 +216,7 @@ test('standalone exporter rejects hardlinked and oversized input before parsing'
   writeFileSync(plan,JSON.stringify(f.plan),{mode:0o600});execFileSync('ln',[plan,alias]);
   const run=(input,name)=>spawnSync(process.execPath,[script,'--action','run','--plan',input,'--start','0','--count','1','--output',join(f.stateDir,name)],{encoding:'utf8',timeout:5000});
   const linked=run(plan,'linked.json');rmSync(alias);execFileSync('truncate',['-s',String(16*1024*1024+1),plan]);const oversized=run(plan,'oversized.json');
-  for(const r of [linked,oversized]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/Private bounded input/);}
+  for(const r of [linked,oversized]){assert.equal(r.error,undefined);assert.notEqual(r.status,0);}
+  assert.match(linked.stderr,/Error: Private external regular input required/);
+  assert.match(oversized.stderr,/Error: Private bounded input required/);
 });
