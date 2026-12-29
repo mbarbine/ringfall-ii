@@ -19,8 +19,10 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   openingChannels=Object.fromEntries(openingNames.map(name=>[name,openingChannel()]));
  }
  reset();
- function activity(on,at){setActivity(on,at,false);}
- function setActivity(on,at,observeOpening){
+ // Direct suspension is used by pause, visibility and graphics-loss handlers.
+ // Keep an identified match's watermark until replacement or reset.
+ function activity(on,at){setActivity(on,at,false,observedMatch!=null);}
+ function setActivity(on,at,observeOpening,preserveTick=false){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
   lastAt=at;
   const nextActive=!!on,nextOpening=!nextActive&&!!observeOpening;
@@ -35,7 +37,10 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
    c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??openingSince));
   active=nextActive;opening=nextOpening;since=active?at:null;openingSince=opening?at:null;epoch++;
   for(const c of Object.values(openingChannels))c.lastAt=null;
-  for(const c of Object.values(channels))c.lastAt=c.lastTick=c.progressAt=null;
+  for(const c of Object.values(channels)){
+   c.lastAt=c.progressAt=null;
+   if(!preserveTick)c.lastTick=null;
+  }
  }
  // A deliberately idle tick-zero opening is not a stalled authority clock.
  // Only an admitted simulation step opens observation before tick one.
@@ -45,17 +50,18 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // matches are live. Close the old observation epoch before re-admission.
   if(observedMatch!==match){
    if(observedMatch!=null)setActivity(false,at,false);
+   for(const c of Object.values(channels))c.lastTick=null;
    observedMatch=match;
   }
   if(admittedMatch!==match)admittedMatch=null;
   // A live authority cannot become a deliberate opening merely because its
   // tick regresses or becomes invalid. Preserve its progress watermark until
-  // replacement, reset or an explicit eligibility pause.
+  // replacement or reset; a pause excludes inactive time, not tick identity.
   if(eligible&&match&&validTick(match.tick)&&(match.tick>0||admitFirstStep))admittedMatch=match;
   const running=!!eligible&&!!match&&admittedMatch===match;
   // Observe completed synchronous desk-to-bell work without counting idle
   // opening time as a gap in the admitted combat authority.
-  setActivity(running,at,!!eligible&&match?.tick===0&&!running);
+  setActivity(running,at,!!eligible&&match?.tick===0&&!running,true);
  }
  function sample(name,at,tick){
   // The desk may deliberately hold authority at tick zero. Frame, input and
