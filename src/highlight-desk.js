@@ -123,7 +123,7 @@ export function makeHighlightClip(mark, recordedThrough) {
 }
 
 // A persisted or staged trim must have a real, ordered recorded interval.
-function validPlaybackTrim(clip) {
+export function validPlaybackTrim(clip) {
   if(!clip)return false;
   const {start,tick,end}=clip;
   return Number.isSafeInteger(start) && Number.isSafeInteger(tick) && Number.isSafeInteger(end) &&

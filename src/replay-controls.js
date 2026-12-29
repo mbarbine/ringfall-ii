@@ -1,4 +1,6 @@
 // Viewer preference only: no authority, tape, camera choice or share URL writes.
+import {validPlaybackTrim} from "./highlight-desk.js";
+
 export const REPLAY_FX_KEY="ringfall2.ringside.replay-fx";
 export function readReplayFX(storage) {
   try { return storage.getItem(REPLAY_FX_KEY)!=="0"; } catch { return true; }
@@ -9,7 +11,7 @@ export function writeReplayFX(storage,enabled) {
 
 export function replayPresentation({clip,enabled,reduced,angle,inspect,ar,speed}) {
   const manual=inspect!=null || !!angle && angle!=="Auto";
-  const autoView=!!clip && !manual && !ar;
+  const autoView=validPlaybackTrim(clip) && !manual && !ar;
   const cinematic=autoView && enabled && !reduced;
   // A still-wide marker keeps the renderer from directing ordinary live
   // shots while an explicit clip is waiting for its chosen contact edit.
@@ -24,9 +26,7 @@ const AFTERMATH_LEAD = 13;
 
 /** Tick targets exist only in the original, immutable recorded clip. */
 export function replayChapters(clip, recordedThrough) {
-  if (!clip || ![clip.start, clip.tick, clip.end, recordedThrough].every(Number.isSafeInteger) ||
-      clip.start < 0 || clip.start > clip.tick || clip.tick > clip.end ||
-      clip.start >= clip.end || clip.end > recordedThrough) return null;
+  if (!validPlaybackTrim(clip) || !Number.isSafeInteger(recordedThrough) || clip.end > recordedThrough) return null;
   return {
     setup: clip.start < clip.tick ? clip.start : null,
     contact: clip.tick,
