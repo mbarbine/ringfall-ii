@@ -52,6 +52,16 @@ function readPrivateReceipt(file){
   }finally{closeSync(fd);}
 }
 
+// Bind recovered payloads to their storage key and canonical revision/dataset/slot.
+function decodeCycle(row){
+  if(!row)return null;
+  const state=JSON.parse(row.state);
+  if(state?.id!==row.id)throw Error('Invalid cycle identity');
+  const canonical=createCycle({revision:state.revision,datasetSha256:state.datasetSha256,scheduledAt:state.slot});
+  if(canonical.id!==row.id||canonical.slot!==state.slot)throw Error('Invalid cycle identity');
+  return state;
+}
+
 export class RefinementLedger {
   constructor(file) {
     this.db=new DatabaseSync(privateLedgerPath(file));
@@ -62,8 +72,8 @@ export class RefinementLedger {
         // Migrate existing ledgers without resetting recorded lease times.
         if(!this.db.prepare('SELECT seen_at FROM baseline_clock WHERE id=1').get()){
           let seen=0;
-          for(const {state} of this.db.prepare('SELECT state FROM cycles').iterate()){
-            for(const job of Object.values(JSON.parse(state).jobs))for(const attempt of job.history){
+          for(const row of this.db.prepare('SELECT id,state FROM cycles').iterate()){
+            for(const job of Object.values(decodeCycle(row).jobs))for(const attempt of job.history){
               for(const at of [attempt.claimedAt,attempt.endedAt]){
                 if(at===undefined)continue;
                 if(!Number.isSafeInteger(at)||at<0)throw Error('Invalid historical baseline clock');
@@ -84,7 +94,7 @@ export class RefinementLedger {
     if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seen)||now<seen)throw Error('Baseline clock invalid or regressed');
     this.db.prepare('UPDATE baseline_clock SET seen_at=? WHERE id=1').run(now);
   }
-  get(id){const row=this.db.prepare('SELECT state FROM cycles WHERE id=?').get(id);return row?JSON.parse(row.state):null;}
+  get(id){return decodeCycle(this.db.prepare('SELECT id,state FROM cycles WHERE id=?').get(id));}
   save(state){this.db.prepare('UPDATE cycles SET state=? WHERE id=?').run(JSON.stringify(state),state.id);}
   register(receipt){
     if(receipt?.schema!==1||receipt.promotionAuthorized!==false||receipt.report?.promotionAuthorized!==false||receipt.report?.schema!==1||receipt.report?.holdoutUsedForTuning!==false)throw Error('Invalid analysis receipt');
@@ -108,7 +118,7 @@ export class RefinementLedger {
   }
   claim(id,now=Date.now()){
     return this.transaction(()=>{
-      const states=this.db.prepare('SELECT state FROM cycles').all().map(r=>JSON.parse(r.state));
+      const states=this.db.prepare('SELECT id,state FROM cycles').all().map(decodeCycle);
       const current=states.find(s=>s.id===id);if(!current)throw Error('Unknown cycle');
       this.#observeClock(now);
       const occupied={parallel:0,native:0};
