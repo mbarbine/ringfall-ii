@@ -81,9 +81,15 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
 }
 export function settleJob(state,{id,token,now,outcome,receiptSha256}) {
   const j=Object.hasOwn(state.jobs,id)?state.jobs[id]:null;
-  if (!j||!time(now)||!validToken(token)||j.status!=='running'||j.token!==token||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256)||now<historyClock(state))return false;
+  if (!j||!time(now)||!validToken(token)||j.status!=='running'||j.token!==token||!time(j.leaseUntil)||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256))return false;
+  // A recovered settlement may close only its original, still-open attempt.
+  const attempt=Array.isArray(j.history)?j.history.at(-1):null;
+  if(!attempt||!Number.isSafeInteger(j.attempts)||j.attempts<1||j.attempts>scheduleBudget.attempts||j.history.length!==j.attempts||
+    attempt.attempt!==j.attempts||attempt.token!==token||attempt.leaseUntil!==j.leaseUntil||
+    !time(attempt.claimedAt)||attempt.claimedAt>now||j.leaseUntil-attempt.claimedAt!==scheduleBudget.leaseMs||
+    attempt.outcome!==null||attempt.receipt!==null||attempt.endedAt!==undefined||now<historyClock(state))return false;
   const nextAt=outcome==='fail'?deadline(now,delay(j.id,j.attempts)):null;
-  j.receipt=receiptSha256;Object.assign(j.history.at(-1),{outcome,receipt:receiptSha256,endedAt:now});
+  j.receipt=receiptSha256;Object.assign(attempt,{outcome,receipt:receiptSha256,endedAt:now});
   if(outcome==='fail')retry(j,nextAt);
   else {j.status='passed';j.token=null;j.leaseUntil=null;}
   return true;
