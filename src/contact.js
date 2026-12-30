@@ -18,7 +18,7 @@ import {guardHand} from "./guard-motion.js";
 import {guideRaisedGuard,supportKickGuard} from "./guard-pole.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
-import {jointReach,clearArmPole} from "./joint-constraints.js";
+import {jointReach,clearArmPole,segmentGap} from "./joint-constraints.js";
 import {projectBend} from "./joint-bend.js";
 import { rackSupport } from "./rack-pose.js";
 import { bridgeShoulder, jungle } from "./hoist.js";
@@ -46,7 +46,7 @@ import { contactZone } from "./impact.js";
 import { choreography } from "./movebook.js";
 import { throwStage, shoulderRelease } from "./performance.js";
 import { throws } from "./spotbook.js";
-import { Euler, Quaternion, Vector3 } from "three";
+import { Euler, Quaternion, Ray, Vector3 } from "three";
 
 const hip = new Vector3(),
   joint = new Vector3(),
@@ -1045,6 +1045,61 @@ function freightStep(actor,f){
   return freightHinge(actor,foot) && standingDetail(actor,f) ? foot : null;
 }
 
+// Stop before the first occupied patch, even when a crossing forearm
+// lies behind the ankle. Leave one boot compression width of air.
+const bootPath=new Ray(),closestBoot=new Vector3(),freeBoot=new Vector3();
+const patchStart=new Vector3(),patchEnd=new Vector3();
+function clearBootPatch(a,b,radius){
+  const start=bootPath.origin;
+  const gap=radius+patches.boot.radius+patches.boot.compression;
+  if(bootPath.distanceSqToSegment(a,b,closestBoot)>=gap*gap)return false;
+  if(closestBoot.distanceToSquared(start)>freeBoot.distanceToSquared(start)){
+    if(segmentGap(freeBoot,a,b)>=gap)return false;
+    closestBoot.copy(freeBoot);
+  }
+  if(segmentGap(start,a,b)<=gap)return false;
+  // From inside a convex capsule to a clear start there is a single
+  // crossing. Retain the outside bound and only shorten this segment.
+  let inside=0,outside=1;
+  for(let i=0;i<14;i++){
+    const u=(inside+outside)*.5;
+    goal.lerpVectors(closestBoot,start,u);
+    if(segmentGap(goal,a,b)<gap)inside=u;else outside=u;
+  }
+  freeBoot.lerpVectors(closestBoot,start,outside);
+  return true;
+}
+
+// Use the present fitted bodies, including the visible ribs guard.
+// Against a brace, let the heel fold out on the kicking side without
+// dropping below the forearm. A scored strike owns its original contact.
+function clearFreeBoot(foot,partner){
+  const {leg}=foot,start=bootPath.origin;
+  leg.tip.getWorldPosition(freeBoot);
+  leg.upper.getWorldPosition(hip);
+  start.copy(hip);
+  const brace=partner.guardRead?.lane==="ribs" ? partner.guardRead.load : 0;
+  if(brace){
+    const side=foot.side*brace*.4;
+    start.x-=(hip.z-freeBoot.z)*side;
+    start.z+=(hip.x-freeBoot.x)*side;
+    start.y+=Math.max(0,freeBoot.y-hip.y)*brace;
+  }
+  bootPath.direction.subVectors(freeBoot,start).normalize();
+  partner.bones.pelvis.getWorldPosition(patchStart);
+  partner.bones.chest.getWorldPosition(patchEnd);
+  let moved=clearBootPatch(patchStart,patchEnd,patches.torso.radius);
+  for(const {arm} of partner.contacts){
+    if(!arm)continue;
+    arm.lower.getWorldPosition(patchStart);
+    arm.tip.getWorldPosition(patchEnd);
+    if(clearBootPatch(patchStart,patchEnd,patches.forearm.radius))moved=true;
+  }
+  if(!moved)return;
+  leg.lower.getWorldPosition(pole).sub(hip);
+  solveChain(leg,freeBoot,pole);
+}
+
 // The visible striking limb follows the opponent through the contact frames.
 export function strikeContact(actor, f, partner, opponent, freshKnockdown = false) {
   actor.fittedStrike=null;
@@ -1076,6 +1131,9 @@ export function strikeContact(actor, f, partner, opponent, freshKnockdown = fals
   // the full weight transfer in one frame if no previous correction ran.
   if (!actor.baseAdjusted && f.mode === "attack")
     moveBase(actor,transfer.set(0,0,0));
+  if(freight && partner && opponent && !opponent.eliminated && opponent.outside===f.outside &&
+      f.age/60>=moveAt(f.action,actor.rules).anticipationDuration)
+    clearFreeBoot(freight,partner);
 }
 
 // A crossbody is carried by the torso. Trim the final few centimetres on
