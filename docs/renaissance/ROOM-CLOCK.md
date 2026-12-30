@@ -32,3 +32,11 @@ Pass `--shows` to the correlation command for a watched run. It reads all three 
 
 
 `sharedWindow` keeps loading separate from play. For each seat it reports delays of at least 250 ms fully inside the intersection of both sample windows, those outside, and those crossing a boundary. A null in-window maximum means no complete delay at the reporting threshold. The count of displayed ticks inside this narrower window excludes each unmatched endpoint. Use the original soak's per-seat endpoints when reporting its 36,000-tick requirement.
+
+## Browser event timing
+
+For an instrumented Brawl, set `FRWF_ROOM_CLIENT_CLOCK=1` alongside `FRWF_BRAWL_OUT`. The Chromium-only probe adds `browserCadence` to each client in `brawl.json`. The same ten-minute active and 36,000-tick minimums still apply. Use the loopback Worker and leave traces and screenshot capture disabled.
+
+The probe joins every received frame in order, including repeated ticks. It compares the browser protocol interval (`browserMs`) with the Playwright observer interval (`callbackMs`). A gap at either layer of at least 250 ms records both readings and the longest overlapping animation-frame and test-process timer intervals of at least 100 ms. Those overlaps use the observer wall interval. The two monotonic clocks have unrelated origins. A delivery lag apparent only in the test process does not imply a player saw a freeze. Browser gaps can reflect multiple upstream causes. An animation-frame callback does not by itself establish that the pose advanced.
+
+A skipped middle frame, changed order, lost socket or overflow invalidates the comparison. One unmatched tail event is counted explicitly. Records contain only timings, ticks, counts and classifications. The probe never stores packet bodies, seat tickets, invitation links or browser protocol identifiers. Preserve the ordinary uninstrumented run for comparison.

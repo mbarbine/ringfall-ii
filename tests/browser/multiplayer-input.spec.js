@@ -8,6 +8,7 @@ import {fresh,save,json} from '../../tools/dockyard/workspace.mjs';
 import {join} from 'node:path';
 import {nativeFocus} from './native-focus.mjs';
 import {socketCadence} from '../../tools/renaissance/room-cadence.mjs';
+import {watchRoomClient} from '../../tools/renaissance/room-client-clock.mjs';
 
 // An automatic browser trace or failure screenshot can include a host URL,
 // invite or rotating resume ticket. Retain only the scoped observations below.
@@ -44,7 +45,9 @@ function observeRoom(page) {
       const frame=observation.latest;
       const ownReceipts=roomMotionView(frame,observation.seat)?.inputReceipts;
       if(['start','frame','sample'].includes(value.type)&&frame){
-        observation.cadence.frame(performance.timeOrigin+performance.now(),frame.tick);
+        const at=performance.timeOrigin+performance.now();
+        observation.cadence.frame(at,frame.tick);
+        observation.localClock?.(frame.tick,at);
         observation.samples++;
         observation.lastFrames.push({type:value.type,receivedAt:Date.now(),tick:frame.tick,viewer:frame.viewer,
           phase:frame.phase,ownMode:frame.players[observation.seat]?.mode,
@@ -240,7 +243,7 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
   expect(process.env.FRWF_STATIC_PREVIEW).not.toBe('1');
   const dir=await fresh(process.env.FRWF_BRAWL_OUT);
   const guest=await browser.newPage({baseURL,viewport:{width:960,height:540},deviceScaleFactor:1});
-  const pages=[host,guest],rooms=pages.map(observeRoom);
+  const pages=[host,guest],rooms=pages.map(observeRoom),clocks=[];
   const data={kind:'renaissance-brawl',schema:1,revision:identity.gitHead,quality:'auto',
     venue:'dome',authorityHz:60,input:'Two browser keyboards',format:'brawl',browser:browser.version(),
     passed:false,startedAt:new Date().toISOString(),clients:pages.map(()=>({samples:[],errors:0}))};
@@ -264,6 +267,7 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
   });
   try{
     for(const [i,p] of pages.entries()){
+      if(process.env.FRWF_ROOM_CLIENT_CLOCK==='1')clocks.push(await watchRoomClient(p,rooms[i]));
       p.on('pageerror',()=>data.clients[i].errors++);
       p.on('crash',()=>data.clients[i].errors++);
     }
@@ -330,8 +334,10 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
     }
     const final=readSourceIdentity();
     expect(final.dirty).toBe(false);expect(final.gitHead).toBe(identity.gitHead);
+    await Promise.all(clocks.map(async(c,i)=>{data.clients[i].browserCadence=await c.finish();}));
     data.passed=true;
   }finally{
+    await Promise.allSettled(clocks.map(c=>c.stop()));
     data.finishedAt=new Date().toISOString();
     data.clients.forEach((c,i)=>{c.transport=rooms[i].cadence.read();});
     await save(join(dir,'brawl.json'),json(data));
