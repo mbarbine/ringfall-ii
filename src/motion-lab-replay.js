@@ -1,6 +1,7 @@
 // src/motion-lab-replay.js
 // Reconstruct a retained bout with its own authority before exposing a small
 // review window. The source tape and its original deadline are never rewritten.
+import {createMotionObserver} from './motion-observer.js';
 import {createMatch,step,currentRules} from './simulation.js';
 import {createLocalReplayPlayback} from './local-replays.js';
 import {validateReplayTape,replayAvailable,verifyReplayStep} from './replay-tape.js';
@@ -27,7 +28,7 @@ export function createMotionLabReplay(tape,{now=Date.now}={}){
     throw Error('Motion Lab bout review currently supports two-fighter rules-39 singles replays.');
   let source=structuredClone(tape),closed=false,observedAt=0,generation=0,prepared=null;
   const clearPrepared=()=>{
-    if(prepared){prepared.frames.length=0;prepared.events.length=0;prepared.highlights.length=0;}
+    if(prepared){prepared.frames.length=0;prepared.exchanges.length=0;prepared.events.length=0;prepared.highlights.length=0;}
     prepared=null;
   };
   const close=()=>{closed=true;source=null;clearPrepared();generation++;};
@@ -56,6 +57,7 @@ export function createMotionLabReplay(tape,{now=Date.now}={}){
     const end=Math.min(admitted.through,startTick+MOTION_REPLAY_WINDOW_TICKS);
     const preRollStart=Math.max(0,startTick-MOTION_REPLAY_PREROLL_TICKS);
     const match=createMatch(structuredClone(admitted.options));
+    const observer=createMotionObserver(match,{start:startTick,end});
     const playback=createLocalReplayPlayback(admitted,match,{now:check});
     let frames=[],bytes=0,lastSerial=0;
     const events=[],verifiedHighlights=[];
@@ -87,6 +89,7 @@ export function createMotionLabReplay(tape,{now=Date.now}={}){
         const before=match.tick;
         step(match,{0:playback.command(before)});
         playback.advanced(match,before);
+        observer.observe(match);
         if(match.tick%120===0){
           onProgress({tick:match.tick,through:admitted.through});
           await yieldWork();
@@ -97,7 +100,7 @@ export function createMotionLabReplay(tape,{now=Date.now}={}){
       if(!live())return null;
       if(verifiedHighlights.length!==admitted.highlights.length)
         throw Error('The recorded highlight history is incomplete.');
-      const data={frames,events,highlights:verifiedHighlights};
+      const data={frames,events,highlights:verifiedHighlights,exchanges:observer.rows()};
       frames=[];
       prepared=data;
       const current=()=>{
@@ -111,6 +114,7 @@ export function createMotionLabReplay(tape,{now=Date.now}={}){
           if(!integer(tick,preRollStart,end))throw Error('Frame is outside the verified review window.');
           return structuredClone(data.frames[tick-preRollStart]);
         },
+        exchanges(){current();return structuredClone(data.exchanges);},
         events(){current();return structuredClone(data.events);},
         highlights(){current();return structuredClone(data.highlights);},
         check:current,

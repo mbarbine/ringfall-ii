@@ -6,6 +6,7 @@ import { resolve, dirname, basename, relative, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { validateReplayTape, createReplayCursor, verifyReplayStart, verifyReplayStep, replayAvailable, MAX_REPLAY_BYTES } from '../src/replay-tape.js';
+import { createMotionObserver } from '../src/motion-observer.js';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const revisionId = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -24,6 +25,27 @@ function consentValid(attestation, digest, revision) {
   return attestation?.schema === 1 && attestation.scope === 'replay-refinement' && attestation.allHumanSeats === true &&
     attestation.tapeSha256 === digest && attestation.revision === revision && ['development', 'holdout'].includes(attestation.split);
 }
+// Collapse the verified authority run to counters. No per-tick features, player
+// identifiers, poses or display times enter the replay refinement envelope.
+function motionTotals(observer) {
+  if (!observer) return {};
+  const motion = { v: 1, exchanges: 0, short: 0, starts: 0, startToResolutionTicks: 0,
+    recoveries: 0, resolutionToReadyTicks: 0 };
+  for (const row of observer.rows()) {
+    if (!['punch', 'kick', 'throw', 'reversal'].includes(row.family)) continue;
+    motion.exchanges++;
+    if (row.outcome === 'short') motion.short++;
+    if (row.startTick != null) {
+      motion.starts++;
+      motion.startToResolutionTicks += row.tick - row.startTick;
+    }
+    if (row.recoveryTick != null) {
+      motion.recoveries++;
+      motion.resolutionToReadyTicks += row.recoveryTick - row.tick;
+    }
+  }
+  return motion.exchanges ? { motion } : {};
+}
 export function analyzeReplay(bytes, { revision, authority, telemetry, highlights, attestation = null, now = Date.now }) {
   if (!(bytes instanceof Uint8Array) || bytes.length > MAX_REPLAY_BYTES || !revisionId(revision)) throw Error('Invalid bounded replay input');
   const tape = validateReplayTape(JSON.parse(Buffer.from(bytes).toString('utf8')), authority.currentRules);
@@ -35,6 +57,8 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
   verifyReplayStart(tape,game);
   // No uploaded state, damage, outcome, training labels or highlight timestamps enter the authority.
   const record = consent ? telemetry.createMatchTelemetry() : null, desk = new highlights.HighlightDesk();
+  const motion = consent && attestation.split === 'development' && game.version === 39 &&
+    game.options.mode === 'singles' && game.players.length === 2 ? createMotionObserver(game) : null;
   const events = createHash('sha256');
   let seen = 0, boundary = 'playing';
   while (boundary === 'playing') {
@@ -48,6 +72,7 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
       seen = e.n; events.update(JSON.stringify(e) + '\n');
     }
     if (game.serial !== seen) throw Error('Replay event history is incomplete');
+    motion?.observe(game);
     if (record) telemetry.observeMatch(record, game);
     if (delta.length || game.result) desk.observe(game.tick, delta, game.result);
     boundary = verifyReplayStep(tape,game,tick) ? 'complete' : 'playing';
@@ -61,7 +86,8 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
   if (consent) {
     const matchRecord = telemetry.finishMatchRecord(record, game, game.players.map(p => p.slot === 0 ? 'human' : 'cpu'));
     report.training = { sampleId: hash(revision + ':' + digest), source: 'player', split: attestation.split, consent: true,
-      context: trainingContext(attestation.context), record: matchRecord, replayEvidence: { revision, expiresAt: tape.expiresAt, tapeSha256: digest, origin: 'reconstructed-local' } };
+      context: trainingContext(attestation.context), record: matchRecord, ...motionTotals(motion),
+      replayEvidence: { revision, expiresAt: tape.expiresAt, tapeSha256: digest, origin: 'reconstructed-local' } };
   }
   return report;
 }

@@ -1,4 +1,5 @@
 // Scripted legal commands from a fresh match. No renderer, state injection or CPU seat.
+import {createMotionObserver} from '../../src/motion-observer.js';
 import {createMatch,step,HZ,currentRules} from '../../src/simulation.js';
 import {motionLabOptions,motionLabAttackInput,motionLabCounterInput} from '../../src/motion-lab-exchange.js';
 import {HighlightDesk,makeHighlightClip} from '../../src/highlight-desk.js';
@@ -10,6 +11,7 @@ export function openExchange({seat=0,approach=true,ids=['chad','dale'],wait=0}={
       ids.length!==2 || HZ!==60 || currentRules!==39) throw Error('Requalify the Dockyard fixture');
   const options=motionLabOptions({ids,approach});
   const game=createMatch(options),frames=[],desk=new HighlightDesk(),marks=[];
+  const observer=createMotionObserver(game);
   let entry=approach?null:wait, resolved=null, both=null, defenseTick=null;
   const ready=[null,null];
   const capture=(commands,serial)=>{
@@ -51,6 +53,7 @@ export function openExchange({seat=0,approach=true,ids=['chad','dale'],wait=0}={
     const {serial,tick}=game;
     step(game,structuredClone(commands));
     if(game.tick!==tick+1)throw Error('Stopped authority clock');
+    observer.observe(game);
     capture(commands,serial);
     return frames.at(-1);
   }
@@ -62,7 +65,13 @@ export function openExchange({seat=0,approach=true,ids=['chad','dale'],wait=0}={
     advance,
     finish(){
       if(!done())throw Error('Incomplete exchange');
-      return finishExchange({options,seat,approach,frames,marks,ready,both,desk,game,resolved});
+      const ep=finishExchange({options,seat,approach,frames,marks,ready,both,desk,game,resolved});
+      const exchange=observer.rows().find(row=>row.serial===resolved.n);
+      if(!exchange || exchange.tick!==ep.beat || exchange.recoveryTick!==ready[exchange.attacker] ||
+         exchange.defenderReadyTick!==ready[exchange.defender])
+        throw Error('Motion Lab observation diverged from the scripted exchange');
+      // Keep the eight archived command episodes byte-identical.
+      return ep;
     }
   };
 }

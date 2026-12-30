@@ -1,4 +1,6 @@
 // src/combat-learning.js — Bounded local outcome learning, pinned per match.
+import { resolvedStrikeFamily } from "./motion-observer.js";
+
 export const combatLearningPolicy = "brain-v2-learning";
 export const combatLearningStorageKey = "combat-learning-v1";
 const SOURCE = "local-match-outcomes";
@@ -147,9 +149,13 @@ export function createLocalCombatLearning({ read = () => null, write = null, ena
     for (const event of match.events) {
       if (!integer(event.n, Number.MAX_SAFE_INTEGER) || event.n <= active.last) continue;
       active.last = event.n;
-      if (!strikeEvent(event) || event.t > match.tick || event.attacker !== active.cpuSlot) continue;
-      const row = active[event.type];
-      row[event.outcome] = Math.min(4096, row[event.outcome] + 1);
+      if (!integer(event.t, match.tick) || event.attacker !== active.cpuSlot) continue;
+      const family = resolvedStrikeFamily(event, match.players[event.attacker]);
+      if (!family) continue;
+      // Keep the v1 storage shape and the replay-pinned in-bout policy.
+      const outcome = ["short", "evade"].includes(event.outcome) ? "miss" : event.outcome;
+      const row = active[family];
+      row[outcome] = Math.min(4096, row[outcome] + 1);
     }
   };
   const status = (match = active?.match) => {

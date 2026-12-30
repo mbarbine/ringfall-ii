@@ -1,6 +1,6 @@
 // tools/refinement-replay-admission.mjs — Verify short-lived, producer-attested player evidence.
 import { createHash, createPublicKey, createPrivateKey, sign, verify } from 'node:crypto';
-import { analyzeRefinement } from './refinement-cohorts.mjs';
+import { analyzeRefinement, developmentMotion } from './refinement-cohorts.mjs';
 
 export const REPLAY_EVIDENCE_TTL_MS = 12 * 60 * 60 * 1000;
 const domain = 'frwf2.replay-refinement.v1\n';
@@ -25,6 +25,23 @@ function keyOf(value, kind) {
   if (key.type !== kind || key.asymmetricKeyType !== 'ed25519') throw Error('Ed25519 producer key required');
   return key;
 }
+// The optional extension is confined to the local replay producer. Absent
+// fields stay absent so signatures on earlier evidence remain valid.
+function projectMotion(row, fighters) {
+  if (!Object.hasOwn(row, 'motion')) return {};
+  const m = row.motion, r = row.record;
+  if (row.split !== 'development' || row.replayEvidence.origin !== 'reconstructed-local' ||
+      r.rules !== 39 || r.mode !== 'singles' || fighters.length !== 2 ||
+      fighters[0].control !== 'human' || fighters[1].control !== 'cpu' ||
+      !object(m) || m.v !== 1 || !int(m.exchanges, 1, 2 * r.lengthTicks) ||
+      !int(m.short, 0, m.exchanges) || !int(m.starts, 0, m.exchanges) ||
+      !int(m.recoveries, 0, m.exchanges) ||
+      !int(m.startToResolutionTicks, 0, m.starts * r.lengthTicks) ||
+      !int(m.resolutionToReadyTicks, 0, m.recoveries * r.lengthTicks))
+    throw Error('Invalid replay motion counters');
+  const { v, exchanges, short, starts, startToResolutionTicks, recoveries, resolutionToReadyTicks } = m;
+  return { motion: { v, exchanges, short, starts, startToResolutionTicks, recoveries, resolutionToReadyTicks } };
+}
 function project(row) {
   const e = row?.replayEvidence, r = row?.record;
   if (row?.source !== 'player' || row.consent !== true || !['development','holdout'].includes(row.split) ||
@@ -43,6 +60,7 @@ function project(row) {
   }).sort((a,b)=>a.slot-b.slot);
   if (!fighters.some(f=>f.control==='human') || (r.result.winner!==null && !slots.has(r.result.winner))) throw Error('Invalid replay outcome');
   return {sampleId:row.sampleId,source:'player',split:row.split,consent:true,
+    ...projectMotion(row, fighters),
     context:Object.fromEntries(Object.entries(axes).map(([k,a])=>[k,a.includes(row.context?.[k])?row.context[k]:'unknown'])),
     record:{schema:r.schema,v:r.v,rules:r.rules,difficulty:r.difficulty,difficultyTable:r.difficultyTable,venue:r.venue,mode:r.mode,lengthTicks:r.lengthTicks,fighters,result:{winner:r.result.winner}},
     replayEvidence:{revision:e.revision,tapeSha256:e.tapeSha256,expiresAt:e.expiresAt,origin:e.origin}};
@@ -75,6 +93,7 @@ export function verifyReplayObservation(envelope,{publicKey,revision,rules,table
 export function analyzeAdmittedRefinement(dataset,{publicKey=null,now=Date.now}={}) {
   if (!Array.isArray(dataset?.rows)||dataset.rows.length>20000) throw Error('Invalid bounded dataset');
   const rows=[],counts={verified:0,unsigned:0,expired:0},startedAt=now();let deadline=Infinity,producerKey=null;
+  const motionBySample = new Map();
   if(!time(startedAt))throw Error('Invalid analysis clock');
   for (const row of dataset.rows) {
     if (row?.source==='player'||row?.source==='unverified-client') {counts.unsigned++;continue;}
@@ -87,9 +106,13 @@ export function analyzeAdmittedRefinement(dataset,{publicKey=null,now=Date.now}=
     const observed=verifyReplayObservation(row,{publicKey:producerKey,revision:dataset.revision,rules:dataset.rules,tableVersion:dataset.tableVersion,now:time(expiry)&&expiry<=startedAt?row.payload.issuedAt:startedAt});
     if (observed.replayEvidence.expiresAt<=startedAt) {counts.expired++;continue;}
     deadline=Math.min(deadline,observed.replayEvidence.expiresAt);counts.verified++;
-    const {replayEvidence,...projected}=observed;rows.push(projected);
+    const {replayEvidence,motion,...projected}=observed;rows.push(projected);
+    if (motionBySample.has(observed.sampleId) && json(motionBySample.get(observed.sampleId)) !== json(motion))
+      throw Error('Conflicting duplicate replay motion');
+    motionBySample.set(observed.sampleId, motion);
   }
   const report=analyzeRefinement({...dataset,rows});
+  report.player.development.motion = developmentMotion([...motionBySample.values()].filter(Boolean));
   const finishedAt=now();
   if (!time(finishedAt)||finishedAt<startedAt) throw Error('Analysis clock invalid or regressed');
   if (finishedAt>=deadline) throw Error('Replay evidence expired during analysis');

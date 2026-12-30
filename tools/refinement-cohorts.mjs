@@ -61,6 +61,25 @@ function addPlayer(cell, row) {
 const project = (cell, minimum) => cell.matches < minimum ? { suppressed: true } : { ...cell, suppressed: false };
 const rate = cell => cell.wins + cell.losses ? cell.wins / (cell.wins + cell.losses) : null;
 
+// Only the replay admission boundary supplies these deduplicated counters.
+// Missing starts or interrupted recoveries contribute no zero-duration samples.
+export function developmentMotion(records) {
+  const minimum = 20;
+  if (records.length < minimum) return { suppressed: true };
+  const sum = key => records.reduce((n, row) => n + row[key], 0);
+  const timing = (count, ticks) => {
+    const matches = records.filter(row => row[count] > 0).length;
+    if (matches < minimum) return { suppressed: true };
+    const samples = sum(count);
+    return { suppressed: false, matches, samples, meanTicks: sum(ticks) / samples };
+  };
+  const exchanges = sum('exchanges');
+  return { suppressed: false, hz: 60, matches: records.length, exchanges,
+    outOfReachShare: sum('short') / exchanges,
+    startToResolution: timing('starts', 'startToResolutionTicks'),
+    resolutionToAttackerReady: timing('recoveries', 'resolutionToReadyTicks') };
+}
+
 export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
   if (!object(dataset) || dataset.schema !== 1 || !/^[a-f0-9]{40}$/.test(dataset.revision ?? '') || !count(dataset.rules, 100000) || dataset.rules === 0 || !Object.hasOwn(DIFFICULTY_TABLES, dataset.tableVersion) || !Array.isArray(dataset.rows) || dataset.rows.length > 20000 || !count(minimumPlayerMatches, 10000) || minimumPlayerMatches < 20) throw Error('Invalid refinement dataset');
   const seen = new Map(), seeds = new Map(), fixtures = new Map(), pairs = new Map();

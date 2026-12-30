@@ -1,0 +1,51 @@
+{
+  "schema": "frwf2.motion-strike-study.v1",
+  "rules": 39,
+  "hz": 60,
+  "target": "Clean hit given a resolved punch or kick",
+  "source": "fresh-simulated-cpu-only",
+  "development": {
+    "bouts": 20,
+    "strikes": 932,
+    "excluded": 37,
+    "outcomes": {
+      "hit": 602,
+      "parry": 135,
+      "block": 145,
+      "evade": 29,
+      "short": 19,
+      "miss": 2
+    },
+    "digest": "11d4d40fd0a4bac2a7e31ea38db512854474c8a068d05f2a836ac131d72a37f8",
+    "readyObserved": 930,
+    "medianReadyTicks": 21
+  },
+  "holdout": {
+    "bouts": 10,
+    "strikes": 520,
+    "excluded": 6,
+    "outcomes": {
+      "hit": 326,
+      "parry": 70,
+      "block": 79,
+      "short": 22,
+      "evade": 21,
+      "miss": 2
+    },
+    "digest": "52c4b9f7d8534e6290e43fb2d9afb8fa8de7afc2e78266a62339915467d5f1a6",
+    "readyObserved": 517,
+    "medianReadyTicks": 21
+  },
+  "coefficients": {
+    "intercept": 0.930133,
+    "rangeMMinusOne": -0.690543,
+    "closingMpsOverSix": -0.406874,
+    "guarding": -0.418019,
+    "kick": -0.534653
+  },
+  "developmentHitRate": 0.645923,
+  "holdoutBrier": 0.215906,
+  "constantBrier": 0.234252,
+  "holdoutUsedForTuning": false,
+  "promotionAuthorized": false
+}
