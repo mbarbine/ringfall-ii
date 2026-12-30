@@ -107,3 +107,5 @@ The WebAssembly run requires the dedicated single-threaded WASM bundle, its exac
 No adapter yields `unavailable`. Missing dispatch evidence yields `unconfirmed`, even if valid numbers came back. Neither status establishes parity. The report distinguishes adapter metadata from verified physical hardware. A late, mismatched or unconfirmed result counts as a neutral fallback to `brain-v1`. Use `--gate` for a nonzero exit unless all three paths have confirmed execution, exact outputs and no missed 1 ms deadline. This is a controlled diagnostic. It never selects a live provider.
 
 [MuJoCo MJX](https://mujoco.readthedocs.io/en/stable/mjx.html) and [Isaac Lab](https://developer.nvidia.com/isaac/lab) remain candidates for separate parallel physical experiments. The current native training loop runs locally and incurs no provider charges.
+
+For an independent, synthetic-only follow-up, [the development profile](DEVELOPMENT-LEARNING.md) uses encounter-level cross-fitting, compares different matchups before selection and reserves a separate holdout. A diagnostic probe can remain rejected after evaluation. Neither profile can authorize promotion.

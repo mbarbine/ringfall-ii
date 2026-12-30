@@ -20,8 +20,9 @@ export function learningArguments(args){
     const slot=Date.parse(v.slot);
     if(v.pin!==undefined||v.gate||!Number.isSafeInteger(slot)||slot<0||slot%21600000||
        new Date(slot).toISOString()!==v.slot?.replace(/Z$/,'.000Z')||
-       !['pilot','study'].includes(v.profile??'pilot'))
-      throw Error('Training requires --slot YYYY-MM-DDThh:00:00Z on a six-hour boundary [--profile pilot|study]');
+       !['pilot','study','development'].includes(v.profile??'pilot'))
+      throw Error('Training requires --slot YYYY-MM-DDThh:00:00Z on a six-hour boundary [--profile pilot|study|development]');
+    if(v.profile==='development'&&v.motion)throw Error('Development cross-fitting accepts synthetic teachers only');
     return {...v,slot};
   }
   if(v.slot!==undefined||v.profile!==undefined||!/^[a-f0-9]{64}$/.test(v.pin??''))
@@ -56,10 +57,17 @@ function runAction(v,registry,revision,verify,motion){
       const {manifest:m}=candidate;
       recheck();
       const pin=registry.pin(candidate);
+      const bouts=m.rounds.flatMap(r=>r.candidates).reduce((s,c)=>s+c.bouts,0);
+      const [round]=m.rounds;
+      const workload=m.plan.profile==='development'?{
+        motionExamples:m.dataset.motionExamples,validationBouts:bouts,developmentSelection:round.selection,
+        crossFit:round.crossFit.candidates[round.crossFit.chosen],
+        validationImitation:round.candidates[round.pinned].imitation,
+        validationUtilityDelta:round.candidates[round.pinned].delta
+      }:{calibrated:m.dataset.motionExamples,changedCloneWeights:m.dataset.sourceInfluence,selfPlayBouts:bouts};
       return {action:v.action,revision,pin,modelSha256:m.modelSha256,persistentWeights:m.persistentWeights,
         teachers:m.dataset.native.bouts,demonstrations:m.training.clone.samples,
-        calibrated:m.dataset.motionExamples,changedCloneWeights:m.dataset.sourceInfluence,
-        selfPlayBouts:m.rounds.flatMap(r=>r.candidates).reduce((s,c)=>s+c.bouts,0),
+        ...workload,
         developmentRoundRobin:m.audit.edges.reduce((s,c)=>s+c.bouts,0),
         holdoutRun:false,promotionAuthorized:false};
     }
@@ -77,10 +85,12 @@ function runAction(v,registry,revision,verify,motion){
     });
     recheck();
     const reportSha256=registry.report(v.pin,'evaluation',report);
+    const development=profile==='development'?{developmentSelection:report.developmentSelection,
+      heldOutPairedImitation:report.heldOutPairedImitation}:{};
     return {action:v.action,revision,pin:v.pin,reportSha256,
       holdoutBouts:report.candidate.bouts+report.baseline.bouts,
       changedTrajectories:report.changedTrajectories,studyReplaysVerified:report.studyReplaysVerified,
-      utilityDelta:report.utilityDelta,checks:report.checks,
+      utilityDelta:report.utilityDelta,checks:report.checks,...development,
       allStudyChecksPassed:report.allStudyChecksPassed,promotionAuthorized:false};
 }
 

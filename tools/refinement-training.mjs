@@ -6,6 +6,8 @@ import {currentDifficultyTableVersion} from '../src/cpu-difficulty-table.js';
 import {seedBaseForSlot} from './refinement-runner.mjs';
 import {fairnessResult} from './fight-lab-cadence.mjs';
 import {spar} from './refinement-sparring.mjs';
+import {developmentSpec,developmentEncounter,trainDevelopment,pairedImitation,
+  developmentEvaluationChecks} from './refinement-development.mjs';
 import {motionRoster,motionExamples,checkMotion} from './refinement-motion.mjs';
 import {FEATURES,ACTIONS,FEATURE_SCALE,WEIGHT_SCALE,MODEL_SIZE,DEADLINE_MS,MODEL_BYTES,
   POLICY_VERSION,compilePolicy,syntheticModelBytes,validObservation} from './refinement-policy.js';
@@ -18,7 +20,8 @@ const counts=xs=>Object.fromEntries([...new Set(xs)].sort().map(k=>[k,xs.filter(
 const cap=x=>Math.max(-127,Math.min(127,Math.round(x)))||0;
 const profiles={
   pilot:{teacherPairs:6,generations:2,leaguePairs:3,auditPairs:3,holdoutPairs:15},
-  study:{teacherPairs:30,generations:5,leaguePairs:9,auditPairs:15,holdoutPairs:90}
+  study:{teacherPairs:30,generations:5,leaguePairs:9,auditPairs:15,holdoutPairs:90},
+  development:developmentSpec
 };
 const optimizer={epochs:48,rate:.65,l2:.01,perturbation:14};
 const tiers=['rookie','normal','hard'];
@@ -46,22 +49,28 @@ export function learningPlan({revision,slot,profile='pilot'}){
   // scripted calibration roster. Rotate pairings while reserving fresh seeds.
   const other=roster.filter(id=>!motionRoster.includes(id));
   const holdoutIds=other.slice(-8),developmentIds=[...motionRoster,...other.slice(0,-8)].sort();
-  const spec=profiles[profile];
+  const spec=profiles[profile],development=profile==='development';
   function pairs(n,offset,ids){
     const rotate=Math.floor(slot/21600000);
     return Array.from({length:n},(_,i)=>{
       const a=(i+rotate)%ids.length;
       const gap=1+(Math.floor(i/ids.length)+rotate+offset)%(ids.length-1);
-      return {ids:[ids[a],ids[(a+gap)%ids.length]],seed:seed+offset+i,
+      const pair=development&&(offset===0||offset===1000)?
+        developmentEncounter(ids,i+(offset?spec.teacherPairs:0),rotate):[ids[a],ids[(a+gap)%ids.length]];
+      return {ids:pair,seed:seed+offset+i,
         venue:sites[i%sites.length],difficulty:tiers[i%3]};
     });
   }
   const teachers=pairs(spec.teacherPairs,0,developmentIds);
   const league=pairs(spec.leaguePairs*spec.generations,1000,developmentIds);
   const audit=pairs(spec.auditPairs,1800,developmentIds);
-  const holdout=pairs(spec.holdoutPairs,2000,holdoutIds);
+  // Separate seed range even in the event of a mistakenly repeated slot.
+  // The private registry still reserves the entire block once.
+  const holdout=pairs(spec.holdoutPairs,development?2500:2000,holdoutIds);
+  const {epochs,rate,l2}=optimizer;
   const plan={schema:1,kind:'refinement-learning-plan',revision,slot,seed,profile,
-    rules:currentRules,table:currentDifficultyTableVersion,configuration:{...spec,...optimizer},
+    rules:currentRules,table:currentDifficultyTableVersion,
+    configuration:development?{...spec,epochs,rate,l2}:{...spec,...optimizer},
     developmentIds,holdoutIds,teachers,league,audit,holdout};
   return {...plan,sha256:hash(plan)};
 }
@@ -107,7 +116,7 @@ export function fitImitation(rows,check=()=>{}){
 // in each seat. Wins describe cyclic matchups and never enter selection.
 function populationAudit(plan,clone,selected,check){
   const models=[null,compilePolicy(clone),compilePolicy(selected)];
-  const names=['brain-v1','imitation','selected'],edges=[];
+  const names=['brain-v1','imitation',plan.profile==='development'?'calibrated':'selected'],edges=[];
   try{
     for(const [a,b] of [[0,1],[1,2],[2,0]]){
       const matches=[],points=[];
@@ -132,7 +141,7 @@ function populationAudit(plan,clone,selected,check){
   }finally{for(const model of models)model?.close();}
 }
 
-function fidelity(rows,weights,prior){
+export function fidelity(rows,weights,prior){
   if(!rows.length)return {samples:0,nll:null,priorNll:null,agreement:null};
   let nll=0,priorNll=0,agree=0;
   for(const {x,label} of rows){
@@ -239,19 +248,27 @@ function selfPlay(plan,initial,check){
   return {weights:population.at(-1),rounds};
 }
 
+const developmentMethods={fitImitation,fidelity,pairedEstimate,compareGroup};
+
 function train(options){
   const {motion=null}=options;
+  const development=options.profile==='development';
+  if(development&&motion!==null)throw Error('Development cross-fitting accepts synthetic teachers only');
   const check=()=>{if(motion!==null)checkMotion(motion);};
   check();
   const plan=learningPlan(options);
-  const examples=[],teachers=[];
-  for(const pair of plan.teachers)for(const seat of seats)
-    teachers.push(spar(reciprocal(pair,seat),{examples,check}).receipt);
+  const examples=[],teachers=[],groups=[];
+  for(const pair of plan.teachers){
+    const start=examples.length;
+    for(const seat of seats)teachers.push(spar(reciprocal(pair,seat),{examples,check}).receipt);
+    if(development)groups.push({...pair,rows:examples.slice(start)});
+  }
   if(!examples.length)throw Error('No observed teacher starts');
-  const nativeFit=fitImitation(examples);
+  const proposal=development?trainDevelopment({groups,seed:plan.seed,league:plan.league},developmentMethods):null;
+  const nativeFit=proposal?.clone??fitImitation(examples);
   const demos=motion!==null?motionExamples(motion,examples.length):[];
   const clone=demos.length?fitImitation([...examples,...demos],check):nativeFit;
-  const {weights,rounds}=selfPlay(plan,clone.weights,check);
+  const {weights,rounds}=proposal??selfPlay(plan,clone.weights,check);
   const audit=populationAudit(plan,clone.weights,weights,check);
   const dataset={kind:'synthetic-teachers',native:summaries(teachers),classes:counts(examples.map(x=>ACTIONS[x.label])),
     receiptsSha256:hash(teachers),examplesSha256:hash(examples),motion,motionExamples:demos.length,
@@ -268,12 +285,17 @@ function train(options){
   // A restricted model has a reproducible commitment, but no binary export.
   const binary=motion===null?syntheticModelBytes({...identity,weights}):null;
   const modelSha256=binary?digest(binary):hash(['process-local',identity,weights]);
+  const training={clone:fidelity(examples,clone.weights,clone.prior),selected:fidelity(examples,weights,clone.prior)};
+  if(development){
+    training.calibrated=training.selected;
+    if(!rounds[0].selection.advanced)training.selected=null;
+  }
   const manifest={schema:1,kind:'refinement-learning-pin',...identity,
     modelId:'frwf2-linear-'+modelSha256,modelSha256,version:POLICY_VERSION,scope:'offline-shadow',
     modelBytes:binary?.length??null,persistentWeights:binary!==null,framework:'node '+process.versions.node,
     baseline:'brain-v1',rollback:'brain-v1',plan,dataset,rounds,audit,
     observations:FEATURES,actions:ACTIONS,budgets:{maxModelBytes:MODEL_BYTES,deadlineMs:DEADLINE_MS},
-    training:{clone:fidelity(examples,clone.weights,clone.prior),selected:fidelity(examples,weights,clone.prior)},
+    training,
     license:motion===null?'Project synthetic evaluation only':'Restricted to the signed-off motion permit',
     status:'IMPLEMENTED, NOT QUALIFIED',promotionAuthorized:false,
     limitations:['No player observations','CPU singles only','Unqualified for live matches']};
@@ -290,11 +312,13 @@ export function trainCandidate(options){
 function evaluate({manifest,weights,prior,check}){
   const {plan}=manifest,model=compilePolicy(weights);
   const baseline=[],candidate=[],examples=[],changed=[],regressions=[],replays=[];
+  const development=plan.profile==='development',offsets=[];
   let verified=0;
   try{
     for(const pair of plan.holdout)for(const seat of seats){
       check();
       const card=reciprocal(pair,seat);
+      if(development&&seat===0)offsets.push(examples.length);
       const before=spar(card,{examples,check}).receipt;
       const {receipt:after,trace}=spar(card,{policies:seatPolicies(model,null,seat),check});
       const different=before.eventsSha256!==after.eventsSha256;
@@ -320,6 +344,13 @@ function evaluate({manifest,weights,prior,check}){
       noNewFlags:regressions.length===0,seatFairness:fairness.passed,
       pacing:candidateStats.worstQuietTicks<=baselineStats.worstQuietTicks
     };
+    const extra={};
+    if(development){
+      const groups=offsets.map((start,i)=>examples.slice(start,offsets[i+1]));
+      extra.developmentSelection=manifest.rounds[0].selection;
+      extra.heldOutPairedImitation=pairedImitation(groups,weights,prior,plan.seed,developmentMethods);
+      Object.assign(checks,developmentEvaluationChecks(extra.developmentSelection,extra.heldOutPairedImitation));
+    }
     check();
     return {schema:1,kind:'refinement-learning-evaluation',revision:plan.revision,
       planSha256:plan.sha256,modelId:manifest.modelId,modelSha256:manifest.modelSha256,
@@ -327,7 +358,7 @@ function evaluate({manifest,weights,prior,check}){
       baseline:baselineStats,candidate:candidateStats,utilityDelta:delta,fairness,
       byVenue:stratify(baseline,candidate,'venue',plan.seed),
       byDifficulty:stratify(baseline,candidate,'difficulty',plan.seed),
-      heldOutImitation:fidelity(examples,weights,prior),
+      heldOutImitation:fidelity(examples,weights,prior),...extra,
       changedTrajectories:changed.length,firstChanged:changed[0]??null,regressions,
       checks,allStudyChecksPassed:Object.values(checks).every(Boolean),
       receipts:baseline.map((r,i)=>({baseline:r,candidate:candidate[i],slot:i%2})),
