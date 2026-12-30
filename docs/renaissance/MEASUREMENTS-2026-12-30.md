@@ -95,6 +95,10 @@ At `39e86052a7f964bd5416bc5d528459043f748bef` all 572 non-standing seat recordin
 
 On `84dbb89` the ten-minute local presentation study reached 36,000 active ticks in 605,905 ms over two Ironman cards. The two render rates were 41.92 and 41.78 fps. Maximum measured gaps were 504 and 499 ms, with rolling p95 frame costs of 76.3 and 76.5 ms. Other local checks were active. This is a functional endurance observation under contention and misses a sustained 60 fps target.
 
+## Further local studies
+
+The [local study log](LOCAL-STUDIES-2026-12-30.md) separates dated source integration from the cover, cloth, learning, timing and motion results.
+
 ## Gate decision
 
 **Further engineering required.** The contact and motion holds, latency and pacing, long-running rooms, full-program checks and remaining device observations are separate from the delivered files. Maintain independent F00–F10 receipts, user results and release approval. No full user pass has been requested.
