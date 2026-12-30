@@ -7,6 +7,7 @@ import {readSourceIdentity} from './source-identity.mjs';
 import {fresh,save,json} from '../../tools/dockyard/workspace.mjs';
 import {join} from 'node:path';
 import {nativeFocus} from './native-focus.mjs';
+import {socketCadence} from '../../tools/renaissance/room-cadence.mjs';
 
 // An automatic browser trace or failure screenshot can include a host URL,
 // invite or rotating resume ticket. Retain only the scoped observations below.
@@ -14,7 +15,7 @@ test.use({viewport:{width:1280,height:800},deviceScaleFactor:1,reducedMotion:'no
   trace:'off',screenshot:'off'});
 
 function observeRoom(page) {
-  const observation={seat:null,connections:0,sent:[],inputOrder:[],decisions:[],errors:[],transport:[],samples:0,latest:null,lastFrames:[]};
+  const observation={cadence:socketCadence(),seat:null,connections:0,sent:[],inputOrder:[],decisions:[],errors:[],transport:[],samples:0,latest:null,lastFrames:[]};
   page.on('pageerror',error=>observation.errors.push(String(error)));
   page.on('crash',()=>observation.errors.push('Browser page crashed'));
   page.on('websocket',socket=>{
@@ -43,6 +44,7 @@ function observeRoom(page) {
       const frame=observation.latest;
       const ownReceipts=roomMotionView(frame,observation.seat)?.inputReceipts;
       if(['start','frame','sample'].includes(value.type)&&frame){
+        observation.cadence.frame(performance.timeOrigin+performance.now(),frame.tick);
         observation.samples++;
         observation.lastFrames.push({type:value.type,receivedAt:Date.now(),tick:frame.tick,viewer:frame.viewer,
           phase:frame.phase,ownMode:frame.players[observation.seat]?.mode,
@@ -248,7 +250,10 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
     // render submissions and separately require advancing pose time. The
     // room observer below checks phase on the real socket projection.
     const {channels,active}=r.liveness,render=channels.render;
-    return {seat:t.seat,card:t.card,tick:t.lastTick,active,room:t.room,
+    const service=Object.fromEntries(Object.entries(channels).map(([k,c])=>[k,{
+      samples:c.samples,advances:c.advances,age:c.ageMs,stale:c.progressAgeMs,
+      maxGap:c.maxGapMs,maxStale:c.maxProgressGapMs}]));
+    return {seat:t.seat,card:t.card,tick:t.lastTick,active,room:t.room,service,wall:Date.now(),
       frames:render.samples,advances:render.advances,
       invalid:r.invalid+t.invalid+window.frwfVisualAudit().invalid,faults:r.faults.length,
       heap:performance.memory?.usedJSHeapSize??null,visible:!document.hidden,
@@ -328,6 +333,7 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
     data.passed=true;
   }finally{
     data.finishedAt=new Date().toISOString();
+    data.clients.forEach((c,i)=>{c.transport=rooms[i].cadence.read();});
     await save(join(dir,'brawl.json'),json(data));
     await guest.close();
   }
