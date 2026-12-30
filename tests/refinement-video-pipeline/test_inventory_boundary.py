@@ -46,13 +46,16 @@ class InventoryBoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); blocked = root / 'blocked'; blocked.mkdir()
             (blocked / 'sample').write_text('fixture')
-            scan = os.scandir
+            # Path.iterdir uses listdir on Python 3.12 and scandir on newer
+            # interpreters. Inject the same failure at the shared boundary.
+            scan = Path.iterdir
             def guarded(path):
-                if Path(path) == blocked:
+                if path == blocked:
                     raise PermissionError('synthetic denied subtree')
                 return scan(path)
-            with patch('os.scandir', side_effect=guarded), self.assertRaises(ValueError):
+            with patch.object(Path, 'iterdir', guarded), self.assertRaises(ValueError) as caught:
                 inventory(root)
+            self.assertIsInstance(caught.exception.__cause__, PermissionError)
 
     def test_regular_nested_artifacts_and_exclusion_are_unchanged(self):
         with tempfile.TemporaryDirectory() as tmp:
