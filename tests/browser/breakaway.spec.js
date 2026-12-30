@@ -2,6 +2,10 @@ import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/breakaway.spec.js
 import {test,expect} from "@playwright/test";
 
+// A DOM and canvas snapshot per native tap stalled the driver for 600+ ms.
+// Keep explicit screenshots, trace events and actual tap spacing.
+test.use({trace:{mode:"retain-on-failure",screenshots:false,snapshots:false,sources:true,attachments:true}});
+
 test("Air time accepts keyboard Jump then Punch and Jump then Kick on the fitted rigs",async({page},info)=>{
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -20,10 +24,6 @@ test("Air time accepts keyboard Jump then Punch and Jump then Kick on the fitted
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:20000});
   expect(errors).toEqual([]);
 });
-test.describe("escape inputs on the running match clock",()=>{
-// A DOM and canvas snapshot per native tap stalled the driver for 600+ ms.
-// Keep explicit screenshots, trace events and actual tap spacing.
-test.use({trace:{mode:"retain-on-failure",screenshots:false,snapshots:false,sources:true,attachments:true}});
 test("Beat the count accepts repeated taps on the primary touch controls",async({browser},info)=>{
   const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:820,height:410}});
   const page=await context.newPage();
@@ -72,5 +72,4 @@ test("paced escape survives a reload and lets a defender break the clutch",async
   }
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:12000});
   expect(errors).toEqual([]);
-});
 });
