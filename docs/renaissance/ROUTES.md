@@ -48,3 +48,20 @@ The stock Lead Cross action has ID `combo`. The [human selector](../../src/comba
 The contact observer follows the striking hand for Double Fist Head Bop, the knee at the top of the shin for Shining Wizard and the shoulder against the chest for Spear. The [guard regression](../../tests/renaissance-routes-contact.test.js) checks adjacent thigh and shin vertices around the Wizard kneecap through the actual block, including approach and release.
 
 Focused checks — `node --test tests/renaissance-routes.test.js tests/renaissance-routes-contact.test.js`.
+
+## Offline Lead Cross experiment
+
+The separate [Lead Cross probe](../../tools/renaissance/routes-lead-cross.mjs) opts into one local recipe book, `lead-cross-v1`. It tries Punch, Punch, Kick, Punch, Punch from a fresh singles opening in both seats. The fourth strike must land as Railroad Cross in the existing Cross the Bridge recipe (`PPKP`). The next Punch must then earn the existing Lead Cross action (`combo`) against that opponent while the confirmed chain is live. The ordinary checks for direction, distance, stamina and an eligible target apply. The fifth strike must start before the defensive fork. Only the clean hit should complete the `PPKPP` recipe.
+
+Run both commands on the same clean revision with a new private output directory.
+
+```sh
+node tools/renaissance/routes-lead-cross.mjs --book lead-cross-v1 --out /private/tmp/frwf-lead-cross
+node tools/renaissance/routes-lead-cross.mjs --book lead-cross-v1 --replay /private/tmp/frwf-lead-cross
+```
+
+Each seat file contains the opening, book version, delivered commands, two fitted outcomes and comparison runs. The replay command checks the revision, Node version, file digests, opening, packet shape and button sequence. It reconstructs the authority from the original bell and compares full-state digests for every tick. It also replays the same packets in ordinary Singles and default Open Rules. Both controls must remain free of the experimental start. Replay checks the commands only. The original measurement supplies the fitted body samples.
+
+Registration lasts only for that local match object. The command packets, match options, standard rules, archived recordings and default Exhibition book carry no new selector. There is no game or room control for this experiment. A replay must request the book version explicitly. Keep the results separate from the standing coverage count and qualification receipts. Production use would require a separately versioned route, compatibility review and owner approval.
+
+Focused check — `node --test tests/renaissance-routes-lead-cross.test.js`.

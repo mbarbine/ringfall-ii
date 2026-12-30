@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {createMatch,step,enableOpenRulesExhibition,stepOpenRulesExhibition,canCover} from '../../src/simulation.js';
 import {balance,currentRules,moveAt,venues,roster} from '../../src/league.js';
 import {recipesFor} from '../../src/impact.js';
-import {extensionRecipes} from '../../src/modern-combo-catalog.js';
+import {extensionRecipes,selectLeadCrossBook} from '../../src/modern-combo-catalog.js';
 import {localCombatCommand} from '../../src/local-combat-context.js';
 import {rushRoute} from '../../src/breakneck.js';
 import {legalLocalSenton} from '../../src/mat-exchange.js';
@@ -104,16 +104,25 @@ export function optionsFor(s){
     strikeFalls:true,strikeContact:floorStrikePolicy};
 }
 
+export function openRoute(s){
+  const local=s.kind==='exhibition'||s.kind==='repeat';
+  const m=createMatch(optionsFor(s));
+  if(local)enableOpenRulesExhibition(m);
+  if(Object.hasOwn(s,'bookVersion')){
+    if(s.kind!=='exhibition')throw Error('Experimental books require a local Exhibition.');
+    selectLeadCrossBook(m,s.bookVersion);
+  }
+  return {m,local,advance:local?stepOpenRulesExhibition:step};
+}
+
 // Re-run a selected beat with a guard edge on the following authority tick.
 // Nothing changes through selection, including the opponent's state. Replay
 // uses the exact delivered packets, without another adapter or any fitting.
 export function drive(s,{pick,guard=false,pose}={}){
-  const {seat}=s,local=s.kind==='exhibition'||s.kind==='repeat';
-  const open=()=>local?enableOpenRulesExhibition(createMatch(optionsFor(s))):createMatch(optionsFor(s));
-  const advance=local?stepOpenRulesExhibition:step;
-  const m=open(),f=m.players[seat],p=m.players[1-seat];
+  const {seat}=s,{m,local,advance}=openRoute(s);
+  const f=m.players[seat],p=m.players[1-seat];
   const decisions=observeDecisions(m);
-  const replay=pick&&open(),tape=[],visits=[],damage=[],outcomes=[];
+  const replay=pick&&openRoute(s).m,tape=[],visits=[],damage=[],outcomes=[];
   const fitted=pick&&createHash('sha256'),plain=pick&&createHash('sha256');
   let prior,selected,guardAt,next,startDigest,refusal,halt=null;
   const journey=tracedPlayer(m,seat,16,(game,packet)=>{

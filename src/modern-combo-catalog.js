@@ -77,23 +77,37 @@ export const extensionRecipes=Object.freeze({
  KKKKP:recipe("Tornado Cross","rail_cross"),
  KKKKK:recipe("Tornado Reap","inside_reap_kick")
 });
-const expanded=new WeakMap(),indexes=new WeakMap();
-export function expandedComboBook(base){
- let book=expanded.get(base);
+// The offline probe opts in on a fresh, process-local Exhibition object.
+// No options, commands, serialized state or default recipes carry this book.
+export const leadCrossVersion="lead-cross-v1";
+const trialBooks=new WeakMap();
+export function selectLeadCrossBook(m,version){
+ if(version!==leadCrossVersion||m?.version!==39||m.options?.mode!=="singles"||
+     m.players?.length!==2||m.tick!==0||m.serial!==0||trialBooks.has(m))
+   throw new TypeError("Lead Cross requires its exact book version and a fresh local Exhibition");
+ const extensions=Object.freeze({...extensionRecipes,PPKPP:recipe("Lead Cross","combo")});
+ trialBooks.set(m,{cache:new WeakMap(),extensions});
+ return m;
+}
+const ordinary={cache:new WeakMap(),extensions:extensionRecipes},indexes=new WeakMap();
+export function expandedComboBook(base,m){
+ const {cache,extensions}=trialBooks.get(m)??ordinary;
+ let book=cache.get(base);
  if(book)return book;
- for(const key of Object.keys(extensionRecipes))if(Object.hasOwn(base,key))throw Error("Duplicate combo extension "+key);
- book=Object.freeze({...base,...extensionRecipes});
+ for(const key of Object.keys(extensions))if(Object.hasOwn(base,key))throw Error("Duplicate combo extension "+key);
+ book=Object.freeze({...base,...extensions});
  const prefixes=new Set();
- for(const code of Object.keys(extensionRecipes))for(let i=1;i<code.length;i++)prefixes.add(code.slice(0,i));
- expanded.set(base,book);indexes.set(book,prefixes);return book;
+ for(const code of Object.keys(extensions))for(let i=1;i<code.length;i++)prefixes.add(code.slice(0,i));
+ cache.set(base,book);indexes.set(book,{prefixes,extensions});return book;
 }
 export function comboMayContinue(book,code,next){
  if(!Object.hasOwn(book,code))return true;
- const prefixes=indexes.get(book);
- if(!prefixes||code.length>=6)return false;
+ const index=indexes.get(book);
+ if(!index||code.length>=6)return false;
+ const {prefixes,extensions}=index;
  if(next==="P"||next==="K"){
    const route=code+next;
-   return Object.hasOwn(extensionRecipes,route)||prefixes.has(route);
+   return Object.hasOwn(extensions,route)||prefixes.has(route);
  }
  return prefixes.has(code);
 }

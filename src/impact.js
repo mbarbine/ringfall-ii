@@ -78,7 +78,7 @@ const modernRecipes={
 export const recipesFor=rules=>archivedRecipes(rules)??(rules>=39?modernRecipes:recipes);
 export function recipesForMatch(m,local=false){
  const book=recipesFor(m.version);
- return local&&m.version===39?expandedComboBook(book):book;
+ return local&&m.version===39?expandedComboBook(book,m):book;
 }
 export function comboPrefix(f,target,tick,rules=25){
  return confirmedComboPrefix(f,target,tick,recipesFor(rules));
