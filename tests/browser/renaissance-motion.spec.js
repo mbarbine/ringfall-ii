@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {decodeTake} from '../../tools/dockyard/take.js';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 
 // Downloads are local inputs to the round trip. A qualification receipt can
 // outlive the take. Never put the bytes, DOM snapshots or traces in that tree.
@@ -130,11 +131,16 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
 });
 
 // Only the compiler's fresh in-house synthetic job may enter this path.
-if(process.env.FRWF_CALIBRATION_JOB)test('offline MP4 and compiled take use the same fitted counter drill',async({page},info)=>{
+const staleFilm=process.env.FRWF_EXPECT_STALE_TAKE==='1';
+if(process.env.FRWF_CALIBRATION_JOB)test(staleFilm?
+  'offline MP4 from another revision stays review only':
+  'offline MP4 and compiled take use the same fitted counter drill',async({page},info)=>{
   test.setTimeout(300000);
   const dir=process.env.FRWF_CALIBRATION_JOB;
   const film=join(dir,'calibration-0.mp4'),motion=join(dir,'take.frwm');
   const take=await decodeTake(await readFile(motion));
+  const current=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  expect(take.header.revision!==current,'Use a fresh job from this revision, or opt in to the stale-take test.').toBe(staleFilm);
   expect(take.header.source).toBe('engine-simulation');
   expect(take.header.rightsRef).toBe('fresh-engine-calibration');
   expect(take.header.views[0].sha256).toBe(createHash('sha256').update(await readFile(film)).digest('hex'));
@@ -152,6 +158,14 @@ if(process.env.FRWF_CALIBRATION_JOB)test('offline MP4 and compiled take use the 
   await expect(page.locator('#takeReview:visible,#error:not(:empty)')).toBeVisible({timeout:90000});
   expect(await page.locator('#error').textContent()).toBe('');
   await expect(page.locator('#takeIdentity')).toContainText(take.sha256.slice(0,12));
+  if(staleFilm){
+    await expect(page.locator('#takeDecision')).toContainText('recompile for this build');
+    for(const id of ['reviewedTake','acceptTake','practice'])
+      await expect(page.locator('#'+id)).toBeDisabled();
+    expect(faults).toEqual([]);
+    return;
+  }
+  await expect(page.locator('#reviewedTake')).toBeEnabled();
   for(const angle of ['ringside','reverse']){
     await page.locator('#angle').selectOption(angle);
     for(const {tick} of take.ep.marks){

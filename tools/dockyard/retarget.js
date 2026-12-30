@@ -7,7 +7,7 @@ import {jointReach} from '../../src/joint-constraints.js';
 import {smooth} from '../../src/motion.js';
 import {throwStage} from '../../src/performance.js';
 import {applyGrip,applyWaist} from './grip.js';
-import {direction} from './guide.js';
+import {direction,chainCue} from './guide.js';
 import {hull,supportMargin} from './geometry.js';
 
 const sides=['left','right'];
@@ -646,12 +646,12 @@ function solve(chain,target,pole,orientation,surface=null){
 // their native reach envelope. Do not carry a hidden elbow across a cut.
 function limb(guide,t,i,chain,edits,gain){
   const {upper,lower,tip,first,second}=chain;
-  const near=direction(guide,t,i,upper.name,lower.name);
-  const far=direction(guide,t,i,lower.name,tip.name);
-  if(!near||!far||!gain)return;
+  const cue=chainCue(guide,t,i,upper.name,lower.name,tip.name);
+  if(!cue||!gain)return;
+  const {near,far,weight}=cue;
   const origin=pos(upper),mid=pos(lower),end=pos(tip);
   const a=mid.clone().sub(origin).normalize(),b=end.clone().sub(mid).normalize();
-  const qa=swing(a,near.axis,gain*near.weight,.28),qb=swing(b,far.axis,gain*far.weight,.32);
+  const qa=swing(a,near.axis,gain*weight,.28),qb=swing(b,far.axis,gain*weight,.32);
   if(!qa&&!qb)return;
   if(qa)a.applyQuaternion(qa);
   if(qb)b.applyQuaternion(qb);

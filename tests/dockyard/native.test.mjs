@@ -4,7 +4,7 @@ import {Vector3,Quaternion,PerspectiveCamera} from 'three';
 import {preload,fittedActor} from '../../tools/grip-continuity.mjs';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {bakeFrame,bakeReplay,dressPose,rigCache} from '../../tools/dockyard/fit.js';
-import {bakeDonor,stuntPair,direction,mapping,videoGuide} from '../../tools/dockyard/guide.js';
+import {bakeDonor,stuntPair,direction,chainCue,mapping,videoGuide} from '../../tools/dockyard/guide.js';
 import {finish,bakeBase,fitTrack} from '../../tools/dockyard/native.js';
 import {verifyPlayback} from '../../tools/dockyard/review.mjs';
 import {compareMotion} from '../../tools/dockyard/quality.js';
@@ -117,6 +117,25 @@ test('evidence gaps, scene changes, unknown anatomy and degenerate directions fa
   assert.equal(mapping('right')[5],'rightHand');
   assert.equal(mapping('left')[14],'rightFoot');
   assert.equal(videoGuide(simulate(),null),null);
+});
+
+test('a wrist dropout eases both links and never drives the elbow across the gap',()=>{
+  const joint=(x,y,run=0)=>({xyz:[x,y,0],basis:'calibration-pixel',confidence:.97,run});
+  const frames=Array.from({length:19},(_,t)=>({phase:'Recovery',points:[{
+    shoulder:joint(0,0),elbow:joint(.31,0),
+    ...([8,10].includes(t)?{}:{hand:joint(.36,.3,t>10?11:t>8?9:0)})}]}));
+  const guide={kind:'compiled-video',frames,yaw:0};
+  const sample=t=>chainCue(guide,t,0,'shoulder','elbow','hand');
+  const full=sample(4).weight;
+  assert.ok(full>.2&&sample(7).near.weight===full);
+  assert.ok(0<sample(7).weight&&sample(7).weight<.2*full);
+  assert.equal(sample(8),null);
+  assert.ok(sample(9).weight<.03*full);
+  assert.equal(sample(10),null);
+  assert.equal(sample(11).weight,sample(7).weight);
+  assert.equal(sample(14).weight,full);
+  delete frames[14].points[0].shoulder;
+  assert.equal(sample(14),null);
 });
 
 function fixture(ep){
@@ -326,6 +345,20 @@ for(const reversal of [false,true])test('fitted '+(reversal?'reversal':'slam')+'
       assert.equal(fit.authoredGoalsPreserved,false);
       assert.ok(fit.maxWristM>.05&&fit.maxWristM<=.125);
       assert.ok(alternative.frames[38].players[0].grip.every(p=>p.bound&&p.residual>=p.originalResidual));
+      for(const t of [38,65])for(const [i,p] of alternative.frames[t].players.entries()){
+        for(const g of p.grip){
+          const original=ep.frames[t].players[i].grip.find(old=>old.side===g.side);
+          assert.equal(g.goal.length,3);
+          assert.ok(Number.isFinite(g.goalErrorM));
+          if(g.name==='carry')assert.equal(g.goalErrorM,g.residual);
+          else{
+            assert.deepEqual(g.goal,original.goal);
+            assert.notEqual(g.goal,original.goal);
+            assert.ok(g.goalErrorM<=g.residual+1e-6);
+            assert.ok(Math.abs(original.goalErrorM-original.residual)<1e-6);
+          }
+        }
+      }
       assert.equal(alternative.comparison.replacement_eligible,false);
       assert.equal(JSON.stringify(pose),locked);
       assert.deepEqual(alternative.frames[ep.beat].local,track.frames[ep.beat].local);
