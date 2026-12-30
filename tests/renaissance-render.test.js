@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {adapterType,finishRender,renderOptions,renderPlan,stillFrames,timingRun} from "../tools/renaissance/render.mjs";
 import {compareRenderResults} from "../src/render-lab-benchmark.js";
 import {benchmarkMatch,captureArenaFrames} from "../src/render-lab-arena.js";
+import {pairedStills} from "../tools/renaissance/appearance.mjs";
 
 const revision="d".repeat(40),plans=renderPlan();
 const state=tick=>JSON.stringify({tick,phase:"live",version:39,
@@ -25,8 +26,32 @@ function fixture(plan){
  raw.comparison=plan.stills?{status:"untimed"}:compareRenderResults(raw.WebGL,raw.WebGPU);
  return raw;
 }
-const complete=()=>({errors:[],runs:plans.slice(0,4).map(p=>timingRun(fixture(p),revision,p)),
- screenshots:plans.slice(4).flatMap(p=>stillFrames(fixture(p),revision,p))});
+const complete=()=>{
+ const screenshots=plans.slice(4).flatMap(p=>stillFrames(fixture(p),revision,p))
+   .map((s,i)=>({...s,bytes:4096,sha256:i.toString(16).repeat(64)}));
+ const pairs=pairedStills(screenshots).map(([a,b])=>({
+  width:a.width,height:a.height,tick:a.tick,phase:a.phase,pixels:a.width*a.height,
+  reference:a.sha256,candidate:b.sha256,lost:0,adjacent:false,hold:false,meanRgbDelta:1
+ }));
+ return {errors:[],runs:plans.slice(0,4).map(p=>timingRun(fixture(p),revision,p)),screenshots,
+  appearance:{method:"paired-screen-detail-v1",pairs,review:"pending",holds:0}};
+};
+
+test("matched draw and state sequences cannot hide missing fabric, stale captures or untimed runs",()=>{
+ const loss=complete();loss.appearance.holds=1;
+ Object.assign(loss.appearance.pairs[1],{hold:true,lost:5});
+ assert(!finishRender(loss).complete);assert.match(loss.errors[0],/detail loss/);
+ const absent=complete();delete absent.appearance;
+ assert(!finishRender(absent).complete);
+ const stale=complete();stale.screenshots[3].sha256="f".repeat(64);
+ assert(!finishRender(stale).complete);
+ const staleCount=complete();staleCount.appearance.pairs[0].lost=5;
+ assert(!finishRender(staleCount).complete);
+ const stills=complete();stills.runs=[];stills.stillsOnly=true;
+ assert(!finishRender(stills).complete);assert.equal(stills.hardware,"untimed");
+ assert.deepEqual(stills.errors,[]);
+ assert.throws(()=>renderOptions(["--out","x","--stills-only","--require-hardware"]),/timing/);
+});
 
 test("offline observation requests both orders at both widths and separates image readback",()=>{
  assert.deepEqual(plans.map(p=>[p.width,p.height,p.order[0],p.stills]),[

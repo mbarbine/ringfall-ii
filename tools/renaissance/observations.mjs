@@ -115,6 +115,16 @@ export function observations(input,revision,artifact,now=Date.now()){
     }
   }else if(x.kind==='renaissance-render'&&x.schema===1&&x.authorityHz===60&&
     x.fixture==='dome-arena-v1'&&x.profile==='balanced'&&Array.isArray(x.runs)&&x.runs.length<=16){
+    if(x.appearance?.method==='paired-screen-detail-v1'&&Array.isArray(x.appearance.pairs)&&x.appearance.pairs.length===6){
+      for(const p of x.appearance.pairs){
+        add('Wardrobe',n(p.width)+' × '+n(p.height)+' · '+(code(p.phase)??'frame'),
+          p.hold!==false||p.lost>=3||p.adjacent===true||!Number.isFinite(p.meanRgbDelta),{
+            Tick:n(p.tick),'Lost tiles':n(p.lost),Adjacent:p.adjacent===true,
+            'Mean RGB delta':n(p.meanRgbDelta),'Changed pixels':n(p.changed),'Strong changes':n(p.strong),
+            'Reference digest':short(p.reference),'Candidate digest':short(p.candidate),'Visual review':'pending',
+          },'R03');
+      }
+    }
     for(const r of x.runs)for(const backend of ['WebGL','WebGPU']){
       const m=r[backend];
       add('Graphics',backend+' · '+n(r.width)+' × '+n(r.height),

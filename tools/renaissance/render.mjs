@@ -10,6 +10,7 @@ import {parseArgs,isDeepStrictEqual} from "node:util";
 import {compareRenderResults,renderLabProfiles} from "../../src/render-lab-benchmark.js";
 
 import {offlineBuild,adapterType,adapterLabel} from "./offline-build.mjs";
+import {inspectAppearance,pairedStills} from "./appearance.mjs";
 export {offlineBuild,adapterType};
 
 const origin="http://127.0.0.1:4187";
@@ -28,11 +29,13 @@ const media={".html":"text/html; charset=utf-8",".js":"text/javascript",".mjs":"
 
 export function renderOptions(args){
  const {values:v}=parseArgs({args,options:{
-  root:{type:"string",default:"."},out:{type:"string"},revision:{type:"string"},"require-hardware":{type:"boolean"}
+  root:{type:"string",default:"."},out:{type:"string"},revision:{type:"string"},"require-hardware":{type:"boolean"},
+  "stills-only":{type:"boolean"}
  }});
  check(v.out&&(!v.revision||commit.test(v.revision)),
-  "Use --out NEW_DIRECTORY [--root CLEAN_BUILT_CHECKOUT] [--revision FULL_SHA] [--require-hardware].");
- return {root:resolve(v.root),out:resolve(v.out),revision:v.revision,requireHardware:!!v["require-hardware"]};
+  "Use --out NEW_DIRECTORY [--root CLEAN_BUILT_CHECKOUT] [--revision FULL_SHA] [--require-hardware | --stills-only].");
+ check(!(v["stills-only"]&&v["require-hardware"]),"A still-only run cannot qualify timing.");
+ return {root:resolve(v.root),out:resolve(v.out),revision:v.revision,requireHardware:!!v["require-hardware"],stillsOnly:!!v["stills-only"]};
 }
 export function renderPlan(){
  const task=(profile,reverse,stills=false)=>{
@@ -192,8 +195,8 @@ async function runPage(browser,build,plan,result,out){
   page.on("crash",()=>errors.push("Renderer process crashed."));
   page.on("pageerror",error=>errors.push(message(error)));
   page.on("console",event=>{
-   if(/shader error|shader validation|uncaptured gpu|pipeline creation failed|device lost/i.test(event.text()))
-    errors.push(message(event.text()));
+   if(/shader error|shader validation|uncaptured gpu|pipeline creation failed|device lost|invalid shader|error while parsing WGSL|error validating/i.test(event.text()))
+    errors.push(message(event.text().replace(/\s+/g," ")));
   });
   await page.goto(origin+"/render-lab.html",{waitUntil:"domcontentloaded"});
   await page.locator("#lab-controls:not([inert])").waitFor();
@@ -226,7 +229,7 @@ async function runPage(browser,build,plan,result,out){
 }
 
 export function finishRender(result){
- result.hardware=hardwareClass(result.runs);
+ result.hardware=result.stillsOnly&&!result.runs.length?"untimed":hardwareClass(result.runs);
  if(result.requestedSoftware&&result.hardware==="verified")result.hardware="software";
  const authority=new Set(result.runs.flatMap(row=>backends.map(k=>row[k].authoritySha256).filter(Boolean)));
  if(authority.size>1)result.errors.push("Different terminal match states across timing runs.");
@@ -245,7 +248,20 @@ export function finishRender(result){
    .filter(shot=>shot.backend===backend).map(shot=>shot.adapter)].filter(Boolean));
   if(adapters.size>1)result.errors.push(backend+" adapter changed between samples.");
  }
- result.complete=!result.errors.length&&result.hardware==="verified"&&result.runs.length===4&&pairedOrders&&
+ if(result.screenshots.length===12&&result.screenshots.every(s=>s.paired)){
+  try{
+   const a=result.appearance;
+   check(a?.method==="paired-screen-detail-v1"&&a.pairs?.length===6&&a.review==="pending"&&
+    pairedStills(result.screenshots).every(([left,right],i)=>{
+     const p=a.pairs[i];
+     return p.tick===left.tick&&p.width===left.width&&p.height===left.height&&p.phase===left.phase&&
+       p.reference===left.sha256&&p.candidate===right.sha256&&p.pixels===left.width*left.height&&
+       Number.isSafeInteger(p.lost)&&p.lost>=0&&typeof p.adjacent==="boolean"&&p.hold===(p.adjacent||p.lost>=3);
+    })&&a.holds===a.pairs.filter(p=>p.hold).length,"Missing or inconsistent paired detail report.");
+   if(a.holds)result.errors.push("Local screen detail loss in "+a.holds+" paired views. Inspect the original frames.");
+  }catch(error){result.errors.push(message(error));}
+ }
+ result.complete=!result.stillsOnly&&!result.errors.length&&result.hardware==="verified"&&result.runs.length===4&&pairedOrders&&
   result.runs.every(row=>row.comparison==="matched-submission")&&result.screenshots.length===12&&
   result.screenshots.every(shot=>shot.paired&&shot.hardware==="verified")&&shots.size===3&&inventory.size===12;
  result.completedAt=now();
@@ -258,7 +274,7 @@ export async function observeRender(options){
  const build=await offlineBuild(root);
  const result={schema:1,kind:"renaissance-render",revision,...build.identity,browser:null,
   fixture:"dome-arena-v1",profile:"balanced",authorityHz:60,targetHz:60,hardware:"unknown",
-  runs:[],screenshots:[],artifacts:[],errors:[],startedAt:now(),complete:false};
+  runs:[],screenshots:[],artifacts:[],errors:[],startedAt:now(),complete:false,stillsOnly:!!options.stillsOnly};
  check(!out.startsWith(join(root,"dist")+sep)&&!out.startsWith(join(root,".git")+sep),"Choose a new evidence directory.");
  await mkdir(out,{mode:0o700});
  let browser;
@@ -273,9 +289,12 @@ export async function observeRender(options){
    browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,args,timeout:30_000});
    result.browser="Chromium "+browser.version();result.requestedSoftware=software;
    for(const plan of renderPlan()){
+    if(options.stillsOnly&&!plan.stills)continue;
     try{await runPage(browser,build,plan,result,out);}
     catch(error){result.errors.push(message(error));if(!browser.isConnected())break;}
    }
+   if(result.screenshots.length===12&&result.screenshots.every(s=>s.paired))
+    result.appearance=await inspectAppearance(browser,out,result.screenshots);
   }
  }catch(error){result.errors.push(message(error));}
  finally{
