@@ -33,10 +33,16 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  };
  const stop=(save,error)=>{
   if(closed)return;
-  if(outcome){if(outcome.save&&!save)outcome={save:false,error};return;}
+  if(outcome){
+   if(outcome.save&&!save){outcome={save:false,error};settle(error);}
+   return;
+  }
   outcome={save,error};
   if(recorder?.state!=="inactive"){
-   try{recorder.stop();}catch(e){settle(e);}
+   try{recorder.stop();}catch(e){settle(e);return;}
+   // Discarded exports need no final bytes. Do not retain tracks or chunks
+   // waiting for an encoder event that may be delayed or never delivered.
+   if(!outcome.save)settle(outcome.error);
   }else settle(error??Error("Recording ended unexpectedly"));
  };
  try{
