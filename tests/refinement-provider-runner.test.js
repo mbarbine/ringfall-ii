@@ -174,3 +174,25 @@ test('initial execution never publishes a receipt into a relinked directory afte
   assert.throws(()=>f.run({ledger}),/Private nonsymlink|directory identity changed/);
   assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(retired,'receipt.json')));
 });
+
+test('initial execution refuses changed shard bytes after artifact verification and before settlement',async t=>{
+  const f=await setup(t);let calls=0;
+  assert.throws(()=>f.run({now:()=>{if(++calls===4){const file=join(f.attempt,'shard.json');writeFileSync(file,Buffer.concat([readFileSync(file),Buffer.from(' ')]));}return 1000;}}),/journal evidence changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(f.attempt,'receipt.json')));
+});
+test('recovery refuses result bytes changed after reading the terminal record',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);f.time(3000);
+  assert.throws(()=>f.recover({now:()=>{const file=join(f.attempt,'result.json');writeFileSync(file,Buffer.concat([readFileSync(file),Buffer.from(' ')]));return 3000;}}),/journal evidence changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(f.attempt,'receipt.json')));
+});
+test('recovery refuses receipt publication if captured log bytes change during settlement',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);f.time(3000);
+  const ledger={...f.ledger,finish(...args){const result=f.ledger.finish(...args);writeFileSync(join(f.attempt,'stdout.log'),'changed');return result;}};
+  assert.throws(()=>f.recover({ledger}),/journal evidence changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(f.attempt,'receipt.json')));
+});
+test('initial execution refuses receipt publication if captured log bytes change during settlement',async t=>{
+  const f=await setup(t);const ledger={...f.ledger,finish(...args){const result=f.ledger.finish(...args);writeFileSync(join(f.attempt,'stderr.log'),'changed');return result;}};
+  assert.throws(()=>f.run({ledger}),/journal evidence changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(f.attempt,'receipt.json')));
+});
