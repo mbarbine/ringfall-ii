@@ -6,6 +6,7 @@ import {roomMotionView} from '../../src/room-input-readout.js';
 import {readSourceIdentity} from './source-identity.mjs';
 import {fresh,save,json} from '../../tools/dockyard/workspace.mjs';
 import {join} from 'node:path';
+import {nativeFocus} from './native-focus.mjs';
 
 // An automatic browser trace or failure screenshot can include a host URL,
 // invite or rotating resume ticket. Retain only the scoped observations below.
@@ -108,12 +109,12 @@ const seatReport=page=>page.evaluate(()=>({
   trace:window.frwfCombatTrace?.(),liveness:window.frwfGameplayEvidence?.(true)?.liveness,
   arenaAvailable:window.frwfArenaEvidence?.()!=null
 })).catch(()=>null);
-async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false}) {
+async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides}) {
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
   const guestContext=await browser.newContext({baseURL,viewport:mobileHost?{width:1280,height:800}:{width:390,height:844},
     deviceScaleFactor:1,isMobile:!mobileHost,hasTouch:!mobileHost,reducedMotion:'no-preference'});
   const guest=await guestContext.newPage(),hostRoom=observeRoom(host),guestRoom=observeRoom(guest);
-  const results=[],focusSessions=[];
+  const results=[];
   const focusBackend={browser:browser.browserType().name(),requireLobbyBlur,forcedFocusDisabledFor:[],
     before:null,after:null};
   try {
@@ -128,22 +129,24 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
     // The waiting overlay appears before the socket is admitted.
     await expect.poll(()=>hostRoom.seat,{timeout:10000}).toBe(0);
     if(requireLobbyBlur) {
-      // The focus case requires genuine browser state and a new wire-level release.
-      for(const [name,page] of [['host',host],['guest',guest]]) {
-        const session=await page.context().newCDPSession(page);
-        focusSessions.push(session);
-        await session.send('Emulation.setFocusEmulationEnabled',{enabled:false});
-        focusBackend.forcedFocusDisabledFor.push(name);
-      }
+      // A second incognito context can be a separate native window. Switch
+      // the actual host tab before joining from the independent touch guest.
+      focusBackend.initialOverridesDisabled=overrides();
+      focusBackend.forcedFocusDisabledFor.push('host','guest');
       await host.bringToFront();
       focusBackend.before=await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState}));
       expect(focusBackend.before.focused).toBe(true);
       const beforeBlur=hostRoom.inputOrder.length;
-      await guest.bringToFront();
-      await expect.poll(async()=>{
-        focusBackend.after=await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState}));
-        return {focused:focusBackend.after.focused,neutral:hostRoom.inputOrder.slice(beforeBlur).some(row=>row.neutral)};
-      },{timeout:10000}).toEqual({focused:false,neutral:true});
+      const blank=await host.context().newPage();
+      try{
+        await blank.bringToFront();
+        await expect.poll(async()=>{
+          focusBackend.after=await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState}));
+          return {focused:focusBackend.after.focused,neutral:hostRoom.inputOrder.slice(beforeBlur).some(row=>row.neutral)};
+        },{timeout:10000}).toEqual({focused:false,neutral:true});
+      }finally{await blank.close();}
+      await host.bringToFront();
+      await expect.poll(()=>host.evaluate(()=>document.hasFocus())).toBe(true);
     }
     await guest.goto('/');
     await quality(guest);
@@ -196,13 +199,18 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
         :'Real local Worker immediate join with independent keyboard/touch browser contexts. No prior-blur, neutral-release recovery, native GPU or physical phone acceptance claim.',
       focusBackend,results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,inputOrder:hostRoom.inputOrder,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
       guest:{seat:guestRoom.seat,protocol:guestRoom.protocol,sent:guestRoom.sent,inputOrder:guestRoom.inputOrder,decisions:guestRoom.decisions,errors:guestRoom.errors,transport:guestRoom.transport,samples:guestRoom.samples,lastFrames:guestRoom.lastFrames}},null,2),contentType:'application/json'});
-    await Promise.allSettled(focusSessions.map(session=>session.detach()));
     await guestContext.close();
   }
 }
 
-test('desktop host and mobile guest can both attack through independent v4 connections',async({page,browser,baseURL},info)=>{
-  await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:true});
+test('desktop host and mobile guest can both attack through independent v4 connections',async({baseURL,launchOptions,headless},info)=>{
+  test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
+  await nativeFocus({...launchOptions,headless},async(browser,overrides)=>{
+    const page=await browser.newPage({baseURL,viewport:{width:1280,height:800},
+      deviceScaleFactor:1,reducedMotion:'no-preference'});
+    try{await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:true,overrides});}
+    finally{await page.close();}
+  });
 });
 
 test('desktop host and mobile guest can both attack immediately after joining',async({page,browser,baseURL},info)=>{
@@ -234,11 +242,17 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
     passed:false,startedAt:new Date().toISOString(),clients:pages.map(()=>({samples:[],errors:0}))};
   const beat=async page=>page.evaluate(()=>{
     const r=window.frwfGameplayEvidence(true),t=window.frwfCombatTrace();
-    return {seat:t.seat,card:t.card,tick:t.lastTick,frames:r.totalFrames,phase:r.latest?.phase,
+    // Full arena evidence is deliberately local only. Count the admitted
+    // render submissions and separately require advancing pose time. The
+    // room observer below checks phase on the real socket projection.
+    const {channels,active}=r.liveness,render=channels.render;
+    return {seat:t.seat,card:t.card,tick:t.lastTick,active,room:t.room,
+      frames:render.samples,advances:render.advances,
       invalid:r.invalid+t.invalid+window.frwfVisualAudit().invalid,faults:r.faults.length,
       heap:performance.memory?.usedJSHeapSize??null,visible:!document.hidden,
-      maxGapMs:Math.max(r.maxClockStallMs,r.maxFrameGapMs),losses:r.graphics.losses,
-      frameP95Ms:r.frameP95Ms,immediateMs:t.immediateStrikeP95Ms,starts:t.startSamples,
+      maxGapMs:Math.max(...Object.values(channels).flatMap(c=>
+        [c.maxGapMs,c.maxProgressGapMs,c.ageMs??0,c.progressAgeMs??0])),losses:r.graphics.losses,
+      immediateMs:t.immediateStrikeP95Ms,starts:t.startSamples,
       painted:t.rows.some(x=>x.start&&x.presentation?.frames>=2&&x.presentation.motionM>.02)};
   });
   try{
@@ -258,6 +272,10 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
     await guest.goto('/');await quality(guest,data.quality);await guest.goto(invite.href);
     for(const page of pages)await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
     for(const r of rooms)await expect.poll(()=>r.latest?.options.format,{timeout:20000}).toBe('brawl');
+    for(const page of pages)await expect.poll(async()=>{
+      const s=await beat(page);
+      return s.room&&s.active&&s.advances>0&&s.tick>0;
+    },{timeout:20000}).toBe(true);
     const start=performance.now(),advanced=[start,start],painted=[start,start];
     let round=0;
     for(;;){
@@ -265,12 +283,14 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
       const ms=now-start;
       for(const [i,s] of observations.entries()){
         const c=data.clients[i],r=rooms[i],prev=c.samples.at(-1);
-        c.samples.push({ms,...s,wireTick:r.latest.tick,messages:r.samples});
+        c.samples.push({ms,...s,wireTick:r.latest.tick,phase:r.latest.phase,messages:r.samples});
         if(!prev||s.tick>prev.tick)advanced[i]=now;
-        if(!prev||s.frames>prev.frames)painted[i]=now;
+        if(!prev||s.advances>prev.advances)painted[i]=now;
         const problem=s.seat!==i||c.errors||r.errors.length||s.invalid||s.faults||s.losses||
-          r.connections!==1||r.latest.phase!=='live'||s.phase!=='live'||!s.visible||
-          !Number.isSafeInteger(s.tick)||prev&&(s.tick<prev.tick||s.card!==prev.card)||
+          r.connections!==1||r.latest.phase!=='live'||!s.active||!s.room||!s.visible||
+          !Number.isSafeInteger(s.tick)||!Number.isFinite(s.maxGapMs)||
+          prev&&(s.tick<prev.tick||s.card!==prev.card||s.frames<prev.frames||
+            s.advances<prev.advances||r.latest.tick<prev.wireTick)||
           s.maxGapMs>=5000||now-advanced[i]>=5000||now-painted[i]>=5000||prev&&ms-prev.ms>=5000;
         if(problem)throw Error('Lost Brawl continuity on seat '+i+' after '+Math.round(ms)+' ms');
       }
