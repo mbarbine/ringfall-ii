@@ -65,6 +65,21 @@ export function expireLeases(state,now) {
     attempt.outcome='expired';attempt.endedAt=now;retry(j,nextAt);
   }
 }
+// A recovered pending record must still describe its original retry boundary.
+function validPending(j,slot) {
+  if(!Number.isSafeInteger(j.attempts)||j.attempts<0||j.attempts>=scheduleBudget.attempts||
+    !Array.isArray(j.history)||j.history.length!==j.attempts||j.token!==null||j.leaseUntil!==null||!time(j.nextAt))return false;
+  if(j.attempts===0)return time(slot)&&j.nextAt===slot;
+  const last=j.history.at(-1);
+  if(!last||last.attempt!==j.attempts||!time(last.claimedAt)||!time(last.leaseUntil)||
+    last.leaseUntil-last.claimedAt!==scheduleBudget.leaseMs||!time(last.endedAt)||last.endedAt<last.claimedAt)return false;
+  if(last.outcome==='fail'){
+    if(!sha(last.receipt)||last.endedAt>=last.leaseUntil)return false;
+  }else if(last.outcome==='expired'){
+    if(last.receipt!==null||last.endedAt<last.leaseUntil)return false;
+  }else return false;
+  return j.nextAt-last.endedAt===delay(j.id,j.attempts);
+}
 export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   if (!time(now) || !Array.isArray(tokens)) throw Error('Invalid claim');
   // Snapshot explicit credentials once before expiration or claim mutation. Sparse slots
@@ -78,6 +93,8 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   }
   if(!time(occupied.parallel)||!time(occupied.native)||occupied.native>occupied.parallel)throw Error('Invalid occupied capacity');
   const jobs=Object.values(state.jobs);
+  // Validate pending automatic records before expiration can mutate any job.
+  if(jobs.some(j=>!j.manual&&j.status==='pending'&&!validPending(j,state.slot)))throw Error('Invalid pending lease history');
   if(tokens.some(token=>jobs.some(j=>j.history.some(h=>h.token===token))))throw Error('Lease token reuse');
   // Reject invalid claims before expiration can mutate the supplied state.
   const leaseUntil=tokens.length?deadline(now,scheduleBudget.leaseMs):null;
