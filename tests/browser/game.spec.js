@@ -1,7 +1,7 @@
 import {openDeskSection} from "./desk-navigation.mjs";
 import { test, expect } from "@playwright/test";
-async function training(page, drill) {
-  await page.goto("/");
+async function training(page, drill, url="/") {
+  await page.goto(url);
   await openDeskSection(page,"custom-match");
   await page.locator("[data-mode=training]").click();
   if(process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
@@ -60,6 +60,8 @@ test("grapple training, cover, recorded replay and rematch through the match des
   await page.getByRole("button", { name: "Back to result" }).click();
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete");
   await page.getByRole("button", { name: "Watch replay" }).click();
+  await expect(page.locator("#game")).not.toHaveAttribute("data-floor","");
+  await expect(page.locator("#game")).not.toHaveAttribute("data-clutch","");
   await expect(page.locator("#overlay-kicker")).toHaveText("REPLAY · FINAL", {
     timeout: 80000,
   });
@@ -197,17 +199,20 @@ test("the move list, title circuit and alternate match rules are reachable from 
   await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
   await expect(page.locator("#move-tables table")).toHaveCount(4);
   const ground=page.getByRole("table",{name:/Ground combat/});
-  await expect(ground.locator("tbody tr")).toHaveCount(8);
+  await expect(ground.locator("tbody tr")).toHaveCount(11);
   await expect(page.locator("#move-tables")).toContainText("Answer a plain block or miss with a fast hit for Riposte");
   await expect(ground.locator("tbody td")).toHaveText([
-    "Punch","Jumping elbow drop",
-    "Kick","Jumping leg drop",
-    "Guard + Kick","Flying head plunge",
-    "Guard + Punch","Pounce",
+    "Punch","Jumping elbow drop · 13 stamina",
+    "Kick","Jumping leg drop · 15 stamina",
+    "Guard + Kick","Flying head plunge · 18 stamina",
+    "Guard + Punch","Mount (pounce) · 14 stamina",
     "Mounted Punch / Kick","Head strike / body hook on the next beat",
+    "Local singles · Throw beside a downed rival","Neutral for hammerfist, left or right for heel stomp, up or down for double fist",
+    "Local Open Rules · Slam beside a downed opponent","Stomp, knee drop, seated kick or rolling elbow by direction",
+    "Open Rules · mounted Slam / Headbutt","Elbow / headbutt when the strike is available",
     "Guard + Grab after a mounted block","Bridge to your feet for 9 stamina",
-    "Grab near their head","Hair drag",
-    "Ringside Grab beside their boots","Apron pull-out"
+    "Grab near their head","Hair drag · 12 stamina",
+    "Ringside Grab beside their boots","Apron pull-out · 14 stamina"
   ]);
   await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
     .toContainText("Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape.");
@@ -624,7 +629,8 @@ test("a fast hook keeps its direction through keyup and the timing drill reports
   await page.locator("#controls").click();
   await page.locator("#frame-stats").check();
   await page.locator("#close-help").click();
-  await training(page, "timing");
+  await training(page, "timing", "/?stats=1");
+  await expect(page.locator("#frame-stats")).toBeChecked();
   async function tapHook(direction) {
     // Both keys are released before the browser can run another simulation tick.
     await page.evaluate((key) => {

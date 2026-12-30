@@ -123,7 +123,9 @@ export function bindFloorPad(game,pad,input){
     if(caption.textContent!==(stickLabel??'Move'))caption.textContent=stickLabel??'Move';
     stick.setAttribute('aria-label',stickLabel==='Crawl'?'Drag to crawl':stickLabel?'Steer a ground move':move);
     for(const key of controls){
-      const el=pad[key],name=layout?.buttons[key];
+      // A retained replay passes false while dismissing a live floor
+      // layout. Release the old pad without indexing an absent button map.
+      const el=pad[key],name=active?layout.buttons[key]:undefined;
       el.toggleAttribute('data-resting',active&&!name);
       if(el.hasAttribute('data-beat-wait') || layout?.clutch){
         const waiting=!!(layout?.clutch&&name&&!layout.clutch.ready);

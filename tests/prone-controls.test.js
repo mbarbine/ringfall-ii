@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,step} from '../src/simulation.js';
 import {equipmentPolicy} from '../src/held-combat.js';
-import {floorLayout,proneCalls} from '../src/prone-controls.js';
+import {bindFloorPad,floorLayout,proneCalls} from '../src/prone-controls.js';
 import {defenseBadge} from '../src/guard-response.js';
 import {actions} from '../src/mat-exchange.js';
 import {breakoutCue} from '../src/struggle.js';
@@ -194,4 +194,33 @@ test('a blocked mount keeps its one-touch bridge and the original Guard plus Gra
  tick(bridge);
  assert.ok(f.matPlay.bridge);
  assert.ok(m.events.some(e=>e.move==='bridge_escape'));
+});
+
+test('a retained replay can close an active floor pad and restore every locked target',()=>{
+ const element=()=>({
+  attrs:new Map(),disabled:false,
+  setAttribute(k,v){this.attrs.set(k,v);},
+  getAttribute(k){return this.attrs.get(k);},
+  toggleAttribute(k,v){if(v)this.attrs.set(k,'');else this.attrs.delete(k);},
+  hasAttribute(k){return this.attrs.has(k);}
+ });
+ const game=element(),stick=element(),caption=element();
+ stick.setAttribute('aria-label','Walk');
+ game.querySelector=()=>stick;stick.querySelector=()=>caption;
+ const pad=Object.fromEntries(['punch','kick','grapple','guard','action','jump'].map(k=>[k,element()]));
+ const trays=[];
+ const paint=bindFloorPad(game,pad,{openTray:v=>trays.push(v)});
+ for(const dismissal of [false,null,undefined]){
+  paint({buttons:{grapple:'Break hold'},clutch:{ready:false}});
+  assert.ok(pad.grapple.disabled);
+  assert.ok(game.hasAttribute('data-clutch'));
+  paint(dismissal);
+  for(const el of Object.values(pad)){
+   assert.equal(el.disabled,false);
+   assert.ok(!el.hasAttribute('data-resting')&&!el.hasAttribute('data-beat-wait'));
+  }
+  assert.ok(!game.hasAttribute('data-clutch')&&!game.hasAttribute('data-floor'));
+  assert.equal(stick.getAttribute('aria-label'),'Walk');
+ }
+ assert.deepEqual(trays,[false,false,false]);
 });
