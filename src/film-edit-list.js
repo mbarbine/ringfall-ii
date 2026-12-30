@@ -1,6 +1,6 @@
 // src/film-edit-list.js
 // A portable edit decision list for recorded exhibition highlights, not a video file.
-import {makeHighlightClip,highlightFrame,highlightTickCost,exhibitionLink} from "./highlight-desk.js";
+import {makeHighlightClip,highlightFrame,highlightTickCost,exhibitionLink,resolveSharedHighlight} from "./highlight-desk.js";
 const round=n=>Math.round(n*1000)/1000;
 export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
   if(!Number.isSafeInteger(recordedThrough)||recordedThrough<0||recordedThrough>21600||
@@ -17,6 +17,8 @@ export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
   for(const clip of admitted.sort((a,b)=>a.tick-b.tick||b.score-a.score)){
     // Count emitted clips, not candidates rejected by the nonoverlap rule.
     if(clips.length>=18)break;
+    // A public link must resolve to exactly one original recorded mark.
+    if(!resolveSharedHighlight(clip,marks,recordedThrough))continue;
     const start=Math.max(clip.start,clips.at(-1)?.sourceOut??0);
     if(start>clip.tick||start>=clip.end)continue;
     // A film clip must reconstruct its original recorded highlight, not a tick-only fallback.
