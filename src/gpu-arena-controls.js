@@ -108,7 +108,10 @@ export function arenaControls(root,active,onPress=null){
   }
   // Establish the observed selection baseline immediately; poll alone books
   // attacks. A later fresh edge must not become part of a deferred baseline.
-  if(selected)adoptPad(selected);else resetPad();
+  if(selected)adoptPad(selected);
+  // An unavailable snapshot on an unrelated slot is not evidence that the
+  // selected device departed. The next poll resolves absence or replacement.
+  else if(lastPad?.index===e.gamepad?.index)resetPad();
  });
  on(window,"gamepaddisconnected",e=>{
   if(!accepting())return;

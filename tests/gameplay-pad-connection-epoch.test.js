@@ -9,7 +9,7 @@ function fixture(t){
  const saved=Object.fromEntries(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  const win=new EventTarget(),doc=new EventTarget(),root=new EventTarget();
  doc.hidden=false;doc.hasFocus=()=>true;let pads=[],active=true,polls=0;
- for(const [k,value] of Object.entries({window:win,document:doc,navigator:{getGamepads:()=>{polls++;return pads;}}}))Object.defineProperty(globalThis,k,{configurable:true,value});
+ for(const [k,value] of Object.entries({window:win,document:doc,navigator:{getGamepads:()=>{polls++;if(pads instanceof Error)throw pads;return pads;}}}))Object.defineProperty(globalThis,k,{configurable:true,value});
  const controls=arenaControls(root,()=>active);
  t.after(()=>{controls.dispose();for(const [k,d] of Object.entries(saved)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}});
  const emit=(type,fields)=>{const e=new Event(type,{cancelable:true});Object.assign(e,fields);win.dispatchEvent(e);};
@@ -111,4 +111,37 @@ test('ten ordered action/kick edges survive unrelated disconnect notifications d
   f.pads([pad(next.id,0,[1])]);got.push(f.controls.sample(),f.controls.sample());old=next;
  }
  assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
+});
+
+// An unrelated connection is not evidence that a known selected device departed.
+for(const [label,unavailable] of [['empty',[]],['failed',new Error('temporary device query')]])test(`unrelated connection with ${label} snapshot preserves a fresh selected kick`,t=>{
+ const f=fixture(t),old=pad('old',0),other=pad('other',3);f.pads([old]);f.controls.sample();
+ f.pads(unavailable);f.connect(other);f.pads([pad('old',0,[1]),other]);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('ten ordered mixed edges survive temporarily unavailable unrelated connection snapshots',t=>{
+ const f=fixture(t),old=pad('old',0);f.pads([old]);f.controls.sample();const got=[];
+ for(let i=0;i<5;i++){
+  f.pads([old]);assert.deepEqual(f.controls.sample(),neutral);f.key('KeyE');
+  f.pads([]);const other=pad(`other-${i}`,3);f.connect(other);
+  f.pads([pad('old',0,[1]),other]);got.push(f.controls.sample(),f.controls.sample());
+ }
+ assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
+});
+test('unrelated unavailable snapshot preserves a held baseline without replaying a kick',t=>{
+ const f=fixture(t),old=pad('old',0),held=pad('old',0,[1]);f.pads([old]);f.controls.sample();
+ f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+ f.pads([]);f.connect(pad('other',3));f.pads([held]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([old]);f.controls.sample();f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',2));
+});
+test('same-slot unavailable connection conservatively rearms a held replacement',t=>{
+ const f=fixture(t),old=pad('old',0),replacement=pad('new',0,[1]);f.pads([old]);f.controls.sample();
+ f.pads([]);f.connect(pad('new',0));f.pads([replacement]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('new',0)]);f.controls.sample();f.pads([replacement]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+});
+test('an actual unavailable poll invalidates the old baseline after unrelated notification',t=>{
+ const f=fixture(t),old=pad('old',0),held=pad('old',0,[1]);f.pads([old]);f.controls.sample();
+ f.pads([]);f.connect(pad('other',3));assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([held]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([old]);f.controls.sample();f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));
 });
