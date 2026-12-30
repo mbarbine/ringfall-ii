@@ -1,5 +1,9 @@
 # Working on Front Royal Wrestling Federation
 
+## Current state — December 29, 2026
+
+Production version `e29baa62` at 100% (deployment `cafdd238`, December 29, 2026, 17:59:47Z) was Michael's own deploy; Michael deploys FRWF2 himself, through his own route, outside the estate sequencing gate's deploy mechanics. Production source correspondence to `ea6db56d` is inferred from timing, not byte-proven. `/motion` is fixed live (it redirects to the Motion Lab at `/motion-lab`; verified live on production versions `0aff5080` / `f667f6d2`, v0.5.3). Main has advanced past production since that deploy; work on main is not live until Michael deploys it. Open items, not done: no `?combat=1` game mode (that flag gates only `tools/move-atlas.html`), Change 3 is absent, and browser-level gameplay verification remains open. The December 29, 2026 estate error audit found FRWF2 clean (0 error-level events in 24 hours). Keep README.md and ROADMAP.md in sync with this state.
+
 ## Latest owner directive — full-scope implementation (December 26, 2026)
 
 The owner has approved full-scope development across the entire Unleashed roadmap, including Cloudflare modernization, experimental infrastructure, streaming, cinematic gameplay and player-informed AI. Implement and propose improvements as work becomes ready. Earlier freeze language governs historical release checkpoints, not authorization to develop future candidates. Preserve separate candidate-specific qualification and release gates, deterministic authority, original quality, privacy, rights, cost controls and rollback. All F00–F10 engineering batches must still be accepted before inviting the full user pass. Do not publish unqualified runtime changes or claim production capability without evidence. See [AI refinement and schedule engineering](docs/AI-REFINEMENT-AND-SCHEDULING.md), [Cloudflare headroom](docs/CLOUDFLARE-HEADROOM.md), and [current gaps](docs/CURRENT-STATE.md).
