@@ -212,6 +212,8 @@ test('lifetime receipt totals and latency survive eviction and duplicate renderi
  assert.equal(r.receiptTotals[1].rejected,10);assert.equal(r.receiptTotals[1].latencySamples,0);
  assert.equal(a.report().receipts.length,2);
  m.players[0].inputReceipts=[{seq:14,status:'started',tick:31,pressedAt:29}];a.authority(m);
+ assert.equal(a.report(true).startedCount,10,'A future decision must not advance receipt totals');
+ m.tick=31;a.authority(m);
  assert.equal(a.report(true).receiptTotals[0].missing,3);
  assert.equal(a.report(true).startedCount,11);a.reset();assert.deepEqual(a.report(true).receiptTotals,{});
 });
