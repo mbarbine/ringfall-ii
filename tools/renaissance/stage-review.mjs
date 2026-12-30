@@ -98,7 +98,7 @@ async function regular(path){
   return st;
 }
 
-export async function importStages({revision,run,out,root=here}){
+export async function readStageFiles({revision,run,root=here}){
   requireThat(sha(revision)&&typeof run==='string'&&/^qualification-[a-zA-Z0-9]+$/.test(run),'selection');
   const cwd=await realpath(root),dir=join(cwd,'test-results',run);
   requireThat(await realpath(dir)===dir,'run path');
@@ -127,6 +127,11 @@ export async function importStages({revision,run,out,root=here}){
     committedAt:Date.parse(git('show','-s','--format=%cI','HEAD'))});
   verify();
   requireThat(bytes.equals(await load(receipt,8*1024*1024)),'changed receipt');
+  return {record,source:hash(bytes),cwd,data,verify};
+}
+
+export async function importStages({revision,run,out,root=here}){
+  const {data,verify}=await readStageFiles({revision,run,root});
   const target=await fresh(out);
   for(const entry of data.files)await save(join(target,entry.file),entry.body);
   await save(join(target,'stages.json'),json(data.summary));
