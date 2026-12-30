@@ -1,5 +1,6 @@
 // tools/refinement-video/runtime-adapter.mjs — turn legal scripted inputs into distinct native authority evidence.
-import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,lstat,realpath,open} from 'node:fs/promises';
+import {constants} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve,relative,isAbsolute,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -12,8 +13,36 @@ const fail=message=>{throw new Error(message);};
 const finitePoint=values=>values.every(Number.isFinite);
 const outcomeEvent=e=>typeof e.move==='string'&&['hit','block','miss'].includes(e.outcome);
 
+// Require ordinary checkout files; this is a snapshot check, not isolation from concurrent writers.
+const maxSourceBytes=16*1024*1024;
+const regularSource=info=>info.isFile()&&info.nlink===1n;
+const sameSource=(a,b)=>regularSource(a)&&regularSource(b)&&
+  ['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'].every(k=>a[k]===b[k]);
+async function readSource(root,p){
+  let path=root;
+  const parts=p.split('/');
+  for(const part of parts.slice(0,-1)){
+    path=resolve(path,part);
+    if(!(await lstat(path)).isDirectory())fail('Source directory must not be a symbolic link');
+  }
+  path=resolve(path,parts.at(-1));
+  const before=await lstat(path,{bigint:true});
+  if(!regularSource(before)||before.size>BigInt(maxSourceBytes))fail('Invalid or oversized regular unaliased source module');
+  const fd=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{
+    const info=await fd.stat({bigint:true});
+    if(!sameSource(before,info))fail('Source identity changed before reading');
+    const size=Number(info.size),bytes=Buffer.allocUnsafe(size+1);
+    let n=0;
+    while(n<bytes.length){const {bytesRead}=await fd.read(bytes,n,bytes.length-n,n);if(!bytesRead)break;n+=bytesRead;}
+    if(n!==size)fail('Source size changed while reading');
+    if(!sameSource(info,await fd.stat({bigint:true}))||!sameSource(info,await lstat(path,{bigint:true}))||await realpath(path)!==path)fail('Source identity changed while reading');
+    return bytes.subarray(0,n);
+  }finally{await fd.close();}
+}
+
 export async function verifySourceClosure(repoRoot,manifestPath){
-  const root=resolve(repoRoot),manifest=JSON.parse(await readFile(manifestPath,'utf8'));
+  const root=await realpath(repoRoot),manifest=JSON.parse(await readFile(manifestPath,'utf8'));
   if(manifest.schema!=='frwf2.exact-source-runtime-fixture.v1'||!fullSha.test(manifest.revision??'')||
     !fullSha.test(manifest.tree??'')||!Array.isArray(manifest.modules)||manifest.modules.length<2||
     manifest.modules.length>10000||!Array.isArray(manifest.roots)||
@@ -27,9 +56,7 @@ export async function verifySourceClosure(repoRoot,manifestPath){
     seen.add(p);
     const path=resolve(root,p),inside=relative(root,path);
     if(inside.startsWith('..')||isAbsolute(inside))fail('Source path leaves repository');
-    const info=await stat(path);
-    if(!info.isFile()||info.size>16*1024*1024)fail('Invalid or oversized source module');
-    const bytes=await readFile(path);
+    const bytes=await readSource(root,p);
     const gitBlob=createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
     if(gitBlob!==entry.gitBlob)fail('Source blob mismatch: '+p);
     verified.push({path:p,gitBlob,bytes:bytes.length});
@@ -40,9 +67,9 @@ export async function verifySourceClosure(repoRoot,manifestPath){
 }
 
 export async function loadRuntime(repoRoot,manifestPath){
-  const source=await verifySourceClosure(repoRoot,manifestPath);
-  const engine=await import(pathToFileURL(resolve(repoRoot,'src/simulation.js')).href);
-  const telemetry=await import(pathToFileURL(resolve(repoRoot,'src/match-telemetry.js')).href);
+  const root=await realpath(repoRoot),source=await verifySourceClosure(root,manifestPath);
+  const engine=await import(pathToFileURL(resolve(root,'src/simulation.js')).href);
+  const telemetry=await import(pathToFileURL(resolve(root,'src/match-telemetry.js')).href);
   if(engine.HZ!==60||typeof engine.createMatch!=='function'||typeof engine.step!=='function'||
     typeof engine.cleanInput!=='function'||typeof telemetry.createMatchTelemetry!=='function'||
     typeof telemetry.observeMatch!=='function'||typeof telemetry.finishMatchRecord!=='function')fail('Unsupported native runtime API');
