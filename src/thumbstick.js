@@ -14,8 +14,8 @@ export function bindStick(el, active, onAim, onFlick) {
   let pointer, pointerType, bounds, startedAt, sampled;
   const stick = {x:0,z:0,run:false};
   const attached=()=>el.isConnected!==false;
-  function retireDetached(){
-    if(pointer==null || attached())return false;
+  function retireUnavailable(){
+    if(pointer==null || (attached() && active()))return false;
     reset();
     return true;
   }
@@ -75,13 +75,13 @@ export function bindStick(el, active, onAim, onFlick) {
   // Observe owned movement once, before descendant handlers can stop it.
   // This also covers outside drags when pointer capture is unavailable.
   window.addEventListener("pointermove",e=>{
-    if(retireDetached())return;
+    if(retireUnavailable())return;
     if(pointer!=null && e.pointerId===pointer)move(e);
   },true);
   // Reentry can report primary release before any movement arrives. Only
   // relinquish the matching mouse/pen hold; never synthesize steering or a flick.
   window.addEventListener("pointerover",e=>{
-    if(retireDetached())return;
+    if(retireUnavailable())return;
     if(pointer!=null && e.pointerId===pointer &&
        (pointerType==="mouse" || pointerType==="pen") && (e.buttons & 1)===0) reset();
   },true);
@@ -89,11 +89,11 @@ export function bindStick(el, active, onAim, onFlick) {
   // A new primary down for the owned ID proves the previous contact ended.
   // Retire a missed release before another control records its modifiers.
   window.addEventListener("pointerdown",e=>{
-    if(retireDetached())return;
+    if(retireUnavailable())return;
     if(pointer!=null && e.pointerId===pointer && e.button===0 && e.buttons===1) reset();
   },true);
   const release = e => {
-    if(retireDetached())return;
+    if(retireUnavailable())return;
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
   };
   // Capture is best-effort. A disconnected pad may lose capture at document.
@@ -104,7 +104,7 @@ export function bindStick(el, active, onAim, onFlick) {
   // Safari may end a touch without delivering the expected pointer release.
   // Do not clear steering when the other thumb lets go of an action button.
   const endTouch = e => {
-    if(retireDetached())return;
+    if(retireUnavailable())return;
     if (pointerType === "touch" && !Array.from(e.touches).some(touch => el.contains(touch.target)))
       reset(e.type==="touchend"?e.timeStamp:undefined);
   };
