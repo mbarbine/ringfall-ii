@@ -28,7 +28,11 @@ export function approachResponse(seat,lanes,out={}){
     const along=x*lane.dx+z*lane.dz;
     if(!Number.isFinite(along)||along<=0||!span)continue;
     const t=clamp(along/span),nx=lane.x+lane.dx*t,nz=lane.z+lane.dz*t;
-    const gap=Math.hypot(seat.x-nx,seat.z-nz),distance=Math.hypot(x,z);
+    const gap=Math.hypot(seat.x-nx,seat.z-nz);
+    // Outside the response radius, a finite gap contributes zero. Keep the
+    // original path for non-finite geometry or an earlier indeterminate read.
+    if(gap>=1.7 && Number.isFinite(gap) && Number.isFinite(x) && Number.isFinite(z) && out.strength>=0)continue;
+    const distance=Math.hypot(x,z);
     const strength=.55*smooth((1.7-gap)/1.45)*smooth((distance-gap)/.55)*smooth((2.8-distance)/1.1);
     if(strength<=out.strength)continue;
     // At an exact projected intersection use the current body position to
