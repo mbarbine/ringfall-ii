@@ -11,7 +11,7 @@ async function harness(page,request,plan){
   await page.goto(origin+host+'page.html');
   await page.waitForFunction(()=>!!window.standingPlay);
   await page.evaluate(r=>window.standingPlay.begin(r),{options:plan.options,seat:request.seat,
-    local:plan.local,start:request.tick});
+    local:plan.local,start:request.tick,arithmetic:plan.arithmetic});
   for(const r of delivery(plan.strokes).rows){
     if(r.type==='owner')await page.locator('#owner-'+r.slot).click();
     else if(r.type==='keydown')await page.keyboard.down(r.code);
@@ -71,7 +71,7 @@ async function desk(page,{mode,device}){
   return {...await page.evaluate(()=>window.finishStandingPlay()),booking,issues};
 }
 
-export async function withPlayBrowser(use){
+export async function withPlayBrowser(use,bundle=null){
   let browser,server;
   try{
     server=await createServer({configFile:false,logLevel:'error',appType:'mpa',clearScreen:false,
@@ -81,13 +81,18 @@ export async function withPlayBrowser(use){
     browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,
       args:metal?['--enable-gpu','--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     async function collect(request,plan){
+      if(bundle?request.host!=='harness'||plan?.arithmetic!==bundle.pin.sha256:plan?.arithmetic!==undefined)
+        throw Error('Unmatched private standing authority.');
       const touch=request.device==='touch',errors=new Set();
       const context=await browser.newContext({hasTouch:touch,isMobile:touch,reducedMotion:'no-preference',
         viewport:touch?{width:390,height:844}:{width:960,height:594},deviceScaleFactor:1,serviceWorkers:'block'});
       let timer;
       try{
         await context.route('**/*',route=>{
-          if(new URL(route.request().url()).origin===origin)return route.continue();
+          const url=route.request().url();
+          if(bundle&&url===origin+host+'authority.mjs')
+            return route.fulfill({contentType:'text/javascript',body:bundle.code});
+          if(new URL(url).origin===origin)return route.continue();
           return route.abort();
         });
         const page=await context.newPage();
@@ -100,6 +105,9 @@ export async function withPlayBrowser(use){
         page.setDefaultTimeout(30000);
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Standing host deadline.')),180000);});
         const receipt=await Promise.race([timeout,request.host==='desk'?desk(page,request):harness(page,request,plan)]);
+        // Drop GPU resources after the evidence is copied, before opening
+        // the next full arena. Never replace a failed frame or attempt.
+        if(request.host==='harness')await Promise.race([timeout,page.evaluate(()=>window.standingPlay.release())]);
         return {...receipt,browser:browser.version(),errors:[...errors]};
       }finally{clearTimeout(timer);await context.close();}
     }

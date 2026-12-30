@@ -98,6 +98,7 @@ export function assessPlay(card,r,plan=null,guard=false){
       'desk-event');
   }else{
     const planned=plan.visits[i];
+    need(r.opening.arithmetic===plan.arithmetic,'arithmetic');
     need(r.opening.seat===seat&&r.opening.start===card.tick&&same(r.opening.options,plan.options)&&
       r.opening.local===plan.local&&r.opening.local===card.local&&/^[a-f0-9]{64}$/.test(r.opening.state),'opening');
     need(r.events.every(e=>e.trusted)&&same(r.events.map(({at,trusted,...e})=>e),delivery(plan.strokes).edges)&&
@@ -111,6 +112,7 @@ export function assessPlay(card,r,plan=null,guard=false){
     crossEngine={status:same(r.states,plan.states)?'identical':'held',
       firstDifference:mismatch>=0?mismatch+1:r.states.length===plan.states.length?null:r.states.length+1,
       node:digest(plan.states),browser:digest(r.states)};
+    if(plan.arithmetic!==undefined)need(crossEngine.status==='identical','direction-replay');
     need(planned?.owned&&planned.tick===card.tick&&planned.move===card.move&&start?.move===card.move&&
       start.tick===planned.tick&&start.instance===planned.instance&&row.pressId===planned.pressId&&
       hit?.n===planned.event&&at===planned.contact&&hit?.outcome===planned.outcome&&

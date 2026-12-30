@@ -75,10 +75,16 @@ export function delivery(strokes){
   return {rows,edges};
 }
 
-export function forecast(s,focus=null,guard=false){
-  const {m,advance,local}=openRoute(s),seat=s.seat,rival=1-seat;
+export function forecast(s,focus=null,guard=false,bundle=null){
+  function open(){
+    if(!bundle)return openRoute(s);
+    if(Object.hasOwn(s,'bookVersion'))throw Error('A separate book cannot enter a direction trial.');
+    const local=s.kind==='exhibition'||s.kind==='repeat';
+    return {m:bundle.engine.open(optionsFor(s),local),advance:bundle.engine.advance,local};
+  }
+  const {m,advance,local}=open(),seat=s.seat,rival=1-seat;
   const f=m.players[seat],p=m.players[rival],visits=[],strokes=[],tape=[],states=[];
-  const replay=focus!==null&&openRoute(s).m,decisions=[];
+  const replay=focus!==null&&open().m,decisions=[];
   let pressId=0,follow=null,guardAt=null;
   const ready=()=>f.mode==='ready'&&p.mode==='ready'&&!m.lock&&!m.pin;
   const live=()=>m.phase==='live'&&m.tick<maxTicks;
@@ -89,7 +95,7 @@ export function forecast(s,focus=null,guard=false){
     const raw={x:Math.sign(command.x||0),z:Math.sign(command.z||0),guard:!!command.guard,run:!!command.run,
       act:command.act??null,...(command.act?{pressId:++pressId}:{})};
     const other={x:0,z:0,guard:cover,run:false,act:null};
-    const delivered=localCombatCommand(m,f,p,raw,venues.dome,rushRoute,canCover,legalLocalSenton);
+    const delivered=bundle?bundle.engine.send(m,seat,raw):localCombatCommand(m,f,p,raw,venues.dome,rushRoute,canCover,legalLocalSenton);
     const packet={[seat]:delivered,[rival]:other};
     if(focus!==null){
       appendRun(strokes,m.tick+1,{slot:cover?rival:seat,keys:cover?defense:keys});
@@ -159,7 +165,8 @@ export function forecast(s,focus=null,guard=false){
     if(((['neutral','discipline'].includes(s.kind)&&beat>=2)||s.kind==='rotation'||s.kind==='repeat'&&beat===3)&&
        beat+1<s.inputs.length)while(live()&&f.combo?.until>=m.tick)tick();
   }
-  return {options:optionsFor(s),local,seat,visits,strokes,tape,states,decisions,follow,guardAt,ticks:m.tick};
+  return {options:optionsFor(s),local,seat,visits,strokes,tape,states,decisions,follow,guardAt,ticks:m.tick,
+    ...(bundle?{arithmetic:bundle.pin.sha256}:{})};
 }
 
 export function planPlay(scope='smoke',seeds=0){

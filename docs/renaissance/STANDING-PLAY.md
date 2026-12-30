@@ -68,3 +68,15 @@ The test creates a single private ESM build with a selectable heading computatio
 Each legal unguarded and guarded script produces a standard command recording. The ordinary bundled Node path must reproduce every state and decision in the original Node source. `native` delegates to the engine. `axis` retains the low part of π/2 near the horizontal axis. `angle` applies a quadrant and octant reduction over the finite plane and evaluates an odd series. The tests cover signed zero, infinities, rotation seams, source boundaries, recording integrity and a four-quadrant accuracy grid. No candidate rounds the serialized state or bypasses damage, action receipts, clocks or random draws.
 
 `firstCrossEngine` and `decisionCrossEngine` count branches with a different full state or decision clock. `nodeChanged` and `browserChanged` compare each engine with its own original path. `nodeDecision` and `browserDecision` use ordinary Node as the decision reference. `browserDecisionChanged` compares with the original browser. Each branch records the first differing tick and full sequence digests. Timing covers stepping and serialization, excluding hashing, IPC and rendering. A valid negative result exits successfully. No comparison grants permission to reinterpret existing tapes, change an online match or revise the original browser observation.
+
+## Isolated keyboard authority
+
+The experimental `direction-v1` profile runs only in the local paired page. Its [entry point](../../tools/renaissance/direction-match.mjs) accepts fresh, current-rule, two-person Singles or local Exhibition openings. It cannot step a restored state. Its isolated build binds the geometric direction directly. Both Node and the page open two independent matches, step them with the actual packet stream and check every tick. The page verifies the exact module digest before import. Credentials, rooms, imported tapes and the game desk are outside this path. No production entry or default replay is changed.
+
+```sh
+node tools/renaissance/standing-play-job.mjs --out "$PRIVATE/directions" --arithmetic direction-v1 --scope smoke
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/directions" --verify
+FRWF_STANDING_PLAY_BROWSER=1 node --test --test-concurrency=1 tests/renaissance-direction-match.test.js
+```
+
+Discovery stays on the native engine so the trial cannot choose easier candidates. Each forecast re-runs the native card with the fixed calculation. The isolated result requires identical input strokes and packets relative to native, and exact cross-engine state and decision histories within the profile. `reference` records native state and decision changes independently for each branch. Even a single decision change blocks treating this as a compatible replacement for current recordings. The private job pin includes the complete bundle and source digests. Never combine revisions or sum native and experimental results as one sample. After reading the last frame the harness explicitly releases its own WebGL context. Failed attempts contribute no substitute images.

@@ -12,6 +12,7 @@ import {standing} from './routes-input.mjs';
 import {digest,forecast,planPlay,playScripts} from './standing-play-plan.mjs';
 import {sealPlay,comparePlay} from './standing-play-evidence.mjs';
 import {withPlayBrowser} from './standing-play-run.mjs';
+import {directionBundle,profile} from './direction-bundle.mjs';
 
 export function playSummary(job,plan,rows){
   if(rows.length!==plan.cases.length||plan.cases.some((c,i)=>rows[i].key!==c.key||rows[i].host!==c.host||
@@ -22,7 +23,8 @@ export function playSummary(job,plan,rows){
   const observed=[0,1].map(seat=>new Set(paired.filter(r=>r.seat===seat).map(r=>r.move)));
   const both=standing.filter(id=>observed.every(set=>set.has(id)));
   const missing=observed.map(set=>standing.filter(id=>!set.has(id)));
-  return {...job,kind:'standing-play-summary',standing:standing.length,
+  if(job.arithmetic&&desk.length)throw Error('Isolated directions cannot claim desk results.');
+  return {...job,kind:job.arithmetic?'standing-direction-summary':'standing-play-summary',standing:standing.length,
     deskObserved:desk.filter(r=>r.status==='observed').length,deskAttempts:desk.length,
     harnessAttempts:harness.length,matchedPairs:paired.length,bothSeats:both.length,
     singlesPairs:paired.filter(r=>!r.local).length,exhibitionPairs:paired.filter(r=>r.local).length,
@@ -42,7 +44,7 @@ async function immutable(file,value,required){
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},scope:{type:'string'},
     seeds:{type:'string'},pick:{type:'string'},shard:{type:'string'},'plan-only':{type:'boolean'},
-    summary:{type:'boolean'},verify:{type:'boolean'}}});
+    summary:{type:'boolean'},verify:{type:'boolean'},arithmetic:{type:'string'}}});
   if(!!v.out===!!v.resume||v.out&&(v.verify||v.summary)||[v.pick,v.shard,v['plan-only'],v.summary].filter(Boolean).length>1||
     v.verify&&v['plan-only']||v.seeds!==undefined&&!/^(0|[1-9]\d{0,2})$/.test(v.seeds))
     throw Error('Use --out DIR or --resume DIR and choose one selector.');
@@ -57,16 +59,21 @@ async function main(){
   const previous=resume&&JSON.parse(await limited(join(resume,'job.json'),1024*1024,true));
   const scope=v.scope??previous?.scope??'smoke';
   const seeds=Number(v.seeds??previous?.seeds??0);
+  const arithmetic=v.arithmetic??previous?.arithmetic?.profile??'native';
+  if(!['native',profile].includes(arithmetic))throw Error('Choose native or direction-v1.');
+  const bundle=arithmetic===profile?await directionBundle():null;
   const plan=planPlay(scope,seeds),scripts=playScripts(scope,seeds);
+  if(bundle)plan.cases=plan.cases.filter(c=>c.host==='harness');
   const job={kind:'standing-play',schema:1,revision,node:process.version,plan:digest(plan),scope,seeds,
-    rules:39,hz:60,port:4206,graphics:'performance'};
+    rules:39,hz:60,port:4206,graphics:'performance',
+    ...(bundle?{schema:2,kind:'standing-direction',arithmetic:bundle.pin,activationAllowed:false}:{})};
   const shard=v.shard&&shardOf(v.shard);
   const selected=plan.cases.filter((c,i)=>v.pick?c.key===v.pick||c.move===v.pick:!shard||shard(i));
   if(v.pick&&!selected.length)throw Error('No planned standing attempt for this key.');
   const dir=resume||await fresh(v.out);
   await immutable(join(dir,'job.json'),job,!!resume);
   await immutable(join(dir,'plan.json'),plan,!!v.verify);
-  console.log(json({revision,scope,seeds,scheduled:plan.cases.length,selected:selected.length,
+  console.log(json({revision,arithmetic,scope,seeds,scheduled:plan.cases.length,selected:selected.length,
     keyboardDiscoveryGaps:plan.missing.map(m=>m.length)}).trim());
   if(v['plan-only'])return;
   const rows=[];
@@ -74,7 +81,7 @@ async function main(){
     version:r.graphics.version,deviceScaleFactor:r.graphics.dpr},required);
   async function run(collect){
     for(const card of selected){
-      const plans=card.host==='desk'?[null]:[false,true].map(guard=>forecast(scripts[card.trial],card.beat,guard));
+      const plans=card.host==='desk'?[null]:[false,true].map(guard=>forecast(scripts[card.trial],card.beat,guard,bundle));
       const receipts=[];
       for(const [i,p] of plans.entries()){
         const key=digest([job,card,i,p&&digest(p)]),file=join(dir,card.key+'-'+i+'.json');
@@ -89,12 +96,20 @@ async function main(){
         receipts.push(receipt);
       }
       const row=comparePlay(card,receipts,plans);
+      if(bundle){
+        row.reference=plans.map((p,i)=>{
+          const native=forecast(scripts[card.trial],card.beat,!!i);
+          return {inputChanged:digest(p.strokes)!==digest(native.strokes),packetChanged:digest(p.tape)!==digest(native.tape),
+            stateChanged:digest(p.states)!==digest(native.states),decisionChanged:digest(p.decisions)!==digest(native.decisions)};
+        });
+        if(row.reference.some(r=>r.inputChanged||r.packetChanged))row.status='held';
+      }
       rows.push(row);
       console.log(json(row).trim());
     }
   }
   if(v.verify||v.summary)await run(null);
-  else await withPlayBrowser(run);
+  else await withPlayBrowser(run,bundle);
   clean();
   if(v.pick||v.shard)return;
   const report=playSummary(job,plan,rows);

@@ -29,18 +29,22 @@ export function directions(source,relativeName){
   return source.replaceAll('Math.atan2(','__reviewDirection(');
 }
 
-export async function pairedModule(root){
+export async function pairedModule(root,profile='comparison'){
+  need(profile==='comparison'||profile==='direction-v1','unknown arithmetic');
+  const fixed=profile==='direction-v1';
+  const entry=fixed?'direction-match.mjs':'replay-integrator.mjs';
+  const fn=fixed?'geometricAngle':'compareDirection';
   const touched=new Map();
   const helper=join(root,'tools/renaissance/replay-angle.mjs');
   const plugin={name:'frwf-local-comparison',enforce:'pre',transform(source,id){
     const name=relative(root,id),changed=directions(source,name);
     if(changed===null)return;
     touched.set(name,hash(source));
-    return {code:'import {compareDirection as __reviewDirection} from '+JSON.stringify(helper)+';\n'+changed,map:null};
+    return {code:'import {'+fn+' as __reviewDirection} from '+JSON.stringify(helper)+';\n'+changed,map:null};
   }};
   const result=await build({root,configFile:false,publicDir:false,logLevel:'error',plugins:[plugin],
     build:{minify:false,write:false,target:'esnext',copyPublicDir:false,
-      lib:{entry:join(root,'tools/renaissance/replay-integrator.mjs'),formats:['es']},
+      lib:{entry:join(root,'tools/renaissance',entry),formats:['es']},
       rolldownOptions:{output:{codeSplitting:false}}}});
   const emitted=[result].flat().flatMap(r=>r.output);
   need(emitted.length===1&&emitted[0].type==='chunk'&&emitted[0].imports.length===0&&

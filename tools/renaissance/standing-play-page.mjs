@@ -17,7 +17,7 @@ const canvas=document.querySelector('#arena'),clock=document.querySelector('#clo
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const trace=createCombatTrace(32),audit=createVisualActionAudit(32);
 const events=[],frames=[],shots=[],states=[],replayed=[],decisions=[],tape=[];
-let m,copy,advance,seat,start,arena,opening,active=null,sampling=false,ready=false,loading=false,failed=false,skin=null;
+let m,copy,advance,seat,start,arena,opening,direction,active=null,sampling=false,ready=false,loading=false,failed=false,skin=null;
 const check=(ok,reason)=>{if(!ok)throw Error(reason);};
 DefaultLoadingManager.onStart=()=>{loading=true;};
 DefaultLoadingManager.onLoad=()=>{loading=false;};
@@ -96,7 +96,9 @@ function draw(){
   const {presented,visible:v}=arena.cinemaEvidence;
   check(presented&&v.current&&v.owner==='arena'&&v.tick===m.tick&&v.poseTick===m.tick&&
     v.renderFrame>v.renderBefore&&arena.quality==='performance'&&!arena.renderer.getContext().isContextLost(),
-    'Missing WebGL submission.');
+    'Missing WebGL submission at tick '+m.tick+' ('+(arena.renderer.getContext().isContextLost()?
+      'context lost':JSON.stringify({presented,owner:v.owner,current:v.current,pose:v.poseTick,
+      submitted:v.tick,frame:v.renderFrame,before:v.renderBefore,quality:arena.quality}))+').');
   const f=visual.players[seat],at=performance.now();
   const sample=audit.frame(f,arena.actors[seat],at);
   trace.frame(visual,arena.actors,sample,at);
@@ -126,7 +128,7 @@ async function tick(){
   sampling=true;
   try{raw=Object.fromEntries(inputs.map((input,i)=>[i,input.sample(m.players[i],m.version)]));}
   finally{sampling=false;}
-  const sent=localCombatCommand(m,m.players[seat],m.players[1-seat],raw[seat],venues.dome,rushRoute,canCover,legalLocalSenton);
+  const sent=direction?direction.send(m,seat,raw[seat]):localCombatCommand(m,m.players[seat],m.players[1-seat],raw[seat],venues.dome,rushRoute,canCover,legalLocalSenton);
   inputs[seat].noteTranslation(raw[seat],sent);
   const packet={...raw,[seat]:sent},value={raw,packet};
   const old=tape.at(-1);
@@ -152,11 +154,24 @@ window.standingPlay={
       options.ids.length===2&&HZ===60&&DT===1/60&&[0,1].includes(request.seat)&&
       Number.isSafeInteger(request.start)&&request.start>0&&request.start<=1024,'Invalid opening.');
     seat=request.seat;start=request.start;
-    m=createMatch(structuredClone(options));copy=createMatch(structuredClone(options));
-    advance=local?stepOpenRulesExhibition:step;
-    if(local){enableOpenRulesExhibition(m);enableOpenRulesExhibition(copy);}
+    if(request.arithmetic!==undefined){
+      check(/^[a-f0-9]{64}$/.test(request.arithmetic),'Bad arithmetic pin.');
+      const response=await fetch('/tools/renaissance/standing-play-authority.mjs',{cache:'no-store'});
+      const code=await response.text();
+      check(response.ok&&await sha(code)===request.arithmetic,'Unmatched arithmetic pin.');
+      const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      try{direction=await import(/* @vite-ignore */ url);}finally{URL.revokeObjectURL(url);}
+      check(direction.arithmetic==='direction-v1','Unknown private direction version.');
+      m=direction.open(options,local);copy=direction.open(options,local);
+      advance=direction.advance;
+    }else{
+      m=createMatch(structuredClone(options));copy=createMatch(structuredClone(options));
+      advance=local?stepOpenRulesExhibition:step;
+      if(local){enableOpenRulesExhibition(m);enableOpenRulesExhibition(copy);}
+    }
     check(JSON.stringify(m)===JSON.stringify(copy),'Opening replay drift.');
     opening={options,local,seat,start,state:await sha(JSON.stringify(m)+'\n')};
+    if(direction)opening.arithmetic=request.arithmetic;
     arena=new Arena(canvas,false,'performance');
     arena.configure('performance',false);
     await arena.setCard(options.ids,options.venue);
@@ -169,6 +184,14 @@ window.standingPlay={
     check(Number.isSafeInteger(count)&&count>0&&m.tick+count<=1024,'Invalid interval.');
     for(let i=0;i<count;i++)await tick();
     return m.tick;
+  },
+  release(){
+    ready=false;
+    if(arena){
+      arena.renderer.dispose();
+      arena.renderer.forceContextLoss();
+      arena=null;
+    }
   },
   finish(){
     check(ready&&!failed&&inputs.every(i=>!i.held.size&&!i.edges.length),'Unreleased input.');
