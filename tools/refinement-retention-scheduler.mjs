@@ -104,14 +104,28 @@ export function createReplayRetentionScheduler(store, {
       reportFailure('retention-maintenance-failed');
       try {
         disarm();
+        let retryAt;
         if (running && knownDeadline !== null) {
           // An early failed wake must not replace a known expiry with a later idle poll.
           // A due cutoff gets a bounded short retry rather than a busy loop.
-          let at;
-          try { at = readClock(); } catch { /* clock unavailable: retry conservatively */ }
-          retryDelay = Math.min(retryDelay, at === undefined || knownDeadline <= at ? 1000 : knownDeadline - at);
+          try { retryAt = readClock(); } catch { /* clock unavailable: retry conservatively */ }
+          retryDelay = Math.min(retryDelay, retryAt === undefined || knownDeadline <= retryAt ? 1000 : knownDeadline - retryAt);
         }
-        if (running) arm(null, retryDelay);
+        if (running && arm(null, retryDelay) && retryAt !== undefined && retryAt < knownDeadline) {
+          // Retry registration can consume the remaining retention window too.
+          // Make at most one corrective registration; never replace an already
+          // overdue wake with another full delay. Readiness remains false.
+          let armedAt;
+          try { armedAt = readClock(); } catch { /* preserve the existing retry */ }
+          if (running && timerConsumed) {
+            disarm();
+            if (running) arm(null, 1);
+          } else if (running && armedAt !== undefined && armedAt + retryDelay > knownDeadline &&
+              armedAt + (armedAt - retryAt) + 1 <= knownDeadline) {
+            disarm();
+            if (running) arm(null, 1);
+          }
+        }
       } catch {
         reportFailure('retention-retry-unavailable');
       }
