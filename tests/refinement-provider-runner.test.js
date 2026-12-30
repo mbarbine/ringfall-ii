@@ -196,3 +196,26 @@ test('initial execution refuses receipt publication if captured log bytes change
   assert.throws(()=>f.run({ledger}),/journal evidence changed/);
   assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(f.attempt,'receipt.json')));
 });
+
+// Pin source identity across operator callbacks, not only across child execution.
+test('initial execution checks source identity after the start-clock callback and before launching the exporter',async t=>{
+  const f=await setup(t);let calls=0;
+  assert.throws(()=>f.run({now:()=>{if(++calls===2)writeFileSync(join(f.root,'untracked.txt'),'changed');return 1000;}}),/Checkout changed before execution/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(f.attempt,'shard.json')));assert(!existsSync(join(f.attempt,'stdout.log')));
+});
+test('initial execution holds a verified shard if source changes at the final clock observation',async t=>{
+  const f=await setup(t);let calls=0;
+  assert.throws(()=>f.run({now:()=>{if(++calls===4)writeFileSync(join(f.root,'untracked.txt'),'changed');return 1000;}}),/Checkout changed before settlement/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(f.attempt,'receipt.json')));
+});
+test('initial execution refuses publication when the checkout changes during successful settlement',async t=>{
+  const f=await setup(t);const ledger={...f.ledger,finish(...args){const result=f.ledger.finish(...args);writeFileSync(join(f.root,'untracked.txt'),'changed');return result;}};
+  assert.throws(()=>f.run({ledger}),/Checkout changed during settlement/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(f.attempt,'receipt.json')));
+});
+test('recovery refuses publication when the checkout changes during settlement',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);f.time(3000);
+  const ledger={...f.ledger,finish(...args){const result=f.ledger.finish(...args);writeFileSync(join(f.root,'untracked.txt'),'changed');return result;}};
+  assert.throws(()=>f.recover({ledger}),/Checkout changed during settlement/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(f.attempt,'receipt.json')));
+});

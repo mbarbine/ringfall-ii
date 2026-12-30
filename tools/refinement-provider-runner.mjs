@@ -76,12 +76,13 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   writePrivate(planFile,planBytes);
   syncDirectory(dir);
   privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
-  if(!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed before execution');
   const startedAt=now();
   if(startedAt<checkedAt)throw Error('Execution clock regressed');
   verifySyntheticCommand(c,{publicKey:commandPublicKey,provider,now:startedAt});
   const limit=Math.min(timeoutMs,j.leaseUntil-startedAt);
   if(limit<1)throw Error('No execution time remains');
+  // The start-clock callback may invalidate the source pin before the child starts.
+  if(!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed before execution');
   // Do not propagate API keys, NODE_OPTIONS, deployment secrets or other ambient credentials to the child.
   const env={PATH:process.env.PATH??'',LANG:'C',TZ:'UTC'};
   if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
@@ -112,6 +113,8 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   if(!clock(finishedAt)||!clock(verifiedAt)||finishedAt<startedAt||verifiedAt<finishedAt)throw Error('Execution clock invalid or regressed');
   if(verifiedAt>=j.leaseUntil)artifactSha256=null;
   const outcome=artifactSha256===null?'failed':'passed';
+  // A passing shard must remain bound to the exact source after the final clock callback.
+  if(outcome==='passed'&&!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed before settlement');
   privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   // Fixed local exporter, no provider transport or external charge. Persist evidence before terminal settlement.
   const resultBytes=json({schema:2,revision:p.revision,commandKey:p.key,commandSha256:digest(JSON.stringify(c)),node:process.version,startedAt,finishedAt,verifiedAt,exitCode:result.status,outcome,artifactSha256,stdoutSha256:digest(stdout),stderrSha256:digest(stderr),promotionAuthorized:false});
@@ -123,7 +126,8 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   checkEvidence(dir,evidence,artifactSha256);
   const terminal=ledger.finish(c,admission.permit,{outcome,actualMicros:0,artifactSha256});
-  // Preserve a settled ledger result, but do not publish into a changed journal directory.
+  // Preserve a settled ledger result, but do not publish passing evidence from a changed checkout or journal.
+  if(outcome==='passed'&&!isExactSyntheticCheckout(root,p.revision))throw Error('Checkout changed during settlement');
   privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   checkEvidence(dir,evidence,artifactSha256);
   receiptFile(dir,terminal.receipt);
@@ -165,7 +169,7 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
   const evidence=[['plan.json',16*MAX_SHARD,digest(planBytes)],['admission.json',MAX_SHARD,digest(admissionBytes)],['result.json',MAX_SHARD,digest(resultBytes)],['stdout.log',3*MAX_LOG,result.stdoutSha256],['stderr.log',3*MAX_LOG,result.stderrSha256]];
   const checkJournal=()=>{checkDirectories();checkEvidence(dir,evidence,result.artifactSha256);checkDirectories();};
   checkJournal();
-  return {c,current,admission,result,artifact,dir,published,checkJournal};
+  return {c,current,admission,result,artifact,dir,published,checkJournal,root};
 }
 
 // Explicit trusted-operator recovery: never launch a child or issue another permit.
@@ -173,9 +177,10 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
 export function recoverSyntheticProviderShard(options){
   const {ledger}=options;
   if(typeof ledger?.finish!=='function')throw Error('Invalid recovery configuration');
-  const {c,admission,result,artifact,dir,checkJournal}=inspectTerminalJournal(options);
+  const {c,admission,result,artifact,dir,checkJournal,root}=inspectTerminalJournal(options);
   checkJournal();
   const terminal=ledger.finish(c,admission.permit,{outcome:result.outcome,actualMicros:0,artifactSha256:result.artifactSha256});
+  if(!isExactSyntheticCheckout(root,c.payload.revision))throw Error('Checkout changed during settlement');
   checkJournal();
   receiptFile(dir,terminal.receipt);
   checkJournal();
