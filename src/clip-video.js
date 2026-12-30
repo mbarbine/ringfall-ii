@@ -16,7 +16,7 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  const mimeType=chooseVideoType(type=>Recorder.isTypeSupported(type),audioTracks.length>0);
  if(!mimeType)throw Error("No supported video encoder");
  const stream=canvas.captureStream(30);
- let recorder,bytes=0,parts=[],outcome=null,closed=false,finalizationTimer=null;
+ let recorder,bytes=0,parts=[],outcome=null,closed=false,finalizationTimer=null,finalizationDeadline=null;
  // Own captured and cloned tracks even if stream admission fails or membership changes.
  const ownedTracks=new Set(stream.getTracks());
  const release=()=>{
@@ -29,9 +29,14 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  };
  const settle=(error,blob=null)=>{
   if(closed)return;
-  closed=true;clearTimeout(finalizationTimer);finalizationTimer=null;
+  closed=true;clearTimeout(finalizationTimer);finalizationTimer=null;finalizationDeadline=null;
   const cleanupError=release();parts=[];
   const failure=error??cleanupError;onDone?.(failure,failure?null:blob);
+ };
+ // A delayed timer must not allow an already-expired export to publish.
+ const expireIfOverdue=()=>{
+  if(finalizationDeadline===null||Date.now()<finalizationDeadline.wall&&performance.now()<finalizationDeadline.monotonic)return false;
+  settle(Error("Video finalization timed out"));return true;
  };
  const stop=(save,error)=>{
   if(closed)return;
@@ -41,12 +46,15 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
   }
   outcome={save,error};
   if(recorder?.state!=="inactive"){
+   if(save){
+    finalizationDeadline={wall:Date.now()+FINALIZATION_TIMEOUT_MS,monotonic:performance.now()+FINALIZATION_TIMEOUT_MS};
+    finalizationTimer=setTimeout(()=>settle(Error("Video finalization timed out")),FINALIZATION_TIMEOUT_MS);
+   }
    try{recorder.stop();}catch(e){settle(e);return;}
    // Discarded exports need no final bytes. Do not retain tracks or chunks
    // waiting for an encoder event that may be delayed or never delivered.
    if(!outcome.save)settle(outcome.error);
-   // A missing terminal encoder event must not pin an abandoned export forever.
-   else if(!closed)finalizationTimer=setTimeout(()=>settle(Error("Video finalization timed out")),FINALIZATION_TIMEOUT_MS);
+   else if(!closed)expireIfOverdue();
   }else settle(error??Error("Recording ended unexpectedly"));
  };
  try{
@@ -57,14 +65,14 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
   }
   recorder=new Recorder(stream,{mimeType,videoBitsPerSecond:6000000,...(audioTracks.length?{audioBitsPerSecond:128000}:{})});
   recorder.addEventListener("dataavailable",event=>{
-   if(closed||outcome?.save===false||!event.data?.size)return;
+   if(closed||outcome?.save===false||expireIfOverdue()||!event.data?.size)return;
    bytes+=event.data.size;
    if(bytes>maxBytes){parts=[];stop(false,Error("Video size limit exceeded"));return;}
    if(!outcome||outcome.save)parts.push(event.data);
   });
   recorder.addEventListener("error",event=>settle(outcome?.save===false?outcome.error:event.error??Error("Video encoder failed")));
   recorder.addEventListener("stop",()=>{
-   if(closed)return;
+   if(closed||expireIfOverdue())return;
    if(outcome?.save&&bytes&&bytes<=maxBytes){
     let blob;
     // Assembly can fail under allocation pressure; retire capture before reporting failure.
