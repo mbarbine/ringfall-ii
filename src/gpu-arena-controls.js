@@ -98,13 +98,15 @@ export function arenaControls(root,active){
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
   if(!accepting())return;
-  // A delayed notification for a different model in the same slot cannot
-  // invalidate the already observed replacement. Same-model reconnections
-  // remain conservative because their physical identity is indistinguishable.
-  if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){resetPad();return;}
+  const selected=readPad();
+  // Same-model reconnections remain conservative, but a delayed notification
+  // for the previous owner cannot hide a distinguishable selected replacement.
+  if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){
+   resetPad();
+   if(!selected||(selected.index===e.gamepad.index&&selected.id===e.gamepad.id))return;
+  }
   // Establish the observed selection baseline immediately; poll alone books
   // attacks. A later fresh edge must not become part of a deferred baseline.
-  const selected=readPad();
   if(selected)adoptPad(selected);else resetPad();
  });
  on(window,"gamepaddisconnected",e=>{

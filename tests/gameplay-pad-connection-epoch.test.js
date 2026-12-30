@@ -55,3 +55,26 @@ test('closed ownership gate neither polls on connection nor inherits a held atta
  const f=fixture(t),p=pad('first',0);f.active(false);f.pads([p]);const before=f.polls();f.connect(p);assert.equal(f.polls(),before);
  f.active(true);f.pads([pad('first',0,[1])]);assert.deepEqual(f.controls.sample(),neutral);
 });
+
+for(const [label,oldSlot,nextSlot] of [['same slot',0,0],['lower slot',1,0],['fallback slot',0,1]])test(`delayed old-model connection: ${label} preserves a distinguishable idle replacement's fresh kick`,t=>{
+ const f=fixture(t),old=pad('old',oldSlot),next=pad('new',nextSlot);
+ f.pads([old]);f.controls.sample();
+ f.pads([next]);f.connect(old);
+ f.pads([pad('new',nextSlot,[1])]);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('delayed old-model connection baselines a held replacement without inheriting its attack',t=>{
+ const f=fixture(t),old=pad('old',0);f.pads([old]);f.controls.sample();
+ f.pads([pad('new',0,[1])]);f.connect(old);
+ assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('new',0)]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('new',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+});
+test('ten ordered mixed edges survive delayed notifications for the previously selected model',t=>{
+ const f=fixture(t);let old=pad('old',0);f.pads([old]);f.controls.sample();const got=[];
+ for(let i=0;i<5;i++){
+  f.key('KeyE');const next=pad(`replacement-${i}`,0);f.pads([next]);f.connect(old);
+  f.pads([pad(next.id,0,[1])]);got.push(f.controls.sample(),f.controls.sample());old=next;
+ }
+ assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
+});
