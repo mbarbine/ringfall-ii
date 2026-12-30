@@ -38,14 +38,21 @@ export function arenaControls(root,active){
  };
  const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
  const padAim=pad=>({x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(pad,10),guard:pressed(pad,5)});
+ // Establish a held-button baseline at the first observation of an ownership
+ // epoch, without booking any controller action. Only poll claims fresh edges.
+ const adoptPad=pad=>{
+  if(lastPad?.index===pad.index&&lastPad?.id===pad.id)return false;
+  lastPad={index:pad.index,id:pad.id};padHeld.clear();
+  for(const i of Object.keys(padActions))if(pressed(pad,i))padHeld.add(i);
+  return true;
+ };
  // Capture continuous modifiers at the physical edge, not the previous frame.
- // Only poll() can claim controller action edges or advance their held state.
+ // An observed replacement must not defer its baseline until the next poll:
+ // a new button pressed after this observation is a fresh eligible edge.
  const captureAim=()=>{
   const pad=readPad();
   if(!pad){resetPad();return aim();}
-  // An observed replacement ends the prior controller ownership epoch.
-  // Polling still exclusively claims controller actions and rearms held buttons.
-  if(lastPad&&(lastPad.index!==pad.index||lastPad.id!==pad.id))resetPad();
+  adoptPad(pad);
   return aim(padAim(pad));
  };
  on(window,"keydown",e=>{
@@ -151,7 +158,7 @@ export function arenaControls(root,active){
   const pad=readPad();
   if(!pad){resetPad();return;}
   analog=padAim(pad);
-  if(lastPad?.index!==pad.index||lastPad?.id!==pad.id){lastPad={index:pad.index,id:pad.id};padHeld.clear();for(const i of Object.keys(padActions))if(pressed(pad,i))padHeld.add(i);return;}
+  if(adoptPad(pad))return;
   for(const [i,act] of Object.entries(padActions)){
    if(pressed(pad,i)){if(!padHeld.has(i))edges.press(act,aim());padHeld.add(i);}
    else padHeld.delete(i);
