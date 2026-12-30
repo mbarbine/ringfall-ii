@@ -259,9 +259,17 @@ function relax(m,passes,freeBand=false){
   for(let pass=0;pass<passes;pass++){
     const src=pass%2?tmp:m.world,p=pass%2?m.world:tmp;
     for(let k=0;k<active.length;k++){
-      const i=active[k],end=row[i+1],n=end-row[i];
+      const i=active[k],begin=row[i],end=row[i+1],n=end-begin;
       let x=0,y=0,z=0;
-      for(let j=row[i];j<end;j++){
+      // Most panel interiors have six neighbours. Keep each addition in
+      // its original order, including the initial +0 for signed zeros.
+      if(n===6){
+        const b=list[begin],c=list[begin+1],d=list[begin+2];
+        const e=list[begin+3],f=list[begin+4],g=list[begin+5];
+        x=0+src[b]+src[c]+src[d]+src[e]+src[f]+src[g];
+        y=0+src[b+1]+src[c+1]+src[d+1]+src[e+1]+src[f+1]+src[g+1];
+        z=0+src[b+2]+src[c+2]+src[d+2]+src[e+2]+src[f+2]+src[g+2];
+      }else for(let j=begin;j<end;j++){
         const b=list[j];x+=src[b];y+=src[b+1];z+=src[b+2];
       }
       const a=3*i,w=freeBand?Math.max(.65,blend[i]):blend[i];
@@ -277,12 +285,17 @@ function relax(m,passes,freeBand=false){
 }
 
 function closest(group,x,y,z){
-  let winner=0,score=-Infinity;
+  let winner=0,score=-Infinity,i=0;
   const c=group.planes;
-  for(let i=0;i<c.length;i+=4){
-    const value=c[i]*x+c[i+1]*y+c[i+2]*z-c[i+3];
-    if(value>score){score=value;winner=i;}
+  // The paired plane evaluations are independent. Resolve in bank order
+  // to keep the earlier support when two scores are exactly equal.
+  for(;i+7<c.length;i+=8){
+    const a=c[i]*x+c[i+1]*y+c[i+2]*z-c[i+3];
+    const b=c[i+4]*x+c[i+5]*y+c[i+6]*z-c[i+7];
+    if(a>score){score=a;winner=i;}
+    if(b>score){score=b;winner=i+4;}
   }
+  if(i<c.length&&c[i]*x+c[i+1]*y+c[i+2]*z-c[i+3]>score)winner=i;
   return group[winner>>2];
 }
 

@@ -4,6 +4,21 @@
 // Metres. Deep overlaps are handled by the panel constraints before this pass.
 const reach=.009,gap=.004,cellsPerMetre=30;
 const hash=(x,y,z)=>(x+37*y+1369*z)&32767;
+
+// A shared bit proves a nonnegative normal dot product on the SAME panel.
+// An octant makes each product nonnegative. Each signed axis also owns a
+// cone narrower than 45 degrees: the axial product strictly dominates the
+// transverse dot product by Cauchy-Schwarz, with room for rounding.
+function outward(x,y,z,upper){
+  if(!Number.isFinite(x+y+z))return 0;
+  const a=x*x,b=y*y,c=z*z;
+  let mask=1<<((x<0)|((y<0)<<1)|((z<0)<<2));
+  mask|=(a>1.125*(b+c))<<(8+(x<0));
+  mask|=(b>1.125*(a+c))<<(10+(y<0));
+  mask|=(c>1.125*(a+b))<<(12+(z<0));
+  return mask<<(upper?14:0);
+}
+
 export function foldConstraints(mesh,g){
   const {world:p,rest,graph,inside,count,h}=mesh;
   const {rep}=graph;
@@ -23,11 +38,6 @@ export function foldConstraints(mesh,g){
   }
   return function solve(){
     heads.fill(-1);delta.fill(0);normal.fill(0);
-    for(let i=0;i<count;i++){
-      if(i!==rep[i]||inside[i])continue;
-      const a=3*i,key=hash(Math.floor(p[a]*cellsPerMetre),Math.floor(p[a+1]*cellsPerMetre),Math.floor(p[a+2]*cellsPerMetre));
-      next[a]=heads[key];heads[key]=a;
-    }
     // Area-weighted normals distinguish touching outer folds from the two
     // sides of an ordinary thin sleeve. Each face contributes to all corners.
     for(let k=0;k<tri.length;k+=3){
@@ -41,6 +51,15 @@ export function foldConstraints(mesh,g){
         normal[i]+=nx;normal[i+1]+=ny;normal[i+2]+=nz;
       }
     }
+    for(let i=0;i<count;i++){
+      if(i!==rep[i]||inside[i])continue;
+      const a=3*i,key=hash(Math.floor(p[a]*cellsPerMetre),Math.floor(p[a+1]*cellsPerMetre),Math.floor(p[a+2]*cellsPerMetre));
+      // Vertex links are three slots apart. Store the intersection of the
+      // remaining chain's valid directions alongside each link, in place.
+      const prior=heads[key];
+      next[a]=prior;heads[key]=a;
+      next[a+1]=outward(normal[a],normal[a+1],normal[a+2],top[a])&(prior<0?-1:next[prior+1]);
+    }
     let contacts=0;
     for(let k=0;k<tri.length;k+=3){
       const a=tri[k],b=tri[k+1],c=tri[k+2];
@@ -52,7 +71,7 @@ export function foldConstraints(mesh,g){
       if(area<1e-15)continue;
       const inv=1/Math.sqrt(area);
       nx*=inv;ny*=inv;nz*=inv;
-      const upper=top[a];
+      const upper=top[a],directions=outward(nx,ny,nz,upper);
       const loX=Math.floor((X+Math.min(0,x,u)-reach*Math.abs(nx))*cellsPerMetre);
       const loY=Math.floor((Y+Math.min(0,y,v)-reach*Math.abs(ny))*cellsPerMetre);
       const loZ=Math.floor((Z+Math.min(0,z,w)-reach*Math.abs(nz))*cellsPerMetre);
@@ -61,14 +80,14 @@ export function foldConstraints(mesh,g){
       const hiZ=Math.floor((Z+Math.max(0,z,w)+reach*Math.abs(nz))*cellsPerMetre);
       for(let t=loZ;t<=hiZ;t++)for(let s=loY;s<=hiY;s++)for(let r=loX;r<=hiX;r++){
         for(let i=heads[hash(r,s,t)];i!==-1;i=next[i]){
-          if(i===a||i===b||i===c)continue;
+          if(directions&next[i+1])break;
           const same=upper===top[i];
+          const facing=normal[i]*nx+normal[i+1]*ny+normal[i+2]*nz;
+          if(same&&facing>=0)continue;
+          if(i===a||i===b||i===c)continue;
           const dx=p[i]-X,dy=p[i+1]-Y,dz=p[i+2]-Z;
           const signed=dx*nx+dy*ny+dz*nz;
           if(signed < -reach || signed > (same ? gap : reach))continue;
-          const facing=normal[i]*nx+normal[i+1]*ny+normal[i+2]*nz;
-          if(same&&facing>=0)continue;
-          if(same&&(nearby(i,a)||nearby(i,b)||nearby(i,c)))continue;
           // For nested layers with aligned normals, keep the shirt outside.
           const sign=!same&&upper&&facing>=0?-1:1;
           const distance=signed*sign;
@@ -78,6 +97,7 @@ export function foldConstraints(mesh,g){
           const C=((y*dz-z*dy)*nx+(z*dx-x*dz)*ny+(x*dy-y*dx)*nz)*inv;
           const A=1-B-C;
           if(C<0||A<0)continue;
+          if(same&&(nearby(i,a)||nearby(i,b)||nearby(i,c)))continue;
           // Split the correction between the point and all three face corners.
           const correction=(gap-distance)*sign/(1+A*A+B*B+C*C);
           shift(i,correction,nx,ny,nz);
@@ -88,6 +108,7 @@ export function foldConstraints(mesh,g){
         }
       }
     }
+    if(!contacts)return 0;
     for(let i=0;i<p.length;i+=3){
       const length=delta[i]**2+delta[i+1]**2+delta[i+2]**2;
       if(!length)continue;
