@@ -110,7 +110,7 @@ export async function measureArena(renderer,controller,width,height,targetHz,cle
   const {drawCalls,triangles}=view.stats;
   const evidence=view.evidence(match);
   return {...timing,drawCalls,triangles,adapter,workload:{submissions,terminal:replayState(match)},
-   scene:{profile:evidence.profile,viewport:evidence.submitted.viewport,quality:evidence.quality,
+   scene:{profile:evidence.profile,output:evidence.output,viewport:evidence.submitted.viewport,quality:evidence.quality,
     nativeMaterials:evidence.nativeMaterials,probe:evidence.probe,shadowSize:evidence.shadowSize,gpuTimeMs:evidence.gpuTimeMs,
     camera:evidence.arena.camera,events:match.events.map(e=>({tick:e.t,type:e.type,outcome:e.outcome}))}};
  }catch(error){failure=error;throw error;}

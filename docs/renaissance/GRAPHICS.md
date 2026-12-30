@@ -28,7 +28,7 @@ The [tracking director](../../src/gpu-arena-director.js) evaluates five same-sid
 | --- | ---: | --- | --- |
 | Compatibility | 720 | Performance | Direct |
 | Performance | 1024 | Performance | Direct |
-| Balanced | 1280 | Auto | Direct |
+| Balanced | 1280 | Auto | Linear composite with an output transform when supported |
 | Cinematic | 1920 | Cinema | HDR when available |
 | Ultra | 2560 | Cinematic | HDR when available |
 | Capture / Film Studio | 1920 live, 3840 paused review | Cinematic | HDR when available |
@@ -36,6 +36,10 @@ The [tracking director](../../src/gpu-arena-director.js) evaluates five same-sid
 Displayed dimensions are drawing-buffer ceilings, subject to CSS size, device limits, motion preferences and optional scaling. The inner HDR target has its own bounded pixel budget. A 3840-pixel output does not establish native 4K shading. Auto starts with a conservative device profile based on coarse input, reported cores and memory. Adaptive resolution gathers 120 foreground intervals, defers changes during actions, buffered orders, locks, counts and recent events, and moves in eighth steps between half and full resolution. Recovery requires three clean windows. Cooldowns follow each change. Profiles and the 60 Hz fixed clock remain independent.
 
 Both cinematic lenses offer grade, vignette, a bounded scene exposure meter, bloom, grain and replay-only background focus beyond the farthest fitted body landmark. The [native lens](../../src/gpu-arena-film.js) additionally offers half-resolution ground-truth ambient occlusion, temporal reprojection AA in live play and a five-sample velocity blur in moving review. Temporal AA and velocity blur are opt-in. Reduced motion suppresses the variable exposure, bloom, grain, focus, temporal AA and blur. WebGL uses spatial antialiasing on supported higher profiles. No ray tracing, real-time global illumination, screen-space reflection equivalence or complete backend shader parity is claimed. Hair, garment, tattoo, portrait, signage and crowd details still require paired visual review.
+
+### Comparing display colour
+
+Balanced WebGPU applies its output transform to the composited frame. [Balanced WebGL](../../src/gpu-arena-output.js) now draws the real Arena into an RGBA16F target and runs the same ACES exposure and sRGB transfer after blending. This requires renderable half floats and four samples on the device. Otherwise the original direct WebGL path remains available. The comparison counts every submitted triangle including the colour transform. It rejects different workloads even on an identical device, camera and match. An unmarked buffer keeps its full pair, reverse, crane, detail and orbit views without creating a contact in the record.
 
 ## Measurement and promotion gate
 

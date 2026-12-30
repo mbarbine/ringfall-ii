@@ -35,7 +35,8 @@ export async function createArenaView(renderer,match,{
  if(!selected)throw RangeError("Unknown graphics profile");
  const native=renderer.backend?.isWebGPUBackend===true;
  const adapter=native?await import("./gpu-arena-nodes.js"):null;
- const film=selected.film?(native?(await import("./gpu-arena-film.js")).nativeFilm:r=>cinemaLens(r,true)):none;
+ const film=selected.film?(native?(await import("./gpu-arena-film.js")).nativeFilm:r=>cinemaLens(r,true)):
+  profile==="balanced"&&!native?(await import("./gpu-arena-output.js")).balancedOutput:none;
  const canvas=renderer.domElement,tracker=arenaDirector();
  const gpu=[];
  let timer=adapter?.gpuTimer(renderer),pending=false;
@@ -145,7 +146,10 @@ export async function createArenaView(renderer,match,{
    ...(gpu.length?summarizeFrames(gpu):{}),samplingEvery:6}:arena.frameMetrics?.snapshot()?.gpu;
   return {three:REVISION,profile,quality:arena.quality,scale,angle:arena.angle,projection:tracker.evidence,
    nativeMaterials:materials?.counts??null,probe:!!arena.scene.environment,shadowSize:renderer.shadowMap.enabled?arena.key.shadow.mapSize.x:0,
-   film:!!arena.expose,effects:{...host.effects},blood:arena.blood,submitted:structuredClone(stats),gpuTimeMs:gpuTime,arena:snapshot};
+   film:selected.film&&!!arena.expose,
+   output:profile==="balanced"&&(native?renderer.needsFrameBufferTarget:arena.expose)?"linear-composite":
+    selected.film&&arena.expose?"cinematic":"direct",
+   effects:{...host.effects},blood:arena.blood,submitted:structuredClone(stats),gpuTimeMs:gpuTime,arena:snapshot};
  }
  const device=native&&renderer.backend.device;
  let scope=false;
