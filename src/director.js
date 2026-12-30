@@ -5,7 +5,7 @@ const landingAngle=id=>/suplex|whirl|gutwrench/.test(id)?"Corner":"Apron";
 import {aerialThrows} from "./first-bell.js";
 const catches=new Set(aerialThrows.flat().map(row=>row[0]));
 export const angles = ["Auto","Apron","Hard cam","Corner","Crane","Ringside"];
-export const rates = [1, .7, .85];
+export const rates = [1, .85, .7, .5, .25];
 
 export function cycle(items,value) {
   return items[(items.indexOf(value)+1)%items.length];

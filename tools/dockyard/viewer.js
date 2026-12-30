@@ -1,3 +1,4 @@
+import {rehearsalRate} from './replay-tempo.js';
 import {practiceController} from './practice.js';
 import {simulate} from './episode.js';
 import {evaluate,rigCache} from './fit.js';
@@ -256,7 +257,7 @@ function syncVideo(ref,rate){
   $('source').style.opacity=layout==='split'?1:Number($('opacity').value)/100;
   if(!visible)video.pause();
   else {
-    if(!playing||packet||intake){
+    if(!playing||packet||intake||rate<.25){
       video.pause();
       if(Math.abs(video.currentTime-time)>.0002)video.currentTime=time;
     }else{
@@ -295,7 +296,7 @@ function syncVideo(ref,rate){
 }
 function speed(){
   const cinema=$('angle').value==='cinema'&&!$('reduced').checked;
-  return Number($('rate').value)*(highlightFrame(ep.clip,tick,cinema)?.rate??1);
+  return rehearsalRate($('rate').value,ep.beat,tick,$('reduced').checked,highlightFrame(ep.clip,tick,cinema)?.rate??1);
 }
 function selected(){
   const kind=$('variant').value;
@@ -433,6 +434,9 @@ function draw(){
   if(loading||outage)return;
   if(practice.active()){practice.draw();return;}
   expire();
+  const rate=$('rate');
+  rate.querySelector('[value="exchanges"]').disabled=$('reduced').checked;
+  if($('reduced').checked&&rate.value==='exchanges')rate.value='1';
   const row=ep.frames[tick],settings={...view(),actor:Number($('actor').value)},variant=$('variant').value;
   const ref=sampleReference(reference?.packet,ep,tick);
   if(reference)syncVideo(ref,speed());
@@ -476,7 +480,7 @@ function animate(at){
   }
   if(!loading && playing){
     // A stalled decoder must not show marks from a later frame over old pixels.
-    if((reference?.packet||reference?.intake)&&!$('source').hidden&&video.seeking){
+    if((reference?.packet||reference?.intake||speed()<.25)&&!$('source').hidden&&video.seeking){
       last=at;requestAnimationFrame(animate);return;
     }
     const elapsed=Math.min(100,at-last);last=at;partial+=elapsed*.06;

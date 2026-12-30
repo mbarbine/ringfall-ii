@@ -1,5 +1,6 @@
 // src/impact-settle.js
 import {receivedFlight} from './flight-response.js';
+import {presentedStrikeEvent} from './combat-presentation.js';
 // Bounded damped secondary rotations, sampled from the recorded contact clock.
 // No dynamic body, root translation, contact volume or action timing changes.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -60,14 +61,21 @@ export function impactSettle(f,events,tick,contactCompleteAt=null){
   // Attacker receives a small delayed recoil only after a recorded contact.
   // Never borrow a hit from an earlier instance of the same named move.
   if(f.mode!=='attack'||!['P','K'].includes(f.strikeKey)||!f.hit||!Number.isFinite(f.actionStartedAt)||!Number.isFinite(f.duration)||f.duration<=0)return zero();
-  const hit=events.findLast(e=>e.attacker===f.slot&&e.move===f.action&&['hit','block'].includes(e.outcome)&&e.t>=f.actionStartedAt&&e.t<=tick);
-  if(!hit)return zero();
+  const hit=presentedStrikeEvent(f,events,tick);
+  if(!hit||(hit.outcome!=='hit'&&hit.outcome!=='block'))return zero();
   const end=Math.min(16, f.actionStartedAt+f.duration-hit.t);
   const age=tick-hit.t,force=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,0,1.6)*(hit.outcome==='block'?.55:1);
   const delay=Number.isFinite(contactCompleteAt)?Math.max(4,contactCompleteAt-hit.t):4;
+  if(age<=delay||age>=end||!force)return zero();
   const wave=spring(age,delay,end,27)*force;
-  if(!wave)return zero();
   const kick=f.strikeKey==="K",side=hit.side===-1?-1:1;
+  // The shoulder gives first. A kick takes longer to rebalance than a punch.
+  // Ease the chin back towards guard, softening abbreviated recoveries and
+  // keeping an unsided block neutral rather than inventing a turn.
+  const lag=kick?2:1.25,span=end-delay-lag;
+  const u=span>0?clamp((age-delay-lag)/span,0,1):0;
+  const tuck=16*u*u*(1-u)*(1-u)*smooth(span/6)*force;
+  const turn=hit.side===1||hit.side===-1?-side*(kick?.072:.052)*tuck:0;
   return {chestX:(kick?-.082:-.064)*wave,chestZ:side*(kick ? .052 : .028)*wave||0,
-    headX:.033*wave,headY:0};
+    headX:.036*tuck,headY:turn||0};
 }

@@ -11,6 +11,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node tools/test-suite.mjs",
+    "study:motion": "node tools/dockyard/strike-study.mjs",
+    "test:motion": "node --test --test-concurrency=2 tests/combat-clock.test.js tests/impact-tempo.test.js tests/impact-settle.test.js tests/ultra.test.js tests/motion-*.test.js tests/combat-learning*.test.js tests/replay-analysis.test.js tests/dockyard/replay-tempo.test.mjs",
     "test:dockyard": "node --test --test-concurrency=1 tests/dockyard/*.test.mjs",
     "test:dockyard:python": "\"${PYTHON:-python3}\" -B -m unittest discover -s tests/dockyard -v",
     "qualify": "node tools/qualify-release.mjs",

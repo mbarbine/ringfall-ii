@@ -74,7 +74,7 @@
         <button id="roll">▶ Play</button>
         <input id="reviewTick" type="range" min="0" max="1" value="0" aria-label="Counter review tick">
         <output id="readout" for="reviewTick"></output>
-        <select id="filmRate" aria-label="Counter review speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+        <select id="filmRate" aria-label="Counter review speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option><option value=".125">⅛×</option><option value="exchanges">Slow exchanges</option></select>
       </div>
       <div class="controls">
         <button id="toFork">Decision</button><button id="toResult">Outcome</button><button id="toReady">Return to control</button>
@@ -90,7 +90,7 @@
       <button id="prev" aria-label="Previous tick">❮</button><button id="play" disabled>▶ Play</button><button id="next" aria-label="Next tick">❯</button>
       <output id="clock">0.00 s</output><span class="spacer"></span>
       <label><input id="loop" type="checkbox" checked> Loop</label>
-      <select id="rate" aria-label="Review speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+      <select id="rate" aria-label="Review speed"><option value="exchanges">Slow exchanges</option><option value=".125">⅛×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
     </div>
     <div id="chapters"></div>
   </div>

@@ -43,7 +43,8 @@ import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
 import {installDeskNavigation,revealDeskSection,syncDeskPwa} from "./desk-navigation.js";
 import {surfaceImpactPolicy} from "./surface-impact.js";
 import {floorStrikePolicy} from "./strike-context.js";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint,exchangePaint} from "./combat-clock.js";
+import {allowImpactTempo,createImpactTempo} from "./impact-tempo.js";
+import {maximumCombatCredit,responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint,exchangePaint} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -355,6 +356,7 @@ async function reviewRetainedMotion(id){
     unavailable("The recording expired or could not be saved for Motion Lab.");
   }
 }
+const impactTempo=createImpactTempo();
 let focusUntil = 0, pendingImpact = null, pendingNeutral = false;
 let updateAt = performance.now(), frameAt = updateAt,
   flags = storage.get("unlocks", {}),
@@ -433,7 +435,7 @@ function tone(freq, len) {
 }
 const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
-  captions:true,entrances:false,stats:false,...storage.get("settings",{})
+  captions:true,entrances:false,stats:false,impactSlowMotion:false,...storage.get("settings",{})
 };
 installAdrenalineSettings({document,anchor:$("kinetic-enabled").closest("details"),settings,
   persist:()=>storage.set("settings",settings)});
@@ -529,6 +531,7 @@ $("pace").onclick = () => {
     return;
   }
   if (match.options.mode==="training") return;
+  impactTempo.reset();
   pace = cycle(rates,pace);
   storage.set("pace",pace);
   label($("pace"),pace+"×");
@@ -564,11 +567,15 @@ function frameStage(stage,operation){
   return measureFramePhase(true,framePhases,stage,()=>runtimeBoundary.stage(stage,operation),()=>performance.now());
 }
 let timing = null;
-for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
+for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",reduced:"motion-reduced",impactSlowMotion:"impact-slow-motion",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
   el[prop]=settings[key];
   el.onchange=()=>{
     settings[key]=el[prop];storage.set("settings",settings);
+    if(key==="impactSlowMotion" || key==="reduced"){
+      impactTempo.reset();
+      $("impact-slow-motion").disabled=!!settings.reduced;
+    }
     arena?.configure(settings.graphics,settings.reduced);
     syncFrameCapture();
     if(["stats","graphics","reduced"].includes(key)){frameTimes.reset();framePhases.reset();}
@@ -576,7 +583,9 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
     if(!settings.captions)$("broadcast-call").hidden=true;
   };
 }
+$("impact-slow-motion").disabled=!!settings.reduced;
 function stopPresentation(){
+  impactTempo.reset();
   captureFrameStats(false);
   if(arena)arena.frameMetricsEnabled=false;
   intro=celebration=openingPress=null;matchCinema=null;setLetterbox(0);frameTimes.reset();framePhases.reset();captionEvent=0;
@@ -2701,7 +2710,9 @@ function advancePlay(now, singleStep = false, painting = false) {
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       localRate(match,pace,replay?1:slamRate(match,settings.reduced),1-.45*focus*focus);
-    credit = combatCredit(credit,dt*1000,rate,singleStep);
+    const slowImpact=allowImpactTempo(match,settings,studio,pace,replay,ws,gym||ground);
+    let tempo=slowImpact?impactTempo.rate(match):1;
+    credit = combatCredit(credit,dt*1000,rate*tempo,singleStep);
     while (credit >= DT && !paused) {
       credit -= DT;
       if (ground && arenaWalk) {
@@ -2891,6 +2902,13 @@ function advancePlay(now, singleStep = false, painting = false) {
           combatLearning.observe(match);
         }
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
+        if(slowImpact){
+          // Reprice only unspent elapsed time across the contact boundary,
+          // including frames where several simulation steps are due.
+          const nextTempo=impactTempo.observe(match);
+          credit=Math.min(maximumCombatCredit,credit*nextTempo/tempo);
+          tempo=nextTempo;
+        }
         if(!replay && match.players[0].actionStart===match.tick) {
           if(match.version<39 && frameStatsRequested() && cmd.act && capturedAt!=null &&
              match.players[0].inputFeedback?.pressedAt===match.tick) {

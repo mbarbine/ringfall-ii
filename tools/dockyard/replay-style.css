@@ -13,3 +13,16 @@
 .replay-review #bout-verification{color:var(--acid)}
 .replay-review h1{overflow-wrap:anywhere}
 @media(max-width:620px){.replay-review header{flex-wrap:wrap;gap:12px}.replay-review #bout-stage{height:45vh;min-height:290px}.replay-review #bout-time{font-size:12px;min-width:0}}
+.replay-review #bout-tempo{font:600 12px var(--mono);color:var(--acid);min-width:5ch}
+.replay-review #bout-detail small,.replay-review #bout-detail button{margin:0}
+.replay-review #bout-detail .controls{gap:6px}
+.replay-review #bout-detail button{width:auto;min-width:40px;min-height:40px}
+.replay-review #bout-detail button:disabled{cursor:default}
+.replay-review #bout-move{font-size:18px;line-height:1.25;margin-top:10px;overflow-wrap:anywhere}
+.replay-review #bout-pair{margin-top:5px;color:#dce6f0;overflow-wrap:anywhere}
+.replay-review #bout-phases{margin-top:12px}
+.replay-review #bout-phases button{font-size:12px;padding:6px 9px}
+.replay-review #bout-phases [aria-current=time]{background:#313b20;border-color:#708542;color:var(--acid)}
+.replay-review #bout-distance{border-top:1px solid var(--edge);padding-top:10px;line-height:1.5}
+.replay-review #bout-distance:empty{display:none}
+@media(max-width:620px){.replay-review #bout-detail button,.replay-review .transport button,.replay-review .transport select{min-width:44px;min-height:44px}}

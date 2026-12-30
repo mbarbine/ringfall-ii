@@ -1,6 +1,6 @@
 # Dockyard Motion Lab
 
-Compare the same legal exchange on Chad and Dale, from approach through both returns to control. [Open the live lab](https://frwf2.ja1.io/motion-lab) or use the offline server below. Both run the same browser code. Use only synthetic or authorized non-sensitive samples on the public site. Keep private footage on the isolated local server. The public build bundles the browser dependencies and strips the development import map. Verify it with `node tests/dockyard/route.mjs https://frwf2.ja1.io/motion-lab`. The production game, network protocol, replay rules and packaged assets are unchanged.
+Compare the same legal exchange on Chad and Dale, from approach through both returns to control. [Open the live lab](https://frwf2.ja1.io/motion-lab) or use the offline server below. Both run the same browser code. Use only synthetic or authorized non-sensitive samples on the public site. Keep private footage on the isolated local server. The public build bundles the browser dependencies and strips the development import map. Verify it with `node tests/dockyard/route.mjs https://frwf2.ja1.io/motion-lab`. The network protocol, replay rules and packaged art remain unchanged.
 
 ```sh
 node tools/dockyard/serve.mjs
@@ -19,6 +19,12 @@ Choose Slam or Reversal, the initiator, and walk-in or close start. Scrub to zer
 | Earlier comparisons | Wrist guide on a reviewed reference, or original ankle-proxy support experiment | Reproduce the earlier comparison separately |
 
 The default guide uses the Chelsea and Wrecking Ball rigs replaying the same scripted exchange. This is a **synthetic control**. Toggling tracks retains the same tick. A guide can influence selected free axes or limb swivels. The game owns action legality, roots, hits, life, timers, reversal windows and recovery. The camera reads the highlight and exchange-cinema curves. All variants retain the full exchange and 18 ticks after both players are ready.
+
+## Study an exchange
+
+Choose **Slow exchanges** to ease to quarter speed near the resolution, or choose **⅛×** for a fixed close look. These choices work for the simulated Slam, the reversal, either counter take and a verified local recording. In a recording, use **Previous** or **Next** in the exchange panel, then jump to the observed start, resolution or either return to ready. The distance and closing speed describe the two fighter roots one tick before resolution.
+
+[Motion Lab and combat learning](../../docs/architecture/MOTION-LEARNING.md) describes the offline experiment, local counters and signed replay statistics. Run `npm run study:motion` to generate a fresh simulation study. No media or personal input is needed.
 
 ## Play the counter
 

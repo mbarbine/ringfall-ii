@@ -1,6 +1,7 @@
 // Local interactive branch of the same paired exchange. The scratch actors
 // own chronological pose history. The shared stage displays snapshots only.
 // The input, alternative and score never leave this module or enter storage.
+import {rehearsalRate} from './replay-tempo.js';
 import {loadActor} from '../../src/actors.js';
 import {highlightFrame} from '../../src/highlight-desk.js';
 import {audit,bakeFrame,rigCache} from './fit.js';
@@ -151,6 +152,9 @@ export function practiceController({getStage,getCache,available,returnToReview})
   function draw(){
     if(!active())return;
     if(state==='replay'){
+      const speed=$('filmRate');
+      speed.querySelector('[value="exchanges"]').disabled=$('quiet').checked;
+      if($('quiet').checked&&speed.value==='exchanges')speed.value='1';
       const ep=current(),row=ep.frames[tick],other=pair.takes[1-index].frames[tick];
       paint(row,ep,$('ghost').checked?other?.players:null);
       $('reviewTick').value=tick;
@@ -293,7 +297,7 @@ export function practiceController({getStage,getCache,available,returnToReview})
   function rate(){
     const ep=current();
     const scale=$('quiet').checked||$('filmAngle').value!=='cinema'?1:(highlightFrame(ep.clip,tick,true)?.rate??1);
-    return Number($('filmRate').value)*scale;
+    return rehearsalRate($('filmRate').value,ep.beat,tick,$('quiet').checked,scale);
   }
   function choose(i,t){
     if(!pair)return;
