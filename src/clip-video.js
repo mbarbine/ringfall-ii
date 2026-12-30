@@ -41,6 +41,7 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  const stop=(save,error)=>{
   if(closed)return;
   if(outcome){
+   if(save&&expireIfOverdue())return;
    if(outcome.save&&!save){outcome={save:false,error};settle(error);}
    return;
   }
@@ -77,7 +78,7 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
     let blob;
     // Assembly can fail under allocation pressure; retire capture before reporting failure.
     try{blob=new Blob(parts,{type:recorder.mimeType||mimeType});}catch(error){settle(error);return;}
-    settle(null,blob);
+    if(!expireIfOverdue())settle(null,blob);
    }else settle(outcome?.error??Error("Recording canceled"));
   });
   recorder.start(250);
