@@ -1990,7 +1990,11 @@ function paintHud(m = match) {
   }
   const contextGuide=p.mode!=='ready'&&p.mode!=='carrier'&&arenaGuide?.cue?arenaGuide:
     objectGuide?.cue?objectGuide:arenaGuide;
-  if(!replay&&contextGuide?.cue&&(!response||p.mode==='carrier')&&!fightOut&&!timing?.cue&&
+  // A nearby prop still has its shortcut while the local bell waits for
+  // the first input. Keep the opening directions readable until that tap.
+  const waitingAtBell=!ws&&!replay&&!training&&!m.tick&&p.mode==="ready"&&!armed&&
+    waitForOpeningInput(m,{},{mobile:mobile.matches,quick:quickOpening});
+  if(!waitingAtBell&&!replay&&contextGuide?.cue&&(!response||p.mode==='carrier')&&!fightOut&&!timing?.cue&&
      !m.pin&&!m.lock&&!m.standCount&&!m.intermission)label(coach,contextGuide.cue);
   if(reply)paintCounter(response);
   if(armed){

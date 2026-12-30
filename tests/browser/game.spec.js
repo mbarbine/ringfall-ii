@@ -663,6 +663,7 @@ test("spectator card pauses, replays its seed and draws another pair without XR"
   page.on("pageerror", e => errors.push(e.message));
   await page.addInitScript(() => Object.defineProperty(navigator, "xr", { value: undefined }));
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("#watch-card").click();
   await expect(page.locator("#pause")).toBeEnabled({ timeout: 60000 });
   await expect(page.locator("#tabletop")).toBeHidden();
@@ -857,10 +858,11 @@ test("a five-minute Iron Man link books the full clock and a readable score on a
     await expect(page.locator("#tally")).toHaveText("0–0");
     await expect(page.locator("#tally")).toBeVisible();
     const overlap = await page.evaluate(()=>{
-      const score = document.querySelector("#tally").getBoundingClientRect();
+      const scores = [...document.querySelectorAll("#tally,.clock,#combat-learning-status:not([hidden])")]
+        .map(el=>el.getBoundingClientRect());
       return [...document.querySelectorAll(".fighter-ui")].some(el=>{
-        const rect = el.getBoundingClientRect();
-        return rect.right>score.left && rect.left<score.right;
+        const rect=el.getBoundingClientRect();
+        return scores.some(score=>rect.right>score.left && rect.left<score.right);
       });
     });
     expect(overlap).toBe(false);

@@ -994,7 +994,8 @@ dialog p {
   .fighter-ui .meter.stam {height:3px;margin-top:2px}
   .fighter-ui .fighter-stats {display:block;margin-top:4px;font:700 9px/1.2 Arial,sans-serif;letter-spacing:0;white-space:pre-line;overflow-wrap:break-word;max-width:100%;min-height:2.4em;overflow:hidden}
   .hud-tag,#venue-name,#crowd-call,#broadcast-call {display:none}
-  .clock {top:var(--top);padding:0;background:none}
+  /* Keep the entire center stack inside the 56 px gap between both HP bars. */
+  .clock {top:var(--top);padding:0;background:none;width:52px}
   .clock b {font-size:16px}
   #range {font-size:9px;letter-spacing:0}
   #feed {top:calc(var(--top) + 67px);font-size:17px;pointer-events:none}
@@ -1050,7 +1051,8 @@ dialog p {
   display:block;
   font:800 13px/1.2 ui-monospace,monospace;
   color:var(--gold);
-  margin-top:3px;
+  width:max-content;
+  margin:3px auto 0;
 }
 /* Hold the score across the cut between falls. */
 #fall-card:not([hidden]) {
@@ -1685,6 +1687,12 @@ dialog p {
 .combat-learning-toggle input {width:20px;height:20px;margin:0;accent-color:var(--gold);}
 #clear-combat-learning {min-height:44px;font-size:.82rem;}
 #combat-learning-status {max-width:24ch;margin:4px auto 0;font-size:10px;line-height:1.3;color:var(--gold);}
+@media (pointer:coarse),(max-width:750px) {
+  .clock #combat-learning-status:not([hidden]) {
+    display:block;white-space:normal;text-transform:none;letter-spacing:0;
+    font:700 10px/1.08 Arial,sans-serif;overflow-wrap:break-word;text-wrap:balance;
+  }
+}
 .combat-learning-result {display:block;margin-top:10px;font-size:.85em;line-height:1.4;}
 .desk-actions .motion-lab-link {display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:10px 14px;color:inherit;border:1px solid #ffffff38;border-radius:4px;text-decoration:none;}
 .desk-actions .motion-lab-link:hover {border-color:var(--gold);color:var(--gold);}
