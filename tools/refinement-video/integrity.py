@@ -8,14 +8,39 @@ import math
 import os
 import stat
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 
+@contextmanager
+def _regular_reader(path: Path, mode: str, **kwargs):
+    # Bind the read to the inspected inode. Nonblocking/no-follow flags also
+    # guard a FIFO or link substituted between inspection and open on POSIX.
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Evidence reader requires a regular file.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        raise
+    except OSError as error:
+        raise ValueError("Evidence file could not be safely opened.") from error
+    try:
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            raise ValueError("Evidence file changed between inspection and open.")
+        with os.fdopen(fd, mode, closefd=False, **kwargs) as reader:
+            yield reader
+    finally:
+        os.close(fd)
+
+
 def digest(path: Path) -> str:
     h = hashlib.sha256()
-    with path.open("rb") as f:
+    with _regular_reader(path, "rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
@@ -60,7 +85,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def load_json(path: Path) -> Any:
     # Receipts must have one interpretation; parse_constant alone misses overflow.
-    with path.open(encoding="utf-8") as f:
+    with _regular_reader(path, "r", encoding="utf-8") as f:
         return json.load(f, parse_constant=_reject_constant, parse_float=_finite_float,
                          object_pairs_hook=_unique_object)
 
