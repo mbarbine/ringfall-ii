@@ -172,10 +172,11 @@ export async function createArenaView(renderer,match,{
   arena.configure(selected.quality,reduced);
   arena.blood=blood;arena.angle=angle;
   await loadVenue(arena,match);check();
-  if(native)materials=adapter.installNativeMaterials(arena);
   // The first pose populates cloth, crowd, condition, lighting, probe,
-  // equipment and camera visibility before the pipeline warm-up.
+  // equipment and camera visibility before the pipeline warm-up. Bind
+  // native materials after the lazy mat atlas exists, before any submission.
   arena.draw(match,0);check();
+  if(native)materials=adapter.installNativeMaterials(arena);
   await renderer.compileAsync(arena.scene,arena.camera);check();
   host.preparing=false;
   draw(match);
