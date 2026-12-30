@@ -31,6 +31,14 @@ try{
   const {groundStrikePolicy}=await import('/src/ground-strikes.js');
   const input=new Input(()=>true);
   Object.defineProperty(navigator,'getGamepads',{value:()=>window.pad?[window.pad]:[]});
+  // Connect at rest. A held chord on a reconnected controller belongs to
+  // the old card and cannot stand in for the fresh press under test.
+  window.chord=(key,held)=>{
+    window.pad={id:'Local shortcut fixture',index:0,connected:true,
+      axes:[Number(key==='KeyD'),-Number(key==='KeyW')],
+      buttons:Array.from({length:16},(_,i)=>({pressed:held&&(i===5||i===8)}))};
+    input.pollGamepad(true);
+  };
   const paint=attachCalls(document.getElementById('calls'),input);
   window.init=(kind,s)=>{
     const ids=s?['dale','chad']:['chad','dale'];
@@ -149,14 +157,20 @@ try{
    assert.deepEqual(await advance(85),[id]);
    assert.equal((await p.evaluate(()=>state())).mode,'ready');
    await start('league');
-   await p.evaluate(key=>{
-     window.pad={axes:[Number(key==='KeyD'),-Number(key==='KeyW')],
-       buttons:Array.from({length:16},(_,i)=>({pressed:i===5||i===8}))};
-   },direction);
+   await p.evaluate(key=>{chord('',false);chord(key,true);},direction);
    assert.deepEqual(await advance(1),[]);
-   await p.evaluate(()=>window.pad=null);
+   await p.evaluate(()=>chord('',false));
    assert.deepEqual(await advance(85),[id]);
    assert.equal((await p.evaluate(()=>state())).mode,'ready');
+   await p.evaluate(()=>window.pad=null);
+   await start('league');
+   assert.deepEqual(await advance(1),[]);
+   await p.evaluate(key=>chord(key,true),direction);
+   assert.deepEqual(await advance(1),[]);
+   assert.equal((await p.evaluate(()=>state())).mode,'ready');
+   await p.evaluate(()=>chord('',false));
+   assert.deepEqual(await advance(85),[]);
+   await p.evaluate(()=>window.pad=null);
   }
   await start('tired');
   for(const i of [1,2,3,4])await rejected(i,/Needs [0-9]+ stamina/);
@@ -293,5 +307,6 @@ try{
  }
  console.log('158/158 local ringside keyboard runs matched ledger identity, event tick and recovery');
  assert.deepEqual(errors,[]);
+ console.log('6/6 held chords on controller reconnection stayed inactive through release');
  console.log('50/50 touch, keyboard and virtual controller command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
 }finally{await b.close()}
