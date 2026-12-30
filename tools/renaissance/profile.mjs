@@ -331,6 +331,7 @@ function snapshot(){
 export function checkWindow(run){
   const {before,after,flags,elapsedMs,frames}=run;
   const evidence=flags==="evidence"||flags==="tracked",tracked=flags==="tracked";
+  const expectTrace=tracked&&run.traceShipped!==false;
   for(const point of [before,after]){
     check(isDeepStrictEqual(point.controls,{graphics:"auto",stats:flags==="stats",venue:"dome",
       player:"chad",opponent:"dale",format:"standard",hidden:false,pace:"1×",reduced:false,
@@ -338,7 +339,7 @@ export function checkWindow(run){
     check(!point.graphics.lost&&point.graphics.width===960&&point.graphics.height===540&&point.graphics.antialias===true,
       "Unexpected WebGL drawing buffer, lost context or disabled antialiasing.");
     const game=point.gameplay;
-    check(evidence===!!game&&tracked===!!point.trace&&tracked===(point.auditInvalid!==null),
+    check(evidence===!!game&&expectTrace===!!point.trace&&tracked===(point.auditInvalid!==null),
       "Unexpected diagnostic flags.");
     if(game)check(game.rules===39&&game.venue==="dome"&&game.phase==="live"&&game.tick>0&&
       isDeepStrictEqual(game.ids,["chad","dale"])&&game.quality==="auto"&&game.effectiveQuality==="auto"&&
@@ -390,13 +391,15 @@ function frameWindow({frames,draws}){
 async function exercise(page,run,signal){
   for(let i=0;!signal.aborted;i++){
     if(run.poll){
-      const ms=await page.evaluate(()=>{
+      const ms=await page.evaluate(traceShipped=>{
         const start=performance.now();
-        // Read the same three reports as endurance.mjs without shipping
-        // their bodies, or polling in the unobserved ordinary desk.
-        window.frwfGameplayEvidence(true);window.frwfCombatTrace();window.frwfVisualAudit();
+        // Older builds predate the combat trace. Require every report
+        // present in the pinned source and never guess from a failed call.
+        window.frwfGameplayEvidence(true);
+        if(traceShipped)window.frwfCombatTrace();
+        window.frwfVisualAudit();
         return performance.now()-start;
-      });
+      },run.traceShipped);
       run.pollMs.push(ms);
     }
     if(signal.aborted)break;
@@ -522,9 +525,11 @@ export async function profileDesk(options){
   check(!inside(out,root)&&!inside(out,home),"Keep results outside both checkouts.");
   const build=await offlineBuild(root),harnessSha256=await harnessHash(),served=new Map();
   const plan=profilePlan(options.series);
+  const traceShipped=execFileSync("git",["ls-tree","--name-only",revision,"--","src/combat-trace.js"],
+    {cwd:root,encoding:"utf8"}).trim()==="src/combat-trace.js";
   const result={schema:1,kind:"renaissance-desk-profile",revision,...build.identity,harnessSha256,
     node:process.version,platform:process.platform,architecture:process.arch,browser:null,
-    viewport,quality:"auto",warmup:options.warmup,frames:options.frames,series:options.series,
+    viewport,quality:"auto",traceShipped,warmup:options.warmup,frames:options.frames,series:options.series,
     sourceMaps:{requested:options.maps,indexed:0},startedAt:new Date().toISOString(),complete:false,
     notes,runs:[],errors:[]};
   await mkdir(out,{mode:0o700});
@@ -545,7 +550,7 @@ export async function profileDesk(options){
     browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,args,timeout:30_000});
     result.browser="Chromium "+browser.version();
     for(const task of plan){
-      const run={...task,frames:task.instrument==="submissions"?60:options.frames,
+      const run={...task,traceShipped,frames:task.instrument==="submissions"?60:options.frames,
         unavailableServiceRequests:0,inputCount:0,pollMs:[],errors:[],complete:false};
       result.runs.push(run);
       try{await runCard(browser,build,maps,served,run,options.warmup);}

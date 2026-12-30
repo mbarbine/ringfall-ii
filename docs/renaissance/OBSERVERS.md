@@ -22,3 +22,5 @@ node tools/renaissance/comparison.mjs --baseline "$ORIGINAL" --root . --revision
 - [Build integrity](../../tools/renaissance/offline-build.mjs) checks the Worker source, manifest and every requested asset against recorded digests. Use a freshly built candidate and retain its exact Git revision, manifest hash, device, browser version and any competing workload with results. The check establishes internal consistency. It does not authenticate a publisher or qualify a release.
 
 Dispose of the temporary capture directory after review according to the source's retention terms. No match data, raw images or profiles belong in the public game.
+
+The profiler records `traceShipped` from the inspected Git tree. Builds predating the local combat trace must still supply the visual audit and gameplay evidence in tracked windows. For newer builds a missing trace fails the window. Treat polled runs with different reports as different workloads.
