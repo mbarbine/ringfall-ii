@@ -195,7 +195,9 @@ test("earlier motion policies keep their Freight handoff after a late score",()=
     for(const kineticPolicy of [undefined,"recovery-v1","response-v2"]){
       const {frames,impact}=record(0,false,1.84,2,ids,{kineticPolicy});
       const late=frames.at(-3),ready=frames.at(-2);
-      assert(late.events.find(resolution)?.t>impact);
+      const scored=late.events.find(resolution);
+      assert.equal(scored?.outcome,"hit");
+      assert.equal(scored.t,impact+7);
       samePose(direct(cast,ready,late),direct(cast,ready,unscored(late)),kineticPolicy??"unmarked");
     }
   }finally{cast.forEach(actor=>actor.release());}
@@ -227,3 +229,56 @@ test("quarter-tick replay samples keep the returning boot above the mat",()=>{
     assert(Math.abs(floor)<.001);
   }finally{cast.forEach(actor=>actor.release());}
 });
+
+// On a full return the ankle already reaches its authored target. Turning
+// the fitted sole must preserve that endpoint, even before a new command.
+for(const [seat,guard,range,delay,result,ids] of [
+  [0,false,1.52,99,"hit",["chad","dale"]],
+  [1,false,1.52,99,"hit",["mondo","vex"]],
+  [1,true,1.52,99,"block",["thomas","beer_bandit_bill"]],
+  [0,true,1.52,99,"block",["wrecking_ball","chelsea"]],
+  [0,false,1.68,99,"short",["chad","dale"]],
+  [1,true,1.80,0,"miss",["chad","dale"]],
+]){
+  test(ids[0]+" ordinary Freight "+result+" levels the drawn sole, seat "+seat,async()=>{
+    const {frames,impact,ready}=record(seat,guard,range,delay,ids);
+    const event=frames.at(-1).events.find(e=>e.move===action&&e.attacker===seat&&e.outcome);
+    const scored=result==="hit" || result==="block";
+    assert.equal(event?.outcome,result);
+    assert.equal(event.t,scored ? impact : impact+8);
+    await preload(ids);
+    const cast=frames[0].players.map(f=>fittedActor(f.id)),actor=cast[seat];
+    let foot,surface,last;
+    function sample(frame){
+      poseCard(cast,frame);
+      foot??=actor.contacts.find(c=>c.side===actor.kickingSide);
+      if(frame.tick<ready-7 || frame.tick>ready)return;
+      const {leg}=foot;
+      const ankle=point(leg.tip),boot=leg.tip.getWorldQuaternion(new Quaternion());
+      assert(ankle.distanceTo(leg.tipPosition)<1e-6,"sole adjustment moved the solved ankle");
+      surface??=bootSurface(actor,leg.tip);
+      const skin=surface();
+      assert(skin.every(p=>p.y>=actor.root.position.y-.001),"boot crossed mat at "+frame.tick);
+      if(!scored)assert(!actor.impactMark,"free swing borrowed a contact");
+      return {ankle,boot,skin};
+    }
+    function plant(stance,prior){
+      assert(stance.boot.angleTo(prior.boot)<.02,"sole snapped into stance");
+      const travel=stance.ankle.distanceTo(prior.ankle);
+      assert(maxStep(stance.skin,prior.skin)<travel+.015,"visible roll beyond ankle travel");
+    }
+    try{
+      for(const frame of frames){
+        const before=JSON.stringify(frame),pose=sample(frame);
+        assert.equal(JSON.stringify(frame),before);
+        if(frame.tick===ready)plant(pose,last);
+        last=pose;
+      }
+      const first=sample(frames.at(-3)),again=sample(frames.at(-3));
+      assert(maxStep(first.skin,again.skin)<1e-6,"held replay frame drifted");
+      plant(sample(frames.at(-2)),again);
+      const seek=sample(frames.at(-3));
+      assert(maxStep(first.skin,seek.skin)<1e-6,"backward seek drifted");
+    }finally{cast.forEach(actor=>actor.release());}
+  });
+}

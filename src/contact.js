@@ -28,7 +28,7 @@ import {bodyFlight} from "./flight-pose.js";
 import { launches,flightProfile } from "./breakaway.js";
 import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
-import { reachLimit, strikeWindow } from "./exchange.js";
+import { contactEnd, reachLimit, strikeWindow } from "./exchange.js";
 import {visibleStrikeResult} from "./combat-presentation.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { kickChoreography } from "./kick-choreography.js";
@@ -1893,17 +1893,25 @@ function chamberPole(actor,chain,tip,side,phase,profile,frontBlock=false){
 const releaseDelay=.15,descent=.19;
 // A seek may start after the contact pose has gone. Use the original
 // scored tick, never the first draw of a guard or recoil on this client.
-function lateFreight(actor,foot,f,frame){
-  if(!frame || !f?.hit || !freightHinge(actor,foot) || !standingDetail(actor,f))return 0;
+function freightDescent(actor,foot,f,frame){
+  if(!frame || !f || !freightHinge(actor,foot) || !standingDetail(actor,f))return null;
   const left=f.duration-f.age;
-  if(!(left>0 && left<60*descent))return 0;
+  if(!(left>0 && left<60*descent))return null;
+  const move=moveAt(f.action,actor.rules);
+  // A free swing only needs to level its sole after the window closes.
+  if(!f.hit)return f.age>=Math.floor(contactEnd(move)*60)+1 ? "ordinary" : null;
   const result=visibleStrikeResult(frame,f);
   if(!result || (result.outcome!=="hit" && result.outcome!=="block") ||
-      !Number.isSafeInteger(result.t))return 0;
+      !Number.isSafeInteger(result.t))return null;
   const elapsed=frame.tick-result.t,age=result.t-f.actionStartedAt;
   if(elapsed<2 || Math.abs(f.age-age-elapsed)>1e-4 ||
-      strikeWindow(moveAt(f.action,actor.rules),age)!=="active")return 0;
-  return left+elapsed<60*(releaseDelay+descent) ? left : 0;
+      strikeWindow(move,age)!=="active")return null;
+  if(left+elapsed<60*(releaseDelay+descent))return "late";
+  // Never treat a later check as an on-time score on stale replay data.
+  const rival=frame.players[f.target];
+  const touched=result.outcome==="hit" ? rival.reaction?.t : rival.guardContact?.t;
+  if(touched>result.t && touched<=frame.tick && strikeWindow(move,touched-f.actionStartedAt)==="active")return null;
+  return "ordinary";
 }
 
 // Fold back from the actual point of contact. Blending straight into the
@@ -1916,7 +1924,8 @@ function recoverKick(actor,tick,f,frame) {
   const out=mark ? (tick-mark.tick)/60 : age/60-moveAt(action,actor.rules).anticipationDuration;
   const kneeStrike=risingKnee(action);
   const fold=ease((out-.035)/.19);
-  const left=lateFreight(actor,foot,f,frame);
+  const recovery=freightDescent(actor,foot,f,frame);
+  const left=recovery==="late" ? f.duration-f.age : 0;
   const land=left ? ease(1-left/(60*descent)) : ease((out-releaseDelay)/descent);
   actor.root.getWorldQuaternion(rootQ);
   leg.tip.getWorldPosition(goal);
@@ -1983,15 +1992,15 @@ function recoverKick(actor,tick,f,frame) {
     rotation.copy(leg.lower.getWorldQuaternion(inverse).invert()).multiply(sole);
     leg.tip.quaternion.slerp(rotation,lift);
   }
-  // Leave room for the toe as a late return comes down more steeply.
-  // Scale the leveling height with this boot's resting ankle clearance.
-  const levelHeight=left ? Math.max(.19,3*foot.ankle.y) : .19;
+  // Leave room for the toe. Scale the leveling height with this boot's
+  // resting ankle clearance, independently of the return trajectory.
+  const levelHeight=recovery ? Math.max(.19,3*foot.ankle.y) : .19;
   const flatten=1-ease((goal.y-ideal.y)/levelHeight);
   if (flatten>0) {
     rotation.copy(leg.lower.getWorldQuaternion(inverse).invert()).multiply(rootQ).multiply(foot.footRest);
     leg.tip.quaternion.slerp(rotation,flatten);
   }
-  return left ? flatten : 0;
+  return recovery ? flatten : 0;
 }
 
 // Near full extension a small target change can flip the IK bend plane.
