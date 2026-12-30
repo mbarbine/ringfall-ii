@@ -3,35 +3,43 @@ import * as T from "three";
 
 // Analytic texture, generated once. The two off-centre arcs read as
 // deflection even in monochrome. There is no full-screen flash.
-function scatter(guard) {
+function scatter() {
   const n = 128;
-  const data = new Uint8Array(n*n*4);
-  for (let i=0; i<n*n; i++) {
-    const x = (i%n+.5)*2/n-1, y = (Math.floor(i/n)+.5)*2/n-1;
-    const d = Math.hypot(x,y);
-    if (d>=1) continue;
-    const a = Math.atan2(y,x);
-    let v;
-    if (guard) {
+  const deflect = new Uint8Array(n*n*4), strike = new Uint8Array(n*n*4);
+  const ridge = d => Math.exp(-480*d*d);
+  // Both maps share the same pixel centres and radial geometry. Reuse the
+  // polar coordinates and the strike's row-only term without changing either
+  // texture's arithmetic, resolution, independent storage or sampling.
+  for (let row=0; row<n; row++) {
+    const y = (row+.5)*2/n-1;
+    const line = Math.exp(-y*y*1950);
+    for (let col=0; col<n; col++) {
+      const x = (col+.5)*2/n-1;
+      const d = Math.hypot(x,y);
+      if (d>=1) continue;
+      const a = Math.atan2(y,x), i = 4*(row*n+col);
       const arc = Math.max(0,(Math.cos(2*a+.38)+.52)*.66);
-      const ridge = d => Math.exp(-480*d*d);
-      v = arc*(ridge(d-.69)+.6*ridge(d-.49))+.42*Math.exp(-7*d*d);
-    } else {
+      const guard = arc*(ridge(d-.69)+.6*ridge(d-.49))+.42*Math.exp(-7*d*d);
+      deflect[i] = 97;
+      deflect[i+1] = 217;
+      deflect[i+2] = 255;
+      deflect[i+3] = Math.min(255,Math.round(300*guard));
       const streak = Math.pow(Math.max(0, Math.cos(7*a+Math.sin(3*a))),16);
-      const line = Math.exp(-y*y*1950);
-      v = Math.exp(-28*d*d) + (.33*line + .56*streak)*(1-d)**1.4;
+      let v = Math.exp(-28*d*d) + (.33*line + .56*streak)*(1-d)**1.4;
       v += .25*Math.exp(-5*d*d);
+      strike[i] = 255;
+      strike[i+1] = 207+Math.round(48*Math.exp(-58*d*d));
+      strike[i+2] = 127+Math.round(128*Math.exp(-45*d*d));
+      strike[i+3] = Math.min(255,Math.round(300*v));
     }
-    data[4*i] = guard ? 97 : 255;
-    data[4*i+1] = guard ? 217 : 207+Math.round(48*Math.exp(-58*d*d));
-    data[4*i+2] = guard ? 255 : 127+Math.round(128*Math.exp(-45*d*d));
-    data[4*i+3] = Math.min(255,Math.round(300*v));
   }
-  const map = new T.DataTexture(data,n,n);
-  map.colorSpace = T.SRGBColorSpace;
-  map.minFilter = map.magFilter = T.LinearFilter;
-  map.needsUpdate = true;
-  return map;
+  return [deflect,strike].map(data => {
+    const map = new T.DataTexture(data,n,n);
+    map.colorSpace = T.SRGBColorSpace;
+    map.minFilter = map.magFilter = T.LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  });
 }
 
 // The pose sampler is at the contact surface between rigs. A shallow
@@ -40,8 +48,7 @@ function scatter(guard) {
 const maxDepthBias = .15;
 export class ContactLight {
   constructor(scene) {
-    this.deflect = scatter(true);
-    this.strike = scatter(false);
+    [this.deflect,this.strike] = scatter();
     this.sprite = new T.Sprite(new T.SpriteMaterial({
       map:this.strike, transparent:true, toneMapped:false, depthWrite:false,
       depthTest:false, fog:false, blending:T.AdditiveBlending,
