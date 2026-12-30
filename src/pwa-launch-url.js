@@ -1,13 +1,14 @@
 // src/pwa-launch-url.js
 // Admit unambiguous, same-origin app launch routes.
 const safeRootPaths=new Set(["/","/index.html"]);
+const controlCharacter=/\p{Cc}/u;
 const actionKeys=new Set(["room","gym","film","quick","wild"]);
 const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","angle","t","view","rate","source","seed"]);
 
 export function safeLaunchURL(value,origin) {
   try {
-    // URL parsing strips some raw controls; reject them before route interpretation.
-    if(typeof value!=="string"||value.length>2048||/[\u0000-\u001f]/.test(value))return null;
+    // URL parsing discards boundary spaces and some controls; admit only lossless launch arguments.
+    if(typeof value!=="string"||value.length>2048||value.startsWith(" ")||value.endsWith(" ")||controlCharacter.test(value))return null;
     // URL converts isolated UTF-16 surrogates to replacement characters.
     if(/[\ud800-\udfff]/u.test(value))return null;
     const url=new URL(value,origin);
@@ -19,7 +20,7 @@ export function safeLaunchURL(value,origin) {
     if(new Set(keys).size!==keys.length||keys.some(key=>!launchKeys.has(key)))return null;
     // The desk dispatches only one automatic launch; never silently prioritize competing actions.
     if(keys.filter(key=>actionKeys.has(key)).length>1)return null;
-    if([...url.searchParams.values()].some(value=>value.length>120||/[\u0000-\u001f]/.test(value)))return null;
+    if([...url.searchParams.values()].some(value=>value.length>120||controlCharacter.test(value)))return null;
     if(url.searchParams.has("room")&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.searchParams.get("room")))return null;
     url.hash="";
     return url.href;
