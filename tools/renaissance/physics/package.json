@@ -1,0 +1,12 @@
+{
+  "name": "frwf-private-physics-comparison",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional isolated Rapier WASM study. Never linked into match or Worker code.",
+  "engines": {"node": ">=22.19.0"},
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0"
+  },
+  "allowScripts": {}
+}
