@@ -119,3 +119,16 @@ test("timing distinguishes unobserved ordinary frames from observed authority an
   ordinary.after.clockSeconds=ordinary.before.clockSeconds;
   assert.throws(()=>checkWindow(ordinary));
 });
+
+test("older sources still require visual auditing while a declared combat trace cannot disappear",()=>{
+  const prior=fixture();
+  prior.before.trace=prior.after.trace=null;
+  assert.throws(()=>checkWindow(prior),/flags/);
+  prior.traceShipped=false;
+  checkWindow(prior);
+  prior.after.auditInvalid=null;
+  assert.throws(()=>checkWindow(prior),/flags/);
+  const current=fixture();
+  current.traceShipped=false;
+  assert.throws(()=>checkWindow(current),/flags/);
+});
