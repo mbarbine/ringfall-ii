@@ -3,7 +3,7 @@
 import * as T from "three";
 import {venueRadiance} from "./venue-radiance.js";
 
-export function venueProbe(renderer,scene) {
+export function venueProbe(renderer,scene,Generator=T.PMREMGenerator) {
   let target=null,venue=null,intensity=0,failed=false,disposed=false;
   let previousEnvironment=null,previousIntensity=1,attached=false;
   function detach(){
@@ -20,19 +20,23 @@ export function venueProbe(renderer,scene) {
   function update(id,enabled){
     if(disposed)return;
     if(!enabled){detach();return;}
-    if(failed||!renderer.extensions.has("EXT_color_buffer_float"))return;
+    const native=renderer.backend?.isWebGPUBackend===true;
+    if(failed||(!native&&!renderer.extensions.has("EXT_color_buffer_float")))return;
     if(scene.environment && scene.environment!==target?.texture)return;
     if(id!==venue){
       release();
       let source,generator;
       try{
         const radiance=venueRadiance(id);
-        source=new T.DataTexture(radiance.data,radiance.width,radiance.height,T.RGBAFormat,T.FloatType);
+        // RGBA16F is filterable on the native path without requesting the
+        // optional float32-filterable device feature. Keep WebGL bytes intact.
+        const data=native?Uint16Array.from(radiance.data,T.DataUtils.toHalfFloat):radiance.data;
+        source=new T.DataTexture(data,radiance.width,radiance.height,T.RGBAFormat,native?T.HalfFloatType:T.FloatType);
         source.mapping=T.EquirectangularReflectionMapping;
         source.colorSpace=T.LinearSRGBColorSpace;
         source.minFilter=source.magFilter=T.NearestFilter;
         source.needsUpdate=true;
-        generator=new T.PMREMGenerator(renderer);
+        generator=new Generator(renderer);
         target=generator.fromEquirectangular(source);
         venue=id;intensity=radiance.intensity;
       }catch{

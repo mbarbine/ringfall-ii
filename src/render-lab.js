@@ -13,6 +13,19 @@ const profileSelect=document.querySelector("#profile");
 const targetSelect=document.querySelector("#target");
 const fixtureSelect=document.querySelector("#fixture");
 const download=document.querySelector("#download");
+const stills=document.querySelector("#stills");
+const stillUrls=[];
+function clearStills(){
+  for(const url of stillUrls)URL.revokeObjectURL(url);
+  stillUrls.length=0;stills.replaceChildren();stills.hidden=true;
+}
+function saveStill(image,frame){
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(image);stillUrls.push(link.href);
+  link.download=frame.file;link.style.color="#a9d2ff";link.style.display="block";
+  link.textContent=frame.backend+" · "+frame.phase+" · tick "+frame.tick+" · PNG";
+  stills.append(link);stills.hidden=false;
+}
 let lastReport,benchmarkController=null;
 let benchmarking=false,exporting=false;
 const labControls=document.getElementById("lab-controls");
@@ -25,7 +38,8 @@ pwa=attachPwa({mount:document.getElementById("pwa-settings"),production:import.m
 document.addEventListener("click",event=>{
   if(event.target.closest?.("a[href]")&&!pwa.canNavigate())event.preventDefault();
 },true);
-window.addEventListener("pagehide",()=>benchmarkController?.abort());
+window.addEventListener("pagehide",()=>{benchmarkController?.abort();clearStills();});
+start.addEventListener("click",()=>{if(!benchmarking&&pwa.canNavigate())clearStills();});
 
 
 async function measure(renderer,controller,width,height,targetHz,kind,cleanupErrors=[]) {
@@ -36,6 +50,11 @@ async function measure(renderer,controller,width,height,targetHz,kind,cleanupErr
   renderer.setSize(width,height,false);
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.03;
+  if(kind==="arena"||kind==="arena-stills"){
+    const {measureArena}=await import("./render-lab-arena.js");
+    check();
+    return measureArena(renderer,controller,width,height,targetHz,cleanupErrors,kind==="arena-stills"?saveStill:null);
+  }
   const {scene,camera,advance,close}=fixture(width,height);
   let fight, failed=false;
   try {
@@ -97,14 +116,15 @@ start.addEventListener("click",async()=>{
   const profile=profileSelect.value;
   const [width,height]=renderLabProfiles[profile]??renderLabProfiles.standard;
   const targetHz=Number(targetSelect.value);
-  const kind=fixtureSelect.value==="fighters"?"fighters":"deck";
-  const report={schema:1,fixture:kind==="fighters"?"dome-fighters-stock-v1":"dome-deck-v1",
+  const kind=["fighters","arena","arena-stills"].includes(fixtureSelect.value)?fixtureSelect.value:"deck";
+  const report={schema:1,fixture:kind==="arena-stills"?"dome-arena-stills-v1":kind==="arena"?"dome-arena-v1":kind==="fighters"?"dome-fighters-stock-v1":"dome-deck-v1",
+    revision:typeof __FRWF_LAB_REVISION__==="string"?__FRWF_LAB_REVISION__:null,
     productionShaderParity:false,profile,viewport:[width,height],pixelRatio:1,targetHz,
     order:reverse.checked?["WebGPU","WebGL"]:["WebGL","WebGPU"]};
   try {
     for(const backend of report.order) {
       if(controller.signal.aborted || document.hidden)break;
-      output.textContent="Measuring "+backend+"…";
+      output.textContent=(kind==="arena-stills"?"Capturing ":"Measuring ")+backend+"…";
       let renderer;
       const cleanupErrors=[];
       try {
@@ -132,7 +152,7 @@ start.addEventListener("click",async()=>{
           renderer=attempt.renderer;
         }
         const result=await measure(renderer,controller,width,height,targetHz,kind,cleanupErrors);
-        report[backend]={status:"measured",...result};
+        report[backend]={status:kind==="arena-stills"?"captured":"measured",...result};
       } catch(error) {
         report[backend]={status:controller.signal.aborted?"cancelled":"failed",
           reason:String(error?.message ?? error)};
@@ -153,7 +173,7 @@ start.addEventListener("click",async()=>{
       if(report.partial)break;
     }
     if(controller.signal.aborted) report.partial=true;
-    report.comparison=compareRenderResults(report.WebGL,report.WebGPU);
+    report.comparison=kind==="arena-stills"?{status:"untimed"}:compareRenderResults(report.WebGL,report.WebGPU);
   } finally {
     lastReport=report;
     output.textContent=JSON.stringify(report,null,2);

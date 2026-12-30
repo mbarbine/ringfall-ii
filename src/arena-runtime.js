@@ -23,12 +23,14 @@ function preserveArchiveQuality(arena,quality) {
 
 // Actors and decoration borrow cached source assets. Release their owned
 // resources first and remove them before walking arena-owned scene resources.
-export function disposeArena(arena) {
+export function disposeArena(arena,{retainRenderer=false}={}) {
   if (!arena || arena.disposed) return;
   arena.disposed = true;
   arena.tokens++;
   arena.observer.disconnect();
-  arena.renderer.setAnimationLoop(null);
+  // An external host can own the renderer across a comparison or recovery.
+  // Its caller still has to remove the canvas and retire that renderer.
+  if(!retainRenderer)arena.renderer.setAnimationLoop(null);
   arena.resetFrameMetrics?.();
   for (const actor of arena.actors) {
     actor.root.removeFromParent();
@@ -62,7 +64,7 @@ export function disposeArena(arena) {
   // The cinema pass owns render targets outside the arena scene graph.
   arena.expose?.dispose?.();
   arena.expose = null;
-  arena.renderer.dispose();
+  if(!retainRenderer)arena.renderer.dispose();
 }
 
 // Serialize asynchronous imports so rapid replay/room changes cannot create

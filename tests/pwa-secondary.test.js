@@ -7,6 +7,7 @@ import {readFile} from "node:fs/promises";
 import {MessageChannel} from "node:worker_threads";
 import {createPwaController} from "../src/pwa.js";
 import {syncDeskPwa} from "../src/desk-navigation.js";
+import {profiles,selectProfile,ArenaPacing} from "../src/gpu-arena-quality.js";
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -100,6 +101,8 @@ async function fixture(file) {
   const nodes=new Map([...text.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Node()]));
   const document=new Node();document.hidden=false;
   document.getElementById=id=>nodes.get(id)??null;
+  document.body={classList:{add(){},remove(){}}};
+  for(const node of nodes.values())node.style={};
   document.querySelector=selector=>document.getElementById(selector.slice(1));
   const created=[];
   document.createElement=tag=>{const node=new Node();node.tagName=tag.toUpperCase();created.push(node);return node;};
@@ -131,6 +134,17 @@ async function fixture(file) {
     qualifyWebGPU:async()=>({status:"unavailable",reason:"test fixture"}),
     renderLabProfiles:{standard:[960,540]},compareRenderResults:()=>({status:"not-comparable"}),
     FixedClock:class{dropped=0;reset(){}},
+    profiles,selectProfile,ArenaPacing,angles:["Auto"],venues:{dome:{name:"FRWF Arena"}},
+    filmDesk:()=>({close(){},stop(){},evidence:()=>null}),ArenaReview:class{},currentRules:39,
+    createMatch:options=>({options,version:39,tick:0,players:[{hp:100,mode:"ready"},{hp:100,mode:"ready"}],events:[]}),
+    createArenaView:async renderer=>{
+      const scene=rendererFixture();
+      const actors=Array.from({length:2},()=>({release(){closed++;}}));
+      await renderer.compileAsync(scene.scene,scene.camera);
+      renderer.render(scene.scene,scene.camera);
+      return {draw:()=>renderer.render(scene.scene,scene.camera),resize(){},stats:{viewport:[960,540]},
+        evidence:()=>({film:false}),close(){scene.close();for(const actor of actors)actor.release();}};
+    },
     roster:[{id:"chad",name:"Chad"},{id:"dale",name:"Dale"}],
     arenaControls:(_node,active)=>{enabled=active;return controls},
     renderDimensions:()=>[960,540],summarizeFrames:()=>({}),traceSummary:()=>({}),

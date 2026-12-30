@@ -19,12 +19,12 @@ button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width
 <main>
 <h1>Renderer comparison lab</h1>
 <p><a href="/" style="color:#a9d2ff">Return to Match desk</a> · <a href="/gpu-arena.html" style="color:#a9d2ff">Open playable GPU arena (experimental)</a></p>
-<p>Runs the same scene at three selectable resolutions with Ringfall’s ring canvas print, bending deck and arena lighting. The wrestler fixture adds two original skinned rigs animated by the current match simulation, with stock materials on both backends. Custom skin, hair and crowd shaders are not qualified by this test. It does not change the game renderer, device settings or save data.</p>
-<p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing; CPU timings include scene updates and render submission, not GPU completion. The timing budget uses a small tolerance; matching geometry counts is not visual parity or a full-match test.</p>
+<p>Choose the ring deck, the stock-material wrestler comparison or the full FRWF Arena. The full scene uses Chad and Dale, a live crowd, arena lighting, equipment and the referee. Both backends replay the same inputs at a fixed resolution.</p>
+<p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing. CPU time covers scene updates and submission. GPU completion time and visual quality need separate measurements. The full scene compares all 120 measured submissions and the final match state.</p>
 <div id="lab-controls" role="group" aria-label="Benchmark controls">
-<label>Scene <select id="fixture"><option value="deck">Ring deck</option><option value="fighters">Animated wrestlers · stock materials</option></select></label>
+<label>Scene <select id="fixture"><option value="deck">Ring deck</option><option value="fighters">Animated wrestlers · stock materials</option><option value="arena">Full FRWF Arena · Balanced</option><option value="arena-stills">Full Arena · comparison stills (untimed)</option></select></label>
 <label>Resolution <select id="profile">
-<option value="handheld">640 × 360</option><option value="standard" selected>960 × 540</option><option value="desktop">1920 × 1080</option>
+<option value="handheld">640 × 360</option><option value="standard" selected>960 × 540</option><option value="hd">1280 × 720</option><option value="desktop">1920 × 1080</option>
 </select></label>
 <label>Frame target <select id="target">
 <option value="30">30 fps</option><option value="60" selected>60 fps</option><option value="120">120 fps</option>
@@ -35,6 +35,7 @@ button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width
 </div>
 <button id="stop" disabled>Cancel</button>
 <div id="preview" aria-hidden="true"></div>
+<div id="stills" hidden aria-label="Download comparison stills"></div>
 <pre id="results" aria-live="polite">Not run.</pre>
 <p>Offline downloads and updates wait until the benchmark and its cleanup finish. Cancel a running benchmark or <a href="/" style="color:#a9d2ff">return to the Match desk</a> first.</p>
 <section id="pwa-settings" aria-label="Install and offline game settings"></section>

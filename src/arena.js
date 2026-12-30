@@ -52,12 +52,15 @@ const posters = [
   "mondo-vs-karate-kyle",
 ];
 export class Arena {
-  constructor(canvas, spectator = false, initialQuality) {
+  // The opt-in GPU lab supplies an already initialized renderer and owns
+  // its drawing buffer. Ordinary matches and archived hosts need no adapter.
+  constructor(canvas, spectator = false, initialQuality, presentation = null) {
+    this.presentation=presentation;
     this.spectator = spectator;
     this.cinemaEvidence = createCinemaEvidence();
-    this.touchDisplay = matchMedia("(pointer:coarse),(max-width:750px)");
+    this.touchDisplay = presentation?.display ?? matchMedia("(pointer:coarse),(max-width:750px)");
     this.canvas = canvas;
-    this.renderer = new T.WebGLRenderer({
+    this.renderer = presentation?.renderer ?? new T.WebGLRenderer({
       canvas,
       alpha: spectator,
       // Default-framebuffer MSAA is fixed when WebGL creates the context.
@@ -65,13 +68,13 @@ export class Arena {
       antialias: spectator || initialQuality!=="performance",
       powerPreference: "high-performance",
     });
-    this.expose=spectator?null:cinemaLens(this.renderer);
+    this.expose=spectator?null:(presentation?.lens ?? cinemaLens)(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.03;
     this.scene = new T.Scene();
-    this.venueProbe=venueProbe(this.renderer,this.scene);
+    this.venueProbe=(presentation?.probe ?? venueProbe)(this.renderer,this.scene);
     this.immersiveLook=false;
     this.showLight=houseLight(this.scene);
     this.drawShadows = contactShadows(this.scene);
@@ -115,7 +118,9 @@ export class Arena {
     this.budget = frameBudget(this.touchDisplay.matches);
     this.pixelCap = this.budget.cap;
     const resize = () => this.resize();
-    if (typeof ResizeObserver === "function") {
+    if (presentation) {
+      this.observer={disconnect(){}};
+    } else if (typeof ResizeObserver === "function") {
       this.observer = new ResizeObserver(resize);
       this.observer.observe(canvas);
     } else {
@@ -127,7 +132,8 @@ export class Arena {
   venueAnisotropy(){
     if(this.quality==="performance")return 1;
     const ceiling=this.quality==="cinematic"?16:8;
-    return Math.max(1,Math.min(ceiling,this.renderer.capabilities.getMaxAnisotropy()));
+    const available=this.renderer.getMaxAnisotropy?.()??this.renderer.capabilities.getMaxAnisotropy();
+    return Math.max(1,Math.min(ceiling,available));
   }
   // Apply an effective tier beneath the player's selection. Used only by
   // the Cinematic governor: pixels, shadows and caps follow the tier, but
@@ -176,10 +182,11 @@ export class Arena {
     // the cinema buffers instead of sampling a stale pre-loss texture.
     this.expose?.releaseTarget();
     this.venueProbe.dispose();
-    this.venueProbe=venueProbe(this.renderer,this.scene);
+    this.venueProbe=(this.presentation?.probe ?? venueProbe)(this.renderer,this.scene);
     this.renderer.shadowMap.needsUpdate=true;
   }
   resize() {
+    if(this.presentation)return this.presentation.resize(this);
     if (this.renderer.xr.isPresenting) return;
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
@@ -539,7 +546,7 @@ export class Arena {
     // after it. Keep the cached venue alive while the next card uses it.
     const loaded=await Promise.allSettled([
       ...ids.map((id,i)=>loadActor(id,designs?.[i])),
-      this.decoration || stageVenue(venue,venues[venue]),
+      this.decoration || stageVenue(venue,venues[venue],this.presentation?.native),
     ]);
     const failure=loaded.find(entry=>entry.status==="rejected");
     if (failure || token !== this.tokens) {
@@ -605,7 +612,7 @@ export class Arena {
       observeFrameBudget(this.budget,dt);
       // The Cinematic governor spends the same presentation dt: sustained
       // pressure steps the effective tier down before it can feel choppy.
-      if(this.governor?.enabled){
+      if(this.governor?.enabled && !this.presentation){
         const effective=this.governor.observe(dt);
         if(effective!==this.quality)this.applyEffectiveTier(effective);
       }
@@ -820,7 +827,7 @@ export class Arena {
         const view=replayEvent.reviewAngle;
         const axis=(replayEvent.axis??a.angle)+(view ? (view===2?-1.57:1.57) : (facial?flank*1.4:1.22)+orbit);
         pair = [this.actors[a.slot], this.actors[b.slot]];
-        const full = isThrow || [a, b].some(p =>
+        const full = this.presentation?.fullPair || isThrow || [a, b].some(p =>
           ["down", "covered", "cover", "kickout", "peel", "carrier", "carried", "out"].includes(p.mode));
         if (full || !facial) {
           replayFrame(pair, this.toward, this.camPos, this.camera.aspect, axis, a.outside ? -0.67 : 0);
@@ -1072,6 +1079,7 @@ export class Arena {
         this.camPos.lerp(this.toward,.16*local);
       }
     }
+    this.presentation?.direct(this,m,dt,{fixed,shot,closePin,replayEvent});
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     const controlFrame=controlFrameState(this.controlFrame,{spectator:this.spectator,replay:!!replayEvent,
       tabletop:!!tabletop,result:!!m.result,snap:this.snap});
@@ -1202,7 +1210,10 @@ export class Arena {
     this.renderPresentation(replayEvent,tabletop);
   }
   renderPresentation(replayEvent,tabletop) {
-    const before=this.renderer.info.render.frame;
+    // An external lab can pose the complete scene for asynchronous shader
+    // compilation. This path never commits a presented-frame observation.
+    if(this.presentation?.preparing)return;
+    const before=this.presentation ? this.presentation.submissions() : this.renderer.info.render.frame;
     if(this.frameMetricsEnabled)this.frameMetrics??=createRenderMetrics(this.renderer);
     else this.resetFrameMetrics();
     const metrics=this.frameMetrics;
@@ -1219,7 +1230,8 @@ export class Arena {
       else this.renderer.render(this.scene, this.camera);
       completed=true;
     }finally{metrics?.end(completed);}
-    commitCinemaEvidence(this.cinemaEvidence,before,this.renderer.info.render.frame,owner);
+    const after=this.presentation ? this.presentation.submissions() : this.renderer.info.render.frame;
+    commitCinemaEvidence(this.cinemaEvidence,before,after,owner);
   }
   resetFrameMetrics(){
     this.frameMetrics?.dispose();

@@ -3,8 +3,9 @@ import {ArenaEdges,stickAxis} from "./gpu-arena-clock.js";
 const actions={KeyJ:"punch",KeyK:"kick",KeyL:"grapple",KeyN:"slam",KeyE:"action",KeyR:"corner",Space:"jump",KeyQ:"dodge",KeyY:"throw",KeyH:"headbutt",KeyV:"kung",KeyB:"smack",KeyM:"drag",KeyU:"fly",KeyF:"prop"};
 const movement=new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight","KeyI"]);
 const padActions={0:"punch",1:"kick",2:"grapple",3:"action",4:"dodge",6:"corner",7:"jump",8:"throw",9:"fly",11:"prop",12:"headbutt",13:"slam",14:"smack",15:"drag"};
-export function arenaControls(root,active){
+export function arenaControls(root,active,onPress=null){
  const edges=new ArenaEdges(),held=new Set(),touch=new Map(),padHeld=new Set();
+ const reserve=(act,aim)=>{if(edges.press(act,aim))onPress?.(edges.serial);};
  let lastPad=null,analog={x:0,z:0,run:false,guard:false};
  let focused=document.hasFocus?.()??true,disposed=false,pageActive=true;
  let captureFaultReported=false;
@@ -77,7 +78,7 @@ export function arenaControls(root,active){
  if(e.code?.startsWith("Arrow")&&!arenaButton&&e.target?.closest?.("[role='tablist'],[role='radiogroup'],[role='menu'],[role='menubar'],[role='tree'],[role='treegrid'],[role='grid'],[role='toolbar']"))return;
  if(!movement.has(e.code)&&!Object.hasOwn(actions,e.code))return;
   e.preventDefault();if(e.repeat||held.has(e.code))return;
-  held.add(e.code);if(actions[e.code])edges.press(actions[e.code],captureAim());
+  held.add(e.code);if(actions[e.code])reserve(actions[e.code],captureAim());
  });
  // Release owned holds before a descendant can consume keyup; never claim the event.
  on(window,"keyup",e=>{if(accepting())held.delete(e.code);},{capture:true});
@@ -136,7 +137,7 @@ export function arenaControls(root,active){
    }
   }
   if(canHold&&ownsButton(btn))touch.set(e.pointerId,{code,button:btn,pointerType:e.pointerType});
-  if(Object.hasOwn(actions,code))edges.press(actions[code],captureAim());
+  if(Object.hasOwn(actions,code))reserve(actions[code],captureAim());
  });
  // Pointer input is captured on down. Only trusted non-pointer native activation
  // (keyboard or assistive technology) may reserve an additional action edge.
@@ -144,7 +145,7 @@ export function arenaControls(root,active){
   if(!accepting()||e.defaultPrevented||!e.isTrusted||e.detail!==0||e.pointerType)return;
   const btn=e.target?.closest?.("button[data-control]");
   if(!btn||!ownsButton(btn)||!Object.hasOwn(actions,btn.dataset.control))return;
-  edges.press(actions[btn.dataset.control],captureAim());
+  reserve(actions[btn.dataset.control],captureAim());
  });
  const releasePointer=e=>{if(accepting())touch.delete(e.pointerId);};
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
@@ -167,7 +168,7 @@ export function arenaControls(root,active){
   analog=padAim(pad);
   if(adoptPad(pad))return;
   for(const [i,act] of Object.entries(padActions)){
-   if(pressed(pad,i)){if(!padHeld.has(i))edges.press(act,aim());padHeld.add(i);}
+   if(pressed(pad,i)){if(!padHeld.has(i))reserve(act,aim());padHeld.add(i);}
    else padHeld.delete(i);
   }
  }

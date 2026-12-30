@@ -49,7 +49,7 @@ function movingPerson(source, skeletons) {
   });
   return person;
 }
-export async function stageVenue(id, v) {
+export async function stageVenue(id, v, native=false) {
   const group = new T.Group(),
     mixers = [],
     fans = [],
@@ -85,7 +85,7 @@ export async function stageVenue(id, v) {
   };
   const rear = -v.z - (v.ring?6.75:4.5);
   const climbs=stageClimbs(id,v,group,oak?fit(oak.scene.clone(),5.65):null);
-  const gallery=buildGallery(group,audience.scene,v,id);
+  const gallery=buildGallery(group,audience.scene,v,id,native);
   if(id==="backstage")for(let j=-3;j<=3;j++)
     backdrop(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
   if(id==="underground")for(const side of [-1,1])

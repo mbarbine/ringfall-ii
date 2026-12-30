@@ -16,6 +16,7 @@ export function summarizeFrames(samples) {
 export const renderLabProfiles=Object.freeze({
   handheld:Object.freeze([640,360]),
   standard:Object.freeze([960,540]),
+  hd:Object.freeze([1280,720]),
   desktop:Object.freeze([1920,1080]),
 });
 function validateFrameTarget(targetHz) {
@@ -35,6 +36,19 @@ export function compareRenderResults(a,b) {
   const measured=value=>value?.status==="measured"&&positiveCount(value.triangles)&&positiveCount(value.drawCalls)&&
     validTiming(value.frameIntervalMs)&&validTiming(value.renderCpuMs);
   if(!measured(a)||!measured(b))return {status:"incomplete"};
+  if(a.workload||b.workload){
+    const valid=result=>{
+      const frames=result.workload?.submissions,terminal=result.workload?.terminal;
+      return Array.isArray(frames)&&frames.length===120&&frames.length===result.frameIntervalMs.count&&
+        typeof terminal==="string"&&terminal.length>0&&
+        Array.from(frames).every((f,i)=>Array.isArray(f)&&f.length===3&&f[0]===30+i&&positiveCount(f[1])&&positiveCount(f[2]))&&
+        frames.at(-1)[1]===result.drawCalls&&frames.at(-1)[2]===result.triangles;
+    };
+    if(!valid(a)||!valid(b))return {status:"incomplete"};
+    if(a.workload.terminal!==b.workload.terminal||
+      a.workload.submissions.some((row,i)=>row.some((n,j)=>n!==b.workload.submissions[i][j])))
+      return {status:"different-workload"};
+  }
   if(a.triangles!==b.triangles || a.drawCalls!==b.drawCalls ||
      a.frameIntervalMs.count!==b.frameIntervalMs.count ||
      a.renderCpuMs.count!==a.frameIntervalMs.count || b.renderCpuMs.count!==b.frameIntervalMs.count)
@@ -46,7 +60,7 @@ export function compareRenderResults(a,b) {
 
 // An animation frame may never arrive after the document becomes hidden.
 // Settle the wait on abort and retire only this sample's outstanding request.
-function waitForFrame(nextFrame,signal,cancelFrame) {
+export function waitForFrame(nextFrame,signal,cancelFrame) {
   if(!signal)return nextFrame();
   return new Promise((resolve,reject)=>{
     let settled=false;

@@ -20,7 +20,7 @@ function elbow({shoulder,elbow,hand}) {
 
 // One draw per body variant. Handheld signs stay on fully rigged people.
 // Wider sections sit on their own stepped platform outside the play area.
-export function buildGallery(group,scene,v,id) {
+export function buildGallery(group,scene,v,id,native=false) {
   const seats=[],batches=[];
   const platform=new T.BoxGeometry(), timber=id==="yard" || id==="turkey_dome";
   const base=new T.MeshStandardMaterial({color:timber?0x734939:0x20232c,roughness:.82});
@@ -96,15 +96,20 @@ export function buildGallery(group,scene,v,id) {
     geometry.computeBoundingBox();
     const {min,max}=geometry.boundingBox;
     const scale=1.74/(max.y-min.y);
-    const angles=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
-    const forward=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
-    const body=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
+    // The three moving streams share an update cadence. Pack them into a
+    // single vertex-buffer binding on adapters with WebGPU's minimum limits.
+    const stream=native?new T.InstancedInterleavedBuffer(new Float32Array(members.length*12),12):null;
+    const motion=offset=>stream?new T.InterleavedBufferAttribute(stream,4,offset):
+      new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
+    const angles=motion(0),forward=motion(4),body=motion(8);
     const kit=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     geometry.setAttribute("fanBody",body);geometry.setAttribute("fanKit",kit);
     geometry.setAttribute("fanAngles",angles);geometry.setAttribute("fanForward",forward);
-    attachCrowdDeformation(material,{left:elbow(data.left),right:elbow(data.right)});
+    const arms={left:elbow(data.left),right:elbow(data.right)};
+    attachCrowdDeformation(material,arms);
     dressStand(geometry,material,data.head,merch,washLight);
     const mesh=new T.InstancedMesh(geometry,material,members.length);
+    if(native)mesh.userData.galleryRig={...arms,head:data.head,height:max.y-min.y};
     mesh.frustumCulled=false;
     group.add(mesh);
     batches.push({members,angles,forward,body,mesh,kit,scale,y:min.y,

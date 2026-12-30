@@ -1,31 +1,111 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>FRWF2 · GPU Arena</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/src/pwa.css">
-<style>
-:root{color-scheme:dark}body{margin:0;background:#11131a;color:#f5f1e8;font:15px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:1.6rem;margin:0}a{color:#9fcfff}button,select{font:inherit;padding:9px 12px;border:1px solid #585b65;background:#292d38;color:inherit;border-radius:6px}button:disabled{opacity:.45}button:focus-visible,select:focus-visible{outline:2px solid #9fcfff}label{display:inline-flex;gap:8px;align-items:center}header,.settings,.hud,.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}.settings{margin:12px 0}#view{background:#1e212a;aspect-ratio:16/9;position:relative}canvas{display:block;width:100%;height:100%}.hud{justify-content:space-between;margin:8px 0}.hud>div{flex:1;min-width:140px}meter{width:100%;height:12px}#status,#contact{min-height:1.5em}.controls{touch-action:none;user-select:none;margin:12px 0}.controls button{min-width:65px;min-height:48px}.steer{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.attack{display:flex;flex-wrap:wrap;gap:4px;flex:1}small{color:#b7bcc7}pre{white-space:pre-wrap;font-size:12px}details{margin:10px 0}
-</style></head><body><div id="app-titlebar" aria-hidden="true">FRWF · RINGFALL II</div><main>
-<header><h1>FRWF2 · GPU Arena</h1><nav><a href="/">Main game</a> · <a href="/render-lab.html">Benchmark</a></nav></header>
-<p>Experimental playable renderer. Current match simulation and original wrestler rigs, stock cross-backend wrestler materials, simplified ring with production equipment. Not the full production arena or ranked play.</p>
-<div class="settings" id="arena-settings" role="group" aria-label="Arena settings">
-<label>Renderer <select id="backend"><option value="auto">Auto (WebGPU preferred)</option><option value="webgpu">Native WebGPU</option><option value="webgl">WebGL</option></select></label>
-<label>Player <select id="player"></select></label><label>Opponent <select id="rival"></select></label>
-<label>Difficulty <select id="difficulty"><option>rookie</option><option selected>normal</option><option>hard</option></select></label>
+<link rel="stylesheet" href="/src/gpu-arena.css">
+</head><body>
+<div id="app-titlebar" aria-hidden="true">FRWF · RINGFALL II</div>
+<main>
+<header>
+<div><span class="kicker">Front Royal · Experimental renderer</span><h1>FRWF2 · GPU Arena</h1></div>
+<nav><a href="/">Match desk</a><a href="/render-lab.html">Benchmark</a></nav>
+</header>
+<div class="program">
+<aside aria-label="Book a local match">
+<div id="arena-settings" role="group" aria-label="Arena settings">
+<fieldset id="booking">
+<legend>Singles exhibition</legend>
+<label>Player<select id="player"></select></label>
+<label>Opponent<select id="rival"></select></label>
+<label>Location<select id="venue"></select></label>
+<label>Difficulty<select id="difficulty"><option value="rookie">Rookie</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+<label>Renderer<select id="backend"><option value="auto">Auto · prefer WebGPU</option><option value="webgpu">Native WebGPU</option><option value="webgl">WebGL 2</option></select></label>
+<label>Graphics<select id="profile"><option value="auto">Auto · device fit</option></select></label>
+</fieldset>
+<div class="buttons"><button id="start">Start bout</button><button id="pause" disabled>Pause</button></div>
+<label>Live camera<select id="angle"></select></label>
+<div class="toggles">
 <label><input id="blood" type="checkbox" checked>Blood</label>
-<label><input id="adaptive" type="checkbox">Adaptive resolution</label>
-<button id="start">Start bout</button><button id="pause" disabled>Pause</button><button id="export" disabled>Diagnostics JSON</button>
+<label><input id="mute" type="checkbox">Mute</label>
+<label><input id="reduced" type="checkbox">Reduce motion</label>
+<label><input id="adaptive" type="checkbox" checked>Adaptive resolution</label>
+</div>
+<details><summary>Lens &amp; lighting</summary>
+<p id="effect-note">Choose Cinematic, Ultra or Capture for post-processing. Focus and shutter effects are reserved for replays.</p>
+<div class="toggles">
+<label><input id="grade" type="checkbox" checked>Film grade</label>
+<label><input id="vignette" type="checkbox" checked>Vignette</label>
+<label><input id="bloom" type="checkbox" checked>Bloom</label>
+<label><input id="focus" type="checkbox" checked>Replay focus</label>
+<label><input id="grain" type="checkbox">Grain</label>
+<label><input id="exposure" type="checkbox">Exposure meter</label>
+<label><input id="ambient" type="checkbox">Ambient occlusion</label>
+<label><input id="temporal" type="checkbox">Temporal AA</label>
+<label><input id="shutter" type="checkbox">Replay blur</label>
+</div>
+</details>
+<div class="buttons"><button id="review" disabled>Instant replay</button><button id="export" disabled>Diagnostics JSON</button></div>
 </div>
 <button id="end" disabled>End bout</button>
-<div id="status" role="status" aria-live="polite">Select a match and start.</div>
+</aside>
+<section class="arena" aria-label="Ring and controls">
+<div class="feed"><span id="mode">On deck</span><span id="readout">Local · 60 Hz match clock</span></div>
+<div class="stage">
 <div id="view" tabindex="0" aria-label="Game arena"></div>
-<div class="hud"><div><b id="p-name">Player</b><br><meter id="p-hp" min="0" max="100" value="100"></meter><small id="p-energy"></small></div><div><b id="r-name">Opponent</b><br><meter id="r-hp" min="0" max="100" value="100"></meter><small id="r-energy"></small></div><div id="contact">No contact yet.</div></div>
-<div class="controls" id="controls"><div class="steer"><span></span><button data-control="KeyW">↑</button><span></span><button data-control="KeyA">←</button><button data-control="KeyS">↓</button><button data-control="KeyD">→</button></div><div class="attack">
+<div class="poster" id="poster" aria-hidden="true">
+<div class="billing"><img id="left-portrait" alt=""><b id="left-name"></b></div>
+<span class="versus">VS</span>
+<div class="billing"><img id="right-portrait" alt=""><b id="right-name"></b></div>
+</div>
+</div>
+<div id="status" role="status" aria-live="polite">Select a match and start. Play and capture stay on this device.</div>
+<div class="hud">
+<div><b id="p-name">Player</b><meter id="p-hp" aria-label="Player health" min="0" max="100" value="100"></meter><small id="p-energy"></small></div>
+<div><b id="r-name">Opponent</b><meter id="r-hp" aria-label="Opponent health" min="0" max="100" value="100"></meter><small id="r-energy"></small></div>
+</div>
+<div id="contact">No contact yet.</div>
+<section id="film" aria-labelledby="film-title" hidden>
+<div class="feed"><h2 id="film-title">Film Studio</h2><output id="timecode" for="scrub"></output></div>
+<fieldset id="edit">
+<label>Highlight<select id="highlight"></select></label>
+<label>Replay camera<select id="lens">
+<option value="1">Full pair</option><option value="2">Reverse</option><option value="3">Crane</option>
+<option value="4">Detail</option><option value="orbit">Free camera</option>
+</select></label>
+<label>Speed<select id="rate"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">Normal</option></select></label>
+<div id="orbit" hidden>
+<label>Orbit<input id="yaw" type="range" min="-180" max="180" value="26"></label>
+<label>Elevation<input id="tilt" type="range" min="2" max="78" value="14"></label>
+<label>Distance<input id="distance" type="range" min="2" max="14" step=".1" value="5.6"></label>
+</div>
+<label class="timeline">Frame<input id="scrub" type="range" min="0" max="1" value="0"></label>
+<div class="buttons">
+<button id="back" aria-label="Previous frame">−1</button><button id="play">Play cut</button><button id="forward" aria-label="Next frame">+1</button>
+<button id="in">Set in</button><button id="out">Set out</button><button id="uncut">Clear trim</button>
+<button id="photo">Save still</button><button id="record">Save silent video</button>
+</div>
+</fieldset>
+<button id="cancel-export" hidden>Cancel export</button>
+<small id="film-status" role="status">Reconstructed from the last eight seconds. The live clock stays paused.</small>
+</section>
+<div class="controls" id="controls" role="group" aria-label="Combat controls">
+<div class="steer"><span></span><button data-control="KeyW" aria-label="Move up">↑</button><span></span><button data-control="KeyA" aria-label="Move left">←</button><button data-control="KeyS" aria-label="Move down">↓</button><button data-control="KeyD" aria-label="Move right">→</button></div>
+<div class="attack">
 <button data-control="ShiftLeft">Run</button><button data-control="KeyI">Guard</button><button data-control="KeyJ">Punch</button><button data-control="KeyK">Kick</button><button data-control="KeyL">Grab</button><button data-control="KeyN">Slam</button><button data-control="KeyE">Action</button><button data-control="KeyR">Corner</button><button data-control="Space">Jump</button><button data-control="KeyQ">Dodge</button><button data-control="KeyY">Throw</button><button data-control="KeyU">Fly</button><button data-control="KeyF">Gear</button><button data-control="KeyM">Drag</button>
 </div></div>
-<small>WASD / arrows move · Shift run · I guard · J punch · K kick · L grab · N slam · E action · R corner · Space jump · Q dodge · F gear · M drag. Controller: left stick, L3 run, RB guard, A/B/X/Y attacks and action. Focus the page outside form controls to use keyboard.</small>
-<details><summary>Live render and combat diagnostics</summary><pre id="diagnostics">Not started.</pre></details>
-<p>Use <strong>End bout</strong> before downloading offline files or applying an update. Pausing keeps the current arena open; ending the bout retains its diagnostics. You can also <a href="/">return to the Match desk</a>.</p>
+<details><summary>Keyboard &amp; controller</summary>
+<p>Focus the arena to play. WASD or arrows move · Shift run · I guard · J punch · K kick · L grab · N slam · E action · R corner · Space jump · Q dodge · Y throw · U fly · F gear · M drag.</p>
+<p>On a controller use the left stick to move, L3 to run, RB to guard and A/B/X/Y for attacks and action.</p></details>
+<details id="stats"><summary>Live render and combat diagnostics</summary><pre id="diagnostics">Not started.</pre></details>
+</section>
+</div>
+<footer>
+<p>Local exhibitions use the main game’s arenas and match rules. WebGPU materials are experimental. Use Auto for WebGL recovery.</p>
+<p>End the bout before downloading offline files or applying an update. Pausing retains the match. Ending retains its diagnostics until you start another bout.</p>
+</footer>
 <section id="pwa-settings" aria-label="Install and offline game settings"></section>
-</main><script type="module" src="/src/gpu-arena.js"></script></body></html>
+</main>
+<script type="module" src="/src/gpu-arena.js"></script></body></html>
