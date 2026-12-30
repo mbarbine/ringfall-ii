@@ -104,3 +104,19 @@ test('reject reordered, incomplete and unbounded alarm observations',()=>{
   }
   for(const rows of [[],Array(129).fill({}),[null]])assert.throws(()=>correlate(run,trace,rows));
 });
+
+test('report loading, overlapping and contained delays without extrapolating the whole match',()=>{
+ const {run,trace}=example();
+ run.clients[1].samples=run.clients[1].samples.slice(1,-1);
+ const a=run.clients[0].transport,b=run.clients[1].transport;
+ a.delayed+=2;a.gaps.unshift({ms:1400,at:20000,from:0,to:4},{ms:880,at:21200,from:4,to:8});
+ b.gaps[0].at=24100;
+ const {sharedWindow:w}=correlate(run,trace);
+ assert.equal(w.spanMs,3230);
+ const [p,q]=w.clients;
+ assert.deepEqual([p.outside,p.straddling,p.contained,p.maxContainedDelayMs],[1,1,1,3000]);
+ assert.deepEqual([q.outside,q.straddling,q.contained,q.maxContainedDelayMs],[0,1,0,null]);
+ assert.deepEqual(p.sampled,{spanMs:3230,frames:160,wireTicks:4,displayedTicks:4});
+ run.clients[0].samples=run.clients[0].samples.slice(0,2);
+ assert.throws(()=>correlate(run,trace),/no shared/);
+});

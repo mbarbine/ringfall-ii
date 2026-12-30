@@ -89,6 +89,24 @@ export function correlate(run,trace,shows=undefined){
     first(worker).wall<=begin+6000&&last(worker).wall>=end-6000&&
     within(first(worker).tick,first(a).wireTick,480)&&within(last(worker).tick,last(a).wireTick,480),
     'Jobs do not share the observed match window');
+  const jointStart=Math.max(first(a).wall,first(b).wall),jointEnd=Math.min(last(a).wall,last(b).wall);
+  required(jointEnd>jointStart,'Seats have no shared observation window');
+  const sharedWindow={
+    spanMs:jointEnd-jointStart,
+    clients:seats.map((rows,i)=>{
+      // Raw maximum includes loading. Only a complete delayed interval
+      // inside the joint window certifies its full active duration.
+      const contained=rows.filter(g=>g.wall-g.gapMs>=jointStart&&g.wall<=jointEnd);
+      const outside=rows.filter(g=>g.wall<=jointStart||g.wall-g.gapMs>=jointEnd);
+      const samples=run.clients[i].samples.filter(x=>x.wall>=jointStart&&x.wall<=jointEnd);
+      const start=first(samples),finish=last(samples);
+      return {seat:i,contained:contained.length,outside:outside.length,
+        straddling:rows.length-contained.length-outside.length,
+        maxContainedDelayMs:contained.length?max(contained.map(g=>g.gapMs)):null,
+        sampled:samples.length>1&&finish.wall>start.wall?{
+          spanMs:finish.wall-start.wall,frames:finish.frames-start.frames,
+          wireTicks:finish.wireTick-start.wireTick,displayedTicks:finish.tick-start.tick}:null};
+    })};
   const callbacks=worker.filter(r=>r.wall>=begin&&r.wall<=end+250&&
     Math.max(r.dt,r.micros/1000)>=gapMs);
   const matched=new Set();
@@ -109,7 +127,7 @@ export function correlate(run,trace,shows=undefined){
       delivery};
   });
   return {kind:'room-timing-study',schema:1,revision:run.revision,thresholdMs:gapMs,
-    passedOriginalTest:run.passed===true,durationMs:end-begin,hostPeakMs:max(host.map(h=>h.dt)),
+    passedOriginalTest:run.passed===true,durationMs:end-begin,sharedWindow,hostPeakMs:max(host.map(h=>h.dt)),
     observedWorkerPauses:timers.length,bothSeats:timers.filter(t=>t.delivery.every(Boolean)).length,
     timers,clients:seats.map((gaps,i)=>({seat:i,maxWireMs:run.clients[i].transport.maximum,
       maxGapMs:max(run.clients[i].samples.map(s=>s.maxGapMs)),unmatched:gaps.filter(g=>!matched.has(g))})),
