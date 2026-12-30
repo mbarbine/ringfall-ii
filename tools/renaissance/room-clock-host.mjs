@@ -5,11 +5,13 @@ import {openSync,closeSync,writeSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
 import {fresh,json} from '../dockyard/workspace.mjs';
-import {readPulse,gapMs} from './room-cadence.mjs';
+import {readPulse,readBooking,gapMs} from './room-cadence.mjs';
 
 const out=await fresh(process.env.FRWF_ROOM_CLOCK_OUT);
 const fd=openSync(join(out,'clock.ndjson'),'wx',0o600);
-let count=0;
+const shows=openSync(join(out,'shows.ndjson'),'wx',0o600);
+let count=0,bookings=0;
+let spectate=process.env.FRWF_ROOM_WATCH==='1';
 function publish(row){
   if(++count>2048)return;
   writeSync(fd,json(row));
@@ -22,7 +24,19 @@ for(const stream of [child.stdout,child.stderr]){
   const lines=createInterface({input:stream,crlfDelay:Infinity});
   lines.on('line',line=>{
     const row=readPulse(line);
-    if(row)publish({kind:'worker',at:Date.now(),...row});
+    if(row){
+      publish({kind:'worker',at:Date.now(),...row});
+      if(spectate){
+        spectate=false;
+        // One ordinary reader repairs a cold or missing local alarm.
+        // The channel itself must supply proof of completed bookings.
+        fetch('http://127.0.0.1:4197/api/show',{redirect:'error',signal:AbortSignal.timeout(15000)})
+          .then(r=>r.body?.cancel()).catch(()=>{});
+      }
+    }else{
+      const show=readBooking(line);
+      if(show&&++bookings<=128)writeSync(shows,json({at:Date.now(),...show}));
+    }
   });
 }
 let previous=performance.now(),beat=previous;
@@ -35,6 +49,6 @@ const watch=setInterval(()=>{
 },100);
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>child.kill(signal));
 child.once('close',code=>{
-  clearInterval(watch);closeSync(fd);
+  clearInterval(watch);closeSync(fd);closeSync(shows);
   process.exitCode=code??0;
 });

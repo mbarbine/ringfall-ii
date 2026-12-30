@@ -51,3 +51,17 @@ export function socketCadence(){
     read:()=>({total,lastTick,maximum,delayed,reversals,gaps:gaps.map(row=>({...row})),omitted:delayed-gaps.length})
   };
 }
+
+// Only confirm that bookings finished during the observed match. Keep
+// selected seeds, fighters, results and private match patterns out.
+export const showTag='FRWF_LOCAL_BOOKING_V1 ';
+export function readBooking(line){
+  const at=line.indexOf(showTag);
+  if(at<0||line.length>1024)return null;
+  const row=line.slice(at+showTag.length).trim();
+  if(!/^\[\d+,\d+,\d+,\d+,\d+,\d+\]$/.test(row))return null;
+  const [start,end,sequence,current,next,failures]=JSON.parse(row);
+  if(![start,end,sequence,current,next,failures].every(valid)||!start||end<start||failures>6||
+      (next&&current>=next)||(!failures&&(!current||!next)))return null;
+  return {start,end,sequence,current,next,failures};
+}

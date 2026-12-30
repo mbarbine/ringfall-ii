@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cadence,clockTag,readPulse,socketCadence} from '../tools/renaissance/room-cadence.mjs';
+import {cadence,clockTag,readPulse,socketCadence,readBooking,showTag} from '../tools/renaissance/room-cadence.mjs';
 import {RingRoom} from '../tools/renaissance/room-clock-worker.mjs';
 import {RingRoom as Authority} from '../edge/worker.js';
 import {createMatch} from '../src/simulation.js';
@@ -50,4 +50,13 @@ test('failed instrumentation cannot extend leases or replace the room stepper',(
   }
   assert.equal(observed.sendFrame,original.sendFrame);
   assert.equal(observed.fetch,original.fetch);
+});
+
+test('only bounded numeric completed channel attempts enter the observation',()=>{
+  assert.deepEqual(readBooking('[dev] '+showTag+'[10,20,7,100,120,0]'),
+    {start:10,end:20,sequence:7,current:100,next:120,failures:0});
+  assert.equal(readBooking(showTag+'[10,20,8,0,0,1]').failures,1);
+  for(const row of ['[12,11,1,13,14,0]','[10,12,1,20,18,0]','[10,20,5,0,0,0]',
+    '[10,20,5,0,0,7]','[10,20,5,30,40,0,1]','[10,20,5,30,40,0] private','[1,2,3,4,5,"0"]'])
+    assert.equal(readBooking(showTag+row),null);
 });
