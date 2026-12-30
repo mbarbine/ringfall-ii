@@ -1,6 +1,7 @@
 // src/pwa-launch-url.js
 // Admit unambiguous, same-origin app launch routes.
 const safeRootPaths=new Set(["/","/index.html"]);
+const actionKeys=new Set(["room","gym","film","quick","wild"]);
 const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","angle","t","view","rate","source","seed"]);
 
 export function safeLaunchURL(value,origin) {
@@ -16,6 +17,8 @@ export function safeLaunchURL(value,origin) {
     decodeURIComponent(url.search);
     const keys=[...url.searchParams.keys()];
     if(new Set(keys).size!==keys.length||keys.some(key=>!launchKeys.has(key)))return null;
+    // The desk dispatches only one automatic launch; never silently prioritize competing actions.
+    if(keys.filter(key=>actionKeys.has(key)).length>1)return null;
     if([...url.searchParams.values()].some(value=>value.length>120||/[\u0000-\u001f]/.test(value)))return null;
     if(url.searchParams.has("room")&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.searchParams.get("room")))return null;
     url.hash="";
