@@ -56,6 +56,14 @@ function validCompletion(j,state) {
     last.endedAt>=last.claimedAt&&last.endedAt<last.leaseUntil&&admittedAfterDependencies(j,state,last)&&
     validRetryHistory(j,state,j.attempts-1);
 }
+// Exhaustion is a terminal outcome, not permission to discard the attempt ledger.
+function validDeadLetter(j,state) {
+  if(j.status!=='dead-letter')return true;
+  if(j.attempts!==scheduleBudget.attempts||!Array.isArray(j.history)||j.history.length!==j.attempts||
+    j.token!==null||j.leaseUntil!==null||!time(j.nextAt)||!validRetryHistory(j,state,j.attempts))return false;
+  const last=j.history.at(-1),lastFailure=j.history.findLast(h=>h.outcome==='fail');
+  return j.nextAt-last.endedAt===delay(j.id,j.attempts)&&j.receipt===(lastFailure?.receipt??null);
+}
 // Recovered state may carry outcomes, not redefine the fixed job graph or resource gates.
 function validTopology(state) {
   const jobs=state?.jobs;
@@ -66,7 +74,7 @@ function validTopology(state) {
     return j?.id===d.id&&j.resource===d.resource&&j.manual===d.manual&&
       Array.isArray(j.requires)&&j.requires.length===d.requires.length&&
       d.requires.every((dep,i)=>j.requires[i]===dep)&&
-      (d.manual?['pending','recorded']:['pending','running','passed','dead-letter']).includes(j.status)&&validCompletion(j,state);
+      (d.manual?['pending','recorded']:['pending','running','passed','dead-letter']).includes(j.status)&&validCompletion(j,state)&&validDeadLetter(j,state);
   });
 }
 function requireTopology(state) {
