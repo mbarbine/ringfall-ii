@@ -22,7 +22,7 @@ export function step(m){globalThis.fixtureStep(m);}`,
     'turning-point.js':`export class TurningPoints{observe(){} select(){return null;}}`,
     'impact.js':`export const contactZone=()=> 'body';`,
     'show.js':`export const recordPattern=()=>{};`,
-    'trials.js':`export const trial=()=>null;`,
+    'trials.js':`export function* trialRounds(){return null;}`,
     'tactical-probe.js':`export const activateCadenceProbe=()=>{};`,
     'match-telemetry.js':`export const createMatchTelemetry=()=>({ticks:[]}),observeMatch=(t,m)=>t.ticks.push(m.tick),finishMatchRecord=t=>t,createTelemetryAggregate=()=>({}),absorbRecord=()=>{};`
   };

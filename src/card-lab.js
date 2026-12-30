@@ -7,7 +7,7 @@ import { choreography } from "./movebook.js";
 import { TurningPoints } from "./turning-point.js";
 import { contactZone } from "./impact.js";
 import {recordPattern} from "./show.js";
-import { trial } from "./trials.js";
+import { trialRounds } from "./trials.js";
 import { activateCadenceProbe } from "./tactical-probe.js";
 import { createMatchTelemetry, observeMatch, finishMatchRecord,
   createTelemetryAggregate, absorbRecord } from "./match-telemetry.js";
@@ -18,7 +18,15 @@ const momentum=new Set(["reversal","escape","dive-hit","break","rope","corner-hi
 const round=n=>Math.round(n*100)/100;
 const matMoves=new Set(["senton","elbow_drop","leg_drop","head_plunge","mount","hair_drag","pull_out","mat_left","mat_right","mat_body_hook"]);
 
-export function measureBout(options,{experimentalCadence=false,cadenceVariant="cadence"}={}) {
+// A scheduled spectator job may share an isolate with input and frame
+// delivery. Keep the whole simulation local and deterministic. Only the
+// scheduler yields, never a room tick or a partially applied game event.
+export const ticksPerTurn=32;
+export function measureBout(options,tuning) {
+  return boutRounds(options,false,tuning).next().value;
+}
+
+export function* boutRounds(options,scheduled,{experimentalCadence=false,cadenceVariant="cadence"}={}) {
   const m=createMatch(options);
   if(experimentalCadence)activateCadenceProbe(m,cadenceVariant);
   const telemetry=createMatchTelemetry();
@@ -36,6 +44,7 @@ export function measureBout(options,{experimentalCadence=false,cadenceVariant="c
   if(!Number.isSafeInteger(m.limit)||m.limit<=0||!Number.isSafeInteger(cap)||m.tick!==0||m.result!=null)
     throw Error("Invalid Fight Lab initial timing");
   while (!m.result && m.tick<cap) {
+    if(scheduled && m.tick%ticksPerTurn===0)yield m.tick;
     const before=m.serial, beforeTick=m.tick;
     step(m);
     if(m.tick!==beforeTick+1)throw Error("Fight Lab authority tick did not advance exactly once");
@@ -131,18 +140,24 @@ export function chooseCard(bouts,history=[]) {
 
 export const rotation=6*60*60*1000;
 export function runCard(stamp,history=[]) {
-  const cycle=Math.floor(stamp/rotation);
-  const bouts=Array.from({length:8},(_,i)=>{
+  return cardRounds(stamp,history,false).next().value;
+}
+
+export function* cardRounds(stamp,history,scheduled) {
+  const cycle=Math.floor(stamp/rotation),bouts=[];
+  const run=options=>boutRounds(options,scheduled);
+  for(let i=0;i<8;i++){
     const first=(cycle*7+i)%pool.length;
     const second=(first+1+((cycle+3*i)%(pool.length-1)))%pool.length;
-    return measureBout({ids:[pool[first],pool[second]],venue:sites[(cycle+i)%sites.length],
+    const bout=yield* run({ids:[pool[first],pool[second]],venue:sites[(cycle+i)%sites.length],
       seed:Math.imul(cycle*8+i+1,0x9e3779b1)>>>0,rules:currentRules,difficulty:"hard"});
-  });
+    bouts.push(bout);
+  }
   const count=bouts.length;
   const mean=k=>round(bouts.reduce((sum,b)=>sum+b[k],0)/count);
   const telemetry=createTelemetryAggregate();
   for(const b of bouts)absorbRecord(telemetry,b.telemetry);
-  const experiment=trial(cycle,bouts,history,measureBout);
+  const experiment=yield* trialRounds(cycle,bouts,history,run);
   return {trial:experiment,at:cycle*rotation,rules:currentRules,count,telemetry,distinct:mean("distinct"),
     share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
     withHighKick:bouts.filter(b=>b.highKicks>0).length,throwKinds:mean("throwKinds"),

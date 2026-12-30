@@ -1,5 +1,6 @@
 // edge/fight-lab.js
-import { runCard, rotation } from "../src/card-lab.js";
+import { cardRounds, rotation } from "../src/card-lab.js";
+import { runScheduled } from "./lab-turns.js";
 import { currentRules } from "../src/simulation.js";
 import { strategies } from "../src/trials.js";
 import { air,channel,channelName,rotateShow } from "./channel.js";
@@ -92,7 +93,7 @@ export class FightLab {
     const began=Date.now(),prior=await storage.get("health")??{};
     await storage.put("health",{...prior,lastAttemptAt:began});
     try {
-      const next=runCard(cycle,history);
+      const next=await runScheduled(cardRounds(cycle,history,true));
       next.computeMs=Date.now()-began;
       await this.saveEvaluation(next,history);
       await this.publishPolicy(next);

@@ -1,6 +1,7 @@
 // edge/channel.js
 import { shortlist,selectShow } from "../src/show.js";
-import { measureBout } from "../src/card-lab.js";
+import { boutRounds } from "../src/card-lab.js";
+import { runScheduled } from "./lab-turns.js";
 import { currentRules,HZ } from "../src/simulation.js";
 import { strategies } from "../src/trials.js";
 import { showHealth } from "./health.js";
@@ -18,10 +19,18 @@ const key=b=>b.start+"/"+b.seed;
 const retryDelay=failures=>Math.min(60000,5000*2**failures);
 
 export function bookShow(seed,past,strategy) {
+  return bookings(seed,past,strategy,false).next().value;
+}
+
+export function scheduleBooking(seed,past,strategy,pause) {
+  return runScheduled(bookings(seed,past,strategy,true),pause);
+}
+
+function* bookings(seed,past,strategy,scheduled) {
   const bouts=[];
   for(const options of shortlist(past,seed,6,strategy)) {
     try {
-      const b=measureBout({...options,rules:currentRules,strategy:strategyFor(strategy)});
+      const b=yield* boutRounds({...options,rules:currentRules,strategy:strategyFor(strategy)},scheduled);
       if(!b.issues.length && b.ticks>0 && Number.isFinite(b.ticks))bouts.push(b);
     } catch(error) {
       console.warn("Show candidate rejected",options.seed,String(error.message).slice(0,120));
@@ -34,7 +43,7 @@ export function bookShow(seed,past,strategy) {
 
 // One bounded batch belongs to the channel, independent of audience size.
 // Late alarms skip expired broadcasts instead of simulating an unbounded backlog.
-export async function rotateShow(storage,now,previous,book=bookShow) {
+export async function rotateShow(storage,now,previous,book=scheduleBooking) {
   const began=Date.now();
   const state=previous?.rules===currentRules?previous:{};
   const past=[...(state.past??[])];
@@ -50,11 +59,11 @@ export async function rotateShow(storage,now,previous,book=bookShow) {
   const nonce=state.nonce??crypto.getRandomValues(new Uint32Array(1))[0];
   const seed=()=>Math.imul(nonce+(++sequence),0x9e3779b1)>>>0;
   if(!current) {
-    const picked=book(seed(),past.slice(-24),strategy);
+    const picked=await book(seed(),past.slice(-24),strategy);
     if(picked)current=schedule(picked,now);
   }
   if(current && !next) {
-    const picked=book(seed(),[...past,current].slice(-24),strategy);
+    const picked=await book(seed(),[...past,current].slice(-24),strategy);
     if(picked)next=schedule(picked,current.end);
   }
   const failures=current && next?0:Math.min(6,(state.failures??0)+1);

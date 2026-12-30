@@ -18,6 +18,12 @@ const compare=(a,b)=>({gain:round(merit(b)-merit(a)),flags:b.issues.length-a.iss
 const safe=p=>p.flags<=0 && p.repeat<=.06 && p.quiet<4;
 
 export function trial(cycle,baseline,history=[],run) {
+  // Existing callers measure synchronously. The scheduled path instead
+  // delegates to the same incremental bout driver at each comparison.
+  return trialRounds(cycle,baseline,history,function* (options){return run(options);}).next().value;
+}
+
+export function* trialRounds(cycle,baseline,history,run) {
   const prior=history[0]?.trial;
   const incumbent=strategies.includes(prior?.selected)?prior.selected:"classic";
   const alternatives=strategies.filter(p=>p!==incumbent);
@@ -36,12 +42,12 @@ export function trial(cycle,baseline,history=[],run) {
       format:b.format};
     let stage="incumbent";
     try {
-      const a=incumbent==="classic"?b:run({...opts,strategy:incumbent});
+      const a=incumbent==="classic"?b:yield* run({...opts,strategy:incumbent});
       if(!valid(a))throw Error("Invalid incumbent metrics");
       const split=i<4?"training":i<6?"holdout-a":"holdout-b";
       incumbentChecks.push({seed:b.seed,split,...compare(b,a)});
       stage="challenger";
-      const c=challenger==="classic"?b:run({...opts,strategy:challenger});
+      const c=challenger==="classic"?b:yield* run({...opts,strategy:challenger});
       if(!valid(c))throw Error("Invalid candidate metrics");
       pairs.push({seed:b.seed,ids:b.ids,venue:b.venue,
         split,
