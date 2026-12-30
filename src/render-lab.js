@@ -54,7 +54,7 @@ async function measure(renderer,controller,width,height,targetHz,kind,cleanupErr
     });
     const drawCalls = renderer.info.render.drawCalls ?? renderer.info.render.calls;
     const triangles = renderer.info.render.triangles;
-    if (!(drawCalls > 0 && triangles > 0)) throw new Error("The fixture did not report any submitted geometry");
+    if (!(Number.isSafeInteger(drawCalls) && drawCalls > 0 && Number.isSafeInteger(triangles) && triangles > 0)) throw new Error("The fixture did not report any submitted geometry");
     return {...timing,drawCalls,triangles};
   } catch(error) {
     failed=true;
