@@ -22,6 +22,9 @@ export function venueProbe(renderer,scene,Generator=T.PMREMGenerator) {
     if(!enabled){detach();return;}
     const native=renderer.backend?.isWebGPUBackend===true;
     if(failed||(!native&&!renderer.extensions.has("EXT_color_buffer_float")))return;
+    // An external environment may replace or clear our texture between draws.
+    // Relinquish the old attachment without restoring stale scene intensity.
+    if(attached && scene.environment!==target?.texture)detach();
     if(scene.environment && scene.environment!==target?.texture)return;
     if(id!==venue){
       release();
