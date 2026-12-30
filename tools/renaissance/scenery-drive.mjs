@@ -10,6 +10,7 @@ import {liftCounter} from '../../src/signature-cue.js';
 import {tickLimit,replyTo} from './routes-context-drive.mjs';
 import {analyzeContext,verifySample} from './routes-context-audit.mjs';
 import {approachScenery,fixture,RouteHold,sceneryCard} from './scenery-approach.mjs';
+import {approachLine,requireLine} from './scenery-lines.mjs';
 
 const copy=v=>JSON.parse(JSON.stringify(v));
 const digest=()=>createHash('sha256');
@@ -33,13 +34,14 @@ function command(input,m,f,p,raw){
   return sent;
 }
 
-function record(card,reply){
+function record(card,reply,preset){
   const {piece,seat,verb}=card;
   const m=createMatch(card.opts),a=m.players[seat],b=m.players[1-seat],inputs=m.players.map(controller);
   const sample=()=>({tick:m.tick,a:player(a),b:player(b),fixture:fixture(m,piece)});
   const hash=digest(),point=()=>({tick:m.tick,digest:hash.copy().digest('hex')});
   const result={reply,origin:initial(m),opening:copy(m.options),initial:sample(),
     path:[],tape:[],edges:[],receipts:[],setupEvents:[],events:[],changes:[]};
+  if(preset!==undefined)result.preset=preset;
   const mark=phase=>result.path.push({phase,...sample()});
   let previous,follow=false;
   function tick(own={},other={}){
@@ -83,7 +85,8 @@ function record(card,reply){
   const free=()=>a.mode==='ready'&&b.mode==='ready'&&!m.lock&&!m.pin&&!m.standCount&&
     !m.objects.some(o=>o.windup||o.flight||o.pickup);
   try{
-    approachScenery(card,{m,a,b,tick,wait,mark});
+    if(preset===undefined)approachScenery(card,{m,a,b,tick,wait,mark});
+    else approachLine(card,preset,{m,a,b,tick,wait,mark});
     if(verb==='slam'||verb==='leap')focus({act:verb==='slam'?'kick':'fly',x:1});
     else{
       tick({act:'grapple'});
@@ -181,24 +184,28 @@ function replay(card,r,observe){
 export function replayScenery(card,r,observe){
   if(!isDeepStrictEqual(card,sceneryCard(card.id,card.seat)))throw Error('Changed scenery card.');
   const {replay:replayed,...observed}=r;
-  if(replayed!==observed.authority||!isDeepStrictEqual(record(card,r.reply),observed))
+  if(replayed!==observed.authority||!isDeepStrictEqual(record(card,r.reply,r.preset),observed))
     throw Error('Changed scenery commands or observations.');
   return replay(card,r,observe);
 }
 
-export function measureScenery(card){
+export function measureScenery(card,preset){
   if(!isDeepStrictEqual(card,sceneryCard(card.id,card.seat)))throw Error('Changed scenery card.');
+  if(preset!==undefined)requireLine(card,preset);
   const run=reply=>{
-    const result=record(card,reply);
+    const result=record(card,reply,preset);
     result.replay=replay(card,result);
     return result;
   };
   const clean=run(null),response=replyTo(card,clean),reply=response?run(response):null;
-  return copy({card,clean,reply,analysis:analyzeContext(card,clean,reply)});
+  return copy({card,clean,reply,analysis:analyzeContext(card,clean,reply),preset});
 }
 
-export function verifyScenery(card,sample,regenerate=false){
+export function verifyScenery(card,sample,regenerate=false,preset){
   if(!isDeepStrictEqual(card,sceneryCard(card.id,card.seat)))throw Error('Changed scenery card.');
+  if(preset!==undefined)requireLine(card,preset);
+  if(sample.preset!==preset||sample.clean.preset!==preset||sample.reply&&sample.reply.preset!==preset)
+    throw Error('Mismatched scenery approach ID.');
   validateTape(sample.clean);
   if(sample.reply)validateTape(sample.reply);
   verifySample(card,sample);
