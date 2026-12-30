@@ -142,15 +142,21 @@ export function venueRadiance(venue,width=256,height=128){
   }
   for(let y=0;y<height;y++){
     const phi=Math.PI*(y+.5)/height,dy=-Math.cos(phi),r=Math.sin(phi);
-    const top=Math.max(0,dy),bottom=Math.max(0,-dy);
-    for(let x=0;x<width;x++){
+    const top=Math.max(0,dy),bottom=Math.max(0,-dy),sky=.47+.53*top;
+    // The ambient RGB terms are row-invariant. Preserve each Float32 store
+    // and the original lamp accumulation order rather than summing in doubles.
+    const red=p.sky[0]*sky+p.floor[0]*bottom;
+    const green=p.sky[1]*sky+p.floor[1]*bottom;
+    const blue=p.sky[2]*sky+p.floor[2]*bottom;
+    for(let x=0,at=y*width*4;x<width;x++,at+=4){
       const dx=r*longitudeCos[x],dz=r*longitudeSin[x];
-      const at=(y*width+x)*4;
-      for(let k=0;k<3;k++)data[at+k]=p.sky[k]*(.47+.53*top)+p.floor[k]*bottom;
-      for(const l of lamps){
-        const dot=dx*l.dir[0]+dy*l.dir[1]+dz*l.dir[2];
+      data[at]=red;data[at+1]=green;data[at+2]=blue;
+      for(let i=0;i<lamps.length;i++){
+        const l=lamps[i],dot=dx*l.dir[0]+dy*l.dir[1]+dz*l.dir[2];
         const amount=Math.exp(l.sharp*(Math.min(1,dot)-1));
-        for(let k=0;k<3;k++)data[at+k]+=l.colour[k]*amount;
+        data[at]+=l.colour[0]*amount;
+        data[at+1]+=l.colour[1]*amount;
+        data[at+2]+=l.colour[2]*amount;
       }
       data[at+3]=1;
     }
