@@ -17,6 +17,35 @@ export function createCycle({revision,datasetSha256,scheduledAt}) {
   return {schema:1,id:revision+':'+datasetSha256+':'+slot,revision,datasetSha256,slot,budget:{...scheduleBudget},
     jobs:Object.fromEntries(definitions.map(d=>[d.id,{...d,requires:[...d.requires],status:'pending',attempts:0,nextAt:slot,leaseUntil:null,token:null,receipt:null,history:[]}])) ,promotionAuthorized:false};
 }
+// Completed status is structural evidence only, never authentication or promotion authority.
+function validCompletion(j,state) {
+  if(j.status!=='passed'&&j.status!=='recorded')return true;
+  if(!sha(j.receipt)||j.token!==null||j.leaseUntil!==null||!Array.isArray(j.history)||
+    j.requires.some(id=>!['passed','recorded'].includes(state.jobs[id]?.status)))return false;
+  if(j.status==='recorded')return j.attempts===0&&j.history.length===0;
+  const last=j.history.at(-1);
+  return Number.isSafeInteger(j.attempts)&&j.attempts>=1&&j.attempts<=scheduleBudget.attempts&&
+    j.history.length===j.attempts&&last?.attempt===j.attempts&&validToken(last.token)&&
+    last.outcome==='pass'&&last.receipt===j.receipt&&time(last.claimedAt)&&time(last.leaseUntil)&&
+    last.leaseUntil-last.claimedAt===scheduleBudget.leaseMs&&time(last.endedAt)&&
+    last.endedAt>=last.claimedAt&&last.endedAt<last.leaseUntil;
+}
+// Recovered state may carry outcomes, not redefine the fixed job graph or resource gates.
+function validTopology(state) {
+  const jobs=state?.jobs;
+  if(state?.schema!==1||state.promotionAuthorized!==false||!jobs||Object.keys(jobs).length!==definitions.length)return false;
+  return definitions.every(d=>{
+    if(!Object.hasOwn(jobs,d.id))return false;
+    const j=jobs[d.id];
+    return j?.id===d.id&&j.resource===d.resource&&j.manual===d.manual&&
+      Array.isArray(j.requires)&&j.requires.length===d.requires.length&&
+      d.requires.every((dep,i)=>j.requires[i]===dep)&&
+      (d.manual?['pending','recorded']:['pending','running','passed','dead-letter']).includes(j.status)&&validCompletion(j,state);
+  });
+}
+function requireTopology(state) {
+  if(!validTopology(state))throw Error('Invalid cycle job topology');
+}
 function delay(id,attempt) { return 60000*2**(attempt-1)+[...id].reduce((n,c)=>n+c.charCodeAt(0),0)%15000; }
 function deadline(now,offset) {
   const at=now+offset;
@@ -51,6 +80,7 @@ function openAttempt(j) {
 }
 export function expireLeases(state,now) {
   if(!time(now))throw Error('Invalid time');
+  requireTopology(state);
   // Validate every running record and derived deadline before recording any expiration.
   // Consistently malformed credentials may be retired, but never used to settle.
   const running=Object.values(state.jobs).filter(j=>j.status==='running').map(j=>{
@@ -65,8 +95,24 @@ export function expireLeases(state,now) {
     attempt.outcome='expired';attempt.endedAt=now;retry(j,nextAt);
   }
 }
+// A recovered pending record must still describe its original retry boundary.
+function validPending(j,slot) {
+  if(!Number.isSafeInteger(j.attempts)||j.attempts<0||j.attempts>=scheduleBudget.attempts||
+    !Array.isArray(j.history)||j.history.length!==j.attempts||j.token!==null||j.leaseUntil!==null||!time(j.nextAt))return false;
+  if(j.attempts===0)return time(slot)&&j.nextAt===slot;
+  const last=j.history.at(-1);
+  if(!last||last.attempt!==j.attempts||!time(last.claimedAt)||!time(last.leaseUntil)||
+    last.leaseUntil-last.claimedAt!==scheduleBudget.leaseMs||!time(last.endedAt)||last.endedAt<last.claimedAt)return false;
+  if(last.outcome==='fail'){
+    if(!sha(last.receipt)||last.endedAt>=last.leaseUntil)return false;
+  }else if(last.outcome==='expired'){
+    if(last.receipt!==null||last.endedAt<last.leaseUntil)return false;
+  }else return false;
+  return j.nextAt-last.endedAt===delay(j.id,j.attempts);
+}
 export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   if (!time(now) || !Array.isArray(tokens)) throw Error('Invalid claim');
+  requireTopology(state);
   // Snapshot explicit credentials once before expiration or claim mutation. Sparse slots
   // and mutable accessors must not bypass validation or issue a different credential.
   const supplied=tokens, seen=new Set();tokens=[];
@@ -77,7 +123,9 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
     seen.add(token);tokens.push(token);
   }
   if(!time(occupied.parallel)||!time(occupied.native)||occupied.native>occupied.parallel)throw Error('Invalid occupied capacity');
-  const jobs=Object.values(state.jobs);
+  const jobs=definitions.map(d=>state.jobs[d.id]);
+  // Validate pending automatic records before expiration can mutate any job.
+  if(jobs.some(j=>!j.manual&&j.status==='pending'&&!validPending(j,state.slot)))throw Error('Invalid pending lease history');
   if(tokens.some(token=>jobs.some(j=>j.history.some(h=>h.token===token))))throw Error('Lease token reuse');
   // Reject invalid claims before expiration can mutate the supplied state.
   const leaseUntil=tokens.length?deadline(now,scheduleBudget.leaseMs):null;
@@ -95,6 +143,7 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   return claimed;
 }
 export function settleJob(state,{id,token,now,outcome,receiptSha256}) {
+  if(!validTopology(state))return false;
   const j=Object.hasOwn(state.jobs,id)?state.jobs[id]:null;
   if (!j||!time(now)||!validToken(token)||j.status!=='running'||j.token!==token||!time(j.leaseUntil)||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256))return false;
   // A recovered settlement may close only its original, still-open attempt.
@@ -108,6 +157,7 @@ export function settleJob(state,{id,token,now,outcome,receiptSha256}) {
 }
 // Manual gates may record evidence, but cannot grant release or policy-promotion permission.
 export function attestManual(state,{id,receiptSha256}) {
+  if(!validTopology(state))return false;
   const j=Object.hasOwn(state.jobs,id)?state.jobs[id]:null;
   if(!j?.manual||j.status!=='pending'||!sha(receiptSha256)||j.requires.some(dep=>!['passed','recorded'].includes(state.jobs[dep].status)))return false;
   j.receipt=receiptSha256;j.status='recorded';return true;
