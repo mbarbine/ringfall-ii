@@ -1,9 +1,12 @@
 // tests/browser/match-entry-regression.spec.js
 import {test,expect} from "@playwright/test";
+import {openDeskSection} from "./desk-navigation.mjs";
 // Slow software rendering gets more observation time, with the same clock target.
 const completionTimeout=process.env.FRWF_SOFTWARE_COMPOSITOR==="1"?60000:18000;
 
-for(const id of ["quick","start","first-exchange","gym","open-rules-exhibition"]){
+const launchers={quick:null,start:"custom-match","first-exchange":"practice",
+  gym:"practice","open-rules-exhibition":"more-play"};
+for(const [id,section] of Object.entries(launchers)){
   test("match launcher #"+id+" opens a real rendered card",async({page})=>{
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
@@ -12,6 +15,7 @@ for(const id of ["quick","start","first-exchange","gym","open-rules-exhibition"]
     await page.locator("#graphics").selectOption("performance");
     await page.locator("#entrances").uncheck();
     await page.locator("#close-help").click();
+    if(section)await openDeskSection(page,section);
     await page.locator("#"+id).click();
     await expect(page.locator("#game")).toBeVisible({timeout:60000});
     await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
