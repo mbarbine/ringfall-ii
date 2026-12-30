@@ -199,8 +199,8 @@ export function poseCard(actors, m, blood = true, reduced = false) {
   redirectVisitor(actors,m);
   const bodies=[];
   for (const [i,actor] of actors.entries()) {
-    followKick(actor, m.tick);
     const f=m.players[i];
+    const soleWeight=followKick(actor,m.tick,f,m);
     // The fallback already models post-impact tip motion. Applying the
     // previous sample's velocity limit a second time makes a rewind diverge.
     const settling=f.mode==="down" && f.age<(f.landed?5:24);
@@ -218,7 +218,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(m.version>=39){
       releaseRail(actor,f,m);
       flightSupport(actor,f);
-      finishContacts(actor,m.tick,f);
+      finishContacts(actor,m.tick,f,soleWeight);
       if(!reduced)groundRoll(actor,f,m.tick);
       if(extended(m)&&f.mode==="carried"&&f.rack)clearCarryArms(actor);
       if(extended(m)&&f.mode==="throw"&&!f.rack)openStance(actor,f);

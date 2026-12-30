@@ -28,7 +28,8 @@ import {bodyFlight} from "./flight-pose.js";
 import { launches,flightProfile } from "./breakaway.js";
 import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
-import { reachLimit } from "./exchange.js";
+import { reachLimit, strikeWindow } from "./exchange.js";
+import {visibleStrikeResult} from "./combat-presentation.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { kickChoreography } from "./kick-choreography.js";
 import { rememberSolvedLeg,runningSupport,skiddingSupport } from "./strike-handoff.js";
@@ -1889,9 +1890,25 @@ function chamberPole(actor,chain,tip,side,phase,profile,frontBlock=false){
   guideKnee(pole,side,phase,direction,profile,frontBlock);
 }
 
+const releaseDelay=.15,descent=.19;
+// A seek may start after the contact pose has gone. Use the original
+// scored tick, never the first draw of a guard or recoil on this client.
+function lateFreight(actor,foot,f,frame){
+  if(!frame || !f?.hit || !freightHinge(actor,foot) || !standingDetail(actor,f))return 0;
+  const left=f.duration-f.age;
+  if(!(left>0 && left<60*descent))return 0;
+  const result=visibleStrikeResult(frame,f);
+  if(!result || (result.outcome!=="hit" && result.outcome!=="block") ||
+      !Number.isSafeInteger(result.t))return 0;
+  const elapsed=frame.tick-result.t,age=result.t-f.actionStartedAt;
+  if(elapsed<2 || Math.abs(f.age-age-elapsed)>1e-4 ||
+      strikeWindow(moveAt(f.action,actor.rules),age)!=="active")return 0;
+  return left+elapsed<60*(releaseDelay+descent) ? left : 0;
+}
+
 // Fold back from the actual point of contact. Blending straight into the
 // unrestricted leg swing produced a second outward kick and a buried heel.
-function recoverKick(actor,tick) {
+function recoverKick(actor,tick,f,frame) {
   const foot=actor.contacts[actor.kickingSide<0?0:1];
   const leg=foot.leg;
   const {action,age}=actor.transition;
@@ -1899,12 +1916,15 @@ function recoverKick(actor,tick) {
   const out=mark ? (tick-mark.tick)/60 : age/60-moveAt(action,actor.rules).anticipationDuration;
   const kneeStrike=risingKnee(action);
   const fold=ease((out-.035)/.19);
-  const land=ease((out-.15)/.19);
+  const left=lateFreight(actor,foot,f,frame);
+  const land=left ? ease(1-left/(60*descent)) : ease((out-releaseDelay)/descent);
   actor.root.getWorldQuaternion(rootQ);
   leg.tip.getWorldPosition(goal);
   ideal.copy(foot.ankle);
-  ideal.z+=foot.side*actor.motion.stagger;
-  ideal.x+=foot.side*actor.motion.width;
+  // Land at the same compact width and stagger as the resting stance.
+  const still=left ? 1-actor.motion.travel : 0;
+  ideal.z+=foot.side*actor.motion.stagger*(1-.14*still);
+  ideal.x+=foot.side*actor.motion.width*(1-.55*still);
   actor.root.localToWorld(ideal);
   if (mark && kneeStrike && !mark.boot) mark.boot=goal.clone();
   if (mark && fold>0) {
@@ -1934,6 +1954,13 @@ function recoverKick(actor,tick) {
       wrist.y-=radius*.77;
       wrist.x+=foot.side*radius*.38;
     }
+    // When descent overlaps the fold, lower first and draw back around
+    // the knee. The plant blend below makes forward travel quadratic.
+    // Only use the space between this heel and its landing point.
+    if(left){
+      const ahead=offset.subVectors(goal,ideal).applyQuaternion(inverse.copy(rootQ).invert()).z+wrist.z;
+      wrist.z+=Math.max(0,ahead)*land;
+    }
     goal.add(wrist.applyQuaternion(rootQ));
   }
   if (land>0) goal.lerp(ideal,land);
@@ -1956,16 +1983,20 @@ function recoverKick(actor,tick) {
     rotation.copy(leg.lower.getWorldQuaternion(inverse).invert()).multiply(sole);
     leg.tip.quaternion.slerp(rotation,lift);
   }
-  const flatten=1-ease((goal.y-ideal.y)/.19);
+  // Leave room for the toe as a late return comes down more steeply.
+  // Scale the leveling height with this boot's resting ankle clearance.
+  const levelHeight=left ? Math.max(.19,3*foot.ankle.y) : .19;
+  const flatten=1-ease((goal.y-ideal.y)/levelHeight);
   if (flatten>0) {
     rotation.copy(leg.lower.getWorldQuaternion(inverse).invert()).multiply(rootQ).multiply(foot.footRest);
     leg.tip.quaternion.slerp(rotation,flatten);
   }
+  return left ? flatten : 0;
 }
 
 // Near full extension a small target change can flip the IK bend plane.
 // Limit angular travel in joint space so neither link changes length.
-export function followKick(actor, tick) {
+export function followKick(actor,tick,f,frame) {
   const dt = tick - (actor.kickTick ?? -1);
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
@@ -1978,8 +2009,9 @@ export function followKick(actor, tick) {
     (foot.lastThigh ??= new Quaternion()).copy(upper.quaternion);
     (foot.lastShin ??= new Quaternion()).copy(lower.quaternion);
   }
-  if (actor.planted && actor.kickingSide) recoverKick(actor,tick);
+  const weight=actor.planted && actor.kickingSide ? recoverKick(actor,tick,f,frame) : 0;
   actor.kickTick = tick;
+  return weight;
 }
 
 // An interruption may switch from an airborne kick to a planted stance in
@@ -2035,7 +2067,7 @@ export function followThrough(actor, tick) {
 
 // Final contacts win over transition smoothing. Clamp the remaining authored
 // limbs anatomically, then remember the solved tips for the next frame.
-export function finishContacts(actor,tick,f) {
+export function finishContacts(actor,tick,f,soleWeight=0) {
   const profile=f && standingDetail(actor,f);
   const punching=profile?.load && !/slap|chop/.test(f.action);
   for(const c of actor.contacts)for(const chain of [c.arm,c.leg]) {
@@ -2108,6 +2140,14 @@ export function finishContacts(actor,tick,f) {
     if(foot.leg && f?.mode==="attack" &&
       (f.flight && !f.flight.finish || actor.kickingSide===foot.side && !f.airFrom))
       fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock || profile);
+    // The fitted hinge sets the instep relative to the shin. Level the
+    // returning sole in its final frame, preserving the solved ankle.
+    if(soleWeight && freightHinge(actor,foot)){
+      const {lower,tip}=foot.leg;
+      actor.root.getWorldQuaternion(rootQ);
+      rotation.copy(lower.getWorldQuaternion(inverse).invert()).multiply(rootQ).multiply(foot.footRest);
+      tip.quaternion.slerp(rotation,soleWeight);
+    }
   }
   actor.tipTick=tick;
 }

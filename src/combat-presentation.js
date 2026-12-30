@@ -5,7 +5,7 @@ import {moveAt} from './league.js';
 
 const outcomes=new Set(['hit','block','evade','miss','short']);
 
-function visibleStrikeResult(frame,f){
+export function visibleStrikeResult(frame,f){
  if(f.mode!=='attack'||!f.hit||(f.strikeKey!=='P'&&f.strikeKey!=='K')||
     !Number.isSafeInteger(f.actionInstance)||f.actionInstance<1||
     !Number.isFinite(f.actionStartedAt)||f.actionStartedAt>frame.tick||
