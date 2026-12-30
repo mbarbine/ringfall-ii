@@ -83,15 +83,19 @@ export function createRenderMetrics(renderer){
     },
     end(succeeded=true){
       if(!before)return;
+      // A callback returning is not proof of a submitted presentation pass.
+      const after=info.render.frame;
+      const submitted=succeeded&&Number.isSafeInteger(before.frame)&&before.frame>=0&&
+        Number.isSafeInteger(after)&&after>before.frame;
       try{
         if(active){
           if(!ownsActiveQuery())throw Error('elapsed query ownership lost');
           gl.endQuery(extension.TIME_ELAPSED_EXT);
-          if(succeeded)pending.push({query:active,at:sequence});else remove(active);
+          if(submitted)pending.push({query:active,at:sequence});else remove(active);
           active=null;
         }
       }catch{fail('unavailable');}
-      latest=succeeded?{renders:info.render.frame-before.frame,
+      latest=submitted?{renders:after-before.frame,
         ...Object.fromEntries(fields.map(key=>[key,info.render[key]-before[key]]))}:null;
       info.autoReset=autoReset;before=null;
     },
