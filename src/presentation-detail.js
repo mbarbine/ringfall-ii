@@ -7,7 +7,7 @@ export function shadowCoverage(players,venue,quality,mobile,performance=false,ac
  for(let i=0;i<players.length;i++){
    if(!(i in players))continue;
    const p=players[i];
-   if(p.eliminated||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
+   if(p==null||p.eliminated||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
    x+=p.x;z+=p.z;
    if(++count===1)first=p;
    else if(count===2)second=p;
