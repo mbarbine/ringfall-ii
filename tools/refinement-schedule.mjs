@@ -64,6 +64,13 @@ function validDeadLetter(j,state) {
   const last=j.history.at(-1),lastFailure=j.history.findLast(h=>h.outcome==='fail');
   return j.nextAt-last.endedAt===delay(j.id,j.attempts)&&j.receipt===(lastFailure?.receipt??null);
 }
+// Manual gates never acquire leases or retries; only explicit attestation may set a receipt.
+function validManualState(j,state) {
+  if(!j.manual)return true;
+  return j.attempts===0&&Array.isArray(j.history)&&j.history.length===0&&
+    j.token===null&&j.leaseUntil===null&&time(state.slot)&&j.nextAt===state.slot&&
+    (j.status==='pending'?j.receipt===null:sha(j.receipt));
+}
 // Recovered state may carry outcomes, not redefine the fixed job graph or resource gates.
 function validTopology(state) {
   const jobs=state?.jobs;
@@ -74,7 +81,7 @@ function validTopology(state) {
     return j?.id===d.id&&j.resource===d.resource&&j.manual===d.manual&&
       Array.isArray(j.requires)&&j.requires.length===d.requires.length&&
       d.requires.every((dep,i)=>j.requires[i]===dep)&&
-      (d.manual?['pending','recorded']:['pending','running','passed','dead-letter']).includes(j.status)&&validCompletion(j,state)&&validDeadLetter(j,state);
+      (d.manual?['pending','recorded']:['pending','running','passed','dead-letter']).includes(j.status)&&validManualState(j,state)&&validCompletion(j,state)&&validDeadLetter(j,state);
   });
 }
 function requireTopology(state) {
