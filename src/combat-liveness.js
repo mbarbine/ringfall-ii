@@ -13,10 +13,10 @@ const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,max
 const freshStages=()=>Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
 export function createCombatLiveness({now=()=>performance.now()}={}){
- let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,epoch=0,admittedMatch=null,observedMatch=null;
+ let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,epoch=0,admittedAuthority=null,observedAuthority=null;
  const readClock=()=>{try{const value=now();return Number.isFinite(value)?value:NaN;}catch{return NaN;}};
  function reset(){
-  active=opening=false;since=lastAt=openingSince=null;span=null;admittedMatch=observedMatch=null;epoch++;
+  active=opening=false;since=lastAt=openingSince=null;span=null;admittedAuthority=observedAuthority=null;epoch++;
   channels=Object.fromEntries(names.map(name=>[name,fresh()]));
   stages=freshStages();openingStages=freshStages();
   openingChannels=Object.fromEntries(openingNames.map(name=>[name,openingChannel()]));
@@ -24,7 +24,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
  reset();
  // Direct suspension is used by pause, visibility and graphics-loss handlers.
  // Keep an identified match's watermark until replacement or reset.
- function activity(on,at){setActivity(on,at,false,observedMatch!=null);}
+ function activity(on,at){setActivity(on,at,false,observedAuthority!=null);}
  function setActivity(on,at,observeOpening,preserveTick=false){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
   lastAt=at;
@@ -47,21 +47,26 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
  }
  // A deliberately idle tick-zero opening is not a stalled authority clock.
  // Only an admitted simulation step opens observation before tick one.
- function matchActivity(match,eligible,at,admitFirstStep=false){
+ // Local matches retain object identity by default. A room observer must pass
+ // an admitted, stable authority epoch, never the replaceable snapshot object.
+ function matchActivity(match,eligible,at,admitFirstStep=false,authorityIdentity=match){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
   // A replacement authority owns a new tick namespace even when both
   // matches are live. Close the old observation epoch before re-admission.
-  if(observedMatch!==match){
-   if(observedMatch!=null)setActivity(false,at,false);
+  const identity=authorityIdentity??match;
+  if(observedAuthority!==identity){
+   if(observedAuthority!=null)setActivity(false,at,false);
    for(const c of Object.values(channels))c.lastTick=null;
-   observedMatch=match;
+   observedAuthority=identity;
   }
-  if(admittedMatch!==match)admittedMatch=null;
+  if(admittedAuthority!==identity)admittedAuthority=null;
   // A live authority cannot become a deliberate opening merely because its
   // tick regresses or becomes invalid. Preserve its progress watermark until
   // replacement or reset; a pause excludes inactive time, not tick identity.
-  if(eligible&&match&&validTick(match.tick)&&(match.tick>0||admitFirstStep))admittedMatch=match;
-  const running=!!eligible&&!!match&&admittedMatch===match;
+  if(eligible&&match&&identity!=null&&validTick(match.tick)&&(match.tick>0||admitFirstStep))admittedAuthority=identity;
+  // With an explicitly identified and admitted room, an eligible missing
+  // snapshot is missing evidence, not a new match or an intentional pause.
+  const running=!!eligible&&identity!=null&&admittedAuthority===identity;
   // Observe completed synchronous desk-to-bell work without counting idle
   // opening time as a gap in the admitted combat authority.
   setActivity(running,at,!!eligible&&match?.tick===0&&!running,true);
