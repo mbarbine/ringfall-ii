@@ -133,7 +133,8 @@ const privateDirectory=info=>info?.isDirectory()&&(info.mode&0o077n)===0n;
 const privateInput=info=>info?.isFile()&&info.nlink===1n&&(info.mode&0o077n)===0n;
 const sameInput=(a,b)=>privateInput(a)&&privateInput(b)&&
   ['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'].every(key=>a[key]===b[key]);
-function readPrivateJson(root,file,limit=maxBytes){
+export function readPrivateArtifact(root,file,limit=maxBytes){
+  if(!Number.isSafeInteger(limit)||limit<0||limit>maxBytes)throw Error('Invalid private artifact budget');
   const requested=resolve(file),parent=realpathSync(dirname(requested)),path=join(parent,basename(requested));
   const dir=lstatSync(parent,{bigint:true}),before=lstatSync(path,{bigint:true,throwIfNoEntry:false});
   if(!outside(root,requested)||!outside(root,path)||!privateDirectory(dir)||!privateInput(before))throw Error('Private external regular input required');
@@ -148,8 +149,12 @@ function readPrivateJson(root,file,limit=maxBytes){
     const after=fstatSync(fd,{bigint:true}),pathAfter=lstatSync(path,{bigint:true,throwIfNoEntry:false});
     const dirAfter=lstatSync(parent,{bigint:true,throwIfNoEntry:false});
     if(!sameInput(info,after)||!sameInput(after,pathAfter)||!privateDirectory(dirAfter)||dir.dev!==dirAfter.dev||dir.ino!==dirAfter.ino||dir.mode!==dirAfter.mode||realpathSync(dirname(requested))!==parent)throw Error('Input identity or metadata changed while reading');
-    return {value:JSON.parse(bytes.subarray(0,n)),size:n};
+    return bytes.subarray(0,n);
   }finally{closeSync(fd);}
+}
+function readPrivateJson(root,file,limit=maxBytes){
+  const bytes=readPrivateArtifact(root,file,limit);
+  return {value:JSON.parse(bytes),size:bytes.length};
 }
 function readShards(root,plan,paths){
   if(paths.length>plan.pairs.length)throw Error('Too many shards');
