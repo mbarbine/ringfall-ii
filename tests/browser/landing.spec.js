@@ -7,7 +7,7 @@ import {currentRules} from "../../src/league.js";
 import {bookingHash} from "../../src/seed-book.js";
 
 const code="12345678-1234-4234-abcd-123456789abc";
-const modes=["singles","brawl","circuit","gauntlet","royale","tag","training","ground","season","online-tag","ranked","online"];
+const modes=["singles","brawl","circuit","gauntlet","royale","tag","training","ground","walk","season","online-tag","ranked","online"];
 test.use({viewport:{width:1280,height:900},reducedMotion:"no-preference"});
 
 async function ready(page,path="/?gameplayEvidence=1") {
@@ -63,7 +63,11 @@ test("desktop starts with two play actions and retains every option behind nativ
   await page.locator("#opponent").selectOption("dale");
   await expect(page.locator("#quick-name-a")).toHaveText(await page.locator("#player option:checked").textContent());
   await expect(page.locator("#quick-portrait-a")).toHaveAttribute("data-royal","");
-  await openDeskSection(page,"practice");await expect(page.locator("#practice .desk-actions button")).toHaveCount(6);
+  await openDeskSection(page,"practice");
+  expect(await page.locator("#practice .desk-actions button").evaluateAll(nodes=>nodes.map(node=>node.id)))
+    .toEqual(["first-exchange","counter-clinic","throw-clinic","mat-defense-clinic",
+      "motion-lab-practice","gym","open-mat-practice"]);
+  await expect(page.locator("#practice .motion-lab-link")).toHaveAttribute("href","/motion-lab");
   await openDeskSection(page,"more-play");await expect(page.locator("#more-play .desk-actions button")).toHaveCount(4);
   await openDeskSection(page,"offline-play");await expect(page.locator("[data-pwa-install]")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
