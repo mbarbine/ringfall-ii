@@ -61,6 +61,29 @@ function addPlayer(cell, row) {
 const project = (cell, minimum) => cell.matches < minimum ? { suppressed: true } : { ...cell, suppressed: false };
 const rate = cell => cell.wins + cell.losses ? cell.wins / (cell.wins + cell.losses) : null;
 
+// A uniform Beta(1,1) prior and a 95% per-seat posterior gate limit
+// noisy offline hypotheses. This is conditional on the Bernoulli model,
+// not proof that seeded bouts are independent or that holdout passed.
+const MIN_POSTERIOR_SUPPORT = .95;
+function posteriorBelowParity(wins, losses) {
+  // I_.45(wins+1,losses+1) = P(Bin(wins+losses+1,.45) > wins).
+  // Scale around the mode to avoid underflow at the 20,000-row dataset cap.
+  const p = .45, n = wins + losses + 1, mode = Math.floor((n + 1) * p);
+  let total = 1, tail = mode > wins ? 1 : 0, weight = 1;
+  for (let k = mode; k > 0; k--) {
+    weight *= k / (n - k + 1) * (1 - p) / p;
+    total += weight;
+    if (k - 1 > wins) tail += weight;
+  }
+  weight = 1;
+  for (let k = mode; k < n; k++) {
+    weight *= (n - k) / (k + 1) * p / (1 - p);
+    total += weight;
+    if (k + 1 > wins) tail += weight;
+  }
+  return tail / total;
+}
+
 export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
   if (!object(dataset) || dataset.schema !== 1 || !/^[a-f0-9]{40}$/.test(dataset.revision ?? '') || !count(dataset.rules, 100000) || dataset.rules === 0 || !Object.hasOwn(DIFFICULTY_TABLES, dataset.tableVersion) || !Array.isArray(dataset.rows) || dataset.rows.length > 20000 || !count(minimumPlayerMatches, 10000) || minimumPlayerMatches < 20) throw Error('Invalid refinement dataset');
   const seen = new Map(), seeds = new Map(), fixtures = new Map(), pairs = new Map();
@@ -112,7 +135,13 @@ export function analyzeRefinement(dataset, { minimumPlayerMatches = 20 } = {}) {
   for (const tier of tiers) {
     const seats = mirrored.development[tier].seats, rates = seats.map(rate);
     // Tune only reciprocal fixtures with the same seed, venue and fighter roles. Draws are not silently losses.
-    if (seats.some(x => x.wins+x.losses < 20) || !(rates.every(x => x < .45) || rates.every(x => x > .55))) continue;
+    if (seats.some(x => x.wins+x.losses < 20)) continue;
+    const soften = rates.every(x => x < .45), sharpen = rates.every(x => x > .55);
+    if (!soften && !sharpen) continue;
+    // Reciprocal seats must each support the same direction; never pool
+    // their posterior probabilities as if they were independent trials.
+    const support = seats.map(x => soften ? posteriorBelowParity(x.wins,x.losses) : posteriorBelowParity(x.losses,x.wins));
+    if (support.some(p => !(p >= MIN_POSTERIOR_SUPPORT))) continue;
     const matches = seats.reduce((n,x) => n+x.wins+x.losses,0), proxyWins = seats.reduce((n,x) => n+x.wins,0);
     const proposal = proposeTable(table,{proxyTier:tier,proxy:{matches,proxyWins}},dataset.tableVersion+'-proposal');
     if (!proposal) continue;
