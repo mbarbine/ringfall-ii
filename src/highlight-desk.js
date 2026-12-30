@@ -175,6 +175,8 @@ export function exhibitionLink(href,tick,clip) {
 
 export function readSharedHighlight(params) {
   if(params.getAll("live").length!==1 || params.get("live")!=="0" || params.getAll("highlight").length!==1) return null;
+  // A trim identifies one recorded card, not the first of several competing values.
+  if(PUBLIC_CARD_FIELDS.some(key=>params.getAll(key).length>1) || params.has("tick"))return null;
   const str=params.get("highlight");
   if(!/^(0|[1-9]\d{0,4})-(0|[1-9]\d{0,4})-(0|[1-9]\d{0,4})$/.test(str))return null;
   const [start,tick,end]=str.split("-").map(Number);
