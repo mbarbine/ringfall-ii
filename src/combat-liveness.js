@@ -69,7 +69,11 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   const running=!!eligible&&identity!=null&&admittedAuthority===identity;
   // Observe completed synchronous desk-to-bell work without counting idle
   // opening time as a gap in the admitted combat authority.
-  setActivity(running,at,!!eligible&&match?.tick===0&&!running,true);
+  // A known room's opening remains observable while a snapshot is missing
+  // or malformed. Only explicit suspension, replacement or valid admission
+  // ends that opening. Keep the default local object semantics unchanged.
+  const retainOpening=opening&&identity!=null&&authorityIdentity!==match&&!validTick(match?.tick);
+  setActivity(running,at,!!eligible&&!running&&(match?.tick===0||retainOpening),true);
  }
  function sample(name,at,tick){
   // The desk may deliberately hold authority at tick zero. Frame, input and
