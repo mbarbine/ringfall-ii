@@ -106,6 +106,7 @@ start.addEventListener("click",async()=>{
       try {
         if(backend==="WebGL")renderer=new T.WebGLRenderer({antialias:true});
         else {
+          const cleanupErrors=[];
           const attempt=await qualifyWebGPU({
             supported:Boolean(navigator.gpu),signal:controller.signal,
             create:async()=>{
@@ -113,9 +114,18 @@ start.addEventListener("click",async()=>{
               return new WebGPURenderer({antialias:true});
             },
             initialize:r=>r.init(),native:r=>r.backend?.isWebGPUBackend===true,
-            dispose:r=>r.dispose(),
+            dispose:r=>{
+              try{r.dispose();}catch(error){cleanupErrors.push(String(error?.message ?? error));throw error;}
+            },
           });
-          if(attempt.status!=="ready"){report[backend]=attempt;continue;}
+          if(attempt.status!=="ready"){
+            // Qualification preserves the primary failure but suppresses disposal errors.
+            if(cleanupErrors.length){
+              report[backend]={...attempt,status:attempt.status==="cancelled"?"cancelled":"failed",cleanupErrors};
+              report.partial=true;break;
+            }
+            report[backend]=attempt;continue;
+          }
           renderer=attempt.renderer;
         }
         const result=await measure(renderer,controller,width,height,targetHz,kind);
