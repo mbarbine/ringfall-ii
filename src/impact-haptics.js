@@ -43,8 +43,9 @@ export function chooseImpactHaptic(events,seat,tick) {
   if(!Number.isSafeInteger(seat)||!Number.isFinite(tick))return null;
   let best=null,rank=-Infinity;
   for(const event of events){
-    // Reject malformed clock evidence before arithmetic can coerce it.
-    if(!event||!Number.isFinite(event.t))continue;
+    // Recorded authority ticks are nonnegative integers; presentation time
+    // may still be fractional during interpolation.
+    if(!event||!Number.isSafeInteger(event.t)||event.t<0)continue;
     const age=tick-event.t;
     if(!Number.isFinite(age)||age<0||age>6||
        ((event.attacker??event.slot)!==seat&&(event.defender??event.target)!==seat))continue;
