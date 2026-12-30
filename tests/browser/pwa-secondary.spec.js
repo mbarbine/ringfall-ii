@@ -79,7 +79,7 @@ test('a received Exhibition shortcut stays pending until explicit keyboard navig
   const route='/?quick=1&source=pwa-shortcut';
   const steps=[];let waiting,captureError,captureAttempted=false;
   try {
-    const query='?live=0&seed=17&a=chad&b=dale&venue=dome';
+    const query='?live=0&seed=17&a=chad&b=dale&venue=dome&format=standard&rules=39';
     await page.goto('/exhibition.html'+query);
     // Worker assets canonicalize .html. Pin the exact URL reached before
     // the first delivery, including the original card and query string.

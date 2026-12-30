@@ -1034,6 +1034,16 @@ test.describe("shoulder controls",()=>{
     await training(page,"escape");
     const slip=page.locator('#slip-context');
     await expect(slip).toBeVisible({timeout:30000});
+    const pads=await page.locator('#game .buttons > button:visible').evaluateAll(buttons=>buttons.map(button=>{
+      const rect=button.getBoundingClientRect();
+      const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+      return {id:button.id||button.dataset.control,row:rect.top,col:rect.left,
+        accessible:button.contains(hit)&&rect.width>=44&&rect.height>=44};
+    }));
+    expect(pads.filter(p=>!p.accessible)).toEqual([]);
+    expect(pads.sort((a,b)=>a.row-b.row||a.col-b.col).map(p=>p.id))
+      .toEqual(['punch','kick','slip-context','guard','action','jump']);
+    expect(new Set(pads.map(p=>p.row)).size).toBe(2);
     const box=await slip.boundingBox();
     await page.locator('#game[data-parry="slip"]').waitFor({timeout:30000});
     await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
