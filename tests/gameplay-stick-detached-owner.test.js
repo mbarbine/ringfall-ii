@@ -107,3 +107,14 @@ for(const event of ['pointerdown','pointermove','pointerover','pointerup','point
  assert.equal(f.captureCalls(),2);assert.ok(f.binding.stick.x<0);
  f.fire('pointerup',{id:3,buttons:0,stamp:50});assert.ok(f.flicks.at(-1)?.x<0);
 }));
+
+// A previous capture target can lose capture while this pad is the new owner.
+// The current pending capture, not the old event's pointer ID alone, owns steering.
+for(const kind of ['touch','mouse','pen'])test(`${kind}: capture transfer cannot cancel the new pad owner`,()=>fixture(f=>{
+ f.fire('pointerdown',{kind,stamp:10});const before=f.aims(),flickCount=f.flicks.length;
+ f.fire('lostpointercapture',{dest:f.other,kind,stamp:20});
+ assert.equal(f.binding.stick.run,true);assert.equal(f.aims(),before);assert.equal(f.flicks.length,flickCount);
+ f.fire('pointermove',{kind,x:10,stamp:30});assert.ok(f.binding.stick.x<0);
+ f.fire('pointerup',{kind,buttons:0,stamp:40});assert.deepEqual(f.binding.stick,neutral);
+ if(kind==='touch')assert.ok(f.flicks.at(-1)?.x<0);else assert.equal(f.flicks.at(-1),null);
+}));
