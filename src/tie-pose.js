@@ -7,6 +7,7 @@ import { insideTiming } from "./inside.js";
 import { solveChain, aimAt } from "./contact.js";
 import { applyFingerCurl } from "./heritage/handPose.js";
 import {jointReach} from "./joint-constraints.js";
+import {guideRaisedGuard} from "./guard-pole.js";
 import {boundedPalmCorrection} from "./pair-motion-audit.js";
 
 const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
@@ -154,6 +155,14 @@ export function reactingGuard(f,tick) {
   return !!c && (tick-c.t<17 || tick<=c.until);
 }
 
+function guardReach(actor,arm,target,side,weight,width){
+  if(!actor.timing||actor.guardRead?.load)return reach(actor,arm,target,side,weight,width);
+  arm.tip.getWorldPosition(wrist).lerp(target,weight);
+  pole.set(side*width,-.82,-.24);
+  guideRaisedGuard(arm,wrist,pole);
+  solveChain(arm,wrist,pole.applyQuaternion(actor.root.quaternion));
+}
+
 // At close range the lead hand measures distance and the rear forearm covers
 // the cheek. This uses the opponent only for facing; it does not invent a grip.
 export function facingGuard(actor,f,p,tick) {
@@ -184,7 +193,16 @@ export function facingGuard(actor,f,p,tick) {
       }
     }
     if(actor.discipline!=null && !f.guard) {
+      base.copy(local);
       posture(local,actor.discipline,side,lead,tick);
+      if(actor.timing&&!actor.guardRead?.load){
+        // Preserve the stance direction, but keep a close measuring hand
+        // within reach of cover. Switching guard removes the style offset
+        // in one tick. Bound that offset spatially instead of remembering
+        // a previous render sample that a replay seek might never visit.
+        const distance=local.distanceTo(base),limit=.18*arm.first;
+        if(distance>limit)local.lerp(base,weight*(1-limit/distance));
+      }
     } else if(actor.rules>=22 && !f.guard && p.mode==="ready" && Math.hypot(f.x-p.x,f.z-p.z)>1.32) {
       const [kung,ginga,grapple,brawl]=blendFor(f);
       local.x+=side*(.007*grapple+.046*actor.motion.pulse*ginga/10);
@@ -199,7 +217,7 @@ export function facingGuard(actor,f,p,tick) {
     }
     local.applyQuaternion(turn);
     aim.add(local);
-    reach(actor,arm,aim,side,weight,lead?.62:.34);
+    guardReach(actor,arm,aim,side,weight,lead?.62:.34);
   }
 }
 
@@ -257,7 +275,7 @@ function clearGuardHeads(actor,other) {
       const travel=guardRayExit(surface,normal,actor,other);
       if(!travel)break;
       arm.tip.getWorldPosition(aim).addScaledVector(normal,travel);
-      reach(actor,arm,aim,side,1,side===actor.motion.lead?.62:.34);
+      guardReach(actor,arm,aim,side,1,side===actor.motion.lead?.62:.34);
     }
   }
 }
@@ -275,8 +293,8 @@ function clearGuardPalms(a,b) {
       normal.normalize().multiplyScalar((.113-gap)*.5);
       left.arm.tip.getWorldPosition(aim).add(normal);
       right.arm.tip.getWorldPosition(base).sub(normal);
-      reach(a,left.arm,aim,left.side,1,left.side===a.motion.lead?.62:.34);
-      reach(b,right.arm,base,right.side,1,right.side===b.motion.lead?.62:.34);
+      guardReach(a,left.arm,aim,left.side,1,left.side===a.motion.lead?.62:.34);
+      guardReach(b,right.arm,base,right.side,1,right.side===b.motion.lead?.62:.34);
     }
   }
 }

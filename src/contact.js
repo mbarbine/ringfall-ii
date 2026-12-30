@@ -15,6 +15,7 @@ import {patches} from "./contact-patches.js";
 import {checkedShinTarget} from "./checked-shin-target.js";
 import {rearGermanWaist} from "./rear-german-waist.js";
 import {guardHand} from "./guard-motion.js";
+import {guideRaisedGuard,supportKickGuard} from "./guard-pole.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole} from "./joint-constraints.js";
@@ -1756,11 +1757,9 @@ export function shapeGuard(actor, f, weight) {
     if(read)guardHand(palm,read,side);
     if(actor.sparring)sparringHand(palm,actor.sparring,lead,side);
     if(actor.guardPhrase)guardWrist(palm,actor.guardPhrase,side);
-    if(attack && !returning){
-      const detail=standingDetail(actor,f);
-      if(detail)balanceHand(palm,detail,side,actor.strikeSide,f,
-        Math.ceil(moveAt(f.action,actor.rules).anticipationDuration*60),reach);
-    }
+    const detail=attack&&!returning?standingDetail(actor,f):null;
+    if(detail)balanceHand(palm,detail,side,actor.strikeSide,f,
+      Math.ceil(moveAt(f.action,actor.rules).anticipationDuration*60),reach);
     if (actor.turning) {
       // Keep both hands on their own side of the ribs while the back
       // faces the opponent. World-facing guards used to cross the spine.
@@ -1777,6 +1776,10 @@ export function shapeGuard(actor, f, weight) {
     arm.tip.getWorldPosition(wrist);
     palm.lerp(wrist, 1 - weight * (returning ? tuck*.93 : covering ? 1 : attack ? 0.89 : 0.93));
     pole.set(side * (0.28 + style.width), -1, -0.34);
+    if(actor.timing&&!read?.load){
+      if(detail&&actor.kickingSide===side)supportKickGuard(arm,palm,side,rootQ);
+      else if(f.mode==="ready"||detail&&actor.kickingSide)guideRaisedGuard(arm,palm,pole);
+    }
     if(read && read.side===side){
       if(["shell","temple","roof"].includes(read.lane))pole.x+=side*.58*read.load;
       if(["ribs","elbow"].includes(read.lane))pole.x-=side*.24*read.load;
