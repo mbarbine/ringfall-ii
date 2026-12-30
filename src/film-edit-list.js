@@ -15,6 +15,9 @@ export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
     if(clips.length>=18)break;
     const start=Math.max(clip.start,clips.at(-1)?.sourceOut??0);
     if(start>clip.tick||start>=clip.end)continue;
+    // A film clip must reconstruct its original recorded highlight, not a tick-only fallback.
+    const replay=exhibitionLink(href,clip.tick,clip);
+    if(!replay.searchParams.has("highlight"))continue;
     const shots=[];
     let elapsed=0,previous;
     for(let tick=start;tick<clip.end;tick++){
@@ -25,7 +28,7 @@ export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
     }
     clips.push({label:clip.label,kind:clip.kind,sourceIn:start,contact:clip.tick,sourceOut:clip.end,
       editInSeconds:round(cursor),editOutSeconds:round(cursor+elapsed),shots,
-      replay:exhibitionLink(href,clip.tick,clip).href});
+      replay:replay.href});
     cursor+=elapsed;
   }
   return {schema:1,type:"frwf2-exhibition-edit-list",timebase:60,recordedThrough,cinematic,
