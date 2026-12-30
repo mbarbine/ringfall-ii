@@ -11,6 +11,9 @@ export function safeLaunchURL(value,origin) {
     if(typeof value!=="string"||value.length>2048||value.startsWith(" ")||value.endsWith(" ")||controlCharacter.test(value))return null;
     // URL converts isolated UTF-16 surrogates to replacement characters.
     if(/[\ud800-\udfff]/u.test(value))return null;
+    // A non-launch path must not become an admitted route through URL normalization.
+    const address=value.split(/[?#]/,1)[0];
+    if(address.includes("\\")||/(?:^|\/)(?:\.|%2e){1,2}(?=\/|$)/i.test(address))return null;
     const url=new URL(value,origin);
     if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
     // URLSearchParams tolerates malformed escapes and replaces invalid UTF-8.
