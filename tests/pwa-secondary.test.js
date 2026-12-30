@@ -9,6 +9,8 @@ import {createPwaController} from "../src/pwa.js";
 import {syncDeskPwa} from "../src/desk-navigation.js";
 import {profiles,selectProfile,ArenaPacing} from "../src/gpu-arena-quality.js";
 import {ArenaCues} from "../src/gpu-arena-cues.js";
+import {mountArenaCast} from "../src/gpu-arena-cast-ui.js";
+import {diagnosticReport} from "../src/gpu-arena-cast.js";
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -146,7 +148,7 @@ async function fixture(file) {
       return {draw:()=>renderer.render(scene.scene,scene.camera),resize(){},stats:{viewport:[960,540]},
         evidence:()=>({film:false}),close(){scene.close();for(const actor of actors)actor.release();}};
     },
-    roster:[{id:"chad",name:"Chad"},{id:"dale",name:"Dale"}],
+    mountArenaCast,diagnosticReport,roster:[{id:"chad",name:"Chad"},{id:"dale",name:"Dale"}],
     arenaControls:(_node,active)=>{enabled=active;return controls},
     renderDimensions:()=>[960,540],summarizeFrames:()=>({}),traceSummary:()=>({}),
     soundEvents(){},muteEffects(){},

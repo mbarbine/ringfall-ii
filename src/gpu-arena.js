@@ -1,7 +1,9 @@
 // Experimental, local Arena host. Authority is the ordinary 60 Hz match.
 import * as T from "three";
 import {qualifyWebGPU,summarizeFrames} from "./render-lab-benchmark.js";
-import {roster,venues} from "./league.js";
+import {venues} from "./league.js";
+import {mountArenaCast} from "./gpu-arena-cast-ui.js";
+import {diagnosticReport} from "./gpu-arena-cast.js";
 import {canCover,nearest,cleanInput,createMatch,currentRules,step} from "./simulation.js";
 import {rushRoute} from "./breakneck.js";
 import {simpleCombatInput} from "./simple-combat-input.js";
@@ -23,22 +25,11 @@ const $=id=>document.getElementById(id);
 function option(id,value,text){
  const item=document.createElement("option");item.value=value;item.textContent=text;$(id).append(item);
 }
-for(const id of ["player","rival"])for(const fighter of roster)option(id,fighter.id,fighter.name);
+const cast=mountArenaCast($,option);
 for(const [id,venue] of Object.entries(venues))option("venue",id,venue.name);
 for(const [id,preset] of Object.entries(profiles))option("profile",id,preset.label);
 for(const angle of angles)option("angle",angle,angle==="Auto"?"Auto · tracking":angle);
-$("player").value="chad";$("rival").value="dale";$("venue").value="dome";$("angle").value="Auto";
-function billing(){
- for(const [select,side] of [["player","left"],["rival","right"]]){
-  const fighter=roster.find(f=>f.id===$(select).value);
-  const img=$(side+"-portrait");
-  img.src=fighter.portrait?.url??"/archive/tournament-opening.png";
-  img.style.objectPosition=fighter.portrait?.position??"center";
-  $(side+"-name").textContent=fighter.name;
- }
-}
-$("player").onchange=$("rival").onchange=billing;
-billing();
+$("venue").value="dome";$("angle").value="Auto";
 
 const clock=new FixedClock(),media=matchMedia("(prefers-reduced-motion: reduce)");
 const coarse=matchMedia("(pointer:coarse),(max-width:750px)");
@@ -108,14 +99,14 @@ function report(state){
  let presentation;
  try{presentation=state.view.evidence(desk.current??m);}
  catch(error){presentation={error:String(error.message??error),last:state.view.stats};}
- return {schema:2,experimental:true,productionShaderParity:false,requested:state.requested,backend:state.backend,
+ return diagnosticReport({schema:2,experimental:true,productionShaderParity:false,requested:state.requested,backend:state.backend,
   fallback:state.fallback??null,card:m.options,tick:m.tick,result:m.result??null,events:state.events,
   receipts:state.receipts,physicalInput:traceSummary(state.presses,state.receipts),inputChanges:state.inputs,droppedInput:controls.dropped-state.droppedAtStart,
   droppedWallMs:state.droppedMs+clock.dropped,frameIntervals:state.frames.length?summarizeFrames(state.frames):null,
   cpuSubmitMs:state.submit.length?summarizeFrames(state.submit):null,loadMs:state.loadMs,
   tickCpuMs:state.steps.length?summarizeFrames(state.steps):null,spatialCues:{...state.cues.counts},
   resolutionScale:state.pacing.scale,resolutionChanges:state.resolutionChanges,viewport:[state.renderer.domElement.width,state.renderer.domElement.height],
-  profile:state.profile,presentation,cut:desk.evidence(),muted:$("mute").checked,error:state.error??null};
+  profile:state.profile,presentation,cut:desk.evidence(),muted:$("mute").checked,error:state.error??null},state.localSeats);
 }
 function release(state){
  try{state.view.close();}
@@ -130,6 +121,9 @@ function close(){
  finally{
   if(state?.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}
   document.body.classList.remove("live");$("poster").hidden=false;
+  $("p-hp").value=$("r-hp").value=100;
+  $("p-energy").textContent=$("r-energy").textContent="";
+  $("contact").textContent="No contact yet.";
   $("readout").textContent="Local · 60 Hz match clock";
   configureEffects();updateButtons();
  }
@@ -297,18 +291,20 @@ function setPause(value,finish=false){
 
 $("start").onclick=async()=>{
  if(loading||exporting||running||!pwa.canNavigate())return;
+ const pairing=cast.booking();
+ if(!pairing){status("Check the highlighted wrestler before starting the bout.");return;}
  loading=true;const task=preparation=new AbortController(),started=performance.now();
  updateButtons();status("Loading the venue and original wrestler rigs…");
  let audio;
  try{
   const requested=$("backend").value,profile=getProfile();
-  const match=createMatch({ids:[$("player").value,$("rival").value],venue:$("venue").value,
+  const match=createMatch({ids:pairing.ids,designs:pairing.designs,venue:$("venue").value,
    rules:currentRules,closeStart:true,difficulty:$("difficulty").value,seed:418001});
   try{audio=new AudioContext();await audio.resume();}catch{audio?.close().catch(()=>{});audio=null;}
   if(task.signal.aborted)return;
   const backend=await stage(requested,profile,match,task.signal);
   if(task.signal.aborted||document.hidden){release(backend);return;}
-  running={...backend,requested,profile,match,audio,pacing:new ArenaPacing(),review:new ArenaReview(),
+  running={...backend,requested,profile,match,audio,localSeats:pairing.localSeats,pacing:new ArenaPacing(),review:new ArenaReview(),
    events:[],receipts:[],presses:[],inputs:[],frames:[],submit:[],resolutionChanges:[],steps:[],loadMs:performance.now()-started,
    pendingInput:new Map(),awaitingFrame:[],cues:new ArenaCues(),
    lastInput:null,lastReceipt:0,lastEvent:0,lastFrame:null,droppedAtStart:controls.dropped,droppedMs:0};
@@ -316,8 +312,6 @@ $("start").onclick=async()=>{
   configureEffects();running.settings=options();
   $("view").replaceChildren(running.renderer.domElement);
   $("poster").hidden=true;document.body.classList.add("live");
-  $("p-name").textContent=$("player").selectedOptions[0].textContent;
-  $("r-name").textContent=$("rival").selectedOptions[0].textContent;
   status(venues[match.options.venue].name+" · "+running.backend+(running.fallback?" fallback · "+running.fallback:""));
   hud(running,match);
   loading=false;setPause(false);

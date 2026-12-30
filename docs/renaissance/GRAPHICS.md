@@ -10,6 +10,18 @@ The starting revision for this candidate is [36360d7c3ef2388c12bf90bdb5ee55cedfc
 4. Save a still, or use **Save silent video** where the browser exposes a supported encoder. Recording is limited to the selected cut and the existing 64 MiB canvas recorder. No microphone, upload, replay-library write or sharing route is involved. The recorded video follows browser pacing. Hidden tabs and cancellation discard an unfinished recording.
 5. **Back to bout** restores the paused match. **Resume** continues from its original tick. **End bout** retires the arena, keeps the last diagnostic report in memory and releases the PWA maintenance gate.
 
+### Local bookings
+
+The Player and Opponent lists keep the original roster and the Chad versus Dale default. Both also offer the touring King of England and Queen of England from the [original card](../../src/royal-card.js). Each uses the supplied portrait and the same six-field design as the main game. These are singles bookings under the selected venue and difficulty. Choosing the touring pair does not enable the main game's special entrance or brawl format.
+
+Choose **Create local wrestler…** in either list. Enter a ring name and choose a base wrestler, movement, build, gear color and trim. Movement and build are independent of the base. The build readout shows the stat changes before the existing game limits apply. Both seats can use the same base. The [editor](../../src/gpu-arena-cast-ui.js) previews a bundled portrait. The rig wears the chosen gear in the bout. Invalid designs block the start and focus the first incomplete seat.
+
+Each seat has a separate draft in this page. Switching to a different wrestler preserves it for re-selection. Clear the draft to reset just that seat, or reload to reset both. The editor uses the [existing validator](../../src/creations.js) without reading a community roster, saving a profile or submitting a wrestler. Editing works offline after the page loads. Install the offline game files before disconnecting to load uncached venues, portraits and rigs.
+
+The [booking adapter](../../src/gpu-arena-cast.js) resolves each choice to an original base ID and a canonical design or null. The WebGL and WebGPU hosts pass the resulting match options into the existing Arena, including after renderer recovery. Preparation checks the fitted creation against the recorded design and the player. The same check supplies `presentation.cast` in live and replay diagnostics. Its match flag describes the bound fields. Visual review of the rendered gear is still required.
+
+**Local name privacy.** The live HUD, gear and arena signs can show a ring name. Photos and videos preserve what the camera sees. Diagnostics mark local seats in `privateSeats` and substitute null for each private design. They retain the public base IDs and suppress board, ribbon, apron and fan sign text, including clipped or capitalized variants. Renderer error messages become generic in those reports. Ending the bout retains this filtered report. It cannot recreate the private design.
+
 ## Architecture
 
 [Presented audio](../../src/gpu-arena-cues.js) follows each fitted boot's transition from swing to stance and the jaw effort envelope. It suppresses discontinuities and replay cuts. Camera-right and distance control stereo placement and attenuation. The floor profile colours each step. The match result rings a short final bell. Muting, opening review or leaving the page retires the active graph including any scheduled tail. Diagnostic counts describe emitted cues and cannot verify speaker output.
@@ -51,7 +63,7 @@ The focused qualification commands are
 
 ```sh
 node --test --test-concurrency=1 tests/gpu-arena-*.test.js tests/arena-runtime.test.js tests/cinema-lens.test.js tests/pwa-secondary.test.js tests/render-lab-benchmark.test.js tests/presentation-render-lab*.test.js tests/presentation-cinema*.test.js
-FRWF_STATIC_PREVIEW=1 npx playwright test tests/browser/gpu-arena.spec.js tests/browser/render-lab.spec.js
+FRWF_STATIC_PREVIEW=1 npx playwright test tests/browser/gpu-arena.spec.js tests/browser/gpu-arena-cast.spec.js tests/browser/render-lab.spec.js
 ```
 
 Use `FRWF_REQUIRE_WEBGPU=1` to make absent native hardware a failure on the hardware lane. The browser specification attaches local PNGs for review. Software rendering can establish functional behavior only. Verify repeated rematches and device loss, 60 FPS Balanced on the M2-class reference, at least 30 FPS on each admitted mobile device, and p95 input-to-action at or below 100 ms from measured runs. Preserve the regular game's reference dimensions and all existing [engineering gates](../TESTING.md). Inspect first contact, load, release, landing, recovery, prone and exterior views, crowd and referee clearance, reverse angles, reduced motion, mute with scheduled voices and blood off before promotion.

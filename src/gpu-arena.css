@@ -14,6 +14,19 @@ p,small,footer{color:var(--muted)}p{margin:.65rem 0}summary{cursor:pointer;min-h
 .program{display:grid;grid-template-columns:minmax(250px,316px) minmax(0,1fr);gap:clamp(14px,2vw,34px);align-items:start}
 aside,#film{background:#14191e;border:1px solid var(--line);padding:1rem;border-radius:8px}
 fieldset{display:grid;min-inline-size:0;gap:.68rem;border:none;padding:0;margin:0}legend{padding:0 0 .8rem}
+#booking,.cast-editor{grid-template-columns:minmax(0,1fr);align-items:start}
+.cast-seat,.cast-editor label,#booking>label,.hud>div{min-width:0}
+.cast-editor{margin-top:.8rem;padding:.75rem;gap:.5rem;border:1px solid var(--line);border-radius:5px;background:#0e1216}
+.cast-editor legend{padding:0 .3rem;color:var(--accent);font-size:.87rem}
+.cast-editor input{min-height:44px;min-width:0;width:100%;border:1px solid #626d76;border-radius:4px;background:#20272e;color:var(--paper)}
+.cast-editor input[type=text]{font:inherit;font-size:1rem;padding:.5rem}
+.cast-editor input[aria-invalid=true]{border-color:#ffac95}
+.cast-editor [role=alert]{color:#ffac95}
+.cast-editor small{font-size:.8rem}
+.cast-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.cast-colors input{cursor:pointer;padding:2px}
+.cast-colors span{font: .8rem monospace}
+body.live .cast-editor{display:none}
 label{font-size:.8rem;color:var(--muted);display:grid;gap:.18rem;font-weight:550}
 button,select{font:inherit;font-size:.91rem;line-height:1.25;min-height:44px;padding:8px 11px;border:1px solid #555f68;background:#20272e;color:var(--paper);border-radius:5px;cursor:pointer}
 select{width:100%;min-width:0}button{font-weight:640}
@@ -42,7 +55,7 @@ details{border-top:1px solid var(--line)}
 .versus{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%) skew(-9deg);background:var(--accent);color:#181511;z-index:1;padding:.15em .26em}
 #status,#contact{padding:.57rem 0;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}#contact{color:var(--accent)}
 .hud{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-.hud>div:last-child{text-align:right}.hud b{font-size:1rem}
+.hud>div:last-child{text-align:right}.hud b{font-size:1rem;overflow-wrap:anywhere}
 meter{display:block;width:100%;height:13px;accent-color:var(--accent)}
 .controls{touch-action:none;user-select:none;-webkit-user-select:none;margin:.6rem 0 1rem;gap:1rem}
 .controls button{min-height:48px;min-width:50px}
@@ -67,6 +80,8 @@ footer{font-size:.87rem;padding:.9rem 0;border-top:1px solid var(--line);margin-
 }
 @media(max-width:600px){
  #booking,#edit{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #booking:has(.cast-editor:not([hidden])) .cast-seat{grid-column:1/-1}
+ .cast-editor select{font-size:1rem}
  #edit>label:first-child{grid-column:1/-1}
  aside,#film{padding:.75rem}
  #arena-settings{gap:.4rem}
