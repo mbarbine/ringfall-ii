@@ -32,10 +32,10 @@ export function arenaControls(root,active,onPress=null){
  // Relinquish its continuous ownership, not its already captured edge.
  const accepting=()=>{if(enabled()){pruneTouch();return true;}reset();return false;};
  const readPad=()=>{
-  try{return Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false);}
+  try{return Array.from(navigator.getGamepads?.()??[]).find(p=>p&&p.connected!==false)??null;}
   // A failed optional device query must not interrupt the keyboard/touch path.
   // Match standard input fallback; polling still rearms the controller on recovery.
-  catch{return null;}
+  catch(error){return error?.name==="SecurityError"?null:undefined;}
  };
  const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
  const padAim=pad=>({x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(pad,10),guard:pressed(pad,5)});
@@ -52,6 +52,9 @@ export function arenaControls(root,active,onPress=null){
  // a new button pressed after this observation is a fresh eligible edge.
  const captureAim=()=>{
   const pad=readPad();
+  // A failed auxiliary query is not an observed departure. Capture neutral
+  // pad modifiers without discarding the known edge baseline; poll owns recovery.
+  if(pad===undefined)return aim({x:0,z:0,run:false,guard:false});
   if(!pad){resetPad();return aim();}
   adoptPad(pad);
   return aim(padAim(pad));

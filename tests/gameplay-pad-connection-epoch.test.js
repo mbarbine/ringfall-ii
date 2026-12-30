@@ -145,3 +145,32 @@ test('an actual unavailable poll invalidates the old baseline after unrelated no
  f.pads([held]);assert.deepEqual(f.controls.sample(),neutral);
  f.pads([old]);f.controls.sample();f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));
 });
+
+// A failed optional modifier query is not a device departure observation.
+test('keyboard modifier query failure preserves a known idle pad and its next kick',t=>{
+ const f=fixture(t),idle=pad('current',0);f.pads([idle]);f.controls.sample();
+ f.pads(new Error('temporary query failure'));f.key('KeyE');f.pads([pad('current',0,[1])]);
+ assert.deepEqual(f.controls.sample(),attack('action',1));assert.deepEqual(f.controls.sample(),attack('kick',2));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('ten action/kick edges survive five failed keyboard modifier snapshots',t=>{
+ const f=fixture(t),idle=pad('current',0);f.pads([idle]);f.controls.sample();const got=[];
+ for(let i=0;i<5;i++){
+  f.pads([idle]);assert.deepEqual(f.controls.sample(),neutral);
+  f.pads(new Error('temporary query failure'));f.key('KeyE');f.pads([pad('current',0,[1])]);
+  got.push(f.controls.sample(),f.controls.sample());
+ }
+ assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
+});
+test('failed keyboard modifier snapshot neither replays a held kick nor carries stale analog aim',t=>{
+ const f=fixture(t),idle=pad('current',0),held={...pad('current',0,[1,5,10]),axes:[1,0]};
+ f.pads([idle]);f.controls.sample();f.pads([held]);assert.equal(f.controls.sample().act,'kick');
+ f.pads(new Error('temporary query failure'));f.key('KeyE');f.pads([held]);
+ assert.deepEqual(f.controls.sample(),attack('action',2));assert.equal(f.controls.sample().act,null);
+ f.pads([idle]);f.controls.sample();f.pads([pad('current',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',3));
+});
+test('successful empty keyboard snapshot still invalidates ownership and baselines a replacement',t=>{
+ const f=fixture(t),idle=pad('current',0);f.pads([idle]);f.controls.sample();
+ f.pads([]);f.key('KeyE');f.pads([pad('current',0,[1])]);
+ assert.deepEqual(f.controls.sample(),attack('action',1));assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([idle]);f.controls.sample();f.pads([pad('current',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',2));
+});
