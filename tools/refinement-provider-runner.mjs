@@ -98,6 +98,7 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
     throw Error('Local execution outcome unresolved');
   }
   const finishedAt=now();let artifactSha256=null;
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   if(result.status===0&&Number.isSafeInteger(finishedAt)&&finishedAt>=startedAt&&finishedAt<j.leaseUntil&&isExactSyntheticCheckout(root,p.revision)){
     try{artifactSha256=checkedArtifact(shardFile,canonical,j);}catch{/* A malformed or absent artifact never qualifies. */}
   }
@@ -105,11 +106,16 @@ export function runSyntheticProviderShard({ledger,command,commandPublicKey,provi
   if(!clock(finishedAt)||!clock(verifiedAt)||finishedAt<startedAt||verifiedAt<finishedAt)throw Error('Execution clock invalid or regressed');
   if(verifiedAt>=j.leaseUntil)artifactSha256=null;
   const outcome=artifactSha256===null?'failed':'passed';
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   // Fixed local exporter, no provider transport or external charge. Persist evidence before terminal settlement.
   writePrivate(join(dir,'result.json'),json({schema:2,revision:p.revision,commandKey:p.key,commandSha256:digest(JSON.stringify(c)),node:process.version,startedAt,finishedAt,verifiedAt,exitCode:result.status,outcome,artifactSha256,stdoutSha256:digest(stdout),stderrSha256:digest(stderr),promotionAuthorized:false}));
   syncDirectory(dir);
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   const terminal=ledger.finish(c,admission.permit,{outcome,actualMicros:0,artifactSha256});
+  // Preserve a settled ledger result, but do not publish into a changed journal directory.
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   receiptFile(dir,terminal.receipt);
+  privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);
   return {status:outcome,receipt:terminal.receipt,artifact:artifactSha256===null?null:shardFile,promotionAuthorized:false};
 }
 
@@ -118,9 +124,12 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
   if(typeof ledger?.lookup!=='function'||typeof now!=='function')throw Error('Invalid recovery configuration');
   const {c,p,root,output}=context(command,commandPublicKey,provider,outputDir),j=p.job;
   if(p.maxCostMicros!==0)throw Error('Only zero-cost local execution is recoverable');
+  const outputIdentity=privateDirectory(output);
   const current=ledger.lookup(c);
   if(!current||!['submitted','passed','failed'].includes(current.reason))throw Error('Existing execution permit required');
-  const dir=join(output,p.key);privateDirectory(dir);
+  const dir=join(output,p.key),attemptIdentity=privateDirectory(dir);
+  const checkDirectories=()=>{privateDirectory(output,outputIdentity);privateDirectory(dir,attemptIdentity);};
+  checkDirectories();
   const canonical=canonicalPlan(plan,p);
   if(!same(JSON.parse(readPrivate(join(dir,'plan.json'),16*MAX_SHARD)),canonical))throw Error('Journal plan identity mismatch');
   const admission=JSON.parse(readPrivate(join(dir,'admission.json'),MAX_SHARD)),result=JSON.parse(readPrivate(join(dir,'result.json'),MAX_SHARD));
@@ -128,6 +137,7 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
   if(!exact(admission,['schema','command','permit','receipt'])||admission.schema!==1||!same(admission.command,c)||typeof admission.permit!=='string'||admission.receipt?.payload?.outcome!=='submitted'||admission.receipt.payload.key!==p.key||admission.receipt.payload.commandSha256!==commandSha256)throw Error('Admission journal identity mismatch');
   if(current.reason==='submitted'&&!same(current.receipt,admission.receipt))throw Error('Admission journal receipt mismatch');
   const observed=now();
+  checkDirectories();
   if(!exact(result,['schema','revision','commandKey','commandSha256','node','startedAt','finishedAt','verifiedAt','exitCode','outcome','artifactSha256','stdoutSha256','stderrSha256','promotionAuthorized'])||result.schema!==2||result.revision!==p.revision||result.commandKey!==p.key||result.commandSha256!==commandSha256||typeof result.node!=='string'||!/^v\d+\.\d+\.\d+$/.test(result.node)||!clock(result.startedAt)||result.startedAt>=j.leaseUntil||!clock(result.finishedAt)||result.finishedAt<result.startedAt||!clock(result.verifiedAt)||result.verifiedAt<result.finishedAt||!clock(observed)||observed<result.verifiedAt||!Number.isSafeInteger(result.exitCode)||!['passed','failed'].includes(result.outcome)||result.promotionAuthorized!==false||!hex(result.stdoutSha256)||!hex(result.stderrSha256)||(result.outcome==='passed'?(result.exitCode!==0||result.verifiedAt>=j.leaseUntil||!hex(result.artifactSha256)):result.artifactSha256!==null))throw Error('Invalid terminal recovery journal');
   // No result is recoverable from an ambiguous execution, even if a shard exists.
   try{lstatSync(join(dir,'unresolved.json'));throw Error('Execution outcome unresolved');}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -138,7 +148,8 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
   // Check any already-published receipt before mutating the ledger; it must be the existing terminal receipt.
   let published=false;
   try{const bytes=readPrivate(join(dir,'receipt.json'),MAX_SHARD);if(current.reason==='submitted'||!bytes.equals(Buffer.from(json(current.receipt))))throw Error('Conflicting published receipt');published=true;}catch(error){if(error.code!=='ENOENT')throw error;}
-  return {c,current,admission,result,artifact,dir,published};
+  checkDirectories();
+  return {c,current,admission,result,artifact,dir,published,checkDirectories};
 }
 
 // Explicit trusted-operator recovery: never launch a child or issue another permit.
@@ -146,20 +157,24 @@ function inspectTerminalJournal({ledger,command,commandPublicKey,provider,plan,o
 export function recoverSyntheticProviderShard(options){
   const {ledger}=options;
   if(typeof ledger?.finish!=='function')throw Error('Invalid recovery configuration');
-  const {c,admission,result,artifact,dir}=inspectTerminalJournal(options);
+  const {c,admission,result,artifact,dir,checkDirectories}=inspectTerminalJournal(options);
+  checkDirectories();
   const terminal=ledger.finish(c,admission.permit,{outcome:result.outcome,actualMicros:0,artifactSha256:result.artifactSha256});
+  checkDirectories();
   receiptFile(dir,terminal.receipt);
+  checkDirectories();
   return {status:result.outcome,receipt:terminal.receipt,artifact,promotionAuthorized:false};
 }
 
 // Read-only assembly check: independently authenticate both receipts and bind the
 // terminal journal to the permit recorded by the trusted execution ledger.
 export function verifyCompletedSyntheticProviderShard({receiptPublicKey,permitSha256,...options}){
-  const {c,current,admission,result,artifact,published}=inspectTerminalJournal(options);
+  const {c,current,admission,result,artifact,published,checkDirectories}=inspectTerminalJournal(options);
   if(current.reason!=='passed'||result.outcome!=='passed'||!published||!hex(permitSha256)||digest(admission.permit)!==permitSha256)throw Error('Completed private execution journal required');
   const keys={provider:options.provider,commandPublicKey:options.commandPublicKey,receiptPublicKey};
   const initial=authenticateSyntheticReceipt(c,admission.receipt,keys),terminal=authenticateSyntheticReceipt(c,current.receipt,keys);
   const receipt=terminal.receipt.payload;
   if(initial.receipt.payload.outcome!=='submitted'||receipt.outcome!=='passed'||receipt.actualMicros!==0||receipt.artifactSha256!==result.artifactSha256)throw Error('Terminal execution receipt mismatch');
+  checkDirectories();
   return {artifact,artifactSha256:result.artifactSha256,commandSha256:result.commandSha256,receiptSha256:terminal.receiptSha256,journalSha256:digest(JSON.stringify(result)),startedAt:result.startedAt,verifiedAt:result.verifiedAt};
 }

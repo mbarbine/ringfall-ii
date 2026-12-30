@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -36,14 +36,14 @@ async function setup(t,{behavior='',now=1000}={}){
   mkdirSync(join(root,'src'));copyFileSync(new URL('../src/cpu-difficulty-table.js',import.meta.url),join(root,'src','cpu-difficulty-table.js'));
   writeFileSync(join(root,'tools/refinement-proxy-export.mjs'),fixtureExport.replace('/* FIXTURE */',behavior));writeFileSync(join(root,'tools/refinement-proxy-dispatch.mjs'),fixtureVerify);
   const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();git('init');git('add','.');git('-c','user.name=FRWF Fixture','-c','user.email=fixture@example.invalid','commit','-m','Controlled test checkout');const revision=git('rev-parse','HEAD');
-  const {runSyntheticProviderShard,recoverSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href),{createProxyPlan}=await import(pathToFileURL(join(root,'tools/refinement-proxy-export.mjs')).href);
+  const {runSyntheticProviderShard,recoverSyntheticProviderShard,verifyCompletedSyntheticProviderShard}=await import(pathToFileURL(join(root,'tools/refinement-provider-runner.mjs')).href),{createProxyPlan}=await import(pathToFileURL(join(root,'tools/refinement-proxy-export.mjs')).href);
   const plan=createProxyPlan({revision,slot:0});let at=now;
   const ledger=createSyntheticExecutionLedger(db,{provider:'test-provider',commandPublicKey:coordinator.publicKey,receiptPrivateKey:provider.privateKey,now:()=>at});
   const budget=createProviderBudget(billingDb,{ceilingMicros:0,maxInFlight:2,providers:['test-provider']});
   const dispatch=createSyntheticProviderDispatch({budget,provider:'test-provider',commandPrivateKey:coordinator.privateKey,receiptPublicKey:provider.publicKey,isCurrentClaim:()=>true,verifyArtifact:()=>true,now:()=>at});
   const command=dispatch.prepare({revision,maxCostMicros:0,job:{plan:plan.planSha256,start:0,count:8,attempt:1,token:randomUUID(),leaseUntil:2000}}).command;
   const options={ledger,command,commandPublicKey:coordinator.publicKey,provider:'test-provider',plan,outputDir:output,now:()=>at};
-  const run=changes=>runSyntheticProviderShard({...options,...changes});return {run,recover:changes=>recoverSyntheticProviderShard({...options,...changes}),options,command,plan,root,output,ledger,dispatch,budget,time:x=>{at=x;},attempt:join(output,command.payload.key)};
+  const run=changes=>runSyntheticProviderShard({...options,...changes});return {run,recover:changes=>recoverSyntheticProviderShard({...options,...changes}),verify:changes=>verifyCompletedSyntheticProviderShard({...options,receiptPublicKey:provider.publicKey,permitSha256:hash(JSON.parse(readFileSync(join(output,command.payload.key,'admission.json'))).permit),...changes}),options,command,plan,root,output,ledger,dispatch,budget,time:x=>{at=x;},attempt:join(output,command.payload.key)};
 }
 test('runs one fixed local exporter, verifies artifact, journals permit and settles a signed receipt',async t=>{
   const f=await setup(t);const old=process.env.FRWF_TEST_SECRET;process.env.FRWF_TEST_SECRET='fixture';t.after(()=>{if(old===undefined)delete process.env.FRWF_TEST_SECRET;else process.env.FRWF_TEST_SECRET=old;});
@@ -140,4 +140,37 @@ test('preserves subprocess bytes in an unresolved timeout journal without settli
   assert.deepEqual(readFileSync(join(f.attempt,'stdout.log')),out);
   assert.deepEqual(readFileSync(join(f.attempt,'stderr.log')).subarray(0,err.length),err);
   assert(existsSync(join(f.attempt,'unresolved.json')));assert(!existsSync(join(f.attempt,'result.json')));
+});
+
+
+// Exercise real directory replacement between recovery reads, without racing the test clock.
+function replaceWithLink(path){const retired=path+'-retired';renameSync(path,retired);symlinkSync(retired,path);return retired;}
+function replaceWithCopy(path){const retired=path+'-retired';renameSync(path,retired);cpSync(retired,path,{recursive:true});return retired;}
+
+test('recovery rejects a journal directory relinked during inspection before settlement',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);f.time(3000);let retired;
+  assert.throws(()=>f.recover({now:()=>{retired=replaceWithLink(f.attempt);return 3000;}}),/Private nonsymlink|directory identity changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(retired,'receipt.json')));
+});
+test('recovery rejects a byte-identical replacement output directory before settlement',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);f.time(3000);let retired;
+  assert.throws(()=>f.recover({now:()=>{retired=replaceWithCopy(f.output);return 3000;}}),/directory identity changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'submitted');assert(!existsSync(join(f.attempt,'receipt.json')));assert(!existsSync(join(retired,f.command.payload.key,'receipt.json')));
+});
+test('read-only completed evidence verification rejects a replacement journal during inspection',async t=>{
+  const f=await setup(t);const result=f.run();assert.equal(f.verify().artifactSha256,result.receipt.payload.artifactSha256);f.time(3000);
+  assert.throws(()=>f.verify({now:()=>{replaceWithCopy(f.attempt);return 3000;}}),/directory identity changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');
+});
+test('recovery never publishes a receipt into a relinked directory after terminal settlement',async t=>{
+  const f=await setup(t);interruptBeforeSettlement(f);f.time(3000);let retired;
+  const ledger={...f.ledger,finish(...args){const result=f.ledger.finish(...args);retired=replaceWithLink(f.attempt);return result;}};
+  assert.throws(()=>f.recover({ledger}),/Private nonsymlink|directory identity changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(retired,'receipt.json')));
+});
+test('initial execution never publishes a receipt into a relinked directory after terminal settlement',async t=>{
+  const f=await setup(t);let retired;
+  const ledger={...f.ledger,finish(...args){const result=f.ledger.finish(...args);retired=replaceWithLink(f.attempt);return result;}};
+  assert.throws(()=>f.run({ledger}),/Private nonsymlink|directory identity changed/);
+  assert.equal(f.ledger.lookup(f.command).reason,'passed');assert(!existsSync(join(retired,'receipt.json')));
 });
