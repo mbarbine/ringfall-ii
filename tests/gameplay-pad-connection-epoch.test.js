@@ -1,0 +1,57 @@
+// tests/gameplay-pad-connection-epoch.test.js
+// Device notifications observe selection without reserving a physical attack.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {arenaControls} from '../src/gpu-arena-controls.js';
+const neutral={x:0,z:0,run:false,guard:false,act:null};
+const pad=(id,index,buttons=[])=>({id,index,connected:true,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:buttons.includes(i)}))});
+function fixture(t){
+ const saved=Object.fromEntries(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const win=new EventTarget(),doc=new EventTarget(),root=new EventTarget();
+ doc.hidden=false;doc.hasFocus=()=>true;let pads=[],active=true,polls=0;
+ for(const [k,value] of Object.entries({window:win,document:doc,navigator:{getGamepads:()=>{polls++;return pads;}}}))Object.defineProperty(globalThis,k,{configurable:true,value});
+ const controls=arenaControls(root,()=>active);
+ t.after(()=>{controls.dispose();for(const [k,d] of Object.entries(saved)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}});
+ const emit=(type,fields)=>{const e=new Event(type,{cancelable:true});Object.assign(e,fields);win.dispatchEvent(e);};
+ const key=code=>{emit('keydown',{code});emit('keyup',{code});};
+ return {controls,pads:v=>{pads=v;},active:v=>{active=v;},polls:()=>polls,key,connect:p=>emit('gamepadconnected',{gamepad:p}),disconnect:p=>emit('gamepaddisconnected',{gamepad:p})};
+}
+const attack=(act,pressId)=>({...neutral,act,pressId});
+test('first connection observed idle admits a later kick before first poll',t=>{
+ const f=fixture(t),p=pad('first',0);f.pads([p]);f.connect(p);
+ f.pads([pad('first',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+for(const [name,oldIndex,newIndex] of [['same-slot replacement',0,0],['lower-slot takeover',1,0]])test(`${name}: observed idle baseline preserves fresh kick`,t=>{
+ const f=fixture(t),old=pad('old',oldIndex),next=pad('next',newIndex);f.pads([old]);f.controls.sample();
+ f.pads(oldIndex===newIndex?[next]:[next,old]);f.connect(next);
+ f.pads(oldIndex===newIndex?[pad('next',newIndex,[1])]:[pad('next',newIndex,[1]),old]);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('disconnect observes a different already-connected fallback without swallowing its next edge',t=>{
+ const f=fixture(t),old=pad('old',0),next=pad('next',1);f.pads([old,next]);f.controls.sample();
+ f.pads([null,next]);f.disconnect(old);f.pads([null,pad('next',1,[1])]);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('ten mixed ordered physical edges survive five connection notifications',t=>{
+ const f=fixture(t);f.pads([pad('old',0)]);f.controls.sample();const got=[];
+ for(let i=0;i<5;i++){
+  f.key('KeyE');const p=pad(`new-${i}`,0);f.pads([p]);f.connect(p);f.pads([pad(p.id,0,[1])]);
+  got.push(f.controls.sample(),f.controls.sample());
+ }
+ assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
+});
+test('notification baselines held attacks, release rearms and same-pad events stay conservative',t=>{
+ const f=fixture(t),held=pad('first',0,[1]);f.pads([held]);f.connect(held);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('first',0)]);assert.deepEqual(f.controls.sample(),neutral);f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+ f.connect(held);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('first',0)]);f.controls.sample();f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',2));
+});
+test('same-model disconnect with stale snapshot does not inherit a replacement hold',t=>{
+ const f=fixture(t),old=pad('same',0);f.pads([old]);f.controls.sample();f.disconnect(old);
+ f.pads([pad('same',0,[1])]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('same',0)]);f.controls.sample();f.pads([pad('same',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+});
+test('closed ownership gate neither polls on connection nor inherits a held attack',t=>{
+ const f=fixture(t),p=pad('first',0);f.active(false);f.pads([p]);const before=f.polls();f.connect(p);assert.equal(f.polls(),before);
+ f.active(true);f.pads([pad('first',0,[1])]);assert.deepEqual(f.controls.sample(),neutral);
+});

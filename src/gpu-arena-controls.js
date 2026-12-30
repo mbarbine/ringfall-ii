@@ -97,17 +97,24 @@ export function arenaControls(root,active){
  on(window,"pageshow",()=>{if(!pageActive){focused=document.hasFocus?.()??true;pageActive=true;reset();}else if(!enabled())reset();});
  // A connection into the selected slot establishes a new ownership epoch.
  on(window,"gamepadconnected",e=>{
-  if(!accepting()||!lastPad)return;
+  if(!accepting())return;
   // A delayed notification for a different model in the same slot cannot
   // invalidate the already observed replacement. Same-model reconnections
   // remain conservative because their physical identity is indistinguishable.
-  if(lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){resetPad();return;}
-  // A new lower slot can temporarily replace the selected pad between polls.
-  // Observe ownership only; poll() still exclusively claims action edges.
+  if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){resetPad();return;}
+  // Establish the observed selection baseline immediately; poll alone books
+  // attacks. A later fresh edge must not become part of a deferred baseline.
   const selected=readPad();
-  if(!selected||selected.index!==lastPad.index||selected.id!==lastPad.id)resetPad();
+  if(selected)adoptPad(selected);else resetPad();
  });
- on(window,"gamepaddisconnected",e=>{if(!accepting())return;if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id)resetPad();});
+ on(window,"gamepaddisconnected",e=>{
+  if(!accepting()||!lastPad||lastPad.index!==e.gamepad?.index||lastPad.id!==e.gamepad?.id)return;
+  resetPad();
+  const selected=readPad();
+  // The disconnected model may still appear in a stale snapshot. Only a
+  // distinguishable fallback is safe to observe before the next poll.
+  if(selected&&(selected.index!==e.gamepad?.index||selected.id!==e.gamepad?.id))adoptPad(selected);
+ });
  on(root,"pointerdown",e=>{
   if(!accepting())return;
   const btn=e.target?.closest?.("button[data-control]");
