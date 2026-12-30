@@ -3,9 +3,15 @@
 // Expiry still runs first with its original timestamp on every invocation.
 import {RingRoom as OrdinaryRoom,FightLab as OrdinaryLab} from '../../edge/worker.js';
 import {cadence,clockTag,showTag} from './room-cadence.mjs';
+import {dispatchTag,observeDispatch} from './room-dispatch.mjs';
 export {default,FederationLadder,WrestlerRegistry,CornerCoach} from '../../edge/worker.js';
 
 export class RingRoom extends OrdinaryRoom{
+  constructor(ctx,env){
+    super(ctx,env);
+    if(env?.FRWF_LOCAL_DISPATCH==='1')
+      observeDispatch(this,row=>console.log(dispatchTag+JSON.stringify(row)));
+  }
   async begin(){
     this.pulse=cadence(row=>console.log(clockTag+JSON.stringify(row)));
     return super.begin();

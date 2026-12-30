@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {limited,privateJob,hash} from '../dockyard/workspace.mjs';
+import {compareDispatch} from './room-dispatch.mjs';
 import {gapMs} from './room-cadence.mjs';
 
 const natural=n=>Number.isSafeInteger(n)&&n>=0;
@@ -135,13 +136,18 @@ export function correlate(run,trace,shows=undefined){
     scope:'Local timer-to-delivery correlation. No attribution to a particular production service, machine or player.'};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const {values:v}=parseArgs({options:{run:{type:'string'},timers:{type:'string'},shows:{type:'boolean'}}});
-  if(!v.run||!v.timers)throw Error('Use --run PRIVATE_MATCH_JOB --timers PRIVATE_TIMER_JOB [--shows]');
+  const {values:v}=parseArgs({options:{run:{type:'string'},timers:{type:'string'},shows:{type:'boolean'},dispatch:{type:'boolean'}}});
+  if(!v.run||!v.timers)throw Error('Use --run PRIVATE_MATCH_JOB --timers PRIVATE_TIMER_JOB [--shows] [--dispatch]');
   const data=await limited(join(await privateJob(v.run),'brawl.json'),8*1024*1024,true);
   const trace=await limited(join(await privateJob(v.timers),'clock.ndjson'),512*1024,true);
   const events=v.shows?await limited(join(await privateJob(v.timers),'shows.ndjson'),64*1024,true):null;
+  const dispatch=v.dispatch?await limited(join(await privateJob(v.timers),'dispatch.ndjson'),1024*1024,true):null;
   const lines=bytes=>bytes.toString().trim().split('\n').map(row=>JSON.parse(row));
-  const result=correlate(JSON.parse(data),lines(trace),events?lines(events):undefined);
+  const run=JSON.parse(data),result=correlate(run,lines(trace),events?lines(events):undefined);
+  if(dispatch){
+    result.dispatch=compareDispatch(run,lines(dispatch));
+    result.dispatchSha256=hash(dispatch);
+  }
   console.log(JSON.stringify({...result,matchSha256:hash(data),timersSha256:hash(trace),
     ...(events?{showsSha256:hash(events)}:{})},null,2));
 }
