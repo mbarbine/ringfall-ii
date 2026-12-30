@@ -54,7 +54,8 @@ export async function learningSummary(artifact,permit){
   // inherited game hand crossings as positive contact supervision.
   if(report.holds.length||report.peakGripGapM===null||report.summary.confidence<.7||
     report.guideActorTicks<10||report.projectionTicks<.85*ep.both||
-    h.source==='authorized-video'&&(Object.keys(report.unresolved.crossingPairs).length||
+    h.source==='authorized-video'&&(Object.keys(report.unresolved.interiorHands).length||
+      Object.keys(report.unresolved.crossingPairs).length||
       report.unresolved.handoffs.length||report.retargetRmsPx>report.engineRmsPx))
     throw Error('Learning held by reconstruction or physical review.');
   // A phase cue is an operator assertion. Its decoded time is different

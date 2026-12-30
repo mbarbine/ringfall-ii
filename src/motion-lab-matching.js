@@ -36,6 +36,11 @@ export function takeHolds(take,track){
   if(!track.metrics.guideActorTicks)holds.push('no movement transferred');
   const hand=track.surfaces.summary.carry;
   if(!hand||hand.afterMaxM>.015||hand.newIntersectionTicks.length)holds.push('carry contact');
+  // A synthetic practice calibration may retain the engine's own
+  // contact warnings. Never extend that exception to a performer take.
+  if(take.header.source==='authorized-video'&&Object.values(track.surfaces.summary).some(s=>
+    !s.volume?.after||s.volume.after.buried||s.volume.after.uncertain||s.afterIntersections))
+    holds.push('unresolved hand contact');
   if(track.metrics.support.penetrationM>.001)holds.push('boot penetration');
   return holds;
 }

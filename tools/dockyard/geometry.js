@@ -199,6 +199,7 @@ export function bindGeometry(actor){
     return y;
   }
   return {update,boot,closest,handFloor,palmFloor,shin,wristFloor,hairFloor,hand:i=>hands[i].map(vertex),
+    skin:{indices:body.geometry.index.array,vertex},
     region:name=>({indices:groups[name],vertex}),
     inventory:{palmSamples:palms.map(s=>s.length),wristTapeSamples:tape.map(s=>s.length),shinSamples:calves.map(s=>s.length),hairSamples:hair?.geometry.attributes.position.count??0,bootSamples:feet.map(s=>s.length),handSamples:hands.map(s=>s.length),handFloorSamples:handIds.map(s=>s.length),
       regionTriangles:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,v.length/3]))}};

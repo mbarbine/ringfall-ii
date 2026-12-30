@@ -374,6 +374,8 @@ function diagnostic(){
   }
   const key=track!=='engine'?'hit':'old';
   for(const [tick,list] of selected().surfaces.frames.entries()){
+    if(list.some(r=>r[key].volume.buried))alerts.push({tick,code:'wrist or palm inside skin'});
+    if(list.some(r=>r[key].volume.uncertain))alerts.push({tick,code:'uncertain skin boundary'});
     if(list.some(r=>r[key].intersection))alerts.push({tick,code:'intersecting grip surfaces'});
     else if(list.some(r=>r[key].gap>.015))alerts.push({tick,code:'grip separation'});
   }
@@ -436,9 +438,11 @@ function metrics(variant,geometry,ref,contacts){
     (post?'\nAssumed '+post.side+' brace  '+mm(post.floorM)+' mm · palm skin':'')+
     (lead===null?'':'\nLead projection  '+(lead*100).toFixed(0)+'% · torso proxy')+
     (margin==null?'':'\nBoot hull  '+mm(Math.abs(margin))+' mm '+(margin<0?'outside':'inside'));
-  $('meshInfo').dataset.warning=String(contacts.some(c=>c.intersection));
+  $('meshInfo').dataset.warning=String(contacts.some(c=>c.intersection||c.volume.buried||c.volume.uncertain));
   $('meshInfo').textContent=contacts.map(h=>(h.slot?'Dale':'Chad')+' '+(h.side<0?'L':'R')+' • '+h.name+'  '+
-    (h.intersection?'mesh crossing':mm(h.gap)+' mm')).join('\n');
+    (h.intersection?'mesh crossing':mm(h.gap)+' mm')+
+    (h.volume.buried?' · inside '+mm(h.volume.deepestM)+' mm':'')+
+    (h.volume.uncertain?' · uncertain':'')).join('\n');
   const name=m.transfer.bearing,exact=active.surfaces.summary[name];
   const loadedMargin=t=>mm(t.marginM?.min);
   const stance=m.transfer.stance,unresolved=cmp.unresolved;
@@ -448,6 +452,8 @@ function metrics(variant,geometry,ref,contacts){
   $('compare').textContent='Original → '+(variant==='surface'?'skin study':variant==='raw'?'guide only':'rig transfer')+'\n'+
     'Peak '+name+' gap  '+mm(exact?.beforeMaxM)+' → '+mm(exact?.afterMaxM)+' mm\n'+
     'Crossings  '+exact?.beforeIntersections+' → '+exact?.afterIntersections+' / '+exact?.pairs+' hand samples\n'+
+    (exact?'Inside skin  '+exact.volume.before.buried+' → '+exact.volume.after.buried+
+      ' · '+exact.volume.after.missed+' without crossing\n':'')+
     'Min loaded margin  '+loadedMargin(original.transfer)+' → '+loadedMargin(m.transfer)+' mm\n'+
     (name==='waist'?'Planted drift  '+mm(stance.driftM?.max)+' mm · '+(stance.driftM?.samples??0)+'/'+m.transfer.loadedTicks.length+' ticks\n'+
       'Min sole separation axis  '+mm(stance.opposedSeparationM?.min)+' mm\n':'')+

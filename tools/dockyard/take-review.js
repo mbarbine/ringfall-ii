@@ -41,7 +41,9 @@ export function practiceReview({now,onChange,revision}){
     $('takeEvidence').textContent=s.paired+' paired ticks · '+percent(s.confidence)+' confidence including gaps\n'+
       s.stereo+' stereo estimates · '+s.manual+' corrected samples\n'+track.metrics.guideActorTicks+
       ' guided actor-ticks\nCarry gap '+mm(carry?.beforeMaxM)+' → '+mm(carry?.afterMaxM)+'\n'+
-      crossings+' mesh crossings · '+track.comparison.unresolved.handoffs.length+' handoff warnings';
+      crossings+' mesh crossings · '+track.comparison.unresolved.handoffs.length+' handoff warnings'+
+      (carry?.volume?'\nLift hands inside skin '+carry.volume.after.buried+'/'+carry.pairs+
+        ' · '+carry.volume.after.uncertain+' uncertain':'');
     update();
   }
   $('reviewedTake').onchange=()=>{

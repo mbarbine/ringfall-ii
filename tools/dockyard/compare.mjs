@@ -92,7 +92,8 @@ async function main(){
   if(revision()!==report.revision||!(Date.now()<Date.parse(report.expiresAt)))
     throw Error('Source revision or deadline changed during comparison.');
   report.reviewHolds=report.rows.filter(r=>r.failed||r.holds.length||!r.counterAges.length||
-    r.handoffs.length||Object.values(r.contacts).some(h=>h.afterIntersections)).map(r=>r.ids);
+    r.handoffs.length||Object.values(r.contacts).some(h=>h.afterIntersections||
+      h.volume.after.buried||h.volume.after.uncertain)).map(r=>r.ids);
   await save(join(dir,'pairs.json'),json(report));
   await sealJob(dir,'analysis',take.header.expiresAt);
   if(report.rows.some(r=>r.failed)||v.gate&&report.reviewHolds.length)process.exitCode=1;

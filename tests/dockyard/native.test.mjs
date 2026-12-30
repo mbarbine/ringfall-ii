@@ -336,6 +336,17 @@ for(const reversal of [false,true])test('fitted '+(reversal?'reversal':'slam')+'
       }
     }else{
       assert.ok(hold.afterIntersections>0,'Record the unresolved goal-locked crossings');
+      assert.equal(hold.volume.before.samples,hold.pairs);
+      assert.equal(hold.volume.after.samples,hold.pairs);
+      assert.ok(hold.volume.before.buried>0&&hold.volume.before.missed>0);
+      assert.ok(hold.volume.after.peakM>.01);
+      assert.deepEqual(track.comparison.unresolved.interiorHands.carry,hold.volume.after);
+      for(const row of track.surfaces.frames.flat()){
+        for(const sample of [row.old,row.hit])for(const site of ['wrist','palm']){
+          const landmark=sample.volume[site];
+          assert.ok(Number.isFinite(landmark.winding)&&landmark.distanceM>=0);
+        }
+      }
       const pose=track.frames[65].local[0].bones;
       const locked=JSON.stringify(pose);
       const alternative=finish(fitTrack(ep,base,guide,{surface:true}));

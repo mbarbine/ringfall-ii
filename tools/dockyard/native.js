@@ -145,6 +145,9 @@ export function* fitTrack(ep,base,guide,{correct=true,surface=false}={}){
   // authority-relative snap. Keep these visible independently of holds.
   const warnings=metrics.alerts.filter(a=>a.code==='suspected-pose-handoff-snap');
   comparison.unresolved={
+    interiorHands:Object.fromEntries(Object.entries(surfaces.summary)
+      .filter(([,s])=>s.volume.after.buried||s.volume.after.uncertain)
+      .map(([name,s])=>[name,s.volume.after])),
     crossingPairs:Object.fromEntries(Object.entries(surfaces.summary)
       .filter(([,v])=>v.afterIntersections>0).map(([key,v])=>[key,v.afterIntersections])),
     handoffs:warnings.map(w=>{

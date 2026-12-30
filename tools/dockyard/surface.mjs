@@ -2,6 +2,7 @@
 // each tick, then evaluate the finite edges of both triangles. Reuses the
 // repository's segment test, independent of the optimizer's 24 hand sites.
 import {Box3,Triangle,Vector3} from 'three';
+import {inspectHandVolume,volumeFlags} from './skin-volume.js';
 import {segmentTriangleDistance} from '../segment-triangle-distance.mjs';
 
 const cache=new WeakMap();
@@ -105,15 +106,23 @@ export function narrowPhase(probes,geometry){
   }));
 }
 
+function fittedContacts(actors,probes,geometry){
+  // narrowPhase refits both probes on the same evaluated pose first.
+  return narrowPhase(probes,geometry).map(hit=>{
+    const {slot,side}=hit,arm=actors[slot].contacts[Number(side>0)].arm;
+    return {...hit,volume:inspectHandVolume(probes[1-slot].skin,arm)};
+  });
+}
+
 export function* checkSurfaces(ep,base,track,applyPose){
   const {actors,probes,cache,rigs}=base,summary={},frames=[];
   for(const [t,row] of ep.frames.entries()){
     const frame=track.frames[t];
     if(!frame.geometry.some(g=>g.hands.length)){frames.push([]);continue;}
     cache.restore(row.snapshot);
-    const originals=row.surfaces??=narrowPhase(probes,row.geometry);
+    const originals=row.surfaces??=fittedContacts(actors,probes,row.geometry);
     actors.forEach((a,i)=>applyPose(a,rigs[i],frame.local[i]));
-    const fitted=narrowPhase(probes,frame.geometry);
+    const fitted=fittedContacts(actors,probes,frame.geometry);
     if(fitted.length!==originals.length)throw Error('Bearing windows differ');
     frames.push(fitted.map((hit,j)=>{
       const {slot,name,side}=hit,old=originals[j];
@@ -130,5 +139,10 @@ export function* checkSurfaces(ep,base,track,applyPose){
     }));
     yield (t+1)/track.frames.length;
   }
-  return {frames,summary,basis:'Minimum finite triangle gap across dominant-weight skin subsets. Intersections are flags, not force or depth estimates.'};
+  const pairs=frames.flat();
+  for(const [name,s] of Object.entries(summary)){
+    const subset=pairs.filter(r=>r.name===name);
+    s.volume={before:volumeFlags(subset.map(r=>r.old)),after:volumeFlags(subset.map(r=>r.hit))};
+  }
+  return {frames,summary,basis:'Finite triangle gap on regional subsets. Wrist and palm winding on complete indexed skin. Distances to the nearest surface do not measure force.'};
 }
