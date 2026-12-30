@@ -26,6 +26,22 @@ function admittedAfterDependencies(j,state,attempt) {
     return time(endedAt)&&attempt.claimedAt>=endedAt;
   });
 }
+// Validate retained retries before admitting the next attempt or trusting a later result.
+function validRetryHistory(j,state,count) {
+  for(let i=0;i<count;i++){
+    const h=j.history[i];
+    if(!h||h.attempt!==i+1||!admittedAfterDependencies(j,state,h)||!time(h.leaseUntil)||
+      h.leaseUntil-h.claimedAt!==scheduleBudget.leaseMs||!time(h.endedAt)||h.endedAt<h.claimedAt)return false;
+    if(h.outcome==='fail'){
+      if(!sha(h.receipt)||h.endedAt>=h.leaseUntil)return false;
+    }else if(h.outcome==='expired'){
+      if(h.receipt!==null||h.endedAt<h.leaseUntil)return false;
+    }else return false;
+    const next=j.history[i+1];
+    if(i+1<j.history.length&&(!time(next?.claimedAt)||next.claimedAt-h.endedAt<delay(j.id,i+1)))return false;
+  }
+  return true;
+}
 // Completed status is structural evidence only, never authentication or promotion authority.
 function validCompletion(j,state) {
   if(j.status!=='passed'&&j.status!=='recorded')return true;
@@ -37,7 +53,8 @@ function validCompletion(j,state) {
     j.history.length===j.attempts&&last?.attempt===j.attempts&&validToken(last.token)&&
     last.outcome==='pass'&&last.receipt===j.receipt&&time(last.claimedAt)&&time(last.leaseUntil)&&
     last.leaseUntil-last.claimedAt===scheduleBudget.leaseMs&&time(last.endedAt)&&
-    last.endedAt>=last.claimedAt&&last.endedAt<last.leaseUntil&&admittedAfterDependencies(j,state,last);
+    last.endedAt>=last.claimedAt&&last.endedAt<last.leaseUntil&&admittedAfterDependencies(j,state,last)&&
+    validRetryHistory(j,state,j.attempts-1);
 }
 // Recovered state may carry outcomes, not redefine the fixed job graph or resource gates.
 function validTopology(state) {
@@ -84,7 +101,8 @@ function openAttempt(j,state) {
   if(!attempt||!Number.isSafeInteger(j.attempts)||j.attempts<1||j.attempts>scheduleBudget.attempts||j.history.length!==j.attempts||
     attempt.attempt!==j.attempts||attempt.token!==j.token||attempt.leaseUntil!==j.leaseUntil||
     !time(attempt.claimedAt)||!time(j.leaseUntil)||j.leaseUntil-attempt.claimedAt!==scheduleBudget.leaseMs||
-    attempt.outcome!==null||attempt.receipt!==null||attempt.endedAt!==undefined||!admittedAfterDependencies(j,state,attempt))return null;
+    attempt.outcome!==null||attempt.receipt!==null||attempt.endedAt!==undefined||!admittedAfterDependencies(j,state,attempt)||
+    !validRetryHistory(j,state,j.attempts-1))return null;
   return attempt;
 }
 export function expireLeases(state,now) {
@@ -105,19 +123,11 @@ export function expireLeases(state,now) {
   }
 }
 // A recovered pending record must still describe its original retry boundary.
-function validPending(j,slot) {
+function validPending(j,state) {
   if(!Number.isSafeInteger(j.attempts)||j.attempts<0||j.attempts>=scheduleBudget.attempts||
     !Array.isArray(j.history)||j.history.length!==j.attempts||j.token!==null||j.leaseUntil!==null||!time(j.nextAt))return false;
-  if(j.attempts===0)return time(slot)&&j.nextAt===slot;
-  const last=j.history.at(-1);
-  if(!last||last.attempt!==j.attempts||!time(last.claimedAt)||!time(last.leaseUntil)||
-    last.leaseUntil-last.claimedAt!==scheduleBudget.leaseMs||!time(last.endedAt)||last.endedAt<last.claimedAt)return false;
-  if(last.outcome==='fail'){
-    if(!sha(last.receipt)||last.endedAt>=last.leaseUntil)return false;
-  }else if(last.outcome==='expired'){
-    if(last.receipt!==null||last.endedAt<last.leaseUntil)return false;
-  }else return false;
-  return j.nextAt-last.endedAt===delay(j.id,j.attempts);
+  if(j.attempts===0)return time(state.slot)&&j.nextAt===state.slot;
+  return validRetryHistory(j,state,j.attempts)&&j.nextAt-j.history.at(-1).endedAt===delay(j.id,j.attempts);
 }
 export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   if (!time(now) || !Array.isArray(tokens)) throw Error('Invalid claim');
@@ -134,7 +144,7 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
   if(!time(occupied.parallel)||!time(occupied.native)||occupied.native>occupied.parallel)throw Error('Invalid occupied capacity');
   const jobs=definitions.map(d=>state.jobs[d.id]);
   // Validate pending automatic records before expiration can mutate any job.
-  if(jobs.some(j=>!j.manual&&j.status==='pending'&&!validPending(j,state.slot)))throw Error('Invalid pending lease history');
+  if(jobs.some(j=>!j.manual&&j.status==='pending'&&!validPending(j,state)))throw Error('Invalid pending lease history');
   if(tokens.some(token=>jobs.some(j=>j.history.some(h=>h.token===token))))throw Error('Lease token reuse');
   // Reject invalid claims before expiration can mutate the supplied state.
   const leaseUntil=tokens.length?deadline(now,scheduleBudget.leaseMs):null;
