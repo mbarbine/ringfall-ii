@@ -109,3 +109,14 @@ No adapter yields `unavailable`. Missing dispatch evidence yields `unconfirmed`,
 [MuJoCo MJX](https://mujoco.readthedocs.io/en/stable/mjx.html) and [Isaac Lab](https://developer.nvidia.com/isaac/lab) remain candidates for separate parallel physical experiments. The current native training loop runs locally and incurs no provider charges.
 
 For an independent, synthetic-only follow-up, [the development profile](DEVELOPMENT-LEARNING.md) uses encounter-level cross-fitting, compares different matchups before selection and reserves a separate holdout. A diagnostic probe can remain rejected after evaluation. Neither profile can authorize promotion.
+
+## Retiring a dedicated synthetic study
+
+For a completed local engine-simulation calibration, use an owner-only directory containing `permit.json` and a separate `registry` with one restricted pin, its one evaluation and its holdout reservation. The command accepts the optional matching `train.json` and `evaluation.json` summaries. Use `umask 077` when redirecting study output. Keep shared registries separate.
+
+```sh
+node tools/renaissance/retire-training.mjs --job "$STUDY"
+node tools/renaissance/retire-training.mjs --job "$STUDY" --confirm "$REVIEWED_INVENTORY_SEAL"
+```
+
+The first command only inspects. Review its exact files, expiry and retained reservation. The second command removes just those records and permanently keeps the seed reservation binding the pin to the plan. It accepts early withdrawal or elapsed expiry without reactivating the permit. A changed file, alias, public permission, unrelated evidence, mixed registry or non-synthetic source is refused. Run while the directory is idle. If cleanup is interrupted, inspect what remains privately before continuing. The tool cannot operate on source video, other directories or backups. Handle camera derivatives separately with `tools/dockyard/retention.mjs` and their own reviewed seals.
