@@ -1,7 +1,7 @@
 // One silent, in-memory calibration shot. WebCodecs does the encoding and
 // decoding. The WebM writer accepts only local VP8 chunks from this session.
 // No container parser or video model is loaded into ordinary gameplay.
-import {paint,detectMarkers} from './calibration-pixels.js';
+import {paint,detectMarkers,calibrationI420} from './calibration-pixels.js';
 import {trackPair} from './tracking.js';
 import {reconstruct} from './reconstruct.js';
 import {encodeTake,decodeTake} from './take.js';
@@ -61,13 +61,12 @@ async function film(view,donor,progress){
   }});
   try{
     enc.configure(cfg);
-    const rgba=new Uint8Array(960*540*4).fill(255);
+    const planes=new Uint8Array(960*540*3/2);
+    const colorSpace={matrix:'smpte170m',primaries:'bt709',transfer:'bt709',fullRange:false};
     for(const [i,sample] of donor.frames.entries()){
       const pixels=paint(view,sample.points);
-      for(let j=0,k=0;j<pixels.length;j+=3,k+=4){
-        rgba[k]=pixels[j];rgba[k+1]=pixels[j+1];rgba[k+2]=pixels[j+2];
-      }
-      const frame=new VideoFrame(rgba,{format:'RGBA',codedWidth:960,codedHeight:540,
+      calibrationI420(pixels,960,540,planes);
+      const frame=new VideoFrame(planes,{format:'I420',colorSpace,codedWidth:960,codedHeight:540,
         timestamp:Math.round(i*1e6/60),duration:16667});
       try{enc.encode(frame,{keyFrame:i%30===0});}finally{frame.close();}
       if(i%6===0||enc.encodeQueueSize>12){
@@ -77,7 +76,7 @@ async function film(view,donor,progress){
     }
     await enc.flush();
     const video=webm(chunks);
-    dec.configure({codec:'vp8',codedWidth:960,codedHeight:540});
+    dec.configure({codec:'vp8',codedWidth:960,codedHeight:540,colorSpace});
     for(const [i,chunk] of chunks.entries()){
       dec.decode(chunk);
       if(i%6===0||dec.decodeQueueSize>12){

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {simulate} from '../../tools/dockyard/episode.js';
+import {landingWindow} from '../../tools/dockyard/landing-study.js';
 import {runTrial} from '../../tools/dockyard/decision.js';
 import {validateProbe} from '../../tools/dockyard/ingest.mjs';
 import {alignPhases,trackPair} from '../../tools/dockyard/tracking.js';
@@ -13,6 +14,18 @@ import {repair,validateBinding} from '../../tools/dockyard/compile.mjs';
 import {matchPractice,poseFeatures,compatiblePair} from '../../src/motion-lab-matching.js';
 
 const hash='1'.repeat(64);
+test('the landing window follows the receiving wrestler when the lifter is already ready',()=>{
+  for(const seat of [0,1]){
+    const ep=simulate({seat});
+    assert.equal(ep.ready[seat],ep.beat);
+    const {start,end}=landingWindow(ep);
+    assert.equal(start,ep.beat-8);
+    assert.equal(end,ep.beat+32);
+    assert.ok(end<ep.ready[1-seat]);
+    assert.throws(()=>landingWindow({...ep,ready:[ep.beat,ep.beat]}),/window/);
+    assert.throws(()=>landingWindow(simulate({seat,reversal:true})),/window/);
+  }
+});
 const camera={sha256:hash,size:[640,360],origin:[320,340],pixelsPerMetre:100,yawRadians:0,leftSlot:0};
 const body=x=>names.map((_,i)=>[x+i,300-3*i,.88]);
 function fixture(seat=0,approach=true){
@@ -163,7 +176,7 @@ import {saveCamera,restoreCamera,checkpointKey,hash as sha,privateJob,limited} f
 import {bindTake} from '../../tools/dockyard/compare.mjs';
 import {analysis,readAnalysis,contactWindows} from '../../tools/dockyard/kinematics.mjs';
 import {joints} from '../../tools/dockyard/fit.js';
-import {paint,detectMarkers} from '../../tools/dockyard/calibration-pixels.js';
+import {paint,detectMarkers,calibrationI420,marker} from '../../tools/dockyard/calibration-pixels.js';
 
 test('resumption binds one private camera to the actual source, detector, revision and deadline',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'frwf-camera-'));
@@ -203,6 +216,18 @@ test('the calibration detector reads the encoded body and joint identity from pi
   assert.equal(observed.flat().filter(Boolean).length,30);
   assert.deepEqual(observed[1][10].slice(0,2),[499.5,199.5]);
   assert.ok(detectMarkers(rgba.fill(0),640,360).flat().every(x=>!x));
+});
+test('limited-range VP8 planes preserve all 30 fiducials across colour conversion',()=>{
+  const rgb=new Uint8Array(60*2*3),yuv=new Uint8Array(180),pixels=new Uint8ClampedArray(60*2*4);
+  for(let i=0;i<120;i++)rgb.set(marker(Math.floor(i%60/2)),3*i);
+  assert.equal(calibrationI420(rgb,60,2,yuv),yuv);
+  for(let i=0;i<120;i++){
+    const j=Math.floor(i%60/2),y=(yuv[i]-16)*1.164,u=yuv[120+j]-128,v=yuv[150+j]-128;
+    pixels.set([y+1.596*v,y-.392*u-.813*v,y+2.017*u,255],4*i);
+  }
+  for(const [i,p] of detectMarkers(pixels,60,2).flat().entries())assert.deepEqual(p.slice(0,2),[2*i+.5,.5]);
+  assert.throws(()=>calibrationI420(rgb,1,120,yuv));
+  assert.throws(()=>calibrationI420(rgb,60,2,yuv.subarray(1)));
 });
 test('pair comparison keeps the phase markers, cannot bind a different role or outcome',async()=>{
   const {ep,header,shot,view}=fixture();

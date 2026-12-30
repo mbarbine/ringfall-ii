@@ -5,6 +5,32 @@ import {edges} from './reference.js';
 // Calibration films use saturated, widely separated IDs. They exercise the
 // pixel decoder and identity paths without posing as detector benchmarks.
 export function marker(i){return [(i%5)*50+40,(Math.floor(i/5)%3)*80+50,Math.floor(i/15)*170+55];}
+
+// Some encoders map RGBA to full-range VP8, then decode the untagged stream
+// as limited range. Encode the actual 4:2:0 planes explicitly so our colour
+// identities survive that round trip. BT.601 studio swing, chroma averaged
+// across each 2 x 2 block. The markers are aligned to this sampling grid.
+export function calibrationI420(rgb,w,h,out){
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||w%2||h%2||
+    rgb.length!==w*h*3||out.length!==w*h*3/2)throw Error('Invalid calibration planes.');
+  const n=w*h;
+  let u=n,v=n+n/4;
+  for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
+    let r=0,g=0,b=0;
+    for(let i=0;i<2;i++){
+      const j=(y+i)*w+x;
+      for(let k=j;k<j+2;k++){
+        const a=rgb[k*3],c=rgb[k*3+1],d=rgb[k*3+2];
+        r+=a;g+=c;b+=d;
+        out[k]=16+((66*a+129*c+25*d+128)>>8);
+      }
+    }
+    out[u++]=128+((-38*r-74*g+112*b+512)>>10);
+    out[v++]=128+((112*r-94*g-18*b+512)>>10);
+  }
+  return out;
+}
+
 export function detectMarkers(rgba,w,h){
   const sums=Array.from({length:30},()=>[0,0,0]);
   for(let y=0,n=0;y<h;y++)for(let x=0;x<w;x++,n+=4){

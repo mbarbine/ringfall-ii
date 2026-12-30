@@ -95,11 +95,20 @@ function pose(reference,body,weight,diagnostics){
   return {bones};
 }
 
+export function landingWindow(ep){
+  // The lifter can be ready on the impact tick itself. The body landing
+  // is the receiver. End the window before the receiver regains control.
+  const release=ep.ready?.[1-ep.seat];
+  if(ep.reversal||![0,1].includes(ep.seat)||!Number.isInteger(ep.beat)||
+     !Number.isInteger(release)||release<=ep.beat+1||release>ep.frames.length)
+    throw Error('No physical window.');
+  return {start:Math.max(1,ep.beat-8),end:Math.min(release-1,ep.beat+32)};
+}
+
 export function* landingStudy(ep,base,track,{adaptive=true}={}){
   if(ep.hz!==60||track.frames.length!==ep.frames.length||base.actors.length!==2||
      track.rigs.some((r,i)=>r.id!==base.actors[i].id))throw Error('Require a complete fitted study.');
-  const start=Math.max(1,ep.beat-8),end=Math.min(Math.min(...ep.ready)-1,ep.beat+32);
-  if(end<=ep.beat)throw Error('No physical window.');
+  const {start,end}=landingWindow(ep);
   const venue=venues[ep.options.venue],frames=Array(ep.frames.length).fill(null);
   const totals={start,end,adaptive,substeps:0,ground:0,self:0,pair:0,sweptThrough:0,
     peakConstraintGapM:0,peakResponseM:0,peakLengthErrorM:0};
@@ -129,7 +138,10 @@ export function* landingStudy(ep,base,track,{adaptive=true}={}){
         diagnostics.pair+=result[0].external;
       }
       const weight=smooth((tick-start)/8)*smooth((end-tick)/10);
-      const players=profiles.map((links,i)=>pose(frame.players[i],links,weight*(i===ep.seat?.23:.65),diagnostics));
+      const players=profiles.map((links,i)=>{
+        const influence=weight*(i===ep.seat?.23*smooth((ep.ready[i]-tick)/5):.65);
+        return pose(frame.players[i],links,influence,diagnostics);
+      });
       if(diagnostics.peakLengthErrorM>1e-6)throw Error('Physical comparison changed fitted lengths.');
       frames[tick]={players,diagnostics};
       totals.substeps+=steps;
