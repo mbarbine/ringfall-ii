@@ -2,6 +2,7 @@
 const interval = 6*60*60*1000;
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const time = n => Number.isSafeInteger(n) && n >= 0;
+const validToken = token => typeof token==='string' && token.length>0 && token.length<=128;
 const definitions = [
   {id:'analysis',requires:[],resource:'io'},
   {id:'baseline-balance',requires:['analysis'],resource:'native'},
@@ -50,7 +51,16 @@ export function expireLeases(state,now) {
   }
 }
 export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
-  if (!time(now) || !Array.isArray(tokens) || tokens.some(t=>typeof t!=='string'||!t.length||t.length>128)||new Set(tokens).size!==tokens.length) throw Error('Invalid claim');
+  if (!time(now) || !Array.isArray(tokens)) throw Error('Invalid claim');
+  // Snapshot explicit credentials once before expiration or claim mutation. Sparse slots
+  // and mutable accessors must not bypass validation or issue a different credential.
+  const supplied=tokens, seen=new Set();tokens=[];
+  for(let i=0,n=supplied.length;i<n;i++){
+    if(!Object.hasOwn(supplied,i))throw Error('Invalid claim');
+    const token=supplied[i];
+    if(!validToken(token)||seen.has(token))throw Error('Invalid claim');
+    seen.add(token);tokens.push(token);
+  }
   if(!time(occupied.parallel)||!time(occupied.native)||occupied.native>occupied.parallel)throw Error('Invalid occupied capacity');
   const jobs=Object.values(state.jobs);
   if(tokens.some(token=>jobs.some(j=>j.history.some(h=>h.token===token))))throw Error('Lease token reuse');
@@ -71,7 +81,7 @@ export function claimJobs(state, now, tokens, occupied={parallel:0,native:0}) {
 }
 export function settleJob(state,{id,token,now,outcome,receiptSha256}) {
   const j=Object.hasOwn(state.jobs,id)?state.jobs[id]:null;
-  if (!j||!time(now)||j.status!=='running'||j.token!==token||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256)||now<historyClock(state))return false;
+  if (!j||!time(now)||!validToken(token)||j.status!=='running'||j.token!==token||j.leaseUntil<=now||!['pass','fail'].includes(outcome)||!sha(receiptSha256)||now<historyClock(state))return false;
   const nextAt=outcome==='fail'?deadline(now,delay(j.id,j.attempts)):null;
   j.receipt=receiptSha256;Object.assign(j.history.at(-1),{outcome,receipt:receiptSha256,endedAt:now});
   if(outcome==='fail')retry(j,nextAt);
