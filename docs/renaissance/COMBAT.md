@@ -12,6 +12,8 @@ The starting tree is [36360d7c3ef2388c12bf90bdb5ee55cedfca2832](https://github.c
 
 ## Reading a trace
 
+The [open-floor study](CLEAR-LANES.md) separates the original rail lull from the explicit local path rule. The [timer study](ROOM-CLOCK.md) records independent service and progress observations for a private Brawl. The [scenery recorder](SCENERY.md) tests ordinary travel from the opening bell to the conditional events in both seats.
+
 On localhost or 127.0.0.1 open `/?combatTrace=1&gameplayEvidence=1`. Start a normal card. After the exchange, the following calls return detached observations.
 
 ```js
