@@ -18,9 +18,12 @@ export const renderLabProfiles=Object.freeze({
   standard:Object.freeze([960,540]),
   desktop:Object.freeze([1920,1080]),
 });
+function validateFrameTarget(targetHz) {
+  if(![30,60,120].includes(targetHz))throw new RangeError("Unsupported frame target");
+}
 export function frameBudget(samples,targetHz) {
   validateSamples(samples); // Deadline counts do not require a percentile sort.
-  if(![30,60,120].includes(targetHz))throw new RangeError("Unsupported frame target");
+  validateFrameTarget(targetHz);
   const budgetMs=1000/targetHz;
   const late=samples.filter(value=>value>budgetMs*1.08).length;
   return {targetHz,budgetMs,late,total:samples.length,tolerancePercent:8};
@@ -68,9 +71,10 @@ function waitForFrame(nextFrame,signal,cancelFrame) {
 export async function runRenderSample({
   render, nextFrame, now, warmup = 30, count = 120, targetHz, interrupted = () => false, signal, cancelFrame
 }) {
-  if (!Number.isInteger(warmup) || warmup < 1 || !Number.isInteger(count) || count < 1) {
+  if (!Number.isSafeInteger(warmup) || warmup < 1 || !Number.isSafeInteger(count) || count < 1 || !Number.isSafeInteger(warmup + count)) {
     throw new RangeError("Expected positive benchmark sample counts");
   }
+  if(targetHz!==undefined)validateFrameTarget(targetHz);
   const frameIntervals = [], renderCpu = [];
   let previous, previousEnd;
   for (let i = 0; i < warmup + count; i++) {
