@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Standing play · Local input study</title>
+<style>
+  body{margin:0;background:#101217;color:#f9f4ea;font:16px system-ui}
+  canvas{display:block;width:100vw;height:calc(100vh - 54px)}
+  nav{display:flex;align-items:center;gap:12px;padding:8px 18px}
+  button{background:#222938;color:inherit;border:1px solid #586179;border-radius:5px;padding:7px 12px}
+  button[aria-pressed=true]{color:#15120b;background:#f4c858}
+</style>
+<main id="game">
+  <canvas id="arena" aria-label="Local rules 39 arena"></canvas>
+  <nav aria-label="Keyboard owner">
+    <strong>Standing play</strong>
+    <button id="owner-0">Seat 1</button>
+    <button id="owner-1">Seat 2</button>
+    <output id="clock"></output>
+  </nav>
+  <div hidden><div id="stick"></div><button id="more-moves">More</button><div id="moves-tray"></div></div>
+</main>
+<script type="module" src="./standing-play-page.mjs"></script>
+</html>
