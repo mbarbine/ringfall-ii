@@ -1,0 +1,153 @@
+// Pair a private ESM build in two engines. Never change source files,
+// publication entries, global Math, historical modules or recording bytes.
+import {build} from 'vite';
+import {chromium} from '@playwright/test';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,realpath,unlink,rmdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {resolve,join,relative} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {parseArgs} from 'node:util';
+import {assertCandidate} from '../qualification-plan.mjs';
+import {fresh,hash,json,save} from '../dockyard/workspace.mjs';
+import {playScripts,planPlay,forecast} from './standing-play-plan.mjs';
+
+const home=fileURLToPath(new URL('../../',import.meta.url));
+const methods=['native','axis','angle'];
+const origin='http://127.0.0.1:4211';
+const need=(ok,why)=>{if(!ok)throw Error('Paired replay: '+why);};
+const mismatch=(a,b)=>{
+  need(a.length===b.length&&a.length>0,'different durations');
+  const index=a.findIndex((s,i)=>s!==b[i]);
+  return index===-1?null:index+1;
+};
+
+export function directions(source,relativeName){
+  if(!/^src\/(?!legacy\/|archive\/)[\w./-]+\.js$/.test(relativeName)||
+    relativeName.includes('..')||!source.includes('Math.atan2('))return null;
+  need(!source.includes('__reviewDirection'),'binding conflict');
+  return source.replaceAll('Math.atan2(','__reviewDirection(');
+}
+
+export async function pairedModule(root){
+  const touched=new Map();
+  const helper=join(root,'tools/renaissance/replay-angle.mjs');
+  const plugin={name:'frwf-local-comparison',enforce:'pre',transform(source,id){
+    const name=relative(root,id),changed=directions(source,name);
+    if(changed===null)return;
+    touched.set(name,hash(source));
+    return {code:'import {compareDirection as __reviewDirection} from '+JSON.stringify(helper)+';\n'+changed,map:null};
+  }};
+  const result=await build({root,configFile:false,publicDir:false,logLevel:'error',plugins:[plugin],
+    build:{minify:false,write:false,target:'esnext',copyPublicDir:false,
+      lib:{entry:join(root,'tools/renaissance/replay-integrator.mjs'),formats:['es']},
+      rolldownOptions:{output:{codeSplitting:false}}}});
+  const emitted=[result].flat().flatMap(r=>r.output);
+  need(emitted.length===1&&emitted[0].type==='chunk'&&emitted[0].imports.length===0&&
+    emitted[0].dynamicImports.length===0&&touched.has('src/simulation.js'),'incomplete bundle');
+  const code=emitted[0].code;
+  return {code,sha256:hash(code),modules:Object.fromEntries([...touched].sort())};
+}
+
+export function compareBranches(record,measurements){
+  const {states,decisions}=record;
+  const out={};
+  for(const method of methods){
+    const {node,browser}=measurements[method];
+    for(const r of [node,browser]){
+      for(const field of ['states','decisions'])need(r[field].length===states.length&&
+        r[field].every(s=>/^[a-f0-9]{64}$/.test(s)),'incomplete observation');
+    }
+    if(method==='native')need(!mismatch(states,node.states)&&!mismatch(decisions,node.decisions),
+      'ordinary Node build differs from source');
+    out[method]={firstCrossEngine:mismatch(node.states,browser.states),
+      decisionCrossEngine:mismatch(node.decisions,browser.decisions),
+      browserDecisionChanged:mismatch(measurements.native.browser.decisions,browser.decisions),
+      nodeChanged:mismatch(states,node.states),browserChanged:mismatch(measurements.native.browser.states,browser.states),
+      nodeDecision:mismatch(decisions,node.decisions),browserDecision:mismatch(decisions,browser.decisions),
+      nodeSha256:hash(json(node.states)),browserSha256:hash(json(browser.states))};
+  }
+  return out;
+}
+
+async function both(code,use){
+  // A loopback-only browser route serves exactly two in-memory responses.
+  // There is no open listening socket or path supplied by a receipt.
+  const dir=await mkdtemp(join(tmpdir(),'frwf-paired-'));
+  const file=join(dir,'comparison.mjs');
+  let browser;
+  try{
+    await save(file,code);
+    const {integrate}=await import(pathToFileURL(file).href);
+    browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined});
+    const page=await browser.newPage({serviceWorkers:'block'});
+    await page.route('**/*',r=>{
+      const path=r.request().url();
+      if(path===origin+'/')return r.fulfill({contentType:'text/html',body:'<!doctype html><title>Local replay</title>'});
+      if(path===origin+'/comparison.mjs')return r.fulfill({contentType:'text/javascript',body:code});
+      return r.abort();
+    });
+    await page.goto(origin+'/');
+    await page.evaluate(async()=>{globalThis.replay=(await import('/comparison.mjs')).integrate;});
+    return await use(browser.version(),async input=>{
+      const values={};
+      for(const method of methods){
+        const node=await integrate(input,method);
+        const browser=await page.evaluate(([packet,mode])=>globalThis.replay(packet,mode),[input,method]);
+        values[method]={node,browser};
+      }
+      return values;
+    });
+  }finally{
+    try{await browser?.close();}
+    finally{await unlink(file);await rmdir(dir);}
+  }
+}
+
+export async function compareRun({scope='smoke',out}){
+  need(['smoke','direct','all'].includes(scope),'unknown scope');
+  const root=await realpath(home),git=(...args)=>execFileSync('git',['--no-replace-objects',...args],{
+    encoding:'utf8',cwd:root}).trim();
+  need(root===await realpath('.'),'use the project root');
+  const revision=git('rev-parse','HEAD'),clean=()=>assertCandidate(revision,git('rev-parse','HEAD'),
+    git('status','--porcelain','--untracked-files=all','--ignore-submodules=none'));
+  clean();
+  const target=await fresh(out),seeds=scope==='all'?256:0;
+  const plan=planPlay(scope,seeds),scripts=playScripts(scope,seeds);
+  const {code,sha256,modules}=await pairedModule(root);
+  const rows=[],profile=Object.fromEntries(methods.map(m=>[m,{nodeMs:0,browserMs:0}]));
+  const browser=await both(code,async(version,run)=>{
+    for(const c of plan.cases.filter(c=>c.host==='harness'))for(const guard of [false,true]){
+      const record=forecast(scripts[c.trial],c.beat,guard);
+      const {options,local,tape}=record;
+      const values=await run({options,local,tape});
+      for(const m of methods){
+        profile[m].nodeMs+=values[m].node.elapsedMs;
+        profile[m].browserMs+=values[m].browser.elapsedMs;
+      }
+      rows.push({key:c.key,guard,local,ticks:record.ticks,commandSha256:hash(json(tape)),
+        observations:compareBranches(record,values)});
+      if(rows.length%50===0)console.log('Completed',rows.length,'replays');
+    }
+    return version;
+  });
+  clean();
+  need(rows.length&&rows.length===2*plan.cases.filter(c=>c.host==='harness').length,'missing replays');
+  const counts={};
+  for(const m of methods){
+    const fields=['firstCrossEngine','decisionCrossEngine','nodeChanged','browserChanged',
+      'nodeDecision','browserDecision','browserDecisionChanged'];
+    counts[m]=Object.fromEntries(fields.map(f=>[f,rows.filter(r=>r.observations[m][f]!==null).length]));
+  }
+  const result={kind:'paired-numeric-replay',schema:1,revision,node:process.version,browser,
+    bundleSha256:sha256,modules,scope,seeds,scheduleSha256:hash(json(plan)),branches:rows.length,
+    ticks:rows.reduce((n,r)=>n+r.ticks,0),counts,rows,activationAllowed:false};
+  const digest=hash(json(result));
+  await save(join(target,'replay.json'),json({result,digest,profile}));
+  return {revision,scope,digest,branches:rows.length,ticks:result.ticks,counts,profile};
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const {values}=parseArgs({options:{out:{type:'string'},scope:{type:'string'}}});
+  console.log(json(await compareRun(values)).trim());
+}
