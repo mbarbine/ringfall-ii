@@ -48,3 +48,34 @@ These are sampled, offline measurements. Vertex-to-triangle distances bound the 
 ```sh
 node --test --test-concurrency=1 tests/renaissance-scenery-lines.test.js tests/renaissance-scenery-recoil.test.js
 ```
+
+## Early boot contact on the road case
+
+The separate [swing study](../../tools/renaissance/scenery-swing.mjs) replays the existing left-face, left-angle and left-edge routes for Slam Into and Leap Strike in both seats. It retains the original approach tapes, clean and guarded fits, recoil digest, boot catches and body gaps. It does not change the previous reports, move selection, rig assets, fixture, game camera, simulation or event clock.
+
+Use a fresh private directory and a clean checkout. The optional first command measures one approach in both seats. The second completes all twelve rows. Verification regenerates the controls and fitted measurements, then compares them with the saved job. A read-only `--summary` requires a complete job.
+
+```sh
+node tools/renaissance/scenery-swing-job.mjs --out /private/tmp/frwf-case-swing --line env_case_slam-left-face
+node tools/renaissance/scenery-swing-job.mjs --resume /private/tmp/frwf-case-swing
+node tools/renaissance/scenery-swing-job.mjs --resume /private/tmp/frwf-case-swing --verify
+node --test --test-concurrency=1 tests/renaissance-scenery-swing.test.js
+```
+
+The [planner](../../tools/renaissance/scenery-swing-rig.mjs) uses the original recovery step to identify a lifted left boot. It keeps the source strike, Split Decision's first withdrawal frame, planted samples, booked scenery impact and subsequent poses fixed. It searches a single path across the remaining samples on a 2 mm grid away from the near face of the case. The receiver's left hip, knee and ankle rotate under the original joint limits. The ankle target retains its height, depth and world orientation. Each observation restores the fitted pose before the next tick.
+
+| Check | Limit |
+| --- | --- |
+| Planned lift to allow a correction | At least 5 mm |
+| Extra ankle travel | 140 mm overall, 64 mm per tick, 100 mm change in step per tick |
+| Extra knee travel | 170 mm overall, 80 mm per tick |
+| Actual speed on intervals touching a correction | 9.6 m/s at the ankle and 10.8 m/s at each boot vertex. Neither peak over the window may increase |
+| Left ankle target, orientation and leg length | 1 mm, 0.001 radian and 0.01 mm |
+| Support boot movement, swing sole height change and additional floor loss | 2 mm each |
+| Swing clearance from the case | At least 6 mm |
+
+The [independent mesh check](../../tools/renaissance/scenery-swing-mesh.mjs) rebuilds both fitted actors and the selected article. It samples every tick from one before the kick through two after the receipt. It enumerates visible geometry, including the boot uppers and laces, and includes every corner of triangles touching the swing boot in its clearance bound. The gap between the case's minimum X and the boot's maximum X bounds separation throughout each interval **for linear vertex interpolation**. Topology must match for the boot and fixture. The ordinary primary skin distances are also remeasured. At each changed tick, every moving face is checked against the other wrestler. Additional checks cover the whole receiver against the case, nonadjacent leg surfaces and conservative floor bounds for nearby objects. The ankle solve cannot add a tested crossing or leave any measured receiver crossing with the case.
+
+`swing` describes this single component. `cleared` means the original early intersection was removed within the motion limits. `held` retains the unmodified reference and failed constraints. `control` identifies an original path without a boot catch. The [job](../../tools/renaissance/scenery-swing-job.mjs) keeps every scenery `status` held. It preserves other causes in `remaining`, including the posterior gap above 1 mm. The left-face slam regression clears the early boot in each seat while the body still misses by more than 200 mm. The left-edge leap regression retains three earlier boot catches despite its roughly 4.5 mm body gap.
+
+The plane bound only covers the identified boot against this case. The other intersection checks are sampled and retain the geometry limitations above. The search uses the recorded future landing. It supplies no live motion, causal prediction, camera review, F credit or release approval.
