@@ -209,10 +209,16 @@ export class Arena {
     const still=this.reviewStill && this.quality!=="performance";
     const floor=still?Math.min(1.5,Math.sqrt(2360000/(w*h))):this.reviewStill?1:0;
     const cap=Math.max(floor,this.pixelCap);
-    this.renderer.setPixelRatio(this.immersiveLook
+    const ratio=this.immersiveLook
       ? immersivePixelRatio(w,h,devicePixelRatio,cap,this.quality,this.touchDisplay.matches)
-      : Math.min(devicePixelRatio,cap));
-    this.renderer.setSize(w, h, false);
+      : Math.min(devicePixelRatio,cap);
+    // setPixelRatio also sizes the canvas, using the *old* viewport. That can
+    // allocate a transient larger buffer during rotation. Repeated writes at
+    // the same size also clear a submitted frame. Keep CSS in charge of layout.
+    const size=this.renderer.getSize(this.logicalSize??=new T.Vector2());
+    if(size.x!==w||size.y!==h||this.renderer.getPixelRatio()!==ratio||
+       oldWidth!==Math.floor(w*ratio)||oldHeight!==Math.floor(h*ratio))
+      this.renderer.setDrawingBufferSize(w,h,ratio);
     if(oldWidth!==this.canvas.width||oldHeight!==this.canvas.height)this.resetFrameMetrics();
     if(this.reviewStill)this.poseTick=null;
     this.viewHeight=h;
