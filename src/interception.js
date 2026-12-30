@@ -26,20 +26,16 @@ function targetMotion(p,wind,context){
   return {vx:0,vz:0,recoveryTicks};
 }
 
-// A measured acceleration is extrapolated for at most eight ticks, then
-// held at a capped terminal velocity. No prediction changes the flight path.
-function displacement(vx,vz,acceleration,tick){
-  const time=tick/HZ;
-  if(!acceleration||!finite(acceleration.ax,acceleration.az))return {x:vx*time,z:vz*time};
-  let {ax,az}=acceleration;
-  const mag=Math.hypot(ax,az);
-  if(mag>12){ax*=12/mag;az*=12/mag;}
-  const drive=Math.min(time,8/HZ),tail=time-drive;
+// Prepare the capped acceleration once for this forecast. All authored rushes
+// enter contact after the eight-tick drive, so the terminal velocity is shared
+// by every contact sample. Earlier future windows retain the same integration.
+const DRIVE_TIME=8/HZ;
+function accelerationPlan(vx,vz,ax,az,drive){
   const dx=ax*drive,dz=az*drive;
   const speed=Math.hypot(vx+dx,vz+dz);
   const scale=speed>MAX_SPEED?MAX_SPEED/speed:1;
   const ex=(vx+dx)*scale,ez=(vz+dz)*scale;
-  return {x:(vx+ex)*.5*drive+ex*tail,z:(vz+ez)*.5*drive+ez*tail};
+  return {ex,ez,x:(vx+ex)*.5*drive,z:(vz+ez)*.5*drive};
 }
 
 export function rushInterception(f,p,id,venue,context=null){
@@ -59,9 +55,24 @@ export function rushInterception(f,p,id,venue,context=null){
   let bestGap=Infinity,bestLateral=Infinity,possible=false;
   let firstContactTick=null,lastContactTick=null,contactTicks=0;
   const targetClosing=-(ux*vx+uz*vz);
+  const acceleration=recoveryTicks?null:context?.acceleration;
+  let ax,az,terminal=null;
+  const accelerated=!!acceleration&&finite(acceleration.ax,acceleration.az);
+  if(accelerated){
+    ({ax,az}=acceleration);
+    const mag=Math.hypot(ax,az);
+    if(mag>12){ax*=12/mag;az*=12/mag;}
+    if(wind>=8)terminal=accelerationPlan(vx,vz,ax,az,DRIVE_TIME);
+  }
   for(let tick=wind;tick<=wind+4;tick++){
-    const delta=displacement(vx,vz,recoveryTicks?null:context?.acceleration,tick);
-    const tx=p.x+delta.x,tz=p.z+delta.z;
+    const time=tick/HZ;
+    let dx=vx*time,dz=vz*time;
+    if(accelerated){
+      const drive=Math.min(time,DRIVE_TIME),tail=time-drive;
+      const plan=terminal??accelerationPlan(vx,vz,ax,az,drive);
+      dx=plan.x+plan.ex*tail;dz=plan.z+plan.ez*tail;
+    }
+    const tx=p.x+dx,tz=p.z+dz;
     // An extrapolated rope/wall crossing may change velocity abruptly.
     if(venue?.ring&&!p.outside&&(Math.abs(tx)>venue.x||Math.abs(tz)>venue.z))return null;
     const rx=tx-f.x-ux*advance,rz=tz-f.z-uz*advance;
