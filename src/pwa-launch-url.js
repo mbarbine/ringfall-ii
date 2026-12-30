@@ -9,6 +9,9 @@ export function safeLaunchURL(value,origin) {
     if(typeof value!=="string"||value.length>2048||/[\u0000-\u001f]/.test(value))return null;
     const url=new URL(value,origin);
     if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
+    // URLSearchParams tolerates malformed escapes and replaces invalid UTF-8.
+    // Require lossless query decoding before accepting launch arguments.
+    decodeURIComponent(url.search);
     const keys=[...url.searchParams.keys()];
     if(new Set(keys).size!==keys.length||keys.some(key=>!launchKeys.has(key)))return null;
     if([...url.searchParams.values()].some(value=>value.length>120||/[\u0000-\u001f]/.test(value)))return null;
