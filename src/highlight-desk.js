@@ -185,7 +185,14 @@ export function readSharedHighlight(params) {
 /** Verify the link against a recorded mark before staging its camera subject. */
 export function resolveSharedHighlight(cue,rows,recordedThrough) {
   if(!validSharedTrim(cue) || !Array.isArray(rows) || !Number.isSafeInteger(recordedThrough) || cue.end>recordedThrough)return null;
-  const mark=rows.find(row=>row.start===cue.start && row.tick===cue.tick);
+  // Sparse or missing rows are not evidence. A shared cue must identify one
+  // unambiguous observed mark, never an arbitrary choice of camera subject.
+  let mark;
+  for(const row of rows){
+    if(row?.start!==cue.start || row.tick!==cue.tick)continue;
+    if(mark)return null;
+    mark=row;
+  }
   const clip=makeHighlightClip(mark,cue.end);
   return clip?.end===cue.end ? clip : null;
 }
