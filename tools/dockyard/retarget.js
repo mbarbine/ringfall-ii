@@ -290,11 +290,18 @@ function carryPlan(ep,steps,actors,cache){
     if([rows.slice(start,a),rows.slice(b+1,end+1)].some(run=>!run.some(r=>r.geometry[i].boots[k].y>.01)))continue;
     const base=vec(rows[mid].players[i].bones[name]);
     const plant=rows.slice(a,b+1);
-    for(const across of [0,.04,-.04,.08,-.08])for(let n=0;n<=16;n++){
+    const depart=vec(rows[start-1].players[i].bones[name]),arrive=vec(rows[end+1].players[i].bones[name]);
+    for(const across of [0,.04,-.04,.08,-.08,.12,-.12,.16,-.16,.2,-.2])for(let n=0;n<=24;n++){
       const preference=base.clone().addScaledVector(forward,n*.025).addScaledVector(lateral,across);
       const target=stance(plant,i,k,c.leg,preference,.018);
       const shift=target.distanceTo(base);
-      if(shift>.37||shift/(a-start+1)>.085)continue;
+      // A heavy partner can require a shorter, more forward step. Measure
+      // both real swing paths rather than rejecting a reachable placement
+      // on the basis of its distance from the abandoned stance.
+      const approach=target.distanceTo(depart),exit=target.distanceTo(arrive);
+      const change=shift>.37||shift/(a-start+1)>.085;
+      if(change&&(Math.max(approach,exit)>jointReach(c.leg,Infinity)*.66||
+        approach/(a-start+1)>.085||exit/(end-b+1)>.085))continue;
       const minMargin=Math.min(...loaded.map(t=>{
         const {balance,boots}=rows[t].geometry[i];
         const d=target.clone().sub(vec(rows[t].players[i].bones[name]));
@@ -302,19 +309,20 @@ function carryPlan(ep,steps,actors,cache){
         return supportMargin(outline,[balance[0],balance[2]])??-1;
       }));
       if(minMargin<worst+.02)continue;
-      const cost=shift**2+2*across**2+240*Math.max(0,.02-minMargin)**2;
-      if(!best||cost<best.cost)best={cost,target,k,a,b,start:start-1,end:end+1,name};
+      const cost=shift**2+2*across**2+240*Math.max(0,.02-minMargin)**2+(change?.1:0);
+      if(!best||cost<best.cost)best={cost,target,k,a,b,start:start-1,end:end+1,name,change};
     }
   }
   if(!best)return;
-  const {k,a,b,start,end,name,target}=best;
+  const {k,a,b,start,end,name,target,change}=best;
   const q=new Quaternion(...rows[mid].players[i].orientations[name]);
   for(let t=start+1;t<end;t++){
     const stance=t>=a&&t<=b;
     const u=stance?1:t<a?(t-start)/(a-start):(end-t)/(end-b);
     const f=rows[t].players[i],weight=smooth(u);
     const clearance=stance?0:.047*Math.sin(Math.PI*u)**1.5;
-    const p=vec(f.bones[name]).lerp(target,weight);
+    const anchor=change&&!stance?rows[t<a?start:end].players[i]:f;
+    const p=vec(anchor.bones[name]).lerp(target,weight);
     p.y=Math.max(p.y,target.y+clearance);
     steps[t][i][k]={target:p,orientation:new Quaternion(...f.orientations[name]).slerp(q,weight),
       stance,clearance,basis:stance?'assumed-load-support':'load-transfer-step'};
@@ -549,9 +557,15 @@ export function plantPlan(ep,actors,cache){
     const checkpoints=[];
     for(let t=0;t<tie;t++){
       if(!supported(t))continue;
-      const start=t;
+      // A shorter stride can leave one frame between two stance tags.
+      // Include that heel strike in the same reach intersection as the
+      // following stance. Never pin a lifted boot or a second support.
+      const prior=ep.frames[t-1],feet=prior?.geometry[i].boots;
+      const early=t>1&&feet.every(b=>b.y>.006)&&feet[k].y<.035&&
+        feet[k].y<feet[1-k].y&&!prior.players[i].fit.gaitSupport?.length;
+      const start=early?t-1:t;
       while(t+1<tie&&supported(t+1))t++;
-      const p=stance(ep.frames.slice(start===1?0:start,t+1),i,k,c.leg);
+      const p=stance(ep.frames.slice(start===1?0:start,t+1),i,k,c.leg,undefined,early?.003:.0002);
       // Extend the first double support to tick zero so there is no
       // backwards launch from a neutral stance on the opening bell.
       checkpoints.push({start:start===1?0:start,end:t,p});

@@ -1,5 +1,7 @@
 # Physics study and contact integrity
 
+The [stance planner](../../tools/dockyard/retarget.js) can include a short heel strike immediately before a planted interval when neither sole otherwise reaches the plane. It solves the stance over the whole interval. For a heavy partner the planner also considers a narrower step, bounded by each leg’s fitted reach, the two available swings and their speeds. The selected leg adapts through its fitted joints. The loaded interval and the partner remain locked to the original action. The signed margin measures a projected torso proxy inside a convex footprint. Moving that proxy inside the stance gives no measurement of ground reaction force.
+
 ## What is authoritative
 
 The existing 60 Hz simulation owns attack eligibility, active windows, strikes, pair ownership, counters, fall times, contact outcomes and return of control. Existing rule versions and recordings stay on their original path. Both studies below are independent observers. They do not replace a hit, grant damage, unlock a move, infer a real force, drive a room or change an outcome.

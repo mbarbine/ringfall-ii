@@ -212,6 +212,29 @@ function checkLens(ep,track){
   }
 }
 
+for(const ids of [['chelsea','wrecking_ball'],['dale','chelsea']])
+  test('short stride and forward load stay supported on '+ids.join(' / '),async()=>{
+    await preload(ids);
+    const ep=simulate({ids,seat:0,approach:true}),actors=ids.map(fittedActor);
+    try{
+      const base=finish(bakeBase(ep,actors));
+      const take=finish(fitTrack(ep,base,null)),{support,transfer}=take.metrics;
+      assert.ok(ep.metrics.support.standingM.max>.006);
+      assert.ok(support.standingM.max<=.006&&support.penetrationM<.001);
+      assert.ok(support.gait.peakSlide<.001);
+      assert.deepEqual(transfer.loadedTicks,ep.metrics.transfer.loadedTicks);
+      assert.ok(transfer.loadedTicks.length>0);
+      assert.ok(transfer.marginM.min>=.005);
+      assert.deepEqual(take.comparison.holds,[]);
+      assert.ok(take.comparison.unresolved.crossingPairs.collar>0);
+      for(const t of transfer.loadedTicks){
+        const boot=take.frames[t].geometry[0].boots;
+        assert.ok(soleSeparation(boot[0].outline,boot[1].outline)>0);
+      }
+      verifyPlayback(ep,take);
+    }finally{actors.forEach(a=>a.release());}
+  });
+
 for(const reversal of [false,true])test('fitted '+(reversal?'reversal':'slam')+' survives independent reverse playback',async()=>{
   await preload(stuntPair);
   const ep=simulate({reversal,seat:+reversal}),actors=ep.options.ids.map(fittedActor),donors=stuntPair.map(fittedActor);
