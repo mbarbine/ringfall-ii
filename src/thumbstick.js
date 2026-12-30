@@ -13,11 +13,17 @@ export const movementTapWindowMs=95;
 export function bindStick(el, active, onAim, onFlick) {
   let pointer, pointerType, bounds, startedAt, sampled;
   const stick = {x:0,z:0,run:false};
+  const attached=()=>el.isConnected!==false;
+  function retireDetached(){
+    if(pointer==null || attached())return false;
+    reset();
+    return true;
+  }
   function move(e) {
     if (e.pointerId !== pointer) return;
     // Mouse and pen chords can report primary release as pointermove.
     // Never keep steering after the initiating button or pen tip is lifted.
-    if (!active() || ((pointerType === "mouse" || pointerType === "pen") && (e.buttons & 1) === 0)) {
+    if (!attached() || !active() || ((pointerType === "mouse" || pointerType === "pen") && (e.buttons & 1) === 0)) {
       reset();
       return;
     }
@@ -32,7 +38,7 @@ export function bindStick(el, active, onAim, onFlick) {
   function reset(releasedAt) {
     const previous = pointer;
     const age=typeof releasedAt==="number"?releasedAt-startedAt:NaN;
-    const flick=pointerType==="touch" && !sampled && active() &&
+    const flick=pointerType==="touch" && !sampled && attached() && active() &&
       age>=0 && age<=movementTapWindowMs && (stick.x||stick.z)?{...stick}:null;
     pointer = undefined;
     pointerType = undefined;
@@ -51,7 +57,7 @@ export function bindStick(el, active, onAim, onFlick) {
   }
   el.addEventListener("pointerdown", e=>{
     // Respect another control that already claimed this initiating press.
-    if (!active() || e.defaultPrevented || pointer!=null || e.button !== 0) return;
+    if (!attached() || !active() || e.defaultPrevented || pointer!=null || e.button !== 0) return;
     e.preventDefault();
     bounds = el.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
@@ -69,21 +75,26 @@ export function bindStick(el, active, onAim, onFlick) {
   // Observe owned movement once, before descendant handlers can stop it.
   // This also covers outside drags when pointer capture is unavailable.
   window.addEventListener("pointermove",e=>{
+    if(retireDetached())return;
     if(pointer!=null && e.pointerId===pointer)move(e);
   },true);
   // Reentry can report primary release before any movement arrives. Only
   // relinquish the matching mouse/pen hold; never synthesize steering or a flick.
   window.addEventListener("pointerover",e=>{
+    if(retireDetached())return;
     if(pointer!=null && e.pointerId===pointer &&
        (pointerType==="mouse" || pointerType==="pen") && (e.buttons & 1)===0) reset();
   },true);
   // A new primary down for the same mouse/pen implies the old press ended.
   // Retire a missed release before a different control can inherit steering.
   window.addEventListener("pointerdown",e=>{
+    // Retire an unavailable owner before another control records its modifiers.
+    if(retireDetached())return;
     if(pointer!=null && e.pointerId===pointer && e.pointerType===pointerType &&
        (pointerType==="mouse" || pointerType==="pen") && e.button===0 && e.buttons===1) reset();
   },true);
   const release = e => {
+    if(retireDetached())return;
     if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
   };
   // Capture is best-effort. A disconnected pad may lose capture at document.
@@ -94,6 +105,7 @@ export function bindStick(el, active, onAim, onFlick) {
   // Safari may end a touch without delivering the expected pointer release.
   // Do not clear steering when the other thumb lets go of an action button.
   const endTouch = e => {
+    if(retireDetached())return;
     if (pointerType === "touch" && !Array.from(e.touches).some(touch => el.contains(touch.target)))
       reset(e.type==="touchend"?e.timeStamp:undefined);
   };
