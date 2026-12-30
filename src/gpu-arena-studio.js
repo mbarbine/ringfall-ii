@@ -10,7 +10,10 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
  const time=tick=>Math.floor(tick/60)+"s "+String(tick%60).padStart(2,"0")+"f";
  function options(){
   const free=$("lens").value==="orbit";
-  return {review:{...mark,freeze:true,reviewAngle:free?1:Number($("lens").value)},playing,
+  // The full singles buffer still has two real camera subjects, including
+  // the opening and a miss. Do not manufacture a highlight or event time.
+  const subject=mark??{cameraPair:[0,1]};
+  return {review:{...subject,freeze:true,reviewAngle:free?1:Number($("lens").value)},playing,
    orbit:free?{yaw:Number($("yaw").value),tilt:Number($("tilt").value),distance:Number($("distance").value)}:null,
    detail:$("lens").value==="4"};
  }
@@ -57,13 +60,12 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
  }
  function choose(){
   freeze();
-  mark=cut.marks.find(e=>e.n===Number($("highlight").value))??null;
+  const chosen=$("highlight").value;
+  mark=chosen===""?null:cut.marks.find(e=>e.n===Number(chosen))??null;
   if(mark){
    const a=Math.max(cut.first,mark.t-120),b=Math.min(cut.through,mark.t+54);
    cut.trim(a,b);
   }else cut.trim(cut.first,cut.through);
-  if(!mark)$("lens").value="orbit";
-  for(const option of $("lens").options)option.disabled=!mark&&option.value!=="orbit";
   render(mark?.t??cut.end,true);
  }
  function open(review,live){

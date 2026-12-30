@@ -52,10 +52,13 @@ test("WebGL first keyboard Kick, full-pair and free camera cuts, PNG and exact r
  await page.locator("#review").click();
  await expect(page.locator("#film")).toBeVisible();
  await expect(page.locator("#film-status")).toContainText("Verified through tick "+before.tick);
+ await page.locator("#highlight").selectOption("");
+ await expect(page.locator("#lens option:disabled")).toHaveCount(0);
  await page.locator("#uncut").click();
  await page.locator("#lens").selectOption("2");
  const reverse=await report(page);submitted(reverse);
  expect(reverse.cut.angle).toBe("2");expect(reverse.cut.verifiedThrough).toBe(before.tick);
+ expect(reverse.cut.event).toBeNull();
  await page.locator("#lens").selectOption("3");
  const crane=await report(page);submitted(crane);
  expect(crane.presentation.arena.camera.position).not.toEqual(reverse.presentation.arena.camera.position);

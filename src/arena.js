@@ -806,8 +806,9 @@ export class Arena {
     }
     let pair,faces;
     if (replayEvent && !count?.path) {
-      const a = m.players[replayEvent.slot],
-        b = m.players[replayEvent.target];
+      const subjects=this.presentation&&replayEvent.cameraPair;
+      const a = m.players[subjects?.[0]??replayEvent.slot],
+        b = m.players[subjects?.[1]??replayEvent.target];
       if (a && b) {
         const centerX = (a.x + b.x) / 2,
           centerZ = (a.z + b.z) / 2;
@@ -834,7 +835,7 @@ export class Arena {
           : (a.outside ? -0.67 : 0) + (isThrow ? 1.1 : 1.28);
         const flank =
           Math.cos(a.angle + 1.4) > Math.cos(a.angle - 1.4) ? 1 : -1;
-        const orbit = this.minimizeMotion.matches
+        const orbit = this.minimizeMotion.matches || subjects
           ? 0
           : 0.15 * Math.max(-1, Math.min(1, (m.tick - replayEvent.t) / 55));
         const view=replayEvent.reviewAngle;
