@@ -375,12 +375,12 @@ try {
   // must not move the wrestler after seq 30 from the previous round.
   first.s.send(JSON.stringify({seq:1,x:1,run:true}));
   const still=await first.read(e=>e.type==="sample"&&e.frame.t>=24);
-  const startX=reopened.match.players[0].x;
-  const opening=first.messages.filter(e=>e.type==="sample"&&e.frame.t<=still.frame.t);
-  assert.ok(opening.length>=2);
-  for(const {frame} of opening)assert.ok(Math.abs(frame.p[0][0]-startX)<.01,"A stale packet moved the rematch seat");
+  const rematchX=reopened.match.players[0].x;
+  const rematchOpening=first.messages.filter(e=>e.type==="sample"&&e.frame.t<=still.frame.t);
+  assert.ok(rematchOpening.length>=2);
+  for(const {frame} of rematchOpening)assert.ok(Math.abs(frame.p[0][0]-rematchX)<.01,"A stale packet moved the rematch seat");
   first.s.send(JSON.stringify({seq:31,x:1,run:true}));
-  await first.read(e=>e.type==="sample"&&e.frame.t>still.frame.t&&e.frame.p[0][0]>startX+.25);
+  await first.read(e=>e.type==="sample"&&e.frame.t>still.frame.t&&e.frame.p[0][0]>rematchX+.25);
   console.log("Sprint, unanimous rematch, stale packet rejection and fresh movement passed.");
   console.log("Four seats, resume, team forfeit and server-owned ratings passed.");
   console.log(
