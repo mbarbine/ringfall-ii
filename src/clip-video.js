@@ -54,8 +54,13 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
   });
   recorder.addEventListener("error",event=>settle(outcome?.save===false?outcome.error:event.error??Error("Video encoder failed")));
   recorder.addEventListener("stop",()=>{
-   if(outcome?.save&&bytes&&bytes<=maxBytes)settle(null,new Blob(parts,{type:recorder.mimeType||mimeType}));
-   else settle(outcome?.error??Error("Recording canceled"));
+   if(closed)return;
+   if(outcome?.save&&bytes&&bytes<=maxBytes){
+    let blob;
+    // Assembly can fail under allocation pressure; retire capture before reporting failure.
+    try{blob=new Blob(parts,{type:recorder.mimeType||mimeType});}catch(error){settle(error);return;}
+    settle(null,blob);
+   }else settle(outcome?.error??Error("Recording canceled"));
   });
   recorder.start(250);
  }catch(error){
