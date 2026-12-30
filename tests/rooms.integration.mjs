@@ -371,9 +371,17 @@ try {
   assert.equal(reopened.match.tick,0);
   assert.deepEqual(reopened.match.options.adrenaline,card.adrenaline);
   assert.deepEqual(reopened.match.adrenaline,{used:false});
+  // A rematch shares the original socket. The same seat's delayed seq 1
+  // must not move the wrestler after seq 30 from the previous round.
   first.s.send(JSON.stringify({seq:1,x:1,run:true}));
-  await first.read(e=>e.type==="sample"&&e.frame.p[0][0]>reopened.match.players[0].x+.25);
-  console.log("Sprint, unanimous rematch and low sequence restart passed.");
+  const still=await first.read(e=>e.type==="sample"&&e.frame.t>=24);
+  const startX=reopened.match.players[0].x;
+  const opening=first.messages.filter(e=>e.type==="sample"&&e.frame.t<=still.frame.t);
+  assert.ok(opening.length>=2);
+  for(const {frame} of opening)assert.ok(Math.abs(frame.p[0][0]-startX)<.01,"A stale packet moved the rematch seat");
+  first.s.send(JSON.stringify({seq:31,x:1,run:true}));
+  await first.read(e=>e.type==="sample"&&e.frame.t>still.frame.t&&e.frame.p[0][0]>startX+.25);
+  console.log("Sprint, unanimous rematch, stale packet rejection and fresh movement passed.");
   console.log("Four seats, resume, team forfeit and server-owned ratings passed.");
   console.log(
     "Two mixed-protocol rooms passed movement, corner escape, a steered carry through the backstage table, shared surface damage, origin checks and forfeit.",
