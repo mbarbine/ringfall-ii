@@ -172,3 +172,35 @@ kbd{font:700 13px/1.4 var(--mono);border:1px solid;border-radius:4px;padding:2px
 #cadence{font-size:11px!important}
 @media(min-width:941px) and (min-height:850px){.practice .workspace{align-self:start;position:sticky;top:0}}
 @media(max-width:940px){.practice #stage{scroll-margin-top:12px}}
+
+/* The comparison reuses the lab transport, stage and keyboard controls. */
+.fitting main{display:block;max-width:1390px}
+.fitting #stage.split #world,.fitting #prior{position:absolute;top:0;left:50%;width:50%;height:100%}
+.fitting #prior{left:0;border-right:1px solid #586574}
+.triptych #stage.split #source,.triptych #stage.split #world,.triptych #prior{width:33.333%;height:100%;top:0}
+.triptych #stage.split #source{left:33.333%}
+.triptych #stage.split #world{left:66.666%}
+.fitting #labPanel,.fitting .traceHead,.fitting #trace,.fitting #beats,.fitting #chapters,.fitting .cameras,.fitting .tabs,.fitting #trackLabel,.fitting #practice,.fitting #showcase,.fitting .pill,.fitting footer{display:none}
+.fitting #stage{height:clamp(320px,52vh,660px)}
+.fitting .screen{border:1px solid #354151;border-radius:18px;box-shadow:0 18px 50px #0003;overflow:hidden}
+.fitting #stamp{right:16px;left:auto;top:16px;bottom:auto;color:var(--acid);font:700 12px var(--mono)}
+.fitting .tag strong{font:700 12px var(--mono)}
+.fitting #fitInfo{text-align:center;padding:13px;color:#c2cdd9;letter-spacing:.045em;background:#151d26}
+.fitting .transport{background:#171e27;padding:16px 24px;border-radius:18px;border:1px solid #354151}
+.fitting h1{font-size:clamp(27px,3.2vw,48px);letter-spacing:-.05em}
+.fitting .title{padding:6px 0}
+#liftPhases:not([hidden]){display:flex;justify-content:center;gap:8px;margin-top:12px}
+#liftPhases button{border-radius:20px;min-width:96px}
+#liftPhases button[aria-pressed=true],#showcase{background:var(--acid);color:#101619;font-weight:700}
+#saveFit{margin-top:12px}
+:focus-visible{outline:3px solid #77e4ff;outline-offset:4px}
+@media(max-width:700px){
+  .headTools{flex-wrap:wrap;justify-content:flex-end}
+  .headTools .pill,.brand b{display:none}
+  .fitting #stage{height:63vh}
+  .fitting:not(.triptych) #stage.split #world,.fitting:not(.triptych) #prior{left:0;width:100%;height:50%}
+  .fitting:not(.triptych) #stage.split #world{top:50%}
+  .fitting:not(.triptych) #stamp{top:calc(50% + 10px);left:12px;right:auto}
+  #liftPhases button{min-width:0;padding:8px}
+  .fitting .transport{padding:12px}
+}

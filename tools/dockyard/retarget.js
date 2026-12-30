@@ -683,7 +683,7 @@ function bootPole(contact,orientation){
     .applyQuaternion(orientation.clone().multiply(contact.footRest.clone().invert()));
 }
 
-function bootFit(actor,probe,k,p,step,support,edits,clearance){
+export function bootFit(actor,probe,k,p,step,support,edits,clearance){
   const chain=actor.contacts[k].leg,{upper,lower,tip}=chain;
   const start=pos(tip),original=vec(p.bones[tip.name]);
   const target=step?.target.clone()??start.clone();

@@ -430,7 +430,24 @@ def main():
     parser.add_argument('--export-glb',action='store_true',help='Export and re-import each retargeted game take')
     parser.add_argument('--control-expiry',help='Explicit original deadline for a new scripted control only')
     parser.add_argument('--no-review-media',action='store_true')
+    parser.add_argument('--track-intake', type=Path, help='Verified image-only job for local ASCII movement review')
     args=parser.parse_args()
+    if args.track_intake:
+        from movement import compile_track
+        if not (args.annotations and args.source and args.out) or any(
+                v for k,v in vars(args).items() if k not in ('source','out','annotations','track_intake')):
+            parser.error('Use --track-intake JOB --annotations ASCII --source VIDEO --out NEW_DIRECTORY')
+        verify_intake(args.track_intake)
+        data=load_json(args.track_intake/'intake.json')
+        if digest(args.source)!=data['source_sha256']:
+            raise ValueError('Wrong original footage')
+        track=compile_track(data,args.annotations)
+        require_live(data['expires_at'])
+        out=new_folder(args.out,[args.source,args.annotations,args.track_intake])
+        write(out/'movement.json',track,32*1024*1024)
+        print(json.dumps({'frames':len(track['samples']),'training_eligible':False,
+                          'sha256':digest(out/'movement.json')}))
+        return
     if args.measure_only:
         if (not args.source or not args.out or
                 any(v for k,v in vars(args).items() if k not in ('source','out','measure_only'))):

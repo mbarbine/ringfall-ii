@@ -190,3 +190,29 @@ toward constant velocity. This cutoff was selected after examining the
 two synthetic controls. Test unseen moves before promotion. Camera motion,
 lighting and occlusion confound the image signal. Neither path supplies
 combat inputs, ground truth, or new training permission.
+
+## Inverted lift and retained motion
+
+[Public synthetic comparison](https://plathorm-frwf-2.phear.workers.dev/motion-lab?example=lift) · [Methods, limits and screenshots](../../docs/evidence/motion-science/README.md)
+
+To regenerate the owner-approved private motion fixture from the repository root, choose a new output filename.
+
+```sh
+python3 -B tools/dockyard/movement.py --derived tests/dockyard/fixtures/inverted-lift.asc --out /tmp/lift.json
+node tools/dockyard/serve.mjs 4204
+```
+
+On the local Motion Lab page, use **Derived movement** with the new JSON or the stored tests/dockyard/fixtures/movement.json. Keep the default approach and seat. Choose **Save comparison data**. For the alternate floor, use the same local URL with `?reviewVenue=yard`. Compare using the held-out frame inventory.
+
+```sh
+python3 -B tests/dockyard/retained.py tests/dockyard/fixtures/lift-audit.json --movement tests/dockyard/fixtures/movement.json
+```
+
+For a new permitted video, use the verified image-only intake above with matching tool versions and the existing scientific Python dependencies. Supply fresh annotations following the [fixture conventions](../../tests/dockyard/fixtures/README.md). Replace DERIVED with the original video SHA-256 and use absolute decoded frame numbers for both the cut and every label. Reserve separate holdouts. Review any flash or viewpoint change, split true cuts, and use only authored continuation beyond the selected cut. Use a fresh private path outside the checkout.
+
+```sh
+"$PYTHON" -B tools/dockyard/pipeline.py --track-intake "$INTAKE" --source "$VIDEO" \
+  --annotations "$NOTES" --out "$NEW"
+```
+
+Attach the generated movement.json and original video through Add local reference. The viewer verifies source identity and expiry. Retained derivatives use a different schema with no media binding. The held-out scoring CLI is scoped to the retained lift. New source clips need their own validation data. Preserve original evidence deadlines and keep captures out of Git.

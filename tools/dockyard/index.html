@@ -13,6 +13,8 @@
 <header>
   <div class="brand"><i>FRWF<span>2</span></i><b>Motion Lab</b></div>
   <div class="headTools"><div class="pill"><em></em> LOCAL REVIEW</div>
+    <button id="showcase" disabled>Watch the lift ↗</button>
+    <button id="exitExample" hidden>← Motion Lab</button>
     <button id="practice" disabled>Play the counter <span aria-hidden="true">↗</span></button>
   </div>
 </header>
@@ -27,9 +29,10 @@
     <span id="record"></span>
   </div>
   <div class="screen">
-    <div id="stage">
+    <div id="stage" role="group" aria-label="Motion comparison">
+      <canvas id="prior" role="img" aria-label="Scripted Dockyard Slam" hidden></canvas>
       <div id="world"><canvas id="ring" aria-label="3D replay. Drag to orbit, shift-drag to pan and scroll to zoom."></canvas></div>
-      <div id="source" hidden><video muted playsinline preload="metadata" disablepictureinpicture></video><canvas id="landmarks"></canvas></div>
+      <div id="source" hidden><video aria-label="Original local video" muted playsinline preload="metadata" disablepictureinpicture></video><canvas id="landmarks"></canvas></div>
       <div id="loading" role="status">Preparing fitted rigs…</div>
       <div id="drillHud" hidden>
         <div id="liveTag"></div>
@@ -40,6 +43,7 @@
       <div id="trackLabel"></div>
       <div class="guideLabel" id="guideLabel" hidden></div>
     </div>
+    <div id="fitInfo" hidden></div>
     <div class="cameras" aria-label="Camera">
       <select id="angle" aria-label="View angle">
         <option value="ringside">Ringside</option><option value="cinema">Cinematic</option>
@@ -88,10 +92,14 @@
     <div class="timeline"><div id="beats"></div><input aria-label="Simulation tick" id="seek" type="range" value="0" min="0" max="280"></div>
     <div class="controls">
       <button id="prev" aria-label="Previous tick">❮</button><button id="play" disabled>▶ Play</button><button id="next" aria-label="Next tick">❯</button>
-      <output id="clock">0.00 s</output><span class="spacer"></span>
+      <output id="clock" aria-live="off">0.00 s</output><span class="spacer"></span>
       <label><input id="loop" type="checkbox" checked> Loop</label>
       <select id="rate" aria-label="Review speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
     </div>
+    <div id="liftPhases" hidden role="group" aria-label="Jump to a phase">
+      <button data-at="20">Load</button><button data-at="50">Lift</button><button data-at="72">Inversion</button><button data-at="95">Landing</button>
+    </div>
+    <button id="saveFit" hidden>Save comparison data</button>
     <div id="chapters"></div>
   </div>
   <footer>Space to play &nbsp; · &nbsp; ← → step &nbsp; · &nbsp; Drag to orbit &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Wheel to zoom</footer>
@@ -162,6 +170,8 @@
   <section>
     <small>03 &nbsp; / &nbsp; SOURCE COMPARISON</small>
     <button class="primary" id="openSource">+ &nbsp; Add local reference</button>
+    <label id="dataOnly">Derived movement · JSON<input type="file" id="derived" accept=".json"></label>
+    <p id="dataError" role="alert"></p>
     <div id="reference" hidden>
       <label>View<select id="layout"><option value="off">Off</option><option value="overlay">Overlay</option><option value="split">Side by side</option></select></label>
       <label>Opacity<input id="opacity" type="range" min="0" max="100" value="45"></label>
@@ -170,7 +180,7 @@
         <small>Image change · 64 × 36</small>
         <canvas id="scope" width="480" height="112" style="width:100%;height:64px;display:block" aria-label="Raw and filtered change over source time"></canvas>
         <span style="color:#ffbc77">Raw</span> / <span style="color:#63e2da">Filtered</span>
-        <output id="values"></output>
+        <output id="values" aria-live="off"></output>
         <p>Mean luma change per frame. Gaps reset the filter. Includes camera movement.</p>
       </div>
       <label id="offsetRow" >Event at (s)<input id="offset" type="number" min="0" step="0.01"></label>
@@ -192,12 +202,12 @@
   </section>
 </aside>
 </main>
-<dialog id="dialog">
+<dialog id="dialog" aria-labelledby="attachTitle">
   <form id="import">
-    <small>PRIVATE &nbsp; / &nbsp; LOCAL ONLY</small><h2>Compare a reference</h2>
+    <small>PRIVATE &nbsp; / &nbsp; LOCAL ONLY</small><h2 id="attachTitle">Compare a reference</h2>
     <p>Use a muted local video with a verified job packet, image-only bookmarks or a manual event time. Bookmarks compare timing only. Only attach material authorized for review.</p>
     <label>Source video <input type="file" id="videoFile" accept="video/*" required></label>
-    <label>Motion packet or intake.json (optional)<input type="file" id="packet" accept=".json"></label>
+    <label>Motion packet, movement.json or intake.json (optional)<input type="file" id="packet" accept=".json"></label>
     <label id="expiryRow">Original deadline (local)<input type="datetime-local" id="expiry" required></label>
     <label><input type="checkbox" id="authorized" required> I have current permission to review this material.</label>
     <p id="error" role="alert"></p>

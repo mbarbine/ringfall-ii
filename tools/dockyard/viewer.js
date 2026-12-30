@@ -1,3 +1,6 @@
+import {movementAudit,bakeMovement,validateMovement,validateDerived} from './shot.js';
+import {showcaseTrack} from './showcase.js';
+import {venues} from '../../src/league.js';
 import {practiceController} from './practice.js';
 import {simulate} from './episode.js';
 import {evaluate,rigCache} from './fit.js';
@@ -20,6 +23,8 @@ if(requestedReplay.has('replay')){
     document.body.replaceChildren(title,message,home);
   });
 }else{
+const reviewVenue=requestedReplay.get('reviewVenue')==='yard'?'yard':'dome';
+let neutral;
 const $=id=>document.getElementById(id);
 const video=document.querySelector('video'),waitFrame=()=>new Promise(requestAnimationFrame);
 const fmt=x=>Number(x).toFixed(2);
@@ -46,6 +51,7 @@ const view=()=>Object.fromEntries(['angle','bones','trails','support','contact',
 $('reduced').checked=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function play(on){
   playing=on;last=performance.now();partial=0;
+  $('play').setAttribute('aria-label',playing?'Pause replay':'Play replay');
   $('play').textContent=playing?'Ⅱ Pause':'▶ Play';
   if(!on)video.pause();
   if(reference)noteState();
@@ -79,6 +85,8 @@ const practice=practiceController({
   returnToReview:()=>draw()
 });
 function practiceAvailability(){
+  $('showcase').disabled=!!(loading||outage||reference||practice.active());
+  $('derived').disabled=!!(loading||outage||reference||practice.active());
   $('practice').disabled=!!(loading||outage||reference);
   $('practice').title=reference?'Remove the local reference before playing':'';
 }
@@ -106,7 +114,7 @@ async function build(reversal){
   base?.actors.forEach(a=>a.release());
   base=null;
   if(stage)stage.reset();
-  else {stage=await createStage($('ring'));cache=rigCache(stage.actors);}
+  else {stage=await createStage($('ring'),ep.options.ids,venues[reviewVenue]);cache=rigCache(stage.actors);neutral=cache.save();}
   const start=performance.now(),donors=[],bakers=[];
   try{
     for(const id of stuntPair)donors.push(await loadActor(id));
@@ -135,6 +143,16 @@ async function build(reversal){
 }
 
 function clearReference(reason='Reference removed.'){
+  if(reference?.motion){
+    $('ring').setAttribute('aria-label','3D replay. Drag to orbit, shift-drag to pan and scroll to zoom.');
+    $('seek').setAttribute('aria-label','Simulation tick');
+    $('seek').removeAttribute('aria-valuetext');
+    document.body.classList.remove('fitting','showcase','triptych','derived');
+    $('fitInfo').hidden=$('prior').hidden=$('saveFit').hidden=$('exitExample').hidden=$('liftPhases').hidden=true;
+    $('prior').width=0;$('seek').max=ep.frames.length-1;
+    $('rate').value=reference.previousRate;
+    $('title').textContent='Dockyard Slam';tick=ep.beat;stage.reset();
+  }
   sourceGeneration++;reference=null;presented=null;
   practiceAvailability();
   showSignal(null,null);
@@ -246,7 +264,8 @@ function showSignal(data,cue){
 function syncVideo(ref,rate){
   const packet=reference.packet,offset=Number($('offset').value);
   const intake=reference.intake;
-  const cue=intake?reviewTime(intake,$('window').selectedIndex,(tick-ep.beat)/ep.hz,offset):null;
+  const seconds=reference.motion?reference.motion[tick].sample.pts-intake.pts_s[intake.windows[$('window').selectedIndex].marker]+1e-7:(tick-ep.beat)/ep.hz;
+  const cue=intake?reviewTime(intake,$('window').selectedIndex,seconds,offset):null;
   showSignal(intake,cue);
   const time=intake?(cue?.time??null):mediaTime(tick,ep,offset,packet);
   const layout=$('layout').value;
@@ -294,6 +313,7 @@ function syncVideo(ref,rate){
     key&&$('residuals').checked?selected().frames[tick].projection:null,key,$('annotate').checked?notes():[]);
 }
 function speed(){
+  if(reference?.motion)return Number($('rate').value);
   const cinema=$('angle').value==='cinema'&&!$('reduced').checked;
   return Number($('rate').value)*(highlightFrame(ep.clip,tick,cinema)?.rate??1);
 }
@@ -429,10 +449,98 @@ function metrics(variant,geometry,ref,contacts){
     'Flat mat assumption. No force or collision proof.');
 }
 
+function solveMovement(data){
+  if(ep.reversal||ep.seat!==0||!ep.approach)throw Error('Choose the standard Slam with approach and seat zero.');
+  base.cache.restore(neutral);
+  return bakeMovement(data,base.actors,ep);
+}
+
+function presentMovement(data,motion,example){
+  Object.assign(reference,{motion,example,cut:data.cut,notesSha:data.notes_sha256,previousRate:$('rate').value});
+  $('seek').max=motion.length-1;
+  $('rate').value='.5';tick=example?72:Math.min(88,motion.length-1);stage.reset();
+  $('fitInfo').hidden=$('prior').hidden=$('exitExample').hidden=false;
+  $('liftPhases').hidden=!example;$('saveFit').hidden=example;
+  $('seek').setAttribute('aria-label','Comparison timeline');
+  $('ring').setAttribute('aria-label',example?'Authored inverted lift on fitted wrestlers':'Estimated movement on 3D rigs, depth authored');
+  document.body.classList.add('fitting',example?'showcase':reference.intake?'triptych':'derived');
+  $('stage').classList.add('split');
+  $('title').textContent=example?'The inverted lift':'Movement review · '+venues[reviewVenue].name;
+  practiceAvailability();
+}
+
+async function openExample(){
+  if(reference||practice.active()||loading||outage)return;
+  play(false);
+  if(ep.reversal||ep.seat!==0||!ep.approach){
+    $('seat').value='0';$('approach').value='1';await build(false);
+  }
+  const data=showcaseTrack(),motion=solveMovement(data);
+  reference={until:Infinity,notes:[]};
+  presentMovement(data,motion,true);
+  const url=new URL(location.href);url.searchParams.set('example','lift');history.replaceState(null,'',url);
+  draw();
+}
+$('showcase').onclick=()=>openExample().catch(fail);
+$('derived').onchange=async()=>{
+  const file=$('derived').files[0],generation=sourceGeneration;
+  $('derived').value='';$('dataError').textContent='';
+  try{
+    if(!file||file.size>4*1024*1024)throw Error('Choose a derived track up to 4 MiB.');
+    const data=validateDerived(JSON.parse(await file.text()));
+    if(generation!==sourceGeneration||reference||loading||practice.active())return;
+    play(false);
+    const motion=solveMovement(data);
+    reference={until:Infinity,notes:[]};
+    presentMovement(data,motion,false);draw();
+  }catch(e){$('dataError').textContent=e.message;}
+};
+$('exitExample').onclick=()=>{
+  play(false);clearReference();
+  document.body.classList.remove('derived');
+  const url=new URL(location.href);url.searchParams.delete('example');history.replaceState(null,'',url);
+  draw();$('showcase').focus();
+};
+$('liftPhases').onclick=e=>{if(e.target.dataset.at)seek(Number(e.target.dataset.at));};
+$('saveFit').onclick=()=>{
+  if(!reference?.motion||reference.example||expire())return;
+  const file={schema:'frwf2.movement.audit.v1',notes_sha256:reference.notesSha,venue:reviewVenue,
+    training_eligible:false,runtime_promoted:false,rows:movementAudit(reference.motion,ep.demo)};
+  if(reference.intake)Object.assign(file,{expires_at:reference.intake.expires_at,source_sha256:reference.intake.source_sha256});
+  const url=URL.createObjectURL(new Blob([JSON.stringify(file)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='movement-audit.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+function drawMovement(){
+  const {sample,index,snapshot,players,geometry}=reference.motion[tick];
+  const row=ep.frames[index],old=ep.demo.frames[index];
+  const settings={angle:'fit',mesh:true,floor:true,reduced:true};
+  if(reference.intake)syncVideo(null,speed());
+  cache.restore(row.snapshot);
+  stage.actors.forEach((a,i)=>applyPose(a,ep.demo.rigs[i],old.local[i]));
+  stage.draw(row,ep,settings,old.players,[],null,old.geometry);
+  const prior=$('prior'),ring=$('ring');
+  if(prior.width!==ring.width||prior.height!==ring.height){prior.width=ring.width;prior.height=ring.height;}
+  prior.getContext('2d').drawImage(ring,0,0);
+  cache.restore(snapshot);
+  stage.draw(row,ep,settings,players,[],null,geometry);
+  const label=reference.example?'Authored example':sample.frame>=reference.cut?'Authored landing':'Estimated motion';
+  $('seek').value=tick;
+  $('seek').setAttribute('aria-valuetext',fmt(tick/60)+' seconds, '+label);
+  $('phase').textContent='01   /   SCRIPTED';$('frame').textContent='T '+index;
+  $('stamp').textContent='02   /   '+(reference.example?'INVERTED LIFT':'ESTIMATED FIT');
+  $('clock').textContent=fmt(tick/60)+' / '+fmt(lastTick()/60)+' s';
+  $('fitInfo').textContent=reference.example?'Synthetic demonstration   ·   60 Hz   ·   Review only':
+    (reference.intake?'Original video in centre   ·   ':'')+label+'   ·   Depth authored   ·   Frame '+sample.frame;
+  $('status').textContent='Review hold · scripted grip targets differ. Original gameplay retained.';
+  for(const b of $('liftPhases').children)b.setAttribute('aria-pressed',Number(b.dataset.at)===tick);
+}
+
 function draw(){
   if(loading||outage)return;
   if(practice.active()){practice.draw();return;}
   expire();
+  if(reference?.motion){drawMovement();return;}
   const row=ep.frames[tick],settings={...view(),actor:Number($('actor').value)},variant=$('variant').value;
   const ref=sampleReference(reference?.packet,ep,tick);
   if(reference)syncVideo(ref,speed());
@@ -468,7 +576,8 @@ function draw(){
   }));
   metrics(variant,geometry,ref,contacts);
 }
-function seek(t){play(false);if(!loading){tick=Math.max(0,Math.min(ep.frames.length-1,t));draw();}}
+const lastTick=()=>reference?.motion?reference.motion.length-1:ep.frames.length-1;
+function seek(t){play(false);if(!loading){tick=Math.max(0,Math.min(lastTick(),t));draw();}}
 function animate(at){
   if(practice.active()){
     practice.frame(at);
@@ -483,7 +592,7 @@ function animate(at){
     const before=tick;
     while(partial>=1/speed()){
       partial-=1/speed();
-      if(tick<ep.frames.length-1)tick++;
+      if(tick<lastTick())tick++;
       else if($('loop').checked)tick=0;
       else {play(false);break;}
     }
@@ -495,7 +604,7 @@ $('warning').onclick=()=>{
   const {alerts}=diagnostic();
   seek((alerts.find(x=>x.tick>tick)??alerts[0]).tick);
 };
-$('play').onclick=()=>{if(tick===ep.frames.length-1)seek(0);play(!playing);};
+$('play').onclick=()=>{if(tick===lastTick())seek(0);play(!playing);};
 $('prev').onclick=()=>seek(tick-1);$('next').onclick=()=>seek(tick+1);
 $('seek').oninput=e=>seek(Number(e.target.value));
 $('zoomIn').onclick=()=>stage?.zoom(.85);$('zoomOut').onclick=()=>stage?.zoom(1/.85);
@@ -538,12 +647,15 @@ $('import').onsubmit=async event=>{
   try{
     if(!file||file.size>512*1024*1024||json?.size>32*1024*1024||!$('authorized').checked)
       throw Error('Check authorization and file size (512 MiB video, 32 MiB packet).');
-    let packet=null,intake=null;
+    let packet=null,intake=null,movement=null;
     if(json){
       const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
       const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
       const data=JSON.parse(await json.text());
       if(data?.schema==='frwf2.dockyard.intake.v1')intake=validateIntake(data,hash,now());
+      else if(data?.schema==='frwf2.movement.review.v1'){
+        intake=validateMovement(data,hash,now());movement=data;
+      }
       else packet=validatePacket(data,hash,now());
     }
     const deadline=packet||intake?Date.parse((packet??intake).expires_at):new Date($('expiry').value).getTime();
@@ -578,11 +690,17 @@ $('import').onsubmit=async event=>{
       $('variant').value='native';
     }
     if(generation!==sourceGeneration||deadline<=now()||!$('dialog').open)throw Error('Source unavailable.');
+    const motion=movement?solveMovement(movement):null;
+    if(now()>=deadline)throw Error('Expired during solve');
     reference={packet,intake,until:deadline,notes:[]};
     $('windowRow').hidden=!intake?.windows.length;
     for(const w of intake?.windows??[])$('window').add(new Option(w.id+' · '+(intake.pts_s[w.marker]-intake.pts_s[0]).toFixed(2)+' s',w.id));
     $('guided').disabled=!packet||packet.clip_id==='G02'||packet.quality?.status!=='structural review only';$('offsetRow').hidden=!!packet||!!intake?.windows.length;
     $('offset').value=String(ep.beat/60);$('layout').value=intake?'split':'overlay';
+    if(motion){
+      $('window').value=movement.window;
+      presentMovement(movement,motion,false);
+    }
     $('reference').hidden=false;$('openSource').hidden=true;
     lock(false);$('dialog').close();draw();
   }catch(err){
@@ -620,7 +738,7 @@ function watchGraphics(canvas){
         const replacement=canvas.cloneNode(false);
         canvas.replaceWith(replacement);
         watchGraphics(replacement);
-        const fresh=await createStage(replacement);
+        const fresh=await createStage(replacement,ep.options.ids,venues[reviewVenue]);
         const next=rigCache(fresh.actors);
         if(next.shape!==cache.shape)throw Error('Restored render rig differs');
         stage.release();
@@ -634,5 +752,7 @@ function watchGraphics(canvas){
 watchGraphics($('ring'));
 new ResizeObserver(()=>draw()).observe($('world'));
 requestAnimationFrame(animate);
-build(false).catch(fail);
+build(false).then(()=>{
+  if(requestedReplay.get('example')==='lift')return openExample();
+}).catch(fail);
 }

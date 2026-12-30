@@ -1,0 +1,90 @@
+{
+  "schema": "frwf2.movement.score.v1",
+  "venue": "dome",
+  "notes_sha256": "b32aff6d374b3a6a6fe2d3138bf5698d0bb9c142cccfaa0dd554f09f3d0e25c1",
+  "baseline": {
+    "by_frame_px": {
+      "12": 186.39413763235464,
+      "20": 210.48103656301583,
+      "32": 251.8815251627433,
+      "44": 204.77235311748643
+    },
+    "mean_px": 213.38226311890006,
+    "root_relative_by_frame_px": {
+      "12": 67.18433513486869,
+      "20": 136.69045599411743,
+      "32": 235.0999139148897,
+      "44": 234.36143873055548
+    },
+    "root_relative_mean_px": 168.33403594360783,
+    "jerk": 6098.242700259249,
+    "jerk_window_count": 83,
+    "support_abs_mm": 7.413989211683425,
+    "grip_samples": 42,
+    "mean_gap_mm": 1.3023686099249052,
+    "surfaces": {
+      "collar": {
+        "count": 14,
+        "mean_mm": 0.0,
+        "crossings": 14
+      },
+      "sleeve": {
+        "count": 14,
+        "mean_mm": 0.0,
+        "crossings": 14
+      },
+      "carry": {
+        "count": 14,
+        "mean_mm": 0.2997041497815545,
+        "crossings": 8
+      }
+    }
+  },
+  "candidate": {
+    "by_frame_px": {
+      "12": 18.60091349093683,
+      "20": 12.990925349385591,
+      "32": 13.67671277088771,
+      "44": 25.279442324856394
+    },
+    "mean_px": 17.63699848401663,
+    "root_relative_by_frame_px": {
+      "12": 19.92796492925792,
+      "20": 18.188544133321447,
+      "32": 16.052363764303728,
+      "44": 35.315880267353
+    },
+    "root_relative_mean_px": 22.371188273559024,
+    "jerk": 761.8923107967976,
+    "jerk_window_count": 83,
+    "support_abs_mm": 4.0649008706842575e-13,
+    "grip_samples": 42,
+    "mean_gap_mm": 72.55243270897849,
+    "surfaces": {
+      "collar": {
+        "count": 14,
+        "mean_mm": 199.14030207354318,
+        "crossings": 0
+      },
+      "sleeve": {
+        "count": 14,
+        "mean_mm": 0.8288181113219785,
+        "crossings": 10
+      },
+      "carry": {
+        "count": 14,
+        "mean_mm": 0.8199090798039157,
+        "crossings": 0
+      }
+    }
+  },
+  "regressions": [
+    "collar"
+  ],
+  "keep_baseline": true,
+  "training_eligible": false,
+  "runtime_promoted": false,
+  "units": "Weak-perspective image error in display px, component RMS jerk in m/s^3, gaps in mm.",
+  "limits": "Manual holdouts, authored depth and floor, scripted grip windows. Zero gap may indicate penetration.",
+  "audit_sha256": "571c5a119a2fdaa3b9d3980836a27645b1ec4469635b44f9c1acd56dc8c53418"
+}

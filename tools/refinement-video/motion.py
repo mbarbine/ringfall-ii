@@ -177,10 +177,15 @@ def _ease_source_times(nframes: int, fps: float, output_fps: int = FPS) -> np.nd
     return times
 
 
+def resample_pts(source_times, array, times):
+    """Shape-preserving interpolation shared with nonuniform image annotations."""
+    return PchipInterpolator(source_times, array, axis=0)(np.clip(times, source_times[0], source_times[-1]))
+
+
 def _resample(array: np.ndarray, times: np.ndarray, input_fps: float, method: str = "linear") -> np.ndarray:
     source_times = np.arange(len(array)) / input_fps
     if method == "pchip":
-        return PchipInterpolator(source_times, array, axis=0)(np.clip(times, source_times[0], source_times[-1]))
+        return resample_pts(source_times, array, times)
     if method != "linear":
         raise ValueError("Unknown motion interpolation method")
     flat = array.reshape(len(array), -1)

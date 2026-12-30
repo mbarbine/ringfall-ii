@@ -13,8 +13,7 @@ const v=(...x)=>new T.Vector3(...x);
 const colors=[0x66d9ff,0xff9367];
 // Reuse the game ring kit while keeping the match director, crowds,
 // preferences and deck response out of this flat-mat measurement scene.
-async function studio(scene){
-  const venue=venues.dome;
+async function studio(scene,venue){
   scene.background=new T.Color(0x0c1420);
   scene.fog=new T.FogExp2(0x111c29,.044);
   const floor=new T.Group(),grid=new T.GridHelper(8,16,0x88ccd7,0xc0dfef);
@@ -26,7 +25,7 @@ async function studio(scene){
   const canvas=await new T.TextureLoader().loadAsync('/kit/canvas-worn-ivory.webp');
   canvas.colorSpace=T.SRGBColorSpace;canvas.anisotropy=8;
   canvas.wrapS=canvas.wrapT=T.RepeatWrapping;canvas.repeat.set(5.75,4.25);
-  const cloth=new T.MeshStandardMaterial({color:0x8799ac,map:canvas,bumpMap:canvas,bumpScale:.012,roughness:.87});
+  const cloth=new T.MeshStandardMaterial({color:venue.ring?0x8799ac:venue.color,map:canvas,bumpMap:canvas,bumpScale:.012,roughness:.87});
   kit.mesh(new T.PlaneGeometry(venue.x*2,venue.z*2),cloth).rotation.x=-Math.PI/2;
   const badge=document.createElement('canvas');badge.width=badge.height=1024;
   const g=badge.getContext('2d');g.textAlign='center';
@@ -39,9 +38,9 @@ async function studio(scene){
     map:print,transparent:true,opacity:.21,depthWrite:false}),0,.002,0).rotation.x=-Math.PI/2;
   const ink=new T.MeshStandardMaterial({color:0x1a2231});
   kit.box(0,-.32,0,2*venue.x,.62,2*venue.z,ink);
-  dressCorners(kit,venue,new T.MeshStandardMaterial({color:0x63718b,metalness:.72,roughness:.35}),ink);
+  if(venue.ring)dressCorners(kit,venue,new T.MeshStandardMaterial({color:0x63718b,metalness:.72,roughness:.35}),ink);
   const wrap=ropeWrap(kit);
-  for(const h of [.48,.9,1.33]){
+  if(venue.ring)for(const h of [.48,.9,1.33]){
     const material=wrap(h===1.33?0xd04741:h===.9?0xf2e6d4:0x314b74);
     for(const sign of [-1,1]){
       kit.ringRope(2*venue.x,true,0,h,sign*venue.z,material);
@@ -81,13 +80,13 @@ async function studio(scene){
   return {floor,grid,ropes:kit.ropes,shadows:contactShadows(floor)};
 }
 
-export async function createStage(canvas,ids=['chad','dale']){
+export async function createStage(canvas,ids=['chad','dale'],venue=venues.dome){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.03,48);
-  const {floor,grid,ropes,shadows}=await studio(scene);
+  const {floor,grid,ropes,shadows}=await studio(scene,venue);
   const controls=new OrbitControls(camera,canvas);
   controls.maxPolarAngle=Math.PI*.499;controls.minDistance=.28;controls.maxDistance=24;
   const actors=await Promise.all(ids.map(id=>loadActor(id)));
@@ -144,6 +143,15 @@ export async function createStage(canvas,ids=['chad','dale']){
       renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
       camera.aspect=aspect;camera.updateProjectionMatrix();
     }
+    if(view.angle==='fit'){
+      if(mode!=='fit'){
+        mode='fit';film=false;
+        controls.target.set(0,1.32,.35);
+        camera.position.set(0,1.58,.35+Math.max(5.65,5.15/aspect)*distance);
+        controls.update();
+      }
+      return;
+    }
     const angle=view.angle==='cinema'&&view.reduced?'ringside':view.angle;
     film=angle==='cinema';
     if(mode===angle && !['face','hands','boots','cinema'].includes(angle))return;
@@ -182,7 +190,7 @@ export async function createStage(canvas,ids=['chad','dale']){
     rendering=true;
     frameView(row,ep,view,players,geometry);
     grid.visible=view.support;
-    shadows(view.mesh?actors:[],row.match,venues.dome);
+    shadows(view.mesh?actors:[],row.match,venue);
     floor.visible=view.floor;
     dressPose(actors,row.match,view.reduced);
     for(const [i,p] of players.entries()){
