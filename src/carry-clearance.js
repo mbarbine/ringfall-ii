@@ -7,6 +7,7 @@ import {throws} from './spotbook.js';
 import {throwStage} from './performance.js';
 import {lowThrow} from './chain.js';
 import {smooth} from './motion.js';
+import {chamberMinimum,freightHinge} from './knee-hinge.js';
 
 const base=new Vector3(),axis=new Vector3(),joint=new Vector3(),tip=new Vector3();
 const radial=new Vector3(),link=new Vector3(),goal=new Vector3(),push=new Vector3();
@@ -79,8 +80,13 @@ export function releaseTwist(actor){
     link.copy(lower.position).normalize();
     const projection=relative.x*link.x+relative.y*link.y+relative.z*link.z;
     const angle=2*Math.atan2(projection*Math.sign(relative.w||1),Math.abs(relative.w));
-    if(Math.abs(angle)<=1.1)continue;
-    twist.setFromAxisAngle(link,Math.sign(angle)*1.1-angle);
+    // A signed clamp jumps between +1.1 and -1.1 at a half turn.
+    // Keep the fitted Freight thigh continuous through that wrap and
+    // within the hinge's single-tick swivel envelope.
+    const fitted=upper===c.leg.upper && freightHinge(actor,c) && c.leg.kickPlane?.tick===actor.transition.tick;
+    if(!fitted && Math.abs(angle)<=1.1)continue;
+    const bounded=fitted ? .36*Math.sin(angle) : Math.sign(angle)*1.1;
+    twist.setFromAxisAngle(link,bounded-angle);
     upper.quaternion.multiply(twist);
     lower.quaternion.premultiply(twist.invert());
     upper.updateWorldMatrix(true,true);
@@ -258,8 +264,7 @@ export function clearChamber(actor){
   side.subVectors(left,right).normalize();
   // Rotate around the hip-to-ankle line. A confirmed knee hit opts out
   // so that its impact point, rather than the boot, owns the final bend.
-  const minimum=leg.first*(-.32+.99*smooth((rise+.35)/.65));
-  swivel(leg,side,minimum);
+  swivel(leg,side,chamberMinimum(leg.first,rise));
 }
 
 // Absorb excess forward lean before wrist IK. Never push the pelvis

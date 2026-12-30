@@ -1,6 +1,7 @@
 // src/knee-hinge.js
 import {Matrix4,Quaternion,Vector3} from "three";
 import {contactZone} from "./impact.js";
+import {smooth} from "./motion.js";
 
 const origin=new Vector3(),knee=new Vector3(),ankle=new Vector3(),line=new Vector3();
 const across=new Vector3(),up=new Vector3(),front=new Vector3(),axis=new Vector3();
@@ -59,6 +60,56 @@ function steadyPlane(leg,tick,age){
   prev.age=age;
 }
 
+export function freightHinge(actor,foot){
+  return actor.timing && actor.kickingSide===foot.side && actor.transition?.action==="freight_front_kick";
+}
+
+export function chamberMinimum(first,rise){
+  return first*(-.32+.99*smooth((rise+.35)/.65));
+}
+
+// On the long front kick, swivelling away from the opposite leg also
+// changes how high the thigh sits. Checking only the starting rise can
+// send the knee to the far side of the circle on consecutive frames.
+// Evaluate the same chamber limit at each candidate's own height.
+const spine=new Vector3(),outward=new Vector3();
+function freightPlane(actor,foot,along,height){
+  const other=actor.contacts.find(o=>o!==foot);
+  if(!other?.leg || height<1e-8)return;
+  const first=foot.leg.first;
+  other.leg.upper.getWorldPosition(outward).sub(origin).negate().normalize();
+  actor.bones.chest.getWorldPosition(spine).sub(actor.bones.pelvis.getWorldPosition(up)).normalize();
+  const s0=along*outward.dot(line),s1=height*outward.dot(front),s2=height*outward.dot(across);
+  const h0=along*spine.dot(line),h1=height*spine.dot(front),h2=height*spine.dot(across);
+  function clear(angle){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const rise=(h0+h1*c+h2*s)/first;
+    return rise<=-.35 || s0+s1*c+s2*s>=chamberMinimum(first,rise)+1e-9;
+  }
+  if(clear(0))return;
+  // Refine the first clear swivel on each side, then take the smaller turn.
+  // If neither side clears, the final independent clearance pass still
+  // handles the original fitted pose.
+  const step=Math.PI/24;
+  function nearest(sign){
+    for(let i=1;i<=24;i++)if(clear(sign*step*i)){
+      let low=step*(i-1),high=step*i;
+      for(let k=0;k<10;k++){
+        const mid=(low+high)*.5;
+        if(clear(sign*mid))high=mid;else low=mid;
+      }
+      return high;
+    }
+    return Infinity;
+  }
+  const a=nearest(-1),b=nearest(1);
+  const change=a<b?-a:b;
+  if(!Number.isFinite(change))return;
+  front.multiplyScalar(Math.cos(change)).addScaledVector(across,Math.sin(change));
+  across.crossVectors(front,line);
+  foot.leg.kickPlane.axis.copy(across);
+}
+
 // Match the local bone axes to the rig's actual child offsets. The fitted
 // meshes have small bind offsets, so assuming a perfectly vertical shin
 // would move a boot that has already been placed at a contact point.
@@ -91,9 +142,10 @@ export function fitKnee(actor,foot,tick,guided){
   line.divideScalar(span);
   const frameQ=actor.pivot.getWorldQuaternion(world);
   const back=actor.transition.action==="spinning_back_kick";
+  const freight=freightHinge(actor,foot);
   if(back)tip.getWorldQuaternion(heel);
   const standing=guided?.heel && leg.middleFixed!==tick && !back &&
-    (contactZone(actor.transition.action)==="head" || actor.transition.action==="front_kick" || actor.transition.action==="side_kick");
+    (contactZone(actor.transition.action)==="head" || actor.transition.action==="front_kick" || actor.transition.action==="side_kick" || freight);
   if(!standing && (leg.middleFixed===tick || guided || back)){
     // Knee landmarks, authored chambers and the reverse heel already
     // have an explicit bend plane. Preserve it and remove axial twist.
@@ -113,6 +165,7 @@ export function fitKnee(actor,foot,tick,guided){
     if(standing){
       hipCone(foot.side,first,along,height);
       steadyPlane(leg,tick,actor.transition.age);
+      if(freight)freightPlane(actor,foot,along,height);
     }
     knee.copy(origin).addScaledVector(line,along).addScaledVector(front,height);
   }
@@ -124,7 +177,9 @@ export function fitKnee(actor,foot,tick,guided){
   const bend=up.subVectors(knee,origin).angleTo(front.subVectors(ankle,knee));
   if(back)tip.quaternion.copy(lower.getWorldQuaternion(parent).invert()).multiply(heel);
   else {
-    const point=standing ? .54*Math.min(1,Math.max(0,.6+line.y))*(1-.45*Math.sin(bend)) : 0;
+    // Freight keeps its original toe angle relative to the shin. Adding
+    // the high-kick extension here would tip the sole away from the guard.
+    const point=standing && !freight ? .54*Math.min(1,Math.max(0,.6+line.y))*(1-.45*Math.sin(bend)) : 0;
     tip.quaternion.copy(actor.rest.get(tip)).multiply(swing.setFromAxisAngle(localX,.24*Math.sin(bend)+point));
   }
 }
