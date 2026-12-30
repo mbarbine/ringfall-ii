@@ -37,20 +37,35 @@ export function volumeRoots(a,b,c,d,visit){
   }
 }
 
-// The same world axis must separate the two features at both ends.
-// This rejects common translation even when their swept boxes overlap.
-function separated(p,q,a,b,c,d,edge){
-  for(let k=0;k<3;k++){
-    const i=a+k,j=b+k,l=c+k,m=d+k;
-    const r=edge?i:l,s=edge?l:m;
-    if(Math.max(p[i],p[j],p[r])<Math.min(p[s],p[m])&&Math.max(q[i],q[j],q[r])<Math.min(q[s],q[m])||
-       Math.min(p[i],p[j],p[r])>Math.max(p[s],p[m])&&Math.min(q[i],q[j],q[r])>Math.max(q[s],q[m]))return true;
-  }
-  return false;
+// One bit per strict order that holds at BOTH ends, on this world axis.
+// Equal coordinates (including signed zero) prove neither direction.
+function order(p,q,x,y){
+  const a=p[x],b=p[y],c=q[x],d=q[y];
+  return ((a<b)&(c<d))|(((a>b)&(c>d))<<1);
 }
 
-function movingFeatures(previous,current,accept){
-  const p=previous,q=current;
+// A feature is separated exactly when every pair of its opposing corners
+// has the same strict order. Factor the 15 extrema tests into nine shared
+// comparisons per axis. Rows A/B/C pack columns D/E/F in two bits each.
+function separatedFeatures(p,q,A,B,C,D,E,F){
+  let mask=0;
+  for(let k=0;k<3;k++){
+    const a=order(p,q,A+k,D+k)|(order(p,q,A+k,E+k)<<2)|(order(p,q,A+k,F+k)<<4);
+    const b=order(p,q,B+k,D+k)|(order(p,q,B+k,E+k)<<2)|(order(p,q,B+k,F+k)<<4);
+    const c=order(p,q,C+k,D+k)|(order(p,q,C+k,E+k)<<2)|(order(p,q,C+k,F+k)<<4);
+    const common=a&b&c,ab=a&b,bc=b&c,ca=c&a;
+    // Each ten-bit group follows check(): row vs face, column vs face,
+    // then the row edge against DE, EF and FD (rotate F back to D).
+    const x=(a&(a>>2)&(a>>4)&3)|((common&3)<<2)|((ab&((ab>>2)|(ab<<4)))<<4);
+    const y=(b&(b>>2)&(b>>4)&3)|(common&12)|((bc&((bc>>2)|(bc<<4)))<<4);
+    const z=(c&(c>>2)&(c>>4)&3)|((common&48)>>2)|((ca&((ca>>2)|(ca<<4)))<<4);
+    mask|=x|(y<<10)|(z<<20);
+  }
+  return mask;
+}
+
+function movingFeatures(previous,current,pair){
+  const p=previous,q=current,accept=pair.contact;
   const at=(i,t)=>p[i]+t*(q[i]-p[i]);
   let a,b,c,d,edge;
   function test(t){
@@ -93,7 +108,9 @@ function movingFeatures(previous,current,accept){
     });
   }
   return (i,j,k,l,line)=>{
-    if(separated(p,q,i,j,k,l,line))return;
+    const separated=pair.mask&3;
+    pair.mask>>>=2;
+    if(separated)return;
     a=i;b=j;c=k;d=l;edge=line;
     const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
     const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
@@ -288,7 +305,7 @@ function constraints(left,right,previous,world,rep,inside){
     const j=rep[i/3];
     sums[3*j]+=w*x;sums[3*j+1]+=w*y;sums[3*j+2]+=w*z;hits[j]++;
   }
-  function accept(t,a,b,c,d,u,v,w,r,x,y,z){
+  function contact(t,a,b,c,d,u,v,w,r,x,y,z){
     const p=proposal,nn=x*x+y*y+z*z;
     if(nn<1e-23)return;
     // Signed travel since the impact. Cancel just the normal component,
@@ -302,6 +319,7 @@ function constraints(left,right,previous,world,rep,inside){
     add(a,u,x,y,z);add(b,v,x,y,z);add(c,w,x,y,z);add(d,r,x,y,z);
     collisions++;
   }
+  const accept={contact,mask:0};
   const feature=movingFeatures(previous,proposal,accept);
   function check(i,j){
     const a=index[i],b=index[i+1],c=index[i+2],d=indices[j],e=indices[j+1],f=indices[j+2];
@@ -312,6 +330,7 @@ function constraints(left,right,previous,world,rep,inside){
     // features first, then this edge against DE, EF and FD. Keeping each
     // offset local avoids repeated index reads and modulo in this loop.
     const A=a*3,B=b*3,C=c*3,D=d*3,E=e*3,F=f*3;
+    accept.mask=separatedFeatures(previous,proposal,A,B,C,D,E,F);
     feature(D,E,F,A,false);feature(A,B,C,D,false);
     feature(A,B,D,E,true);feature(A,B,E,F,true);feature(A,B,F,D,true);
     feature(D,E,F,B,false);feature(A,B,C,E,false);
@@ -401,15 +420,68 @@ function constraints(left,right,previous,world,rep,inside){
       visit(i,b);visit(i,other[2*j+1]);
     }
   }
+  // Within one self sweep only the hit welds can move between passes.
+  // An accepted contact always has a nonzero weight on at least one corner.
+  // A subtree pair with no such corners therefore had no accepted contact
+  // and has exactly the same trajectories now. Keep paired sweeps and the
+  // first pass on the full path, including after interleaved use of a tree.
+  const plan=left.selfPrograms,nodes=tree.length/2;
+  const changed=!paired&&plan&&plan.stats.bytes+(terminals?.bytes??0)+nodes<=1048576?
+    new Uint8Array(nodes):null;
+  function refitHits(){
+    // Read the previous counts before clearing them. All copies of a weld
+    // are marked, including copies on the opposite side of a tree split.
+    // The previous endpoint is fixed. Refit only current boxes, bottom up.
+    for(let i=nodes-1;i>=0;i--){
+      const j=tree[2*i];
+      if(j<0){
+        const a=index[~j],b=index[~j+1],c=index[~j+2];
+        changed[i]=(hits[rep[a]]|hits[rep[b]]|hits[rep[c]])!==0;
+        if(changed[i])for(let k=0;k<3;k++){
+          const u=proposal[3*a+k],v=proposal[3*b+k],w=proposal[3*c+k],o=12*i+k;
+          boxes[o+6]=Math.min(u,v,w);boxes[o+9]=Math.max(u,v,w);
+        }
+      }else{
+        const k=tree[2*i+1];
+        changed[i]=changed[j]|changed[k];
+        if(changed[i])for(let l=6;l<9;l++){
+          boxes[12*i+l]=Math.min(boxes[12*j+l],boxes[12*k+l]);
+          boxes[12*i+l+3]=Math.max(boxes[12*j+l+3],boxes[12*k+l+3]);
+        }
+      }
+    }
+  }
+  function retry(i,j){
+    if(!(changed[i]|changed[j]))return;
+    const a=tree[2*i],b=tree[2*j];
+    // Preserve visit's split order. Hand small groups back to its ordinary
+    // interval and terminal programs before reaching a precompiled cluster.
+    const limit=2*plan.stats.limit;
+    if(a<0||b<0||(tree[2*i+1]-i<=limit&&tree[2*j+1]-j<=limit))return visit(i,j);
+    if(i===j){
+      const c=tree[2*i+1];
+      retry(a,a);retry(c,c);retry(a,c);
+    }else if(overlap(12*i,12*j)){
+      if(tree[2*i+1]-i>=tree[2*j+1]-j){
+        retry(a,j);retry(tree[2*i+1],j);
+      }else{
+        retry(i,b);retry(i,tree[2*j+1]);
+      }
+    }
+  }
   return function project(){
     let total=0;
     for(let pass=0;pass<(paired?5:3);pass++){
+      if(pass&&changed)refitHits();
       // A clean pass never touches the accumulators, including when the
       // next query is a rewind or another pose at the same tick.
       if(collisions){hits.fill(0);sums.fill(0);collisions=0;}
-      left.refit(previous,proposal);
-      if(paired)right.refit(previous,proposal,split);
-      visit(0,0);
+      if(pass&&changed)retry(0,0);
+      else{
+        left.refit(previous,proposal);
+        if(paired)right.refit(previous,proposal,split);
+        visit(0,0);
+      }
       if(!collisions)break;
       if(!pass)start.set(world);
       total+=collisions;
