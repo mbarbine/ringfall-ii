@@ -28,7 +28,7 @@ document.addEventListener("click",event=>{
 window.addEventListener("pagehide",()=>benchmarkController?.abort());
 
 
-async function measure(renderer,controller,width,height,targetHz,kind) {
+async function measure(renderer,controller,width,height,targetHz,kind,cleanupErrors=[]) {
   const check=()=>{if(controller.signal.aborted)throw new Error("Benchmark cancelled or tab hidden");};
   check();
   preview.append(renderer.domElement);
@@ -63,7 +63,10 @@ async function measure(renderer,controller,width,height,targetHz,kind) {
     // Both fixtures retain independent cleanup obligations; keep the primary failure.
     let cleanupFailed=false,cleanupError;
     for(const dispose of [()=>fight?.close(),close]) {
-      try{dispose();}catch(error){if(!cleanupFailed){cleanupFailed=true;cleanupError=error;}}
+      try{dispose();}catch(error){
+        cleanupErrors.push(String(error?.message ?? error));
+        if(!cleanupFailed){cleanupFailed=true;cleanupError=error;}
+      }
     }
     if(!failed&&cleanupFailed)throw cleanupError;
   }
@@ -103,10 +106,10 @@ start.addEventListener("click",async()=>{
       if(controller.signal.aborted || document.hidden)break;
       output.textContent="Measuring "+backend+"…";
       let renderer;
+      const cleanupErrors=[];
       try {
         if(backend==="WebGL")renderer=new T.WebGLRenderer({antialias:true});
         else {
-          const cleanupErrors=[];
           const attempt=await qualifyWebGPU({
             supported:Boolean(navigator.gpu),signal:controller.signal,
             create:async()=>{
@@ -128,15 +131,14 @@ start.addEventListener("click",async()=>{
           }
           renderer=attempt.renderer;
         }
-        const result=await measure(renderer,controller,width,height,targetHz,kind);
+        const result=await measure(renderer,controller,width,height,targetHz,kind,cleanupErrors);
         report[backend]={status:"measured",...result};
       } catch(error) {
         report[backend]={status:controller.signal.aborted?"cancelled":"failed",
           reason:String(error?.message ?? error)};
       } finally {
         if(renderer) {
-          // A cleanup fault invalidates this measurement and further backend admission.
-          const cleanupErrors=[];
+          // Fixture and renderer cleanup faults invalidate further backend admission.
           for(const dispose of [()=>renderer.domElement.remove(),()=>renderer.dispose()]) {
             try{dispose();}catch(error){cleanupErrors.push(String(error?.message ?? error));}
           }

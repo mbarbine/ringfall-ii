@@ -7,7 +7,8 @@ import {qualifyWebGPU} from '../src/render-lab-benchmark.js';
 
 const source=readFileSync(new URL('../src/render-lab.js',import.meta.url),'utf8');
 const entry=source.slice(source.indexOf('start.addEventListener("click",async()=>{'));
-function harness({removeError,disposeError,measureError,gpuFirst=false,gpuProbe}={}){
+const measureSource=source.slice(source.indexOf("async function measure("),source.indexOf("\ndownload.addEventListener"));
+function harness({removeError,disposeError,measureError,gpuFirst=false,gpuProbe,fixtureCleanup,cancelDuringCompile=false}={}){
  const calls=[],listeners=new Map();
  const element=()=>({disabled:false,addEventListener(){},removeEventListener(){}});
  const start={...element(),addEventListener:(event,fn)=>listeners.set(event,fn)};
@@ -21,7 +22,14 @@ function harness({removeError,disposeError,measureError,gpuFirst=false,gpuProbe}
   measure:async()=>{calls.push('measure');if(measureError)throw measureError;return {drawCalls:2,triangles:30};},
   compareRenderResults:(a,b)=>({status:a?.status==='measured'&&b?.status==='measured'?'matched-submission':'incomplete'}),
  };
- runInNewContext(entry,context);
+ if(fixtureCleanup){
+  Object.assign(renderer,{setPixelRatio(){},setSize(){},info:{render:{drawCalls:2,triangles:30}},async compileAsync(){calls.push('compile');if(cancelDuringCompile)context.benchmarkController.abort();if(measureError)throw measureError;}});
+  Object.assign(context,{preview:{append(){}},fixture:()=>({scene:{},camera:{},advance(){},close(){calls.push('scene close');if(fixtureCleanup.scene)throw fixtureCleanup.scene;}}),
+   addFightFixture:async()=>({advance(){},close(){calls.push('fight close');if(fixtureCleanup.fight)throw fixtureCleanup.fight;}}),
+   runRenderSample:async()=>{calls.push('sample');return {frameIntervalMs:{count:120,p95:16},renderCpuMs:{count:120,p95:2}};}});
+  context.fixtureSelect.value='fighters';
+ }
+ runInNewContext((fixtureCleanup?measureSource+'\n':'')+entry,context);
  return {calls,start,stop,download,context,run:async()=>{await listeners.get('click')();return JSON.parse(output.textContent);}};
 }
 test('canvas removal failure still attempts renderer disposal and holds the remaining backend',async()=>{
@@ -65,4 +73,26 @@ test('cancelled WebGPU initialization preserves cancellation and records failed 
 test('failed WebGPU initialization with successful disposal still permits WebGL',async()=>{
  const h=failedProbe({initError:Error('device lost')});const r=await h.run();
  assert.deepEqual(h.probeCalls,['gpu dispose']);assert.deepEqual(h.calls,['gpu','measure','remove','dispose']);assert.deepEqual(r.WebGPU,{status:'unavailable',reason:'device lost'});assert.deepEqual(r.WebGL,{status:'measured',drawCalls:2,triangles:30});assert.equal(r.partial,undefined);
+});
+
+// Execute the actual measurement and page handler together to observe ownership failures.
+test('failed fixture cleanup after sampling holds the next backend and records both errors',async()=>{
+ const h=harness({fixtureCleanup:{fight:Error('actor close failed'),scene:Error('scene close failed')}});const r=await h.run();
+ assert.deepEqual(h.calls,['compile','sample','fight close','scene close','remove','dispose']);assert.equal(r.WebGPU,undefined);
+ assert.deepEqual(r.WebGL,{status:'failed',reason:'actor close failed',cleanupErrors:['actor close failed','scene close failed']});assert.equal(r.partial,true);
+});
+test('compile failure retains its reason and all fixture and renderer cleanup errors',async()=>{
+ const h=harness({measureError:Error('compile failed'),fixtureCleanup:{fight:Error('actor close failed'),scene:Error('scene close failed')},disposeError:Error('renderer close failed')});const r=await h.run();
+ assert.deepEqual(h.calls,['compile','fight close','scene close','remove','dispose']);assert.equal(r.WebGPU,undefined);
+ assert.deepEqual(r.WebGL,{status:'failed',reason:'compile failed',cleanupErrors:['actor close failed','scene close failed','renderer close failed']});assert.equal(r.partial,true);
+});
+test('cancelled compilation retains fixture cleanup failures and cancellation',async()=>{
+ const h=harness({cancelDuringCompile:true,fixtureCleanup:{scene:Error('scene close failed')}});const r=await h.run();
+ assert.deepEqual(h.calls,['compile','fight close','scene close','remove','dispose']);assert.equal(r.WebGPU,undefined);
+ assert.deepEqual(r.WebGL,{status:'cancelled',reason:'Benchmark cancelled or tab hidden',cleanupErrors:['scene close failed']});assert.equal(r.partial,true);
+});
+test('successful fixture and renderer cleanup retains measured timing and allows fallback comparison',async()=>{
+ const h=harness({fixtureCleanup:{}});const r=await h.run();
+ assert.deepEqual(h.calls,['compile','sample','fight close','scene close','remove','dispose','gpu']);
+ assert.deepEqual(r.WebGL,{status:'measured',frameIntervalMs:{count:120,p95:16},renderCpuMs:{count:120,p95:2},drawCalls:2,triangles:30});assert.equal(r.WebGPU.status,'unavailable');assert.equal(r.partial,undefined);
 });
