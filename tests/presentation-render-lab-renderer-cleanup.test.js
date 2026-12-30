@@ -8,7 +8,7 @@ import {qualifyWebGPU} from '../src/render-lab-benchmark.js';
 const source=readFileSync(new URL('../src/render-lab.js',import.meta.url),'utf8');
 const entry=source.slice(source.indexOf('start.addEventListener("click",async()=>{'));
 const measureSource=source.slice(source.indexOf("async function measure("),source.indexOf("\ndownload.addEventListener"));
-function harness({removeError,disposeError,measureError,gpuFirst=false,gpuProbe,fixtureCleanup,cancelDuringCompile=false}={}){
+function harness({removeError,disposeError,measureError,gpuFirst=false,gpuProbe,fixtureCleanup,cancelDuringCompile=false,geometry={drawCalls:2,triangles:30}}={}){
  const calls=[],listeners=new Map();
  const element=()=>({disabled:false,addEventListener(){},removeEventListener(){}});
  const start={...element(),addEventListener:(event,fn)=>listeners.set(event,fn)};
@@ -23,7 +23,7 @@ function harness({removeError,disposeError,measureError,gpuFirst=false,gpuProbe,
   compareRenderResults:(a,b)=>({status:a?.status==='measured'&&b?.status==='measured'?'matched-submission':'incomplete'}),
  };
  if(fixtureCleanup){
-  Object.assign(renderer,{setPixelRatio(){},setSize(){},info:{render:{drawCalls:2,triangles:30}},async compileAsync(){calls.push('compile');if(cancelDuringCompile)context.benchmarkController.abort();if(measureError)throw measureError;}});
+  Object.assign(renderer,{setPixelRatio(){},setSize(){},info:{render:geometry},async compileAsync(){calls.push('compile');if(cancelDuringCompile)context.benchmarkController.abort();if(measureError)throw measureError;}});
   Object.assign(context,{preview:{append(){}},fixture:()=>({scene:{},camera:{},advance(){},close(){calls.push('scene close');if(fixtureCleanup.scene)throw fixtureCleanup.scene;}}),
    addFightFixture:async()=>({advance(){},close(){calls.push('fight close');if(fixtureCleanup.fight)throw fixtureCleanup.fight;}}),
    runRenderSample:async()=>{calls.push('sample');return {frameIntervalMs:{count:120,p95:16},renderCpuMs:{count:120,p95:2}};}});
@@ -95,4 +95,25 @@ test('successful fixture and renderer cleanup retains measured timing and allows
  const h=harness({fixtureCleanup:{}});const r=await h.run();
  assert.deepEqual(h.calls,['compile','sample','fight close','scene close','remove','dispose','gpu']);
  assert.deepEqual(r.WebGL,{status:'measured',frameIntervalMs:{count:120,p95:16},renderCpuMs:{count:120,p95:2},drawCalls:2,triangles:30});assert.equal(r.WebGPU.status,'unavailable');assert.equal(r.partial,undefined);
+});
+
+// Exercise the actual measurement path, not merely the comparison helper.
+test('invalid draw counters cannot produce a measured backend receipt',async()=>{
+ for(const drawCalls of [Infinity,1.5,Number.MAX_SAFE_INTEGER+1,'2',true,0,-1,NaN]){
+  const h=harness({fixtureCleanup:{},geometry:{drawCalls,triangles:30}});const r=await h.run();
+  assert.equal(r.WebGL.status,'failed',String(drawCalls));assert.match(r.WebGL.reason,/submitted geometry/);
+  assert.deepEqual(h.calls,['compile','sample','fight close','scene close','remove','dispose','gpu']);
+ }
+});
+test('invalid triangle counters cannot produce a measured backend receipt',async()=>{
+ for(const triangles of [Infinity,1.5,Number.MAX_SAFE_INTEGER+1,'30',true,0,-1,NaN]){
+  const h=harness({fixtureCleanup:{},geometry:{drawCalls:2,triangles}});const r=await h.run();
+  assert.equal(r.WebGL.status,'failed',String(triangles));assert.match(r.WebGL.reason,/submitted geometry/);
+  assert.deepEqual(h.calls,['compile','sample','fight close','scene close','remove','dispose','gpu']);
+ }
+});
+test('legacy calls counter and positive integer geometry preserve measured output',async()=>{
+ const h=harness({fixtureCleanup:{},geometry:{calls:2,triangles:30}});const r=await h.run();
+ assert.deepEqual(r.WebGL,{status:'measured',frameIntervalMs:{count:120,p95:16},renderCpuMs:{count:120,p95:2},drawCalls:2,triangles:30});
+ assert.equal(r.WebGPU.status,'unavailable');assert.equal(r.partial,undefined);
 });
