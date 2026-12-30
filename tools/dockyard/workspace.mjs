@@ -4,7 +4,13 @@ import {createHash} from 'node:crypto';
 import {constants} from 'node:fs';
 import {lstat,open,mkdir,realpath,writeFile} from 'node:fs/promises';
 import {basename,dirname,join,resolve} from 'node:path';
-import {digestFile} from './ingest.mjs';
+import {createReadStream} from 'node:fs';
+
+export async function digestFile(path){
+  const h=createHash('sha256');
+  for await(const chunk of createReadStream(path))h.update(chunk);
+  return h.digest('hex');
+}
 
 export const json=v=>JSON.stringify(v)+'\n';
 export const hash=bytes=>createHash('sha256').update(bytes).digest('hex');

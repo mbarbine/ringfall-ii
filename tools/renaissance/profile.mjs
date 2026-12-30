@@ -11,7 +11,7 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 import {isDeepStrictEqual,parseArgs} from "node:util";
 import {openDeskSection} from "../../tests/browser/desk-navigation.mjs";
 import {installWebGLObservation} from "../render-attribution.mjs";
-import {adapterType,offlineBuild} from "./render.mjs";
+import {adapterType,offlineBuild} from "./offline-build.mjs";
 
 const origin="http://127.0.0.1:4187";
 const viewport={width:960,height:540},sampleUs=1000,keys="jklnijkhqkjd";
@@ -263,7 +263,7 @@ function identity(root,expected){
 }
 async function harnessHash(){
   const hash=createHash("sha256");
-  for(const file of ["./profile.mjs","./render.mjs","../render-attribution.mjs","../../tests/browser/desk-navigation.mjs"]){
+  for(const file of ["./profile.mjs","./offline-build.mjs","../render-attribution.mjs","../../tests/browser/desk-navigation.mjs"]){
     hash.update(file).update("\0").update(digest(await readFile(new URL(file,import.meta.url))));
   }
   return hash.digest("hex");

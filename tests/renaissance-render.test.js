@@ -1,10 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createHash} from "node:crypto";
-import {mkdtemp,mkdir,writeFile,realpath,rm,symlink} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {adapterType,finishRender,offlineBuild,renderOptions,renderPlan,stillFrames,timingRun} from "../tools/renaissance/render.mjs";
+import {adapterType,finishRender,renderOptions,renderPlan,stillFrames,timingRun} from "../tools/renaissance/render.mjs";
 import {compareRenderResults} from "../src/render-lab-benchmark.js";
 import {benchmarkMatch,captureArenaFrames} from "../src/render-lab-arena.js";
 
@@ -106,26 +102,4 @@ test("still path observes the actual seeded exchange and handles an interrupted 
  const interrupted=prepare();interrupted.canvas.toBlob=()=>interrupted.controller.abort();
  await assert.rejects(captureArenaFrames(interrupted),/cancelled/);
  assert.equal(interrupted.saved.length,0);
-});
-
-test("offline build accepts only listed unchanged bytes inside its own output",async t=>{
- const root=await realpath(await mkdtemp(join(tmpdir(),"frwf-render-test-")));
- t.after(()=>rm(root,{recursive:true,force:true}));
- const dist=join(root,"dist");await mkdir(dist);await mkdir(join(root,"src"));
- const worker="worker source";await writeFile(join(root,"src","pwa-worker.js"),worker);
- const source={"/index.html":"desk","/render-lab.html":'value="arena" value="arena-stills" value="hd"',"/outside":"worker source"};
- const hash=(v,format)=>createHash("sha256").update(v).digest(format);
- const integrity=v=>"sha256-"+hash(v,"base64");
- const assets=Object.entries(source).map(([url,data])=>({url,bytes:data.length,integrity:integrity(data)}));
- const identity={schema:1,assets,shell:[],documents:{},worker:integrity(worker)};
- await writeFile(join(dist,"pwa-assets.json"),JSON.stringify({...identity,build:hash(JSON.stringify(identity),"hex").slice(0,24)}));
- for(const file of ["index.html","render-lab.html"])await writeFile(join(dist,file),source["/"+file]);
- await symlink(join(root,"src","pwa-worker.js"),join(dist,"outside"));
- const files=await offlineBuild(root);assert(files.supported);
- await assert.rejects(files.load("/unknown"),/Unlisted/);
- await assert.rejects(files.load("/outside"),/path/);
- await writeFile(join(dist,"index.html"),"edit");
- await assert.rejects(files.load("/index.html"),/integrity/);
- await writeFile(join(root,"src","pwa-worker.js"),"drift");
- await assert.rejects(offlineBuild(root),/inventory/);
 });

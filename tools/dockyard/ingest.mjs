@@ -1,8 +1,8 @@
 // Offline pilot only. Single, short local shots. No URLs, playlists, shell
 // interpolation, external data references, audio, or file names in output.
 import {spawn,execFile} from 'node:child_process';
-import {createHash} from 'node:crypto';
-import {createReadStream} from 'node:fs';
+import {digestFile} from './workspace.mjs';
+export {digestFile};
 import {lstat,realpath} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,11 +16,6 @@ const execute=promisify(execFile);
 const limit=900;
 const bounded=['-v','error','-max_alloc','67108864','-protocol_whitelist','file',
   '-format_whitelist','mov,matroska,webm','-threads','1','-max_pixels','8294400'];
-export async function digestFile(path){
-  const h=createHash('sha256');
-  for await(const chunk of createReadStream(path))h.update(chunk);
-  return h.digest('hex');
-}
 export function validateProbe({streams,frames},crop){
   if(streams?.length!==1||!Array.isArray(frames)||frames.length<2||frames.length>limit)
     throw Error('Select one shot of 2–900 decoded frames.');
