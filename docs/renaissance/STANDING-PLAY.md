@@ -80,3 +80,17 @@ FRWF_STANDING_PLAY_BROWSER=1 node --test --test-concurrency=1 tests/renaissance-
 ```
 
 Discovery stays on the native engine so the trial cannot choose easier candidates. Each forecast re-runs the native card with the fixed calculation. The isolated result requires identical input strokes and packets relative to native, and exact cross-engine state and decision histories within the profile. `reference` records native state and decision changes independently for each branch. Even a single decision change blocks treating this as a compatible replacement for current recordings. The private job pin includes the complete bundle and source digests. Never combine revisions or sum native and experimental results as one sample. After reading the last frame the harness explicitly releases its own WebGL context. Failed attempts contribute no substitute images.
+
+## Extended input coverage
+
+`extended` retains the original `all` trials in order. It adds real keyboard releases and Run chords, closer approaches, four neutral bookings from an independent 1,024-seed search and partial steering. The latter uses the game's [thumbstick input](../../src/thumbstick.js) in the local page. A Playwright mouse depresses the 128-pixel pad 24 pixels off center, then the keyboard sends Run and Kick. The page records pointer position, trusted down and up edges and the resulting continuous axis in the sampled command. It releases the pad before changing players. Separate pointer counts distinguish this from a keyboard-only control or a phone gesture. Both roles use the same size canvas.
+
+```sh
+node tools/renaissance/standing-play-job.mjs --out "$PRIVATE/mixed" --scope extended --seeds 256 --plan-only
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/mixed" --additional
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/mixed" --verify --additional
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/mixed"
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/mixed" --verify
+```
+
+The additional selector produces only individual checkpoints. It cannot produce a complete summary. Existing cards take priority. A newly discovered pointer card can never replace a digital discovery. The new search cannot supply the experimental [Lead Cross](ROUTES.md#offline-lead-cross-experiment). As with the original schedule, use a fresh directory and an explicit `--arithmetic direction-v1` for the fixed-angle experiment. Keep every changed decision and held observation for review.

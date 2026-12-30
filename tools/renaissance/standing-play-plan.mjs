@@ -1,6 +1,7 @@
 // Keyboard discovery chooses strokes to try. It grants no browser credit.
 // Only the harness's own Input.sample() can send a packet to its match.
-import {venues} from '../../src/league.js';
+import {venues,roster} from '../../src/league.js';
+import {stickVector} from '../../src/thumbstick.js';
 import {canCover} from '../../src/simulation.js';
 import {localCombatCommand} from '../../src/local-combat-context.js';
 import {rushRoute} from '../../src/breakneck.js';
@@ -15,8 +16,10 @@ export const deviceCards=Object.freeze(['training','quick'].flatMap(mode=>['keyb
   .map(device=>({host:'desk',mode,device,seat:0,key:mode+'-'+device}))));
 
 export function playScripts(scope,seeds){
+  const extended=scope==='extended';
+  if(extended)scope='all';
   if(!['smoke','direct','all'].includes(scope)||!Number.isSafeInteger(seeds)||seeds<0||seeds>256||
-    scope!=='all'&&seeds!==0)throw Error('Choose smoke, direct or all with 0 to 256 optional seeds for all.');
+    scope!=='all'&&seeds!==0)throw Error('Choose smoke, direct, all or extended with up to 256 seeds.');
   const selected=scripts(seeds).filter(s=>{
     if(s.kind==='reserve')return false;
     if(scope==='all')return true;
@@ -30,7 +33,45 @@ export function playScripts(scope,seeds){
   const extra=selected.filter(s=>['neutral','discipline','rotation'].includes(s.kind)||
     s.kind==='direction'&&s.inputs[0].x===-1).map(s=>({...s,ids:[...s.ids].reverse(),seat:1-s.seat,
       inputs:s.kind==='rotation'?s.inputs.map(c=>({...c,x:-c.x})):s.inputs,mirrored:true}));
-  return [...selected,...extra];
+  const base=[...selected,...extra];
+  if(!extended)return base;
+  return [...base,...additionalStrokes(base)];
+}
+
+// Keep every ordinary trial index stable. Search only additional legal
+// strokes, never a requested move ID, altered position or stamina value.
+function additionalStrokes(base){
+  const out=[];
+  for(const s of base){
+    if(s.kind==='rotation')out.push({...s,inputs:s.inputs.map(({act})=>({act,run:true}))});
+    if(s.kind==='sprint'&&s.inputs[0].act==='punch')
+      out.push({...s,inputs:s.inputs.map(({act})=>({act,run:true,z:1}))});
+  }
+  for(const seat of [0,1])for(const f of roster){
+    const ids=[f.id,f.id==='wrecking_ball'?'dale':'wrecking_ball'];
+    if(seat)ids.reverse();
+    for(const [x,z] of [[1,0],[1,-1],[-1,-1],[1,1],[-1,1]])
+      out.push({seat,seed:17,ids,kind:'direction',inputs:[{act:'kick',run:true,x,z}]});
+  }
+  // A full reverse direction can step away from the target on one
+  // side of the ring. Try the very same action after walking closer.
+  for(const s of base)if(s.kind==='rotation')
+    out.push({...s,range:1.04,inputs:[{act:'kick',run:true,x:-1}]});
+  // Four repeatable, unmodified neutral cards discovered in a separate
+  // 1,024-seed search. Always exercise both roles without changing IDs.
+  const seeds=[57394,57452,57510,57564];
+  for(const s of scripts(428))if(s.kind==='neutral'&&seeds.includes(s.seed))
+    out.push(s,{...s,seat:1-s.seat,ids:[...s.ids].reverse(),mirrored:true});
+  for(const s of base)if(s.kind==='rotation')
+    out.push({...s,inputs:s.inputs.map(({act})=>({act,run:true,stick:s.seat?-1:1})),pointer:true});
+  return out.map(s=>({...s,additional:true}));
+}
+
+// The on-page pad is 128 CSS pixels across. A desk pointer can press it
+// 24 pixels off centre with the keyboard action held for exactly one tick.
+export function stickAim(side){
+  if(![-1,1].includes(side))throw Error('Invalid analog direction.');
+  return stickVector(side*24/64,0);
 }
 
 export function chord({x=0,z=0,run=false,guard=false,act=null}){
@@ -52,16 +93,23 @@ export function appendRun(list,tick,entry){
 // held keys before changing owner. Actions always use a complete tap.
 export function delivery(strokes){
   const rows=[],edges=[],held=new Set();
-  let slot=null,tick=0;
+  let slot=null,tick=0,stick=0;
   const edge=(type,code)=>{const e={type,slot,tick,code};rows.push(e);edges.push(e);};
   for(const r of [...strokes,{tick:strokes.at(-1).tick+strokes.at(-1).count,count:0,value:{slot,keys:[]}}]){
     const {keys}=r.value;
     if(r.tick!==tick+1)throw Error('Discontinuous keyboard schedule.');
+    if(stick){edge('pointerup',stick);stick=0;}
     for(const code of held)if(!keys.includes(code)||slot!==r.value.slot){
       edge('keyup',code);held.delete(code);
     }
     if(!r.count)break;
     if(slot!==r.value.slot){slot=r.value.slot;rows.push({type:'owner',slot});}
+    if(r.value.stick!==undefined){
+      stick=r.value.stick;
+      stickAim(stick);
+      if(r.count!==1||keys.join()!=='ShiftLeft,KeyK')throw Error('Invalid stick chord.');
+      edge('pointerdown',stick);
+    }
     for(const code of keys)if(!held.has(code)){
       edge('keydown',code);
       if(Object.values(keyFor).includes(code)){
@@ -92,13 +140,14 @@ export function forecast(s,focus=null,guard=false,bundle=null){
   function tick(command={},cover=false){
     if(!live())throw Error('Standing clock exhausted.');
     const keys=chord(command),defense=cover?['KeyI']:[];
-    const raw={x:Math.sign(command.x||0),z:Math.sign(command.z||0),guard:!!command.guard,run:!!command.run,
+    const aim=command.stick!==undefined?stickAim(command.stick):null;
+    const raw={x:aim?.x??Math.sign(command.x||0),z:aim?.z??Math.sign(command.z||0),guard:!!command.guard,run:!!command.run,
       act:command.act??null,...(command.act?{pressId:++pressId}:{})};
     const other={x:0,z:0,guard:cover,run:false,act:null};
     const delivered=bundle?bundle.engine.send(m,seat,raw):localCombatCommand(m,f,p,raw,venues.dome,rushRoute,canCover,legalLocalSenton);
     const packet={[seat]:delivered,[rival]:other};
     if(focus!==null){
-      appendRun(strokes,m.tick+1,{slot:cover?rival:seat,keys:cover?defense:keys});
+      appendRun(strokes,m.tick+1,{slot:cover?rival:seat,keys:cover?defense:keys,...(aim?{stick:command.stick}:{})});
       appendRun(tape,m.tick+1,{raw:{[seat]:raw,[rival]:other},packet});
       advance(replay,JSON.parse(JSON.stringify(packet)));
     }
@@ -179,9 +228,11 @@ export function planPlay(scope='smoke',seeds=0){
       if(!v.owned){refused++;continue;}
       if(!standing.includes(v.move)||v.outcome!=='hit'||!(v.loss>0)||!v.ready)continue;
       const key=v.move+'-'+s.seat,prior=chosen.get(key);
+      if(prior&&s.additional&&(!prior.additional||s.pointer&&!prior.pointer))continue;
       if(!prior||!local&&prior.local||local===prior.local&&v.tick<prior.tick)
         chosen.set(key,{host:'harness',key,trial,seat:s.seat,kind:s.kind,local,mirrored:!!s.mirrored,
-          beat:v.beat,move:v.move,tick:v.tick,device:'keyboard'});
+          beat:v.beat,move:v.move,tick:v.tick,device:'keyboard',
+          ...(s.additional?{additional:true,pointer:!!s.pointer}:{})});
     }
   }
   const cases=standing.flatMap(id=>[0,1].map(seat=>chosen.get(id+'-'+seat)).filter(Boolean));

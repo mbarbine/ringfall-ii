@@ -8,6 +8,11 @@
   body{margin:0;background:#101217;color:#f9f4ea;font:16px system-ui}
   canvas{display:block;width:100vw;height:calc(100vh - 54px)}
   nav{display:flex;align-items:center;gap:12px;padding:8px 18px}
+  body.with-stick canvas{height:calc(100vh - 148px)}
+  #stick{position:relative;flex:0 0 128px;height:128px;touch-action:none;
+    background:radial-gradient(#263048 0 48%,#151d2b 49% 68%,#64718a 69% 70%,transparent 71%)}
+  #stick::before{content:"";position:absolute;left:50%;top:50%;margin:-12px;width:24px;height:24px;
+    background:#f4c858;border-radius:50%;pointer-events:none;transform:translate(var(--tx,0),var(--ty,0))}
   button{background:#222938;color:inherit;border:1px solid #586179;border-radius:5px;padding:7px 12px}
   button[aria-pressed=true]{color:#15120b;background:#f4c858}
 </style>
@@ -18,8 +23,9 @@
     <button id="owner-0">Seat 1</button>
     <button id="owner-1">Seat 2</button>
     <output id="clock"></output>
+    <div hidden id="stick" aria-label="Direction stick"></div>
   </nav>
-  <div hidden><div id="stick"></div><button id="more-moves">More</button><div id="moves-tray"></div></div>
+  <div hidden><button id="more-moves">More</button><div id="moves-tray"></div></div>
 </main>
 <script type="module" src="./standing-play-page.mjs"></script>
 </html>

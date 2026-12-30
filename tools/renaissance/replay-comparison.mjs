@@ -109,14 +109,14 @@ async function both(code,use){
 }
 
 export async function compareRun({scope='smoke',out}){
-  need(['smoke','direct','all'].includes(scope),'unknown scope');
+  need(['smoke','direct','all','extended'].includes(scope),'unknown scope');
   const root=await realpath(home),git=(...args)=>execFileSync('git',['--no-replace-objects',...args],{
     encoding:'utf8',cwd:root}).trim();
   need(root===await realpath('.'),'use the project root');
   const revision=git('rev-parse','HEAD'),clean=()=>assertCandidate(revision,git('rev-parse','HEAD'),
     git('status','--porcelain','--untracked-files=all','--ignore-submodules=none'));
   clean();
-  const target=await fresh(out),seeds=scope==='all'?256:0;
+  const target=await fresh(out),seeds=['all','extended'].includes(scope)?256:0;
   const plan=planPlay(scope,seeds),scripts=playScripts(scope,seeds);
   const {code,sha256,modules}=await pairedModule(root);
   const rows=[],profile=Object.fromEntries(methods.map(m=>[m,{nodeMs:0,browserMs:0}]));

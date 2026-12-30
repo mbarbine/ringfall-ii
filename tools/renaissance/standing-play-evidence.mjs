@@ -99,6 +99,8 @@ export function assessPlay(card,r,plan=null,guard=false){
   }else{
     const planned=plan.visits[i];
     need(r.opening.arithmetic===plan.arithmetic,'arithmetic');
+    need(!!card.pointer===r.events.some(e=>e.type==='pointerdown')&&
+      !!card.pointer===plan.strokes.some(s=>s.value.stick!==undefined),'pointer-mode');
     need(r.opening.seat===seat&&r.opening.start===card.tick&&same(r.opening.options,plan.options)&&
       r.opening.local===plan.local&&r.opening.local===card.local&&/^[a-f0-9]{64}$/.test(r.opening.state),'opening');
     need(r.events.every(e=>e.trusted)&&same(r.events.map(({at,trusted,...e})=>e),delivery(plan.strokes).edges)&&
@@ -156,5 +158,6 @@ export function comparePlay(card,receipts,plans){
   const prefix=!!tape&&same(a.opening,b.opening)&&a.states.length>=t&&same(a.states.slice(0,t),b.states.slice(0,t))&&
     same(tape,through(b));
   return {key:card.key,host:card.host,move:card.move,seat:card.seat,kind:card.kind,local:card.local,
+    ...(card.additional?{additional:true,pointer:!!card.pointer}:{}),
     prefix,status:prefix&&rows.every(r=>r.status==='observed')?'observed':'held',rows};
 }

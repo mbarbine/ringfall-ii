@@ -28,6 +28,8 @@ export function playSummary(job,plan,rows){
     deskObserved:desk.filter(r=>r.status==='observed').length,deskAttempts:desk.length,
     harnessAttempts:harness.length,matchedPairs:paired.length,bothSeats:both.length,
     singlesPairs:paired.filter(r=>!r.local).length,exhibitionPairs:paired.filter(r=>r.local).length,
+    ...(plan.scope==='extended'?{additional:plan.cases.filter(c=>c.additional).length,
+      pointerAttempts:harness.filter(r=>r.pointer).length,pointerPairs:paired.filter(r=>r.pointer).length}:{}),
     crossEngineFullStateHolds:harness.flatMap(r=>r.rows).filter(r=>r.crossEngine.status==='held').length,
     missing,observedBoth:both,rows,limit:'Desk and deterministic browser results are separate. No physical device, full visibility, latency or release credit.'};
 }
@@ -44,8 +46,8 @@ async function immutable(file,value,required){
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},scope:{type:'string'},
     seeds:{type:'string'},pick:{type:'string'},shard:{type:'string'},'plan-only':{type:'boolean'},
-    summary:{type:'boolean'},verify:{type:'boolean'},arithmetic:{type:'string'}}});
-  if(!!v.out===!!v.resume||v.out&&(v.verify||v.summary)||[v.pick,v.shard,v['plan-only'],v.summary].filter(Boolean).length>1||
+    summary:{type:'boolean'},verify:{type:'boolean'},arithmetic:{type:'string'},additional:{type:'boolean'}}});
+  if(!!v.out===!!v.resume||v.out&&(v.verify||v.summary)||[v.pick,v.shard,v['plan-only'],v.summary,v.additional].filter(Boolean).length>1||
     v.verify&&v['plan-only']||v.seeds!==undefined&&!/^(0|[1-9]\d{0,2})$/.test(v.seeds))
     throw Error('Use --out DIR or --resume DIR and choose one selector.');
   const root=await realpath('.');
@@ -59,6 +61,7 @@ async function main(){
   const previous=resume&&JSON.parse(await limited(join(resume,'job.json'),1024*1024,true));
   const scope=v.scope??previous?.scope??'smoke';
   const seeds=Number(v.seeds??previous?.seeds??0);
+  if(v.additional&&scope!=='extended')throw Error('Additional inputs require the extended schedule.');
   const arithmetic=v.arithmetic??previous?.arithmetic?.profile??'native';
   if(!['native',profile].includes(arithmetic))throw Error('Choose native or direction-v1.');
   const bundle=arithmetic===profile?await directionBundle():null;
@@ -68,13 +71,13 @@ async function main(){
     rules:39,hz:60,port:4206,graphics:'performance',
     ...(bundle?{schema:2,kind:'standing-direction',arithmetic:bundle.pin,activationAllowed:false}:{})};
   const shard=v.shard&&shardOf(v.shard);
-  const selected=plan.cases.filter((c,i)=>v.pick?c.key===v.pick||c.move===v.pick:!shard||shard(i));
+  const selected=plan.cases.filter((c,i)=>v.additional?c.additional:v.pick?c.key===v.pick||c.move===v.pick:!shard||shard(i));
   if(v.pick&&!selected.length)throw Error('No planned standing attempt for this key.');
   const dir=resume||await fresh(v.out);
   await immutable(join(dir,'job.json'),job,!!resume);
   await immutable(join(dir,'plan.json'),plan,!!v.verify);
   console.log(json({revision,arithmetic,scope,seeds,scheduled:plan.cases.length,selected:selected.length,
-    keyboardDiscoveryGaps:plan.missing.map(m=>m.length)}).trim());
+    discoveryGaps:plan.missing.map(m=>m.length),stickCases:plan.cases.filter(c=>c.pointer).length}).trim());
   if(v['plan-only'])return;
   const rows=[];
   const identify=(r,required)=>immutable(join(dir,'engine.json'),{browser:r.browser,renderer:r.graphics.renderer,
@@ -111,7 +114,7 @@ async function main(){
   if(v.verify||v.summary)await run(null);
   else await withPlayBrowser(run,bundle);
   clean();
-  if(v.pick||v.shard)return;
+  if(v.pick||v.shard||v.additional)return;
   const report=playSummary(job,plan,rows);
   await immutable(join(dir,'summary.json'),report,!!v.verify);
   const {rows:_,observedBoth,missing,...stats}=report;

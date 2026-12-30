@@ -11,9 +11,16 @@ async function harness(page,request,plan){
   await page.goto(origin+host+'page.html');
   await page.waitForFunction(()=>!!window.standingPlay);
   await page.evaluate(r=>window.standingPlay.begin(r),{options:plan.options,seat:request.seat,
-    local:plan.local,start:request.tick,arithmetic:plan.arithmetic});
+    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,pointer:request.pointer});
   for(const r of delivery(plan.strokes).rows){
     if(r.type==='owner')await page.locator('#owner-'+r.slot).click();
+    else if(r.type==='pointerdown'){
+      const bounds=await page.locator('#stick').boundingBox();
+      if(!bounds||bounds.width!==128||bounds.height!==128)throw Error('Unexpected steering pad.');
+      await page.mouse.move(bounds.x+64+24*r.code,bounds.y+64);
+      await page.mouse.down();
+    }
+    else if(r.type==='pointerup')await page.mouse.up();
     else if(r.type==='keydown')await page.keyboard.down(r.code);
     else if(r.type==='keyup')await page.keyboard.up(r.code);
     else if(await page.evaluate(n=>window.standingPlay.frames(n),r.count)!==r.tick)
@@ -85,7 +92,7 @@ export async function withPlayBrowser(use,bundle=null){
         throw Error('Unmatched private standing authority.');
       const touch=request.device==='touch',errors=new Set();
       const context=await browser.newContext({hasTouch:touch,isMobile:touch,reducedMotion:'no-preference',
-        viewport:touch?{width:390,height:844}:{width:960,height:594},deviceScaleFactor:1,serviceWorkers:'block'});
+        viewport:touch?{width:390,height:844}:{width:960,height:request.pointer?688:594},deviceScaleFactor:1,serviceWorkers:'block'});
       let timer;
       try{
         await context.route('**/*',route=>{

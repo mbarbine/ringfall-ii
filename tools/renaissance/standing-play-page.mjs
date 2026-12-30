@@ -33,6 +33,23 @@ function trusted(e){
   events.push({type:e.type,slot:active,tick:m.tick,code:e.code,at:e.timeStamp,trusted:e.isTrusted});
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,trusted,true);
+const pad=document.querySelector('#stick');
+let pointer=null;
+function trustedPointer(e){
+  if(!ready||pad.hidden)return;
+  const down=e.type==='pointerdown';
+  if(down?e.target!==pad:pointer===null)return;
+  const rect=pad.getBoundingClientRect();
+  const offset=e.clientX-rect.left-64;
+  if(!e.isTrusted||active!==seat||events.length>=512||e.pointerType!=='mouse'||e.button!==0||
+     rect.width!==128||rect.height!==128||Math.abs(offset)!==24||e.clientY!==rect.top+64||
+     (down?pointer!==null:pointer!==e.pointerId)){
+    failed=true;return;
+  }
+  pointer=down?e.pointerId:null;
+  events.push({type:e.type,slot:active,tick:m.tick,code:Math.sign(offset),at:e.timeStamp,trusted:e.isTrusted});
+}
+for(const type of ['pointerdown','pointerup'])window.addEventListener(type,trustedPointer,true);
 const inputs=[0,1].map(slot=>{
   const button=document.querySelector('#owner-'+slot);
   button.addEventListener('click',e=>{
@@ -154,6 +171,10 @@ window.standingPlay={
       options.ids.length===2&&HZ===60&&DT===1/60&&[0,1].includes(request.seat)&&
       Number.isSafeInteger(request.start)&&request.start>0&&request.start<=1024,'Invalid opening.');
     seat=request.seat;start=request.start;
+    if(request.pointer===true){
+      pad.hidden=false;
+      document.body.classList.add('with-stick');
+    }
     if(request.arithmetic!==undefined){
       check(/^[a-f0-9]{64}$/.test(request.arithmetic),'Bad arithmetic pin.');
       const response=await fetch('/tools/renaissance/standing-play-authority.mjs',{cache:'no-store'});
@@ -194,7 +215,8 @@ window.standingPlay={
     }
   },
   finish(){
-    check(ready&&!failed&&inputs.every(i=>!i.held.size&&!i.edges.length),'Unreleased input.');
+    check(ready&&!failed&&pointer===null&&inputs.every(i=>!i.held.size&&!i.edges.length&&!i.stick.x&&!i.stick.z),
+      'Unreleased input.');
     ready=false;
     return {opening,graphics:graphics(canvas),events,tape,states,replayed,decisions,frames,shots,skin,
       trace:trace.report(),audit:audit.report(),ticks:m.tick};
