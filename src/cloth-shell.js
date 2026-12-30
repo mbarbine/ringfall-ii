@@ -17,7 +17,32 @@ function faceIncidence(tri,vertices){
     const v=tri[k+j]/3;
     if(row[v]<row[v+1])faces[next[v]++]=k/3;
   }
-  return {row,faces};
+  // Each cell holds reverse face order. Merge raw-adjacent neighbours
+  // into the same 32-face blocks ahead of time, preserving UV seams.
+  const count=tri.length/3,seen=new Uint32Array(Math.ceil(count/32));
+  const offsets=new Uint32Array(count+1),entries=[];
+  function mark(i){
+    const word=i>>>5;
+    if(!seen[word])entries.push(word,0);
+    seen[word]|=1<<i;
+  }
+  for(let i=0;i<count;i++){
+    mark(i);
+    for(let k=i*3;k<i*3+3;k++){
+      const v=tri[k]/3;
+      for(let n=row[v];n<row[v+1];n++)mark(faces[n]);
+    }
+    for(let k=offsets[i];k<entries.length;k+=2){
+      const block=entries[k];entries[k+1]=seen[block];seen[block]=0;
+    }
+    // Cap the permanent table at eight words per face even on contrived
+    // high-valence topology. The raw vertex check still runs in test().
+    if(entries.length-offsets[i]>16){
+      entries.length=offsets[i];entries.push(i>>>5,1<<i);
+    }
+    offsets[i+1]=entries.length;
+  }
+  return {offsets,entries:Uint32Array.from(entries),seen};
 }
 
 export function shellContacts(mesh,geometry){
@@ -29,10 +54,11 @@ export function shellContacts(mesh,geometry){
     faces.push(a*3,b*3,c*3);
   }
   const tri=Uint32Array.from(faces),count=tri.length/3;
-  const {row:vertexRow,faces:vertexFaces}=faceIncidence(tri,p.length/3);
-  const bounds=new Float32Array(count*6),stamp=new Uint32Array(count);
+  const {offsets,entries,seen}=faceIncidence(tri,p.length/3);
+  const bounds=new Float32Array(count*6),stamp=new Uint32Array(seen.length);
+  let generation=0;
   const head=new Int32Array(65536);
-  let next=new Int32Array(count*8),id=next.slice(),generation=0;
+  let next=new Int32Array(count*3),block=next.slice(),bits=next.slice();
   const edges=new Float64Array(21);
   // The GPU skins float attributes after inverse projection. Reserve a
   // submicron tolerance for that round trip between distinct nearby faces.
@@ -83,9 +109,14 @@ export function shellContacts(mesh,geometry){
   // neighbouring faces along with it. Limit travel relative to the fitted
   // drape for this sample, independently of the number of contacts.
   const initial=p.slice(),seed=p.slice(),best=p.slice();
+  // Track every write since the last full insertion. This includes the
+  // neighbours reached by diffuse(), even when their own face never hit.
+  const moved=new Uint8Array(p.length);
+  let movedCount=0;
   let budget;
   let escaped=false;
   function push(i,t){
+    if(!moved[i]){moved[i]=1;movedCount++;}
     p[i]+=nx*t;p[i+1]+=ny*t;p[i+2]+=nz*t;
     if((p[i]-seed[i])**2+(p[i+1]-seed[i+1])**2+(p[i+2]-seed[i+2])**2>budget)escaped=true;
   }
@@ -122,6 +153,7 @@ export function shellContacts(mesh,geometry){
     const padding=local?(depth<rounding?.000004:.00019):margin;
     const move=Math.min(.004,(depth+padding)*.501);
     if(move<1e-6)return false;
+    if(iteration<0)return true; // read-only convergence check
     if(iteration>=2){
       for(const j of [a,b,c])diffuse(j,move*.33);
       for(const j of [d,e,f])diffuse(j,-move*.33);
@@ -133,12 +165,19 @@ export function shellContacts(mesh,geometry){
   // Traverse the full grid once. Revisit the small contact neighbourhood
   // until clear, rebuilding every ten passes for deep folds that change cells.
   const changed=new Int32Array(p.length);
+  let used=0;
   function pass(iteration){
-    if(!iteration){head.fill(-1);changed.fill(-1);}
-    let used=0,contacts=0;
+    const verify=iteration<0;
+    if(!iteration){
+      head.fill(-1);changed.fill(-1);used=0;
+      moved.fill(0);movedCount=0;
+    }
+    let contacts=0;
     for(let i=0;i<count;i++){
       const k=3*i,A=tri[k],B=tri[k+1],C=tri[k+2],t=k*2;
-      if(iteration&&Math.max(changed[A],changed[B],changed[C])<iteration-1)continue;
+      if(verify){
+        if(!moved[A]&&!moved[B]&&!moved[C])continue;
+      }else if(iteration&&Math.max(changed[A],changed[B],changed[C])<iteration-1)continue;
       const x=bounds[t]=Math.min(p[A],p[B],p[C])-margin;
       const y=bounds[t+1]=Math.min(p[A+1],p[B+1],p[C+1])-margin;
       const z=bounds[t+2]=Math.min(p[A+2],p[B+2],p[C+2])-margin;
@@ -148,31 +187,53 @@ export function shellContacts(mesh,geometry){
       const bx=Math.floor(X*scale),by=Math.floor(Y*scale),bz=Math.floor(Z*scale);
       generation=(generation+1)>>>0;
       if(!generation){stamp.fill(0);generation=1;}
-      stamp[i]=generation;
-      for(let v=k;v<k+3;v++){
-        const vertex=tri[v]/3;
-        for(let n=vertexRow[vertex];n<vertexRow[vertex+1];n++)stamp[vertexFaces[n]]=generation;
+      for(let v=offsets[i];v<offsets[i+1];v+=2){
+        const word=entries[v];stamp[word]=generation;seen[word]=entries[v+1];
       }
       for(let r=Math.floor(z*scale);r<=bz;r++)for(let s=Math.floor(y*scale);s<=by;s++)
         for(let u=Math.floor(x*scale);u<=bx;u++){
           const bin=hash(u,s,r);
           for(let n=head[bin];n!==-1;n=next[n]){
-            const j=id[n],q=6*j;
-            if(stamp[j]===generation)continue;
-            stamp[j]=generation;
-            if(X<bounds[q]||x>bounds[q+3]||Y<bounds[q+1]||y>bounds[q+4]||Z<bounds[q+2]||z>bounds[q+5])continue;
-            if(test(k,j*3,iteration)){
-              changed[a]=changed[b]=changed[c]=changed[d]=changed[e]=changed[f]=iteration;
-              if(escaped)return contacts+1;
-              contacts++;
+            const word=block[n],base=word<<5;
+            let active=bits[n];
+            if(stamp[word]===generation){
+              active&=~seen[word];
+              if(!active)continue;
+              seen[word]|=active;
+            }else{stamp[word]=generation;seen[word]=active;}
+            // The previous grid inserted one link per face in ascending
+            // order. Visit the highest set bit first to recover that order.
+            while(active){
+              const bit=31-Math.clz32(active);
+              active^=1<<bit;
+              const j=base+bit,q=6*j;
+              if(verify&&j>i){
+                // A later untouched face is already in the grid. In the full
+                // scan it would be the query, with the *earlier* lower corner
+                // stored as Float32. Use only that side of the bounds here.
+                // Stale entries for a later moved face may cause extra probes,
+                // never a correction. It will also be reinserted in its turn.
+                if(bounds[q+3]<bounds[t]||bounds[q+4]<bounds[t+1]||bounds[q+5]<bounds[t+2])continue;
+                if(test(j*3,k,-1))return pass(0);
+                continue;
+              }
+              if(X<bounds[q]||x>bounds[q+3]||Y<bounds[q+1]||y>bounds[q+4]||Z<bounds[q+2]||z>bounds[q+5])continue;
+              if(test(k,j*3,iteration)){
+                if(verify)return pass(0);
+                changed[a]=changed[b]=changed[c]=changed[d]=changed[e]=changed[f]=iteration;
+                if(escaped)return contacts+1;
+                contacts++;
+              }
             }
           }
-          if(iteration)continue;
+          if(iteration>0)continue;
+          const first=head[bin],word=i>>>5;
+          if(first!==-1&&block[first]===word){bits[first]|=1<<i;continue;}
           if(used===next.length){
-            const links=new Int32Array(used*2),ids=links.slice();
-            links.set(next);ids.set(id);next=links;id=ids;
+            const links=new Int32Array(used*2),ids=links.slice(),flags=links.slice();
+            links.set(next);ids.set(block);flags.set(bits);next=links;block=ids;bits=flags;
           }
-          next[used]=head[bin];head[bin]=used;id[used++]=i;
+          next[used]=first;head[bin]=used;block[used]=word;bits[used++]=1<<i;
         }
     }
     return contacts;
@@ -192,9 +253,12 @@ export function shellContacts(mesh,geometry){
       seed.set(p);
       escaped=false;
       for(let i=0;i<passes;i++){
-        // Local neighbours can move into another cell after the initial
-        // insert. Verify the whole grid before accepting convergence.
-        const hits=pass(i%10)||(i%10!==0?pass(0):0);
+        // Clean-clean pairs have the same positions and cell membership
+        // as the last full scan. Reinsert all faces with any moved corner
+        // into that grid, testing both orders against the original cells.
+        // A possible correction always reruns the full pass in its original
+        // order. Dense edits go directly to that pass.
+        const hits=pass(i%10)||(i%10!==0?pass(movedCount*32<tri.length/3?-1:0):0);
         if(!hits)return count;
         // Compare full-grid passes only. A nearly untangled panel is
         // preferable to rolling every section back to a folded seed.

@@ -173,6 +173,44 @@ function selfPrograms(tree,index,rep){
     bytes:start.byteLength+end.byteLength+code.byteLength}};
 }
 
+// The last split of two adjacent triangle groups is mostly welded pairs.
+// Each 2- or 3-face group has a right-child offset of two, so the existing
+// >= split rule always visits all columns of a row before the next row.
+// Store only proved welds. A hash conflict or a dense fan leaves more work
+// for the original guard in check(), never fewer collision candidates.
+function terminalWelds(tree,index,rep,plan){
+  const nodes=tree.length/2;
+  if(!plan||nodes<128||plan.stats.bytes+2*nodes+131072>1048576)return null;
+  const group=new Uint16Array(nodes),masks=new Uint32Array(32768);
+  const corners=3*((nodes+1)>>1);
+  const head=new Uint32Array(rep.length),next=new Uint32Array(corners+1);
+  const ids=new Uint16Array(corners+1),degree=new Uint8Array(rep.length);
+  let groups=0,used=0;
+  for(let i=0;i<nodes;i++){
+    if(tree[2*i]<0||tree[2*i+1]-i!==2)continue;
+    if(groups===4096)return null; // triangular pair ID in 23 bits
+    const size=tree[2*i+4]<0?2:3,id=groups++;
+    group[i]=(id<<2)|size;
+    for(let col=0;col<size;col++){
+      const leaf=col?i+size+col-1:i+1,k=~tree[2*leaf];
+      for(let corner=k;corner<k+3;corner++){
+        const v=rep[index[corner]];
+        if(degree[v]>=48)continue;
+        for(let p=head[v];p;p=next[p]){
+          const row=ids[p],earlier=row>>>2;
+          if(earlier===id)continue;
+          const key=(id*(id-1)>>1)+earlier,h=Math.imul(key,0x9e3779b1)>>>17;
+          const bit=1<<(3*(row&3)+col),old=masks[h];
+          masks[h]=(old>>>9===key?old:key<<9)|bit;
+        }
+        degree[v]++;ids[++used]=(id<<2)|col;next[used]=head[v];head[v]=used;
+      }
+    }
+    i+=2*size-2;
+  }
+  return {group,masks,bytes:group.byteLength+masks.byteLength};
+}
+
 // Refit one persistent hierarchy in reverse order. Each node stores a
 // box at each endpoint. Interpolating those bounds encloses linear motion.
 function hierarchy(mesh,geometry){
@@ -224,7 +262,8 @@ function hierarchy(mesh,geometry){
       }
     }
   }
-  return {tree,boxes,index,refit,selfPrograms:selfPrograms(tree,index,mesh.graph.rep)};
+  const plan=selfPrograms(tree,index,mesh.graph.rep);
+  return {tree,boxes,index,refit,selfPrograms:plan,terminals:terminalWelds(tree,index,mesh.graph.rep,plan)};
 }
 
 // The two trees can share scratch boxes because all solvers run serially.
@@ -235,6 +274,7 @@ function constraints(left,right,previous,world,rep,inside){
   const other=right.tree,second=right.boxes;
   const split=paired?left.size:0;
   const indices=paired?Uint32Array.from(right.index,i=>i+split/3):index;
+  const terminals=paired?null:left.terminals;
   const sums=new Float64Array(world.length),hits=new Uint32Array(rep.length);
   const proposal=world.slice(),start=world.slice();
   let collisions=0;
@@ -270,30 +310,67 @@ function constraints(left,right,previous,world,rep,inside){
       for(let l=0;l<3;l++)feature(x,y,3*indices[j+l],3*indices[j+(l+1)%3],true);
     }
   }
+  function interval(x,y){
+    // Intersect each axis's interval of possible overlap. Two boxes may
+    // trade order along several axes without sharing any time in common.
+    let lo=0,hi=1;
+    for(let k=0;k<3;k++){
+      const r=x+k,s=y+k;
+      const a0=boxes[r+3]-second[s],a1=boxes[r+9]-second[s+6];
+      if(a0<0){
+        if(a1<0)return false;
+        lo=Math.max(lo,a0/(a0-a1));
+      }else if(a1<0)hi=Math.min(hi,a0/(a0-a1));
+      const b0=second[s+3]-boxes[r],b1=second[s+9]-boxes[r+6];
+      if(b0<0){
+        if(b1<0)return false;
+        lo=Math.max(lo,b0/(b0-b1));
+      }else if(b1<0)hi=Math.min(hi,b0/(b0-b1));
+      if(lo>hi+eps)return false;
+    }
+    return true;
+  }
+  function overlap(x,y){
+    // Starting overlap on all axes gives a common witness at t=0.
+    // Separation in the same direction at both ends excludes the entire
+    // linear interval. Only a changing gap needs the full clipping test.
+    let clip=false;
+    if(boxes[x+3]<second[y]){if(boxes[x+9]<second[y+6])return false;clip=true;}
+    else if(second[y+3]<boxes[x]){if(second[y+9]<boxes[x+6])return false;clip=true;}
+    if(boxes[x+4]<second[y+1]){if(boxes[x+10]<second[y+7])return false;clip=true;}
+    else if(second[y+4]<boxes[x+1]){if(second[y+10]<boxes[x+7])return false;clip=true;}
+    if(boxes[x+5]<second[y+2]){if(boxes[x+11]<second[y+8])return false;clip=true;}
+    else if(second[y+5]<boxes[x+2]){if(second[y+11]<boxes[x+8])return false;clip=true;}
+    return !clip||interval(x,y);
+  }
   function visitProgram(begin,end){
     const code=left.selfPrograms.code;
-    nextPair:for(let pc=begin;pc<end;){
+    for(let pc=begin;pc<end;){
       const offset=3*pc,i=code[offset],j=code[offset+1],after=code[offset+2];
-      const x=12*i,y=12*j;
-      let lo=0,hi=1;
-      for(let k=0;k<3;k++){
-        const r=x+k,s=y+k;
-        const a0=boxes[r+3]-second[s],a1=boxes[r+9]-second[s+6];
-        if(a0<0){
-          if(a1<0){pc=after;continue nextPair;}
-          lo=Math.max(lo,a0/(a0-a1));
-        }else if(a1<0)hi=Math.min(hi,a0/(a0-a1));
-        const b0=second[s+3]-boxes[r],b1=second[s+9]-boxes[r+6];
-        if(b0<0){
-          if(b1<0){pc=after;continue nextPair;}
-          lo=Math.max(lo,b0/(b0-b1));
-        }else if(b1<0)hi=Math.min(hi,b0/(b0-b1));
-        if(lo>hi+eps){pc=after;continue nextPair;}
-      }
+      if(!overlap(12*i,12*j)){pc=after;continue;}
       const a=tree[2*i],b=other[2*j];
       if(a<0&&b<0)check(~a,~b);
       pc++;
     }
+  }
+  function terminal(i,j,u,v){
+    const id=v>>>2,key=(id*(id-1)>>1)+(u>>>2);
+    const known=terminals.masks[Math.imul(key,0x9e3779b1)>>>17];
+    if(!known||known>>>9!==key)return false;
+    const rows=u&3,cols=v&3;
+    let active=(rows===2?0x03f:0x1ff)&(cols===2?0x0db:0x1ff)&~known;
+    while(active){
+      const bit=31-Math.clz32(active&-active),row=bit/3|0,col=bit%3;
+      active&=active-1;
+      const a=row?i+rows+row-1:i+1,b=col?j+cols+col-1:j+1;
+      // Retain every ancestor interval test on the path to a surviving
+      // leaf. No proposal can change while the sweep accumulates impulses.
+      if(!overlap(12*a,12*b)||!overlap(12*a,12*j)||
+        row&&rows===3&&!overlap(12*(i+2),12*j)||
+        col&&cols===3&&!overlap(12*a,12*(j+2)))continue;
+      check(~tree[2*a],~tree[2*b]);
+    }
+    return true;
   }
   function visit(i,j){
     const a=tree[2*i],b=other[2*j];
@@ -305,24 +382,9 @@ function constraints(left,right,previous,world,rep,inside){
       visit(a,a);visit(c,c);visit(a,c);
       return;
     }
-    const x=12*i,y=12*j;
-    // Intersect each axis's interval of possible overlap. Two boxes may
-    // trade order along several axes without sharing any time in common.
-    let lo=0,hi=1;
-    for(let k=0;k<3;k++){
-      const r=x+k,s=y+k;
-      const a0=boxes[r+3]-second[s],a1=boxes[r+9]-second[s+6];
-      if(a0<0){
-        if(a1<0)return;
-        lo=Math.max(lo,a0/(a0-a1));
-      }else if(a1<0)hi=Math.min(hi,a0/(a0-a1));
-      const b0=second[s+3]-boxes[r],b1=second[s+9]-boxes[r+6];
-      if(b0<0){
-        if(b1<0)return;
-        lo=Math.max(lo,b0/(b0-b1));
-      }else if(b1<0)hi=Math.min(hi,b0/(b0-b1));
-      if(lo>hi+eps)return;
-    }
+    if(!overlap(12*i,12*j))return;
+    if(terminals&&terminals.group[i]&&terminals.group[j]&&
+      terminal(i,j,terminals.group[i],terminals.group[j]))return;
     if(a<0&&b<0)check(~a,~b);
     else if(b<0||a>=0&&tree[2*i+1]-i>=other[2*j+1]-j){
       visit(a,j);visit(tree[2*i+1],j);
