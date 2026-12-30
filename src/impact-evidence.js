@@ -4,6 +4,11 @@ const misses=new Set(['miss','short','evade','evaded','dodge','whiff']);
 // Authority retains 24 events. Keep additional overlap without unbounded match history.
 const retained=64;
 const fields=['t','type','outcome','loss','attacker','defender','slot','target','move','moveId','prop'];
+// The canonical stamp in contact-record.js is scalar, bounded and shared by presentation/replay.
+const contactFields=['t','slot','target','kind','surface','x','z','outcome'];
+const stampValues=contact=>contact==null?null:contactFields.map(key=>contact[key]);
+const stampChanged=(contact,previous)=>contact==null?previous!==null:
+ previous===null||contactFields.some((key,i)=>!Object.is(contact[key],previous[i]));
 const blank=()=>({observed:0,missing:0,duplicates:0,mutations:0,invalidLoss:0,lossOnMiss:0,unquantified:0,hitLoss:0,blockLoss:0,otherLoss:0});
 export function createImpactEvidence(){
  let last,totals,priorDuplicates,originals;
@@ -14,7 +19,7 @@ export function createImpactEvidence(){
   for(const e of events){
    if(!Number.isSafeInteger(e?.n)||e.n<1)continue;
    const prior=originals.get(e.n);
-   if(prior && !prior.changed && fields.some((key,i)=>!Object.is(e[key],prior.values[i]))){
+   if(prior && !prior.changed && (fields.some((key,i)=>!Object.is(e[key],prior.values[i]))||stampChanged(e.contact,prior.stamp))){
     prior.changed=true;totals.mutations++;
    }
    if(seen.has(e.n)){
@@ -23,7 +28,7 @@ export function createImpactEvidence(){
    }
    seen.add(e.n);
    if(e.n<=last)continue;
-   originals.set(e.n,{values:fields.map(key=>e[key]),changed:false});
+   originals.set(e.n,{values:fields.map(key=>e[key]),stamp:stampValues(e.contact),changed:false});
    if(originals.size>retained)originals.delete(originals.keys().next().value);
    totals.missing+=e.n-last-1;last=e.n;totals.observed++;
    if(e.loss==null){
