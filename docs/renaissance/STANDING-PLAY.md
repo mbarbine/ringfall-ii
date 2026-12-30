@@ -94,3 +94,14 @@ node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/mixed" --verify
 ```
 
 The additional selector produces only individual checkpoints. It cannot produce a complete summary. Existing cards take priority. A newly discovered pointer card can never replace a digital discovery. The new search cannot supply the experimental [Lead Cross](ROUTES.md#offline-lead-cross-experiment). As with the original schedule, use a fresh directory and an explicit `--arithmetic direction-v1` for the fixed-angle experiment. Keep every changed decision and held observation for review.
+
+## A separate Lead Cross study
+
+The [offline book](ROUTES.md#offline-lead-cross-experiment) now has a keyboard and WebGL measurement on the local page. Always specify the version and start on a clean checkout. This job has its own type, two seats, no desk cases and no ordinary reach count. It cannot use the alternate arithmetic profile. The action stays unavailable through the normal book.
+
+```sh
+node tools/renaissance/standing-play-job.mjs --out "$PRIVATE/lead" --scope book --book lead-cross-v1
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/lead" --book lead-cross-v1 --verify
+```
+
+For each seat the keyboard must complete Punch, Punch, Kick, Punch before requesting Punch again. The fifth action has to start before the defense changes. Its clean hit alone should complete the extended recipe. A sixth Punch checks recovery. Each runtime also feeds exact copies of its sampled packets to default Exhibition and normal Singles in separate new matches. Both controls must remain free of the Lead Cross start and completion. The expected button receipts, combo records and control histories are checked independently alongside all standing contact, frame, decision and replay checks. The book never travels in a match option or input recording. A comparison that reports a hold is still valid evidence.

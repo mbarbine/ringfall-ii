@@ -12,6 +12,7 @@ import {createCombatTrace} from '../../src/combat-trace.js';
 import {createVisualActionAudit} from '../../src/visual-action-audit.js';
 import {graphics,thumbnail} from './standing-play-frame.mjs';
 import {decisionClock} from './standing-play-clock.mjs';
+import {openBookTrial} from './standing-book.mjs';
 
 const canvas=document.querySelector('#arena'),clock=document.querySelector('#clock');
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -34,7 +35,7 @@ function trusted(e){
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,trusted,true);
 const pad=document.querySelector('#stick');
-let pointer=null;
+let pointer=null,bookTrial;
 function trustedPointer(e){
   if(!ready||pad.hidden)return;
   const down=e.type==='pointerdown';
@@ -154,6 +155,7 @@ async function tick(){
   advance(copy,JSON.parse(JSON.stringify(packet)));
   advance(m,packet);
   check(m.tick===states.length+1,'Authority clock discontinuity.');
+  bookTrial?.observe(tape.at(-1).value.packet);
   observe();
   draw();
   const text=JSON.stringify(m);
@@ -190,9 +192,14 @@ window.standingPlay={
       advance=local?stepOpenRulesExhibition:step;
       if(local){enableOpenRulesExhibition(m);enableOpenRulesExhibition(copy);}
     }
+    if(request.book!==undefined){
+      check(!direction,'Direction studies cannot use a private book.');
+      bookTrial=openBookTrial(request,m,copy);
+    }
     check(JSON.stringify(m)===JSON.stringify(copy),'Opening replay drift.');
     opening={options,local,seat,start,state:await sha(JSON.stringify(m)+'\n')};
     if(direction)opening.arithmetic=request.arithmetic;
+    if(bookTrial)opening.book=request.book;
     arena=new Arena(canvas,false,'performance');
     arena.configure('performance',false);
     await arena.setCard(options.ids,options.venue);
@@ -219,6 +226,7 @@ window.standingPlay={
       'Unreleased input.');
     ready=false;
     return {opening,graphics:graphics(canvas),events,tape,states,replayed,decisions,frames,shots,skin,
+      ...(bookTrial?{books:bookTrial.report()}:{}),
       trace:trace.report(),audit:audit.report(),ticks:m.tick};
   }
 };

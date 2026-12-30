@@ -11,7 +11,7 @@ async function harness(page,request,plan){
   await page.goto(origin+host+'page.html');
   await page.waitForFunction(()=>!!window.standingPlay);
   await page.evaluate(r=>window.standingPlay.begin(r),{options:plan.options,seat:request.seat,
-    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,pointer:request.pointer});
+    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,pointer:request.pointer,book:request.book});
   for(const r of delivery(plan.strokes).rows){
     if(r.type==='owner')await page.locator('#owner-'+r.slot).click();
     else if(r.type==='pointerdown'){

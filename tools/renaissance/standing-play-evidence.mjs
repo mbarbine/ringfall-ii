@@ -3,6 +3,7 @@ import {openingCard} from '../../tests/browser/quick-opening-booking.mjs';
 import {articulationFrom} from '../standing-strike-audit.mjs';
 import {hash} from '../dockyard/workspace.mjs';
 import {standing} from './routes-input.mjs';
+import {verifyBook} from './standing-book.mjs';
 import {delivery,digest,keyFor} from './standing-play-plan.mjs';
 
 const point=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite);
@@ -99,6 +100,8 @@ export function assessPlay(card,r,plan=null,guard=false){
   }else{
     const planned=plan.visits[i];
     need(r.opening.arithmetic===plan.arithmetic,'arithmetic');
+    need(card.book===r.opening.book&&(card.book?(same(plan.books,r.books)&&verifyBook(r.books,card,guard,at,r.ticks)):
+      plan.books===undefined&&r.books===undefined),'book-controls');
     need(!!card.pointer===r.events.some(e=>e.type==='pointerdown')&&
       !!card.pointer===plan.strokes.some(s=>s.value.stick!==undefined),'pointer-mode');
     need(r.opening.seat===seat&&r.opening.start===card.tick&&same(r.opening.options,plan.options)&&
@@ -158,6 +161,6 @@ export function comparePlay(card,receipts,plans){
   const prefix=!!tape&&same(a.opening,b.opening)&&a.states.length>=t&&same(a.states.slice(0,t),b.states.slice(0,t))&&
     same(tape,through(b));
   return {key:card.key,host:card.host,move:card.move,seat:card.seat,kind:card.kind,local:card.local,
-    ...(card.additional?{additional:true,pointer:!!card.pointer}:{}),
+    ...(card.additional?{additional:true,pointer:!!card.pointer}:{}),...(card.book?{book:card.book}:{}),
     prefix,status:prefix&&rows.every(r=>r.status==='observed')?'observed':'held',rows};
 }

@@ -24,6 +24,12 @@ export function playSummary(job,plan,rows){
   const both=standing.filter(id=>observed.every(set=>set.has(id)));
   const missing=observed.map(set=>standing.filter(id=>!set.has(id)));
   if(job.arithmetic&&desk.length)throw Error('Isolated directions cannot claim desk results.');
+  if(job.book){
+    if(desk.length||job.arithmetic||harness.length!==2||harness.some((r,i)=>r.seat!==i||r.book!==job.book||
+       r.move!=='combo'))throw Error('Lead Cross requires its own two-role summary.');
+    return {...job,kind:'standing-book-summary',observedTrials:paired.length,rows,
+      limit:'Optional Lead Cross page only. No ordinary standing, game desk or release credit.'};
+  }
   return {...job,kind:job.arithmetic?'standing-direction-summary':'standing-play-summary',standing:standing.length,
     deskObserved:desk.filter(r=>r.status==='observed').length,deskAttempts:desk.length,
     harnessAttempts:harness.length,matchedPairs:paired.length,bothSeats:both.length,
@@ -46,7 +52,7 @@ async function immutable(file,value,required){
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},scope:{type:'string'},
     seeds:{type:'string'},pick:{type:'string'},shard:{type:'string'},'plan-only':{type:'boolean'},
-    summary:{type:'boolean'},verify:{type:'boolean'},arithmetic:{type:'string'},additional:{type:'boolean'}}});
+    summary:{type:'boolean'},verify:{type:'boolean'},arithmetic:{type:'string'},additional:{type:'boolean'},book:{type:'string'}}});
   if(!!v.out===!!v.resume||v.out&&(v.verify||v.summary)||[v.pick,v.shard,v['plan-only'],v.summary,v.additional].filter(Boolean).length>1||
     v.verify&&v['plan-only']||v.seeds!==undefined&&!/^(0|[1-9]\d{0,2})$/.test(v.seeds))
     throw Error('Use --out DIR or --resume DIR and choose one selector.');
@@ -64,12 +70,16 @@ async function main(){
   if(v.additional&&scope!=='extended')throw Error('Additional inputs require the extended schedule.');
   const arithmetic=v.arithmetic??previous?.arithmetic?.profile??'native';
   if(!['native',profile].includes(arithmetic))throw Error('Choose native or direction-v1.');
+  if(scope==='book'&&(!v.book||v.pick||v.shard||arithmetic!=='native'))
+    throw Error('Explicitly name the book for its own native run on both seats.');
   const bundle=arithmetic===profile?await directionBundle():null;
-  const plan=planPlay(scope,seeds),scripts=playScripts(scope,seeds);
+  const plan=planPlay(scope,seeds,v.book),scripts=playScripts(scope,seeds,v.book);
+  if(v.book&&plan.cases.length!==2)throw Error('Lead Cross discovery is incomplete.');
   if(bundle)plan.cases=plan.cases.filter(c=>c.host==='harness');
   const job={kind:'standing-play',schema:1,revision,node:process.version,plan:digest(plan),scope,seeds,
     rules:39,hz:60,port:4206,graphics:'performance',
-    ...(bundle?{schema:2,kind:'standing-direction',arithmetic:bundle.pin,activationAllowed:false}:{})};
+    ...(bundle?{schema:2,kind:'standing-direction',arithmetic:bundle.pin,activationAllowed:false}:{}),
+    ...(v.book?{schema:2,kind:'standing-book',book:v.book,activationAllowed:false}:{})};
   const shard=v.shard&&shardOf(v.shard);
   const selected=plan.cases.filter((c,i)=>v.additional?c.additional:v.pick?c.key===v.pick||c.move===v.pick:!shard||shard(i));
   if(v.pick&&!selected.length)throw Error('No planned standing attempt for this key.');
@@ -118,7 +128,7 @@ async function main(){
   const report=playSummary(job,plan,rows);
   await immutable(join(dir,'summary.json'),report,!!v.verify);
   const {rows:_,observedBoth,missing,...stats}=report;
-  console.log(json({...stats,gaps:missing.map(list=>list.length)}).trim());
+  console.log(json(missing?{...stats,gaps:missing.map(list=>list.length)}:stats).trim());
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main();

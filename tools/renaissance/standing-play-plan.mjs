@@ -9,13 +9,17 @@ import {legalLocalSenton} from '../../src/mat-exchange.js';
 import {hash,json} from '../dockyard/workspace.mjs';
 import {scripts,standing,openRoute,optionsFor,maxTicks} from './routes-input.mjs';
 import {decisionClock} from './standing-play-clock.mjs';
+import {leadCrossCard} from './routes-lead-cross.mjs';
+import {openBookTrial} from './standing-book.mjs';
 
 export const keyFor=Object.freeze({punch:'KeyJ',kick:'KeyK',headbutt:'KeyH',kung:'KeyV',smack:'KeyB',grapple:'KeyL'});
 export const digest=value=>hash(json(value));
 export const deviceCards=Object.freeze(['training','quick'].flatMap(mode=>['keyboard','touch']
   .map(device=>({host:'desk',mode,device,seat:0,key:mode+'-'+device}))));
 
-export function playScripts(scope,seeds){
+export function playScripts(scope,seeds,book){
+  if(scope==='book'&&seeds===0)return [0,1].map(seat=>leadCrossCard(seat,book));
+  if(book!==undefined)throw Error('A dedicated book run cannot use an ordinary schedule or seed sweep.');
   const extended=scope==='extended';
   if(extended)scope='all';
   if(!['smoke','direct','all'].includes(scope)||!Number.isSafeInteger(seeds)||seeds<0||seeds>256||
@@ -133,6 +137,22 @@ export function forecast(s,focus=null,guard=false,bundle=null){
   const {m,advance,local}=open(),seat=s.seat,rival=1-seat;
   const f=m.players[seat],p=m.players[rival],visits=[],strokes=[],tape=[],states=[];
   const replay=focus!==null&&open().m,decisions=[];
+  let bookTrial;
+  if(s.bookVersion!==undefined&&replay){
+    const {bookVersion,...control}=s;
+    const primary=openRoute(control).m,shadow=openRoute(control).m;
+    const check=openBookTrial({book:bookVersion,options:optionsFor(control),local,seat},primary,shadow);
+    bookTrial={
+      observe(packet){
+        advance(primary,structuredClone(packet));
+        advance(shadow,structuredClone(packet));
+        if(JSON.stringify(primary)!==JSON.stringify(m)||JSON.stringify(shadow)!==JSON.stringify(m))
+          throw Error('Inconsistent independent book match.');
+        check.observe(packet);
+      },
+      report:check.report
+    };
+  }
   let pressId=0,follow=null,guardAt=null;
   const ready=()=>f.mode==='ready'&&p.mode==='ready'&&!m.lock&&!m.pin;
   const live=()=>m.phase==='live'&&m.tick<maxTicks;
@@ -156,6 +176,7 @@ export function forecast(s,focus=null,guard=false,bundle=null){
     if(m.tick!==before+1)throw Error('Standing clock discontinuity.');
     if(focus!==null){
       if(JSON.stringify(m)!==JSON.stringify(replay))throw Error('Standing discovery replay drift.');
+      bookTrial?.observe(tape.at(-1).value.packet);
       states.push(digest(m));
       decisions.push(digest(decisionClock(m)));
     }
@@ -215,11 +236,11 @@ export function forecast(s,focus=null,guard=false,bundle=null){
        beat+1<s.inputs.length)while(live()&&f.combo?.until>=m.tick)tick();
   }
   return {options:optionsFor(s),local,seat,visits,strokes,tape,states,decisions,follow,guardAt,ticks:m.tick,
-    ...(bundle?{arithmetic:bundle.pin.sha256}:{})};
+    ...(bundle?{arithmetic:bundle.pin.sha256}:{}),...(bookTrial?{books:bookTrial.report()}:{})};
 }
 
-export function planPlay(scope='smoke',seeds=0){
-  const cards=playScripts(scope,seeds),chosen=new Map();
+export function planPlay(scope='smoke',seeds=0,book){
+  const cards=playScripts(scope,seeds,book),chosen=new Map();
   let attempted=0,refused=0;
   for(const [trial,s] of cards.entries()){
     const {visits,local}=forecast(s);
@@ -227,16 +248,17 @@ export function planPlay(scope='smoke',seeds=0){
     for(const v of visits){
       if(!v.owned){refused++;continue;}
       if(!standing.includes(v.move)||v.outcome!=='hit'||!(v.loss>0)||!v.ready)continue;
+      if(book&&(v.beat!==4||v.move!=='combo'))continue;
       const key=v.move+'-'+s.seat,prior=chosen.get(key);
       if(prior&&s.additional&&(!prior.additional||s.pointer&&!prior.pointer))continue;
       if(!prior||!local&&prior.local||local===prior.local&&v.tick<prior.tick)
         chosen.set(key,{host:'harness',key,trial,seat:s.seat,kind:s.kind,local,mirrored:!!s.mirrored,
           beat:v.beat,move:v.move,tick:v.tick,device:'keyboard',
-          ...(s.additional?{additional:true,pointer:!!s.pointer}:{})});
+          ...(s.additional?{additional:true,pointer:!!s.pointer}:{}),...(book?{book}:{})});
     }
   }
   const cases=standing.flatMap(id=>[0,1].map(seat=>chosen.get(id+'-'+seat)).filter(Boolean));
   const missing=[0,1].map(seat=>standing.filter(id=>!chosen.has(id+'-'+seat)));
   return {scope,seeds,cards:cards.length,schedule:digest(cards),attempted,refused,standing:standing.length,
-    missing,cases:[...deviceCards,...cases]};
+    missing,cases:book?cases:[...deviceCards,...cases]};
 }
