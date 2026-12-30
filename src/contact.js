@@ -1,6 +1,6 @@
 import {strikeApproach} from "./strike-approach.js";
 import {fitForearm} from "./forearm-roll.js";
-import {fitKnee} from "./knee-hinge.js";
+import {fitKnee,freightHinge} from "./knee-hinge.js";
 import {sparringHand} from "./sparring.js";
 import {guardFoot} from "./combat-entry.js";
 import {defensiveStep} from "./defensive-step.js";
@@ -1039,6 +1039,12 @@ function moveBase(actor, offset) {
   }
 }
 
+function freightStep(actor,f){
+  if(!actor.timing || !actor.kickingSide || f.hit || !(f.stepIn?.travel>0))return null;
+  const foot=actor.contacts[actor.kickingSide<0?0:1];
+  return freightHinge(actor,foot) && standingDetail(actor,f) ? foot : null;
+}
+
 // The visible striking limb follows the opponent through the contact frames.
 export function strikeContact(actor, f, partner, opponent, freshKnockdown = false) {
   actor.fittedStrike=null;
@@ -1046,12 +1052,26 @@ export function strikeContact(actor, f, partner, opponent, freshKnockdown = fals
   actor.baseAdjusted = false;
   if(actor.rules>=39 && actor.objectPose)return;
   if (f.mode!=="attack" || !f.hit || f.age===0) actor.impactMark=null;
-  if (f.mode==="attack" && !f.flight) freeSwing(actor,f,moveAt(f.action,actor.rules),solveChain);
+  const freight=freightStep(actor,f);
+  if (f.mode==="attack" && !f.flight) {
+    const move=moveAt(f.action,actor.rules);
+    const phase=freight ? f.age/(60*move.anticipationDuration) : 1;
+    if(phase>0 && phase<.4){
+      // Spread the first heel lift over the loading step. Ease out before
+      // extension, using the fitted leg's rise above its own resting boot.
+      const floor=actor.root.localToWorld(goal.copy(freight.ankle)).y;
+      const hold=.08*ease(phase/.2)*(1-ease((phase-.2)/.2));
+      freeSwing(actor,f,move,(chain,target,normal)=>{
+        target.y-=hold*Math.max(0,target.y-floor);
+        solveChain(chain,target,normal);
+      });
+    }else freeSwing(actor,f,move,solveChain);
+  }
   if(f.mode==="attack" && f.flight?.finish) reachForClinch(actor,f,partner,opponent);
   else if (f.mode==="attack" && f.action==="spear") meetShoulder(actor,f,partner,opponent);
   else if(actor.rules>=39 && f.mode==="attack" && f.flight && bodyFlight(f.action))
     meetRibs(actor,f,partner,opponent);
-  else aimStrike(actor,f,partner,opponent,freshKnockdown);
+  else aimStrike(actor,f,partner,opponent,freshKnockdown,freight);
   // Keep a zero sample while out of reach. A late connect otherwise jumps
   // the full weight transfer in one frame if no previous correction ran.
   if (!actor.baseAdjusted && f.mode === "attack")
@@ -1265,7 +1285,7 @@ function meetSurface(actor,contact,bone,origin,reach,radius){
   if(actor.impactMark?.tick===actor.transition.tick)actor.impactMark.point.copy(palm);
 }
 
-function aimStrike(actor, f, partner, opponent, freshKnockdown) {
+function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
   if (
     f.mode !== "attack" ||
     !partner ||
@@ -1535,7 +1555,11 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const detail=actor.rules>=39 && kick && !actor.turning && !actor.runningStrike && !f.flight && !f.airFrom && time<0
     ?kickChoreography(kickLane(f.action),zone,f.age/(60*move.anticipationDuration),time,contact.side,chain.first+chain.second):null;
   if (actor.kickingSide) actor.kickTarget = actor.transition.tick;
-  if (actor.kickingSide && time<0 && !launches[f.action]) {
+  // The long step can enter tracking just before impact. Its free swing
+  // already includes the chamber, heel arc and family-specific offsets.
+  // Blend from that fitted ankle instead of fetching the heel back under
+  // the hip for a second chamber as the opponent comes into range.
+  if (actor.kickingSide && time<0 && !launches[f.action] && !freight) {
     // Draw the boot through a folded chamber in the initial facing plane.
     // This avoids making the ankle orbit the hip during a spinning kick.
     const t = clamp(1+time/lead,0,1);
@@ -1556,12 +1580,16 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   // Keep some travel for the last frames. Blending a fully extended
   // free swing with an assisted one could touch the guard well before
   // the room had even opened the contact window.
+  // A late, partial tracking signal is common on a missed step-in.
+  // As extension finishes, aim at the wrist only if tracking has caught
+  // up. Keep a finite blend interval even on fractional release samples.
+  const align=freight ? ease(1-(1-tracking)/Math.max(.03,1-approach)) : 1;
   if (actor.planted && time<0) {
     const left=Math.ceil(move.anticipationDuration*60)-f.age;
     const stop=Math.min(.19,left*(f.action==="rebound"?.091:kick?.068:.058));
     const x=Math.sin(f.angle), z=Math.cos(f.angle);
     const leadBy=(wrist.x-palm.x)*x+(wrist.z-palm.z)*z;
-    const trim=Math.max(0,leadBy+stop)*weight;
+    const trim=Math.max(0,(leadBy>0 ? leadBy*align : leadBy)+stop)*weight;
     wrist.x-=x*trim;
     wrist.z-=z*trim;
     palm.x-=x*stop;
@@ -1570,7 +1598,10 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const chamberProfile=detail && zone!=="leg" && standingDetail(actor,f);
   const phase=chamberProfile || frontBlock ? f.age/Math.ceil(move.anticipationDuration*60) : 0;
   const aimY=palm.y;
-  palm.lerp(wrist, 1 - weight);
+  // Ease the aim correction into the final extension. The distance gate,
+  // planted support, pre-impact stop and scored endpoint retain full weight.
+  const blend=freight ? weight*align*ease((phase-.6)/.4) : weight;
+  palm.lerp(wrist, 1 - blend);
   if(chamberProfile && (zone==="head" || frontBlock || f.action==="front_kick" || f.action==="side_kick")){
     const floor=actor.root.localToWorld(goal.copy(contact.ankle)).y;
     const lane=kickLane(f.action);
