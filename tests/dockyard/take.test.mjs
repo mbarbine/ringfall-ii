@@ -216,6 +216,11 @@ test('the calibration detector reads the encoded body and joint identity from pi
   assert.equal(observed.flat().filter(Boolean).length,30);
   assert.deepEqual(observed[1][10].slice(0,2),[499.5,199.5]);
   assert.ok(detectMarkers(rgba.fill(0),640,360).flat().every(x=>!x));
+  const underlay=Uint8Array.from(rgba,(_,i)=>i%256);
+  const plate=paint(view,tracks,underlay);
+  for(let i=0,j=0;i<plate.length;i+=3,j+=4)rgba.set(plate.subarray(i,i+3),j);
+  assert.deepEqual(detectMarkers(rgba,640,360),observed);
+  assert.throws(()=>paint(view,tracks,underlay.subarray(3)));
 });
 test('limited-range VP8 planes preserve all 30 fiducials across colour conversion',()=>{
   const rgb=new Uint8Array(60*2*3),yuv=new Uint8Array(180),pixels=new Uint8ClampedArray(60*2*4);

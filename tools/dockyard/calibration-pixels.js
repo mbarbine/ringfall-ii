@@ -44,8 +44,17 @@ export function detectMarkers(rgba,w,h){
   return [points.slice(0,15),points.slice(15)];
 }
 
-export function paint(view,tracks){
+export function paint(view,tracks,plate=null){
   const [w,h]=view.size,out=new Uint8Array(w*h*3).fill(18);
+  if(plate){
+    if(plate.length!==w*h*4)throw Error('Invalid calibration plate.');
+    // Keep neutral levels outside the two low-chroma codes, including
+    // conversion error. All colour in the decoded shot belongs to tags.
+    for(let j=0,k=0;j<out.length;j+=3,k+=4){
+      const gray=66+((27*plate[k]+95*plate[k+1]+12*plate[k+2])>>8);
+      out[j]=out[j+1]=out[j+2]=gray;
+    }
+  }
   function dot(x,y,r,rgb){
     for(let b=y-r;b<y+r;b++)for(let a=x-r;a<x+r;a++){
       if(a<0||a>=w||b<0||b>=h)continue;
@@ -58,7 +67,7 @@ export function paint(view,tracks){
     return [view.origin[0]+pos.x*view.pixelsPerMetre,view.origin[1]-pos.y*view.pixelsPerMetre];
   }));
   for(let x=0;x<w;x+=2)dot(x,view.origin[1],1,[100,100,100]);
-  for(const [i,body] of xy.entries())for(const [a,b] of edges){
+  if(!plate)for(const [i,body] of xy.entries())for(const [a,b] of edges){
     const [u,v]=body[a],dx=body[b][0]-u,dy=body[b][1]-v,n=Math.ceil(Math.hypot(dx,dy));
     for(let j=0;j<n;j++)dot(Math.round(u+j*dx/n),Math.round(v+j*dy/n),2,i?[160,160,160]:[202,202,202]);
   }

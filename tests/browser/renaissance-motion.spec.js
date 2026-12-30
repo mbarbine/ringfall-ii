@@ -17,6 +17,7 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await page.goto('/motion-lab');
   await expect(page.locator('#practice')).toBeEnabled({timeout:120000});
   await expect(page.locator('#sampleTake')).toBeEnabled();
+  await expect(page.locator('#sampleRigs')).toBeChecked();
   await page.locator('#sampleTake').click();
   await expect(page.locator('#takeReview:visible,#sampleError:not(:empty)')).toBeVisible({timeout:140000});
   expect(await page.locator('#sampleError').textContent()).toBe('');
@@ -35,6 +36,7 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   const take=await decodeTake(await readFile(motion),{source});
   expect(take.summary.confidence).toBeGreaterThan(.5);
   expect(take.header.scope).toBe('review-practice');
+  expect(take.header.rightsRef).toBe('browser-rig-calibration');
   const seek=async t=>{
     await page.locator('#seek').evaluate((input,t)=>{input.value=t;input.dispatchEvent(new Event('input'));},t);
     await expect(page.locator('#source')).toHaveAttribute('data-pending','false');
@@ -48,6 +50,23 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await expect(page.locator('#landingInfo')).toContainText('substeps',{timeout:30000});
   await page.locator('#stage').screenshot({path:info.outputPath('landing-comparison.png'),timeout:30000});
   await page.locator('#landingStudy').uncheck();
+  await seek(70);
+  const detail=await page.locator('#source video').evaluate(video=>{
+    const c=document.createElement('canvas');
+    c.width=video.videoWidth;c.height=video.videoHeight;
+    const ctx=c.getContext('2d');ctx.drawImage(video,0,0);
+    const p=ctx.getImageData(0,0,c.width,c.height).data;
+    let count=0;
+    // Non-tagged tonal variation across a scanline requires a visible
+    // performance on the plate beyond the 30 coloured joint markers.
+    for(let y=0;y<c.height;y++)for(let x=4;x<c.width-4;x++){
+      const i=4*(y*c.width+x);
+      if(Math.abs(p[i]-p[i+1])+Math.abs(p[i+1]-p[i+2])<10&&
+        Math.abs(p[i]-p[y*c.width*4])>15)count++;
+    }
+    return count;
+  });
+  expect(detail).toBeGreaterThan(4000);
   for(const angle of ['ringside','reverse']){
     await page.locator('#angle').selectOption(angle);
     const {ep}=take,grip=ep.marks.find(m=>m.label==='Tie-up').tick;

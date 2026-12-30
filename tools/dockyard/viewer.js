@@ -94,6 +94,7 @@ const practice=practiceController({
 function practiceAvailability(){
   $('sampleTools').hidden=!canSample||!!reference||!!ep?.reversal;
   $('sampleTake').disabled=!!(loading||outage||reference||practice.active()||ep?.reversal);
+  $('sampleRigs').disabled=$('sampleTake').disabled;
   $('showcase').disabled=!!(loading||outage||reference||practice.active());
   $('derived').disabled=!!(loading||outage||reference||practice.active());
   $('practice').disabled=!!(loading||outage||reference&&!review.approved()&&!practice.active());
@@ -709,7 +710,7 @@ $('sampleTake').onclick=async()=>{
     const sample=await makeSample(ep,revision,(step,n,total)=>{
       if(generation!==sourceGeneration||outage)throw Error('Sample canceled.');
       $('loading').textContent=step+' · '+Math.round(100*n/total)+'%';
-    });
+    },{renderRigs:$('sampleRigs').checked});
     if(generation!==sourceGeneration||outage)throw Error('Sample canceled.');
     await attach(sample.video,null,sample);
   }catch(e){

@@ -41,7 +41,7 @@ export function webm(chunks){
 }
 
 const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-async function film(view,donor,progress){
+async function film(view,donor,progress,stage=null){
   const cfg={codec:'vp8',width:960,height:540,framerate:60,bitrate:14_000_000,latencyMode:'quality'};
   if(!(await VideoEncoder.isConfigSupported(cfg)).supported)throw Error('VP8 encoding unavailable.');
   const chunks=[],rows=[];
@@ -64,7 +64,7 @@ async function film(view,donor,progress){
     const planes=new Uint8Array(960*540*3/2);
     const colorSpace={matrix:'smpte170m',primaries:'bt709',transfer:'bt709',fullRange:false};
     for(const [i,sample] of donor.frames.entries()){
-      const pixels=paint(view,sample.points);
+      const pixels=paint(view,sample.points,stage?.frame(sample.index));
       calibrationI420(pixels,960,540,planes);
       const frame=new VideoFrame(planes,{format:'I420',colorSpace,codedWidth:960,codedHeight:540,
         timestamp:Math.round(i*1e6/60),duration:16667});
@@ -95,10 +95,19 @@ async function film(view,donor,progress){
   }
 }
 
-export async function makeSample(ep,revision,progress){
+export async function makeSample(ep,revision,progress,{renderRigs=false}={}){
   const view={origin:[480,478],size:[960,540],pixelsPerMetre:137,leftSlot:0,yawRadians:.27,
     anchors:Object.fromEntries(ep.marks.map(m=>[m.label,m.tick]))};
-  const {video,rows}=await film(view,ep.demoGuide,progress);
+  let stage,sample;
+  try{
+    if(renderRigs){
+      progress('Preparing the camera and original wrestlers',0,1);
+      const {calibrationStage}=await import('./calibration-stage.js');
+      stage=await calibrationStage(ep,view);
+    }
+    sample=await film(view,ep.demoGuide,progress,stage);
+  }finally{stage?.release();}
+  const {video,rows}=sample;
   const sha256=await hash(await video.arrayBuffer());
   const camera={...view,sha256,frames:rows.length,firstPts:0};
   const frames=trackPair(rows,view,'calibration');
@@ -106,7 +115,7 @@ export async function makeSample(ep,revision,progress){
   const expiresAt=new Date(Date.now()+3600000).toISOString();
   const artifact=await encodeTake({schema:1,compiler:'dockyard-1.0.0',revision,action:'dockyard_powerslam',
     rules:39,hz:60,seat:ep.seat,approach:ep.approach,ids:ep.options.ids,count:frames.length,
-    source:'engine-simulation',rightsRef:'browser-calibration',scope:'review-practice',expiresAt,
+    source:'engine-simulation',rightsRef:renderRigs?'browser-rig-calibration':'browser-calibration',scope:'review-practice',expiresAt,
     views:[camera],calibration:await hash(encoder.encode(JSON.stringify(camera))),corrections:null,review:'pending'},result.frames);
   return {video,artifact,take:await decodeTake(artifact,{source:sha256})};
 }
