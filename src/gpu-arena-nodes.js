@@ -1,18 +1,20 @@
 // Loaded only for a native WebGPU device. Node graphs borrow the original
 // maps, fitted geometry, rig uniforms and crowd attributes. GLSL materials
 // stay available for a loss recovery or independent WebGL comparison.
-import {Vector3,MeshStandardNodeMaterial,MeshBasicNodeMaterial,PMREMGenerator,GPUTimer} from "three/webgpu";
-import {abs,attribute,cos,cross,dot,float,length,materialColor,materialRoughness,mix,normalLocal,
+import {MeshStandardNodeMaterial,MeshBasicNodeMaterial,PMREMGenerator,GPUTimer} from "three/webgpu";
+import {abs,attribute,dot,float,length,materialColor,materialRoughness,mix,
  normalView,positionGeometry,positionLocal,positionViewDirection,reference,sign,sin,smoothstep,
- step,uniform,uv,vec2,vec3,vec4} from "three/tsl";
+ step,uniform,uv,vec2,vec3} from "three/tsl";
 import {dress,fittedGeometry} from "./gpu-arena-athlete.js";
+import {nativeFibres,nativeGroom} from "./gpu-arena-groom.js";
+import {nativeMatMarks,nativeTerrace,nativeVisitor} from "./gpu-arena-terrace.js";
 import {venueProbe} from "./venue-probe.js";
 
 export const probe=(renderer,scene)=>venueProbe(renderer,scene,PMREMGenerator);
 export const gpuTimer=renderer=>renderer.backend.device?.features.has("timestamp-query")?new GPUTimer(renderer):null;
 const bind=(source,type="float")=>reference("value",type,source);
 const fade=(start,end,value)=>smoothstep(start,end,value).oneMinus();
-const sourceKeys=["name","color","map","alphaMap","alphaTest","transparent","opacity","blending","side",
+const sourceKeys=["name","color","map","alphaMap","alphaTest","alphaToCoverage","transparent","opacity","blending","side",
  "roughness","metalness","normalMap","normalScale","roughnessMap","metalnessMap","vertexColors",
  "depthTest","depthWrite","fog","toneMapped","polygonOffset","polygonOffsetFactor","polygonOffsetUnits"];
 function settings(material){
@@ -73,46 +75,10 @@ function athleteMaterial(mesh,actor,surface,key,official,outer){
  }catch(error){material.dispose();throw error;}
 }
 
-function hinge(p,axis,angle){
- const c=cos(angle),s=sin(angle);
- return p.mul(c).add(cross(axis,p).mul(s)).add(axis.mul(dot(axis,p)).mul(c.oneMinus()));
-}
-
-// UV0 holds each arm's original influence. These transforms run before the
-// instance transform, keeping one draw per crowd variant.
-function crowdMaterial(mesh){
- const rig=mesh.userData.galleryRig,material=new MeshStandardNodeMaterial(settings(mesh.material));
- const angles=attribute("fanAngles","vec4"),forward=attribute("fanForward","vec4");
- const body=attribute("fanBody","vec4"),kit=attribute("fanKit","vec4");
- const X=vec3(1,0,0),Y=vec3(0,1,0),Z=vec3(0,0,1);
- const pos=positionGeometry,h=pos.y.div(rig.height);
- const neck=uniform(new Vector3(...rig.head).sub(new Vector3(0,.124,0)));
- const pelvis=vec3(0,rig.height*.51,0);
- const joints=[];
- for(const [i,arm] of [rig.left,rig.right].entries()){
-  const weight=i?uv().y:uv().x;
-  const joint=uniform(arm.elbow),shoulder=uniform(arm.shoulder);
-  joints.push([joint,uniform(arm.axis),i?angles.w:angles.z,weight.mul(fade(joint.y.sub(.045),joint.y.add(.045),pos.y))],
-   [shoulder,X,(i?forward.y:forward.x).negate(),weight],[shoulder,Z,i?angles.y:angles.x,weight],[shoulder,Y,i?forward.w:forward.z,weight]);
- }
- const hips=smoothstep(.25,.53,h);
- joints.push([neck,Y,body.z,smoothstep(-.036,.009,pos.y.sub(neck.y).div(rig.height)).mul(uv().x.add(uv().y).saturate().oneMinus())],
-  [pelvis,X,body.x,hips],[pelvis,Z,body.y,hips]);
- material.setupPosition=function(builder){
-  for(const [pivot,axis,angle,weight] of joints){
-   positionLocal.assign(mix(positionLocal,pivot.add(hinge(positionLocal.sub(pivot),axis,angle)),weight));
-   normalLocal.assign(mix(normalLocal,hinge(normalLocal,axis,angle),weight));
-  }
-  positionLocal.addAssign(vec3(0,smoothstep(.08,.53,h).negate(),
-   smoothstep(.08,.24,h).mul(1.12).sub(smoothstep(.24,.51,h).mul(1.68))).mul(body.w));
-  return MeshStandardNodeMaterial.prototype.setupPosition.call(this,builder);
- };
- const w=abs(pos.x).div(rig.height);
- const shirt=smoothstep(.52,.54,h).mul(fade(.79,.815,h)).mul(fade(.118,.155,w));
- const base=material.vertexColors?materialColor.rgb.mul(attribute("color","vec3")):materialColor.rgb;
- material.vertexColors=false;
- material.colorNode=vec4(mix(base,kit.rgb,shirt),materialColor.a);
- return material;
+function detailed(mesh,binder,...args){
+ const material=new MeshStandardNodeMaterial(settings(mesh.material));
+ try{return binder(material,...args);}
+ catch(error){material.dispose();throw error;}
 }
 
 function translucent(mesh,counts){
@@ -167,6 +133,8 @@ export function installNativeMaterials(arena){
     replace(surface.mesh,athleteMaterial(surface.mesh,actor,surface,arena.key,actor===ref,false));
     counts[actor===ref?"officials":"athletes"]++;
    }
+   const groom=actor.hairMotion;
+   if(groom?.mesh)replace(groom.mesh,detailed(groom.mesh,nativeGroom,groom,arena.key));
    if(actor!==ref&&actor.ringwear?.cloth){
     const mesh=actor.ringwear.cloth;
     replace(mesh,athleteMaterial(mesh,actor,actor.surfaces[0],arena.key,false,true));counts.cloth++;
@@ -174,8 +142,15 @@ export function installNativeMaterials(arena){
   }
   arena.scene.traverse(mesh=>{
    if(mesh.userData.galleryRig){
-    replace(mesh,crowdMaterial(mesh));counts.crowd++;
+    replace(mesh,detailed(mesh,nativeTerrace,mesh));counts.crowd++;
    }else if(mesh.material?.isShaderMaterial)replace(mesh,translucent(mesh,counts));
+   else if(mesh.material&&Object.hasOwn(mesh.material,"customProgramCacheKey")){
+    switch(mesh.material.customProgramCacheKey()){
+     case "frwf-hair-filaments-4":replace(mesh,detailed(mesh,nativeFibres,mesh.material));break;
+     case "frwf-wet-canvas-1":replace(mesh,detailed(mesh,nativeMatMarks));break;
+     case "frwf-away-1":replace(mesh,detailed(mesh,nativeVisitor,mesh.material));break;
+    }
+   }
   });
   return {counts,dispose};
  }catch(error){dispose();throw error;}
