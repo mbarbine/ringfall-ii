@@ -5,11 +5,15 @@ const roomCode=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function parseRoomInvite(value,origin) {
   if(typeof value!=="string"||value.length>512)return null;
   const text=value.trim();
+  // Allow surrounding paste whitespace, but never let URL parsing erase embedded controls.
+  if(/[\u0000-\u001f]/.test(text)||/[\ud800-\udfff]/u.test(text))return null;
   if(roomCode.test(text))return text.toLowerCase();
   try {
     const url=new URL(text);
     if(!["http:","https:"].includes(url.protocol)||url.origin!==origin||url.username||url.password)return null;
     if(!["/","/index.html"].includes(url.pathname)||url.searchParams.getAll("room").length!==1)return null;
+    // Do not admit lossy query decoding; preserve legacy well-formed shortcut metadata.
+    if(/[\u0000-\u001f]/.test(decodeURIComponent(url.search)))return null;
     const code=url.searchParams.get("room");
     return roomCode.test(code??"")?code.toLowerCase():null;
   } catch {return null;}
