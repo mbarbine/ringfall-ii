@@ -11,7 +11,7 @@ export function safeLaunchURL(value,origin) {
     const keys=[...url.searchParams.keys()];
     if(new Set(keys).size!==keys.length||keys.some(key=>!launchKeys.has(key)))return null;
     if([...url.searchParams.values()].some(value=>value.length>120||/[\u0000-\u001f]/.test(value)))return null;
-    if(url.searchParams.has("room")&&!/^[0-9a-f-]{36}$/.test(url.searchParams.get("room")))return null;
+    if(url.searchParams.has("room")&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.searchParams.get("room")))return null;
     url.hash="";
     return url.href;
   } catch { return null; }
