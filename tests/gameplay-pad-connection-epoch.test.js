@@ -78,3 +78,37 @@ test('ten ordered mixed edges survive delayed notifications for the previously s
  }
  assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
 });
+
+// Two removals can be notified in either order before the next sample.
+for(const [label,oldSlot,nextSlot] of [['same slot',0,0],['lower slot',1,0],['fallback slot',0,1]])test(`unrelated disconnect: ${label} observes the idle selected replacement before its next kick`,t=>{
+ const f=fixture(t),old=pad('old',oldSlot),next=pad('new',nextSlot),other=pad('other',3);
+ f.pads([old,other]);f.controls.sample();
+ f.pads([next]);f.disconnect(other);
+ f.pads([pad('new',nextSlot,[1])]);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('unrelated disconnect baselines a held replacement, never inheriting its attack',t=>{
+ const f=fixture(t),old=pad('old',0),other=pad('other',3);f.pads([old,other]);f.controls.sample();
+ f.pads([pad('new',0,[1])]);f.disconnect(other);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('new',0)]);assert.deepEqual(f.controls.sample(),neutral);
+ f.pads([pad('new',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+});
+test('unrelated disconnect preserves a pending fresh edge on the same selected controller',t=>{
+ const f=fixture(t),old=pad('old',0),other=pad('other',3);f.pads([old,other]);f.controls.sample();
+ f.pads([pad('old',0,[1])]);f.disconnect(other);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('a stale snapshot of the disconnected device cannot replace the observed owner',t=>{
+ const f=fixture(t),old=pad('old',0),other=pad('other',3);f.pads([old,other]);f.controls.sample();
+ f.pads([other]);f.disconnect(other);f.pads([pad('old',0,[1])]);
+ assert.deepEqual(f.controls.sample(),attack('kick',1));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('ten ordered action/kick edges survive unrelated disconnect notifications during replacement',t=>{
+ const f=fixture(t);let old=pad('old',0);f.pads([old]);f.controls.sample();const got=[];
+ for(let i=0;i<5;i++){
+  const other=pad(`departing-${i}`,3);f.pads([old,other]);f.key('KeyE');
+  const next=pad(`replacement-${i}`,0);f.pads([next]);f.disconnect(other);
+  f.pads([pad(next.id,0,[1])]);got.push(f.controls.sample(),f.controls.sample());old=next;
+ }
+ assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+1)));assert.equal(f.controls.dropped,0);
+});
