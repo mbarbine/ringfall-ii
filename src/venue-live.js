@@ -40,13 +40,13 @@ export function liveVenue(arena, m) {
     board.userData.signageLines={headline,subtitle};
     board.userData.signagePaints=(board.userData.signagePaints??0)+1;
   }
-  const lamps = arena.houseLamps;
-  if (lamps?.objects !== m.objects || lamps?.tick !== m.tick) {
+  const lamps = arena.houseLamps, reduced = !!arena.minimizeMotion?.matches;
+  if (lamps?.objects !== m.objects || lamps?.tick !== m.tick || lamps?.reduced !== reduced) {
     const fade = (kind) => {
       const at = m.objects?.find((o) => o.kind === kind)?.brokenAt;
       return at == null ? 0 : Math.min(1, Math.max(0, (m.tick - at) / 27));
     };
-    const heat=arena.minimizeMotion?.matches?0:crowdHeat(m.events,m.tick)/100;
+    const heat=reduced?0:crowdHeat(m.events,m.tick)/100;
     const cheer=heat*heat;
     const left=fade("lampLeft"),right=fade("lampRight");
     arena.key.intensity = 3.1 - left*.97 + .21*heat;
@@ -55,6 +55,6 @@ export function liveVenue(arena, m) {
       arena.truss.color.setRGB(1-.19*cheer,.75+.14*cheer,.46+.52*cheer);
       arena.halo.opacity=.64+.36*heat;
     }
-    arena.houseLamps = { objects: m.objects, tick: m.tick };
+    arena.houseLamps = { objects: m.objects, tick: m.tick, reduced };
   }
 }
