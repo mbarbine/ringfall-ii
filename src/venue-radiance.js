@@ -133,11 +133,18 @@ export function venueRadiance(venue,width=256,height=128){
     {dir:unit(0,8,-.8),colour:[1.9,1.8,1.65],sharp:13},
     {dir:unit(-p.side*2.7,1.4,-4.2),colour:p.cool.map(v=>v*.18),sharp:11}
   ];
+  // Longitude is invariant across rows. Retain double precision so the
+  // original Float32 radiance accumulation receives identical inputs.
+  const longitudeCos=new Float64Array(width),longitudeSin=new Float64Array(width);
+  for(let x=0;x<width;x++){
+    const theta=2*Math.PI*((x+.5)/width-.5);
+    longitudeCos[x]=Math.cos(theta);longitudeSin[x]=Math.sin(theta);
+  }
   for(let y=0;y<height;y++){
     const phi=Math.PI*(y+.5)/height,dy=-Math.cos(phi),r=Math.sin(phi);
     const top=Math.max(0,dy),bottom=Math.max(0,-dy);
     for(let x=0;x<width;x++){
-      const theta=2*Math.PI*((x+.5)/width-.5),dx=r*Math.cos(theta),dz=r*Math.sin(theta);
+      const dx=r*longitudeCos[x],dz=r*longitudeSin[x];
       const at=(y*width+x)*4;
       for(let k=0;k<3;k++)data[at+k]=p.sky[k]*(.47+.53*top)+p.floor[k]*bottom;
       for(const l of lamps){
