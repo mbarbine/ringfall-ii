@@ -23,6 +23,7 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   if(!decision || decision.tick<=lastEventTick || tick<decision.tick || tick-decision.tick>24)return "";
   const name=names[decision.act]??"Move";
   if(decision.reason==="hands-full")return "Drop the object to wrestle";
+  if(decision.reason==="obstruction")return "Path blocked · Move around the obstacle";
   if(decision.reason==="pursuit")return "Pursuit · Step committed";
   if(decision.reason==="beat-taken")return "Wait for the next beat";
   if(decision.reason==="timing")return "Watch the beat";

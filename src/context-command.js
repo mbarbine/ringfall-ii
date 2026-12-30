@@ -6,10 +6,11 @@ import {previewMatEntry} from "./mat-exchange.js";
 import {canRearHold} from "./grip-control-labels.js";
 import {signatureCue} from './signature-cue.js';
 import {enteringCover} from "./pin.js";
+import {clearCover} from "./clear-lanes.js";
 import {archivedCommands} from "./archive/commands.js";
 import {rushRoute} from "./breakneck.js";
 import {positionalInput} from "./continuations.js";
-import { heldPiece, loosePiece } from "./environment.js";
+import { heldPiece, loosePiece, fixedBetween, usesLanes } from "./environment.js";
 import { bodyOnTable, tableOnFloor, cutsTable } from "./table.js";
 import { venues } from "./league.js";
 import { crossing, crossingPlan, inStride } from "./running.js";
@@ -18,7 +19,7 @@ import { canWriggle } from "./carry.js";
 const gap = (a,b) => b ? Math.hypot(a.x-b.x,a.z-b.z) : Infinity;
 const clearTarget = (m,f,p) => p &&
   !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
-  !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
+  !(tableOnFloor(m,f) && cutsTable(m.table,f,p)) && !fixedBetween(m,f,p);
 
 // Shared with the authority's cover entry. A prompt cannot bypass a table,
 // an unfinished landing, ring boundaries, or the match's pin rules.
@@ -27,7 +28,7 @@ export function canContextCover(m,f,p) {
   if(archived)return archived.canContextCover(m,f,p);
   return f.mode==="ready" && p?.mode==="down" && !m.pin &&
     m.options.format!=="brawl" && !f.outside && !p.outside &&
-    gap(f,p)<1.85 && !!clearTarget(m,f,p);
+    gap(f,p)<1.85 && !!clearTarget(m,f,p) && (!usesLanes(m)||!!clearCover(m,f,p));
 }
 
 function partnerAction(m,f) {

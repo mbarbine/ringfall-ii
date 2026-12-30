@@ -38,6 +38,7 @@ import {
   landingAt,
   recordLanding,
   breakOnDescent,
+  lanePolicy,usesLanes,fixedBetween,
 } from "./environment.js";
 import {envSwingMove,isEnvMove,heldThrust,portableStrikePolicy,thrustRange} from "./environment-moves.js";
 import {variation} from "./variations.js";
@@ -71,7 +72,8 @@ import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./c
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput, inStride, canDrive, coastTicks } from "./running.js";
 import { stampContact, approachClass } from "./contact-record.js";
-import { enterPress, planPress, canKickOut, kicksRequired } from "./pin.js";
+import { enterPress, canKickOut, kicksRequired } from "./pin.js";
+import {clearCover,floorDetour,settleSecondSurface} from "./clear-lanes.js";
 import { sample, approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
@@ -333,6 +335,8 @@ export function createMatch(options = {}) {
     ?options.difficultyTable:currentDifficultyTableVersion;
   // Recorded on new local cards; absent on historical rules-39 tapes.
   if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
+  if(mode==="singles" && options.lanePolicy===lanePolicy && !venues[venue].ring)
+    match.options.lanePolicy=lanePolicy;
   if(match.options.strikeFalls && ["situational-v1",floorStrikePolicy].includes(options.strikeContact))match.options.strikeContact=options.strikeContact;
   if(mode==="singles" && options.impactPolicy===surfaceImpactPolicy)match.options.impactPolicy=surfaceImpactPolicy;
   if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
@@ -960,7 +964,8 @@ function contactFrame(m, f, p) {
   if(range>limit || forward<(elbow?-.21:.12) || lateral>.62 ||
      (m.version>=9 && a.category==="finisher" && range>1.13) ||
      (m.version>=8 && f.action==="rebound" && range>1.13) ||
-     (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)))return;
+     (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)) ||
+     (!f.flight && !p.flight && !elbow && fixedBetween(m,f,p)))return;
   const envelope=m.version>=6?strikeEnvelope(a,age,fighters[f.id].physics,f.feint,p.guard):Infinity;
   if(range>envelope)return;
   const guarding=p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1;
@@ -1607,7 +1612,7 @@ function gearFlight(m) {
 function carryTarget(m, f, p) {
   return p.mode === "down" && dist(f, p) < 1.55 && f.outside === p.outside &&
     !(!p.landed && p.age < 13 && bodyOnTable(m,p)) &&
-    !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
+    !(tableOnFloor(m,f) && cutsTable(m.table,f,p)) && !fixedBetween(m,f,p);
 }
 function doGear(m, f, p, key) {
   if (m.version < 4) return false;
@@ -2490,7 +2495,7 @@ function performAction(m, f, p, input, human=false) {
     if (!climb && canCover(m, f, p)) {
       const pin = m.pin = { attacker: f.slot, defender: p.slot, age: 0, kicks: 0 };
       if (m.version >= 6) {
-        pin.path = planPress(f, p, m.options.venue, m.version);
+        pin.path = clearCover(m, f, p);
         pin.entry = 0;
       } else {
         const across = p.angle + Math.PI * 0.5;
@@ -2615,6 +2620,7 @@ function performAction(m, f, p, input, human=false) {
       f.outside === p.outside &&
       range <= 1.4 &&
       !(tableOnFloor(m,f) && cutsTable(m.table,f,p)) &&
+      !fixedBetween(m,f,p) &&
       ["ready", "stun", "taunt"].includes(p.mode)
     ) {
       const hold = m.options.mode === "training" ? 240 : entryOnly(m)?108:65;
@@ -3462,6 +3468,7 @@ function advance(m, f, p, input, human=false) {
         }
         const prop=m.version>=4 ? recordLanding(m,f,victim,1+move.damage*.018,emit) : null;
         if(prop && m.options.mode==="training")qualify(m,f,"wreckage");
+        if(prop==="table")settleSecondSurface(m,f,victim,landed,prop);
         stampSurfaceImpact(m,landed,victim,"throw",prop);
         if(landed.branch && victim.sell?.t===m.tick)
           Object.assign(victim.sell,{branch:landed.branch,side:landed.side,impulse:landed.impulse});
@@ -4474,7 +4481,8 @@ function initialGripContests(m,inputs,commands) {
     if(done.has(f.slot) || !grab(f,inputs[f.slot]))continue;
     const p=nearest(m,f);
     if(!p || done.has(p.slot) || nearest(m,p)!==f || !grab(p,inputs[p.slot]) ||
-      f.outside!==p.outside || dist(f,p)>1.4 || tableOnFloor(m,f) && cutsTable(m.table,f,p))continue;
+      f.outside!==p.outside || dist(f,p)>1.4 || tableOnFloor(m,f) && cutsTable(m.table,f,p) ||
+      fixedBetween(m,f,p))continue;
     done.add(f.slot);done.add(p.slot);
     const winner=gripContest(f,p);
     if(winner) {
@@ -4557,7 +4565,8 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const rival=!human&&openRules?nearest(m,f):null;
     const ground=rival?.mode==="down"&&f.mode==="ready"?groundCPU(m,f,rival,matOption(m,f,rival),
       sample(m,f,m.tick-rival.age,48031),sample(m,f,m.tick-rival.age,48032)):undefined;
-    const raw=normalizeAuthorityInput(cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??cpuCommand(m,f,bot(m,f))),m.version);
+    const walk=!human&&usesLanes(m)?floorDetour(m,f,nearest(m,f)):null;
+    const raw=normalizeAuthorityInput(cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??walk??cpuCommand(m,f,bot(m,f))),m.version);
     const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
     if(!human) {
       raw.cpu=true;
@@ -4671,6 +4680,22 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const cmd=inputs[f.slot];
     if(lockedOut(m,f,cmd.act)){
       inputReceipt(f,m.tick,cmd,"rejected","hands-full");
+      cmd.act=null;
+    }
+  }
+  // Recheck both ends on the dispatch tick. A stale grip or pin press
+  // cannot own the other body through an intact solid, even simultaneously.
+  if(usesLanes(m))for(const f of m.players){
+    const cmd=inputs[f.slot];
+    if(!cmd.act||f.mode!=="ready"||heldPiece(m,f.slot))continue;
+    const p=nearest(m,f);
+    if(!p||p.flight||p.climb||f.flight||f.climb)continue;
+    const down=p.mode==="down",close=dist(f,p)<1.85;
+    const acquisition=["grapple","throw","slam","drag"].includes(cmd.act)||
+      down&&(cmd.act==="action"||cmd.act==="prop"&&!loosePiece(m,f));
+    const pin=down&&cmd.act==="action"&&m.options.format!=="brawl";
+    if(close&&acquisition&&(fixedBetween(m,f,p)||pin&&!clearCover(m,f,p))){
+      inputReceipt(f,m.tick,cmd,"rejected","obstruction");
       cmd.act=null;
     }
   }

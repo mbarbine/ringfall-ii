@@ -65,6 +65,43 @@ export const equipment = {
     bonus: 8,
   },
 };
+export const lanePolicy="clear-lanes-v1";
+export const usesLanes=m=>m?.options?.lanePolicy===lanePolicy&&m.version===39&&
+  m.options.mode==="singles"&&venues[m.options.venue]?.ring===false;
+
+export function fixedFootprints(m){
+  const rects=[];
+  for(const o of m.objects??[]){
+    const kind=equipment[o.kind];
+    if(o.outside||o.owner!=null||o.flight||o.brokenAt!=null||!kind||kind.portable)continue;
+    rects.push({x:o.x,z:o.z,rx:kind.rx,rz:kind.rz,kind:o.kind});
+  }
+  return rects;
+}
+// Closed line segment against the expanded ground footprint. Exact grazing
+// belongs to the solid. Use the same test for approaches and acquisition.
+export function cutsFootprint(a,b,rect,pad=0){
+  let lo=0,hi=1;
+  for(const axis of ["x","z"]){
+    const start=a[axis]-rect[axis],delta=b[axis]-a[axis];
+    const r=(axis==="x"?rect.rx:rect.rz)+pad;
+    if(Math.abs(delta)<1e-10){
+      if(Math.abs(start)>r)return false;
+      continue;
+    }
+    const first=(-r-start)/delta,last=(r-start)/delta;
+    lo=Math.max(lo,Math.min(first,last));
+    hi=Math.min(hi,Math.max(first,last));
+    if(lo>hi)return false;
+  }
+  return true;
+}
+
+export function fixedBetween(m,a,b,pad=.035){
+  if(!usesLanes(m)||!a||!b||a.outside||b.outside)return false;
+  return fixedFootprints(m).some(o=>cutsFootprint(a,b,o,pad));
+}
+
 export function setPieces(venue) {
   const v = venues[venue],
     ring = v.ring;
@@ -119,7 +156,7 @@ export function loosePiece(m, f, radius = 1.25) {
     )
       continue;
     const d = Math.hypot(o.x - f.x, o.z - f.z);
-    if (d < best) {
+    if (d < best && !fixedBetween(m,f,o)) {
       chosen = o;
       best = d;
     }

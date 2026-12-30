@@ -2,7 +2,7 @@
 import {chainOptions} from "./climb.js";
 import {equipped,seatAvailable} from "./held-combat.js";
 // Describe existing object commands without changing ownership, cost or contact.
-import {equipment,heldPiece,loosePiece,landingAt} from './environment.js';
+import {equipment,heldPiece,loosePiece,landingAt,fixedBetween} from './environment.js';
 import {envSwingMove,heldThrust} from './environment-moves.js';
 import {objectProfiles} from './object-combat.js';
 import {bodyOnTable,tableOnFloor,cutsTable} from './table.js';
@@ -27,7 +27,7 @@ const affordable=(m,call,f,cost)=>{
 export function objectLiftPriority(m,f,p){
   return p?.mode==='down'&&distance(f,p)<1.55&&f.outside===p.outside&&
     !(!p.landed&&p.age<13&&bodyOnTable(m,p))&&
-    !(tableOnFloor(m,f)&&cutsTable(m.table,f,p));
+    !(tableOnFloor(m,f)&&cutsTable(m.table,f,p))&&!fixedBetween(m,f,p);
 }
 
 function movingLiftOverlap(m,f,p){

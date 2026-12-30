@@ -4,7 +4,7 @@ import {sections} from "./ringside-kit.js";
 import {equipped,rearHit} from "./held-combat.js";
 // The authority owns acquisition, release, swept contact and the resting prop.
 // Presentation samples these trajectories; it never manufactures a hit.
-import {equipment, heldPiece, loosePiece, updatePiece, releasePiece} from "./environment.js";
+import {equipment, heldPiece, loosePiece, updatePiece, releasePiece, fixedBetween} from "./environment.js";
 import {moves, moveAt, venues} from "./league.js";
 import {envSwingMove, envThrowMove, heldThrust} from "./environment-moves.js";
 import {bodyOnTable, tableOnFloor, cutsTable, tableSize} from "./table.js";
@@ -54,7 +54,7 @@ export function objectAction(m,f,p,input,hooks) {
     // Keep the existing lift intent when a downed rival is within reach.
     if(p?.mode==="down" && distance(f,p)<1.55 && f.outside===p.outside &&
       !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
-      !(tableOnFloor(m,f) && cutsTable(m.table,f,p)))return false;
+      !(tableOnFloor(m,f) && cutsTable(m.table,f,p)) && !fixedBetween(m,f,p))return false;
     const piece=loosePiece(m,f);
     if(!piece)return false;
     hooks.state(f,"pickup",15);
@@ -217,7 +217,7 @@ export function objectTick(m,hooks,{damage=true}={}) {
   for(const obj of m.objects) {
     if(obj.pickup) {
       const f=m.players[obj.pickup.slot];
-      if(!f || f.mode!=="pickup" || f.objectMove?.t!==obj.pickup.t || distance(f,obj)>1.5) {
+      if(!f || f.mode!=="pickup" || f.objectMove?.t!==obj.pickup.t || distance(f,obj)>1.5 || fixedBetween(m,f,obj)) {
         updatePiece(m,obj.kind,{pickup:null});
       } else if(m.tick>=obj.pickup.at) {
         updatePiece(m,obj.kind,{owner:f.slot,pickup:null,braced:false,settle:null,

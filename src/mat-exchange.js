@@ -4,7 +4,7 @@ import {stampSurfaceImpact} from "./surface-impact.js";
 // shoulders from that point and commit to a landing before the opponent rolls.
 import {ringside} from "./ringside-kit.js";
 import { fighters, venues, moves } from "./league.js";
-import { heldPiece } from "./environment.js";
+import { heldPiece, fixedBetween } from "./environment.js";
 import { cutsTable, tableOnFloor } from "./table.js";
 import { sample } from "./initiative.js";
 import { easeInOut as ease } from "./rhythm.js";
@@ -74,7 +74,8 @@ export function matKick(m,p) {
 function bridgePath(m,f,p,g,t) {
   for(const side of [g.side,-g.side]) {
     const end={x:f.x+.48*side*Math.cos(p.angle),z:f.z-.48*side*Math.sin(p.angle)};
-    if(!inside(m,f,end) || tableOnFloor(m,f) && cutsTable(m.table,f,end,.32))continue;
+    if(!inside(m,f,end) || tableOnFloor(m,f) && cutsTable(m.table,f,end,.32) ||
+        fixedBetween(m,f,end,.32))continue;
     return {t,side,end};
   }
   // At a corner the rider can still be bucked straight up in place.
@@ -113,6 +114,8 @@ export function sweptMat(m,p,from,to,bounds=true) {
   if(!m.table?.broken && tableOnFloor(m,p) &&
       (cutsTable(m.table,from,to,.31)||cutsTable(m.table,head,endHead,.31)||
        cutsTable(m.table,to,endHead,.31)))return false;
+  if(fixedBetween(m,from,to,.31)||fixedBetween(m,head,endHead,.31)||
+     fixedBetween(m,to,endHead,.31))return false;
   return true;
 }
 
@@ -143,6 +146,7 @@ export function matOption(m,f,p) {
     return;
   }
   const {head,body}=matTargets(p);
+  if(fixedBetween(m,f,body,.22)||fixedBetween(m,p,head,.28))return;
   if(distance(f,body)>2.48 || (tableOnFloor(m,f) &&
       (cutsTable(m.table,f,body,.35)||cutsTable(m.table,p,head,.28))))return;
   return {body,head,drag:distance(f,head)<2.12};
@@ -262,7 +266,9 @@ function matArrival(f,spot,def){
 export function legalLocalSenton(m,f,p,cmd){
   if(cmd.act!=="fly" || m.version<34 || f.stamina<actions.senton.cost)return false;
   const spot=matOption(m,f,p)?.body;
-  return !!spot && inside(m,f,matArrival(f,spot,actions.senton).arrival);
+  if(!spot)return false;
+  const {arrival}=matArrival(f,spot,actions.senton);
+  return inside(m,f,arrival)&&!fixedBetween(m,f,arrival,.22);
 }
 
 // Keep the complete route test side-effect free. A named shortcut needs the
@@ -286,7 +292,7 @@ function entryPlan(m,f,p,cmd,id) {
     plan.arrival={...plan.from,[opt.axis]:opt.sign*(venues[m.options.venue][opt.axis]+.36)};
     plan.finish={...opt.end,[opt.axis]:opt.end[opt.axis]+opt.sign*.18};
   } else {
-    if(!inside(m,f,arrival))return false;
+    if(!inside(m,f,arrival)||fixedBetween(m,f,arrival,.22)||fixedBetween(m,arrival,spot,.15))return false;
     if((Object.hasOwn(groundMoves,id)||Object.hasOwn(groundStrikes,id))&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
     if(legs){
       // Only approach from the boot end, then backpedal along the grip
@@ -297,7 +303,7 @@ function entryPlan(m,f,p,cmd,id) {
         tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.31))return false;
       for(let length=.94;length>.25;length-=.1){
         const end=along({...p,angle},-length),finish=along({...arrival,angle},-length);
-        if(!inside(m,f,finish)||!sweptMat(m,p,p,end)||
+        if(!inside(m,f,finish)||!sweptMat(m,p,p,end)||fixedBetween(m,arrival,finish,.31)||
           tableOnFloor(m,f)&&cutsTable(m.table,arrival,finish,.32))continue;
         plan.end=end;plan.finish=finish;break;
       }
@@ -311,7 +317,7 @@ function entryPlan(m,f,p,cmd,id) {
       for(;length>.19;length-=.12) {
         const end={x:p.x+x*length,z:p.z+z*length};
         const finish={x:arrival.x+x*length,z:arrival.z+z*length};
-        if(!sweptMat(m,p,p,end)||!inside(m,f,finish))continue;
+        if(!sweptMat(m,p,p,end)||!inside(m,f,finish)||fixedBetween(m,arrival,finish,.31))continue;
         if(tableOnFloor(m,f) && cutsTable(m.table,arrival,finish,.31))continue;
         plan.end=end;plan.finish=finish;break;
       }
