@@ -7,6 +7,7 @@ import {disposeArena} from "./arena-runtime.js";
 import {cinemaLens} from "./cinema.js";
 import {setKitClothScale} from "./fight-kit.js";
 import {arenaDirector} from "./gpu-arena-director.js";
+import {fittedCast} from "./gpu-arena-cast.js";
 import {arenaDimensions,profiles} from "./gpu-arena-quality.js";
 import {summarizeFrames} from "./render-lab-benchmark.js";
 
@@ -19,10 +20,11 @@ function loadVenue(arena,match){
  manager.onError=url=>failed.push(url);
  manager.onLoad=()=>finish();
  arena.textureLoader=new TextureLoader(manager);
- const card=arena.setCard(match.options.ids,match.options.venue);
+ const card=arena.setCard(match.options.ids,match.options.venue,match.options.designs);
  return Promise.allSettled([card,pending?textures:null]).then(([loaded])=>{
   if(loaded.status==="rejected")throw loaded.reason;
   if(failed.length)throw Error("Venue texture load failed ("+failed.length+")");
+  if(fittedCast(arena.actors,match).some(seat=>!seat.matched))throw Error("Fitted wrestlers do not match the booking");
  });
 }
 
@@ -145,6 +147,7 @@ export async function createArenaView(renderer,match,{
   const gpuTime=native?{status:!timer?"unavailable":gpu.length?"measured":"pending",
    ...(gpu.length?summarizeFrames(gpu):{}),samplingEvery:6}:arena.frameMetrics?.snapshot()?.gpu;
   return {three:REVISION,profile,quality:arena.quality,scale,angle:arena.angle,projection:tracker.evidence,
+   cast:fittedCast(arena.actors,current),
    nativeMaterials:materials?.counts??null,probe:!!arena.scene.environment,shadowSize:renderer.shadowMap.enabled?arena.key.shadow.mapSize.x:0,
    film:selected.film&&!!arena.expose,
    output:profile==="balanced"&&(native?renderer.needsFrameBufferTarget:arena.expose)?"linear-composite":
