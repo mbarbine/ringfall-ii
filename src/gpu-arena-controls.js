@@ -110,12 +110,15 @@ export function arenaControls(root,active){
   if(selected)adoptPad(selected);else resetPad();
  });
  on(window,"gamepaddisconnected",e=>{
-  if(!accepting()||!lastPad||lastPad.index!==e.gamepad?.index||lastPad.id!==e.gamepad?.id)return;
-  resetPad();
+  if(!accepting())return;
+  const departed=e.gamepad;
+  if(lastPad&&lastPad.index===departed?.index&&lastPad.id===departed?.id)resetPad();
   const selected=readPad();
-  // The disconnected model may still appear in a stale snapshot. Only a
-  // distinguishable fallback is safe to observe before the next poll.
-  if(selected&&(selected.index!==e.gamepad?.index||selected.id!==e.gamepad?.id))adoptPad(selected);
+  // Multiple disconnects can arrive out of order. Observe any distinguishable
+  // selected replacement now, even if this notification names another pad.
+  // Never adopt a stale snapshot of the disconnected device or clear a still
+  // observed owner on an unrelated notification with no usable snapshot.
+  if(selected&&(selected.index!==departed?.index||selected.id!==departed?.id))adoptPad(selected);
  });
  on(root,"pointerdown",e=>{
   if(!accepting())return;
