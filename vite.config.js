@@ -1,5 +1,8 @@
 // vite.config.js
 import { defineConfig } from "vite";
+import {execFileSync} from "node:child_process";
+import {realpathSync} from "node:fs";
+import {fileURLToPath} from "node:url";
 import {pwaBuild} from "./tools/pwa-build.mjs";
 
 // Compile the same viewer used by the offline server. Only the browser
@@ -27,7 +30,21 @@ const motionLab = {
   },
 };
 
+// An unpacked archive inside another repository must never inherit that
+// repository's revision. Unpinned builds can still inspect an existing take.
+function labRevision(){
+  try{
+    const cwd=realpathSync(fileURLToPath(new URL(".",import.meta.url)));
+    const git=(...args)=>execFileSync("git",args,{cwd,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();
+    if(realpathSync(git("rev-parse","--show-toplevel"))!==cwd||
+       git("status","--porcelain","--untracked-files=all","--","src","public","tools/dockyard",
+         "vite.config.js","package.json","package-lock.json","render-lab.html","gpu-arena.html"))return "";
+    const revision=git("rev-parse","HEAD");
+    return /^[a-f0-9]{40}$/.test(revision)?revision:"";
+  }catch{return "";}
+}
 export default defineConfig({
+  define:{__FRWF_LAB_REVISION__:JSON.stringify(labRevision())},
   plugins:[motionLab,pwaBuild()],
   build: {
     rolldownOptions: {

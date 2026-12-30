@@ -136,7 +136,7 @@
     </div>
     <p id="cadence" hidden></p>
     <label><input id="quiet" type="checkbox"> Reduce motion</label>
-    <p>Game poses on fitted rigs. No video input. Attempts stay in this tab and are cleared when you exit practice.</p>
+    <p id="practiceSource">Game poses on fitted rigs. No video input. Attempts stay in this tab and are cleared when you exit practice.</p>
   </section>
 </aside>
 <aside id="labPanel">
@@ -150,7 +150,9 @@
       <label><input type="checkbox" id="mesh" checked> Meshes</label><label><input type="checkbox" id="bones"> Skeleton</label>
       <label><input type="checkbox" id="floor" checked> Mat</label><label><input type="checkbox" id="trails"> Hand paths</label>
       <label><input type="checkbox" id="support"> Support</label><label><input type="checkbox" id="contact"> Grip targets</label>
+      <label><input type="checkbox" id="landingStudy"> Landing physics</label>
     </div>
+    <p id="landingInfo" hidden></p>
   </section>
   <section>
     <small>02 &nbsp; / &nbsp; RIG INSPECTOR</small>
@@ -170,6 +172,12 @@
   <section>
     <small>03 &nbsp; / &nbsp; SOURCE COMPARISON</small>
     <button class="primary" id="openSource">+ &nbsp; Add local reference</button>
+    <div id="sampleTools" hidden>
+      <label><input type="checkbox" id="sampleRigs" checked> Film the original wrestler rigs</label>
+      <button id="sampleTake" disabled>Build a sample take</button>
+      <p>Track Chelsea and Wrecking Ball in a silent synthetic film and try the fit in counter practice. Clear the checkbox for a lighter skeleton view. Everything runs in this tab.</p>
+    </div>
+    <p id="sampleError" role="alert"></p>
     <label id="dataOnly">Derived movement · JSON<input type="file" id="derived" accept=".json"></label>
     <p id="dataError" role="alert"></p>
     <div id="reference" hidden>
@@ -198,6 +206,16 @@
       <button id="clear">Remove reference</button>
     </div>
     <p id="status" role="status">Source off. Video stays in this tab.</p>
+    <div id="takeReview" hidden>
+      <small>04 &nbsp; / &nbsp; COMPILED TAKE</small>
+      <p id="takeIdentity"></p>
+      <p id="takeEvidence"></p>
+      <p id="takeDecision" role="status"></p>
+      <label><input type="checkbox" id="reviewedTake"> I reviewed both roles and have permission for local practice.</label>
+      <button id="acceptTake" class="primary" disabled>Approve for this drill</button>
+      <div class="tools"><button id="rejectTake">Reject take</button><button id="saveDecision">Save decision</button></div>
+      <div id="sampleFiles" class="tools" hidden><button id="saveFilm">Save WebM</button><button id="saveMotion">Save take</button></div>
+    </div>
     <p class="caution">G02 on hold · Reported jerk rose 7.1% initially. The revised guide reportedly fell 12.2% vs the prior output. Private comparison unverified.</p>
   </section>
 </aside>
@@ -207,7 +225,8 @@
     <small>PRIVATE &nbsp; / &nbsp; LOCAL ONLY</small><h2 id="attachTitle">Compare a reference</h2>
     <p>Use a muted local video with a verified job packet, image-only bookmarks or a manual event time. Bookmarks compare timing only. Only attach material authorized for review.</p>
     <label>Source video <input type="file" id="videoFile" accept="video/*" required></label>
-    <label>Motion packet, movement.json or intake.json (optional)<input type="file" id="packet" accept=".json"></label>
+    <label>Motion file (optional)<input type="file" id="packet" accept=".json,.frwm"></label>
+    <p>Use a compiled .frwm take for local practice, or a JSON reference, movement or intake for review.</p>
     <label id="expiryRow">Original deadline (local)<input type="datetime-local" id="expiry" required></label>
     <label><input type="checkbox" id="authorized" required> I have current permission to review this material.</label>
     <p id="error" role="alert"></p>

@@ -28,7 +28,9 @@ function fit(a,chain,goal,side,w,spread,name) {
   }
   if(a.qualification&&a.rules>=39){
     const residual=error.copy(goal).sub(palmCenter(chain,surface)).length();
-    (a.qualification.gripPatches??=[]).push({name,side,weight:w,residual});
+    // An offline re-solve can move the opposing arm. Keep a value copy of
+    // the original world target so it cannot silently follow the new pose.
+    (a.qualification.gripPatches??=[]).push({name,side,weight:w,residual,goal:goal.toArray()});
   }
   if(a.patchSample) {
     normal.set(0,0,-1).applyQuaternion(a.root.quaternion);

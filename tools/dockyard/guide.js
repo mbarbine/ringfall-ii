@@ -94,6 +94,7 @@ export function direction(guide,t,i,from,to){
   if(axis.length()<.025||axis.length()>1.4)return null;
   const donor=guide.kind==='scripted-donor';
   let weight=donor?.58:a.basis===b.basis && a.basis.startsWith('manual-')?.36:.22;
+  if(guide.kind==='compiled-video')weight*=Math.min(a.confidence,b.confidence);
   if(!donor)imageBearing(axis,a,b,guide.yaw);
   axis.normalize();
   // Short, zero-phase angular average, never across a missing sample or
@@ -111,4 +112,14 @@ export function direction(guide,t,i,from,to){
     sum.addScaledVector(v,3-j);
   }
   return {axis:sum.normalize(),weight,basis:[a.basis,b.basis]};
+}
+
+// Both directions are needed for a two-link solve. When a wrist disappears
+// the elbow must ease out with it. Otherwise the entire proximal correction
+// disappears for one tick even though its own pair stayed visible.
+export function chainCue(guide,t,i,start,middle,end){
+  const near=direction(guide,t,i,start,middle);
+  const far=direction(guide,t,i,middle,end);
+  if(!near||!far)return null;
+  return {near,far,weight:Math.min(near.weight,far.weight)};
 }

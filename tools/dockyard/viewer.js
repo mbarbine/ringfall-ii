@@ -2,6 +2,9 @@ import {movementAudit,bakeMovement,validateMovement,validateDerived} from './sho
 import {showcaseTrack} from './showcase.js';
 import {venues} from '../../src/league.js';
 import {practiceController} from './practice.js';
+import {practiceReview} from './take-review.js';
+import {landingStudy} from './landing-study.js';
+import {decodeTake,inspectionPacket,maximumTakeBytes} from './take.js';
 import {simulate} from './episode.js';
 import {evaluate,rigCache} from './fit.js';
 import {loadActor} from '../../src/actors.js';
@@ -24,6 +27,8 @@ if(requestedReplay.has('replay')){
   });
 }else{
 const reviewVenue=requestedReplay.get('reviewVenue')==='yard'?'yard':'dome';
+const revision=typeof __FRWF_LAB_REVISION__==='string'?__FRWF_LAB_REVISION__:'';
+const canSample=/^[a-f0-9]{40}$/.test(revision)&&'VideoEncoder' in window&&'VideoDecoder' in window&&!!crypto.subtle;
 let neutral;
 const $=id=>document.getElementById(id);
 const video=document.querySelector('video'),waitFrame=()=>new Promise(requestAnimationFrame);
@@ -79,20 +84,31 @@ async function bake(iterator,label,valid=()=>true){
   }finally{if(!done)iterator.return();}
 }
 
+const review=practiceReview({now,onChange:practiceAvailability,revision});
 const practice=practiceController({
   getStage:()=>stage,getCache:()=>cache,
-  available:()=>!loading&&!outage&&!reference,
-  returnToReview:()=>draw()
+  getTake:review.approved,now,
+  available:()=>!loading&&!outage&&(!reference||!!review.approved()),
+  returnToReview:()=>{practiceAvailability();draw();}
 });
 function practiceAvailability(){
+  $('sampleTools').hidden=!canSample||!!reference||!!ep?.reversal;
+  $('sampleTake').disabled=!!(loading||outage||reference||practice.active()||ep?.reversal);
+  $('sampleRigs').disabled=$('sampleTake').disabled;
   $('showcase').disabled=!!(loading||outage||reference||practice.active());
   $('derived').disabled=!!(loading||outage||reference||practice.active());
-  $('practice').disabled=!!(loading||outage||reference);
-  $('practice').title=reference?'Remove the local reference before playing':'';
+  $('practice').disabled=!!(loading||outage||reference&&!review.approved()&&!practice.active());
+  $('practice').title=reference&&!review.approved()?'Remove the local reference before playing':'';
 }
-$('practice').addEventListener('click',()=>play(false),{capture:true});
+$('practice').addEventListener('click',()=>{
+  play(false);
+  if(review.approved()){
+    $('source').hidden=$('guideLabel').hidden=true;
+    $('stage').classList.remove('split');
+  }
+},{capture:true});
 
-const blocked=['seat','approach','reverse','slam','play','openSource','variant','toggle','warning','prev','next','seek'];
+const blocked=['seat','approach','reverse','slam','play','openSource','variant','toggle','warning','prev','next','seek','landingStudy'];
 function lock(on){
   loading=on;on=on||!!outage;
   practiceAvailability();
@@ -101,6 +117,7 @@ function lock(on){
 }
 async function build(reversal){
   play(false);lock(true);
+  clearLanding();
   if(reference)clearReference('Route changed. Attach a matching local reference.');
   $('skinStudy').disabled=reversal;
   if($('variant').value==='surface')$('variant').value='native';
@@ -143,6 +160,9 @@ async function build(reversal){
 }
 
 function clearReference(reason='Reference removed.'){
+  clearLanding();
+  review.reset();
+  $('sampleFiles').hidden=true;$('sampleError').textContent='';
   if(reference?.motion){
     $('ring').setAttribute('aria-label','3D replay. Drag to orbit, shift-drag to pan and scroll to zoom.');
     $('seek').setAttribute('aria-label','Simulation tick');
@@ -175,7 +195,11 @@ function clearReference(reason='Reference removed.'){
   $('status').textContent=reason;
 }
 function expire(){
-  if(reference && now()>=reference.until){clearReference('Original evidence deadline reached.');return true;}
+  if(reference && now()>=reference.until){
+    clearReference('Original evidence deadline reached.');
+    if(practice.active())practice.leave();
+    return true;
+  }
   return false;
 }
 // A media element can report a requested time while still displaying the
@@ -203,6 +227,7 @@ function noteState(){
 function writeNote(xy){
   const stamp=noteState();
   if(!stamp||expire())return;
+  if(reference.notes.length>=1000){$('noteState').textContent='Edit limit reached. Save the notes or undo an edit.';return;}
   reference.notes.push({...stamp,kind:xy?'manual_visible':'withhold',xy});
   draw();
 }
@@ -294,7 +319,7 @@ function syncVideo(ref,rate){
       ' · '+(synthetic?(manual+inferred)+' synthetic':manual+' manual / '+inferred+' inferred')+
       ' / '+(30-manual-inferred)+' absent';
     $('status').textContent=(synthetic?'Lilac · synthetic projection. ':
-      'Cyan · manual 2D. Amber · inferred. ')+'Lime · authored depth. '+(ref.hold??'')+
+      'Cyan · manual 2D. Amber · inferred. ')+(reference.take?'Lime · estimated 3D. ':'Lime · authored depth. ')+(ref.hold??'')+
       ($('residuals').checked?' Squares · approximate projection in source pixels.':'');
   }else{
     $('guideLabel').hidden=true;
@@ -398,7 +423,7 @@ function metrics(variant,geometry,ref,contacts){
     'RIG TRANSFER  /  SCRIPTED':$('variant').selectedOptions[0].textContent.toUpperCase();
   $('donor').textContent=!native?'Same 60 Hz command tape':source?
     (source.sourceKind==='synthetic'?'Synthetic video':'Local guide')+' · '+reference.packet.clip_id+
-    (reference.packet.nativeSource?' · fitted FK':'')+' · authored depth':
+    (reference.packet.nativeSource?' · fitted FK':'')+(reference.take?' · estimated depth':' · authored depth'):
     'Chelsea + Wrecking Ball → Chad + Dale · scripted control';
   $('toggle').textContent=native?'Show original':'Show transfer';
   $('metric').textContent='Boot depth  '+mm(original.support.penetrationM)+' → '+mm(m.support.penetrationM)+' mm';
@@ -436,7 +461,8 @@ function metrics(variant,geometry,ref,contacts){
   const actor=ref?.actors[Number($('actor').value)],j=Number($('joint').value);
   $('jointInfo').textContent=actor?[
     !actor.points[j]?'2D absent':source?.sourceKind==='synthetic'?'Synthetic projection':'2D '+actor.points[j].kind,
-    actor.fill[j],actor.depth,'Support '+(actor.support?.mode??'unknown'),'Confidence unavailable'
+    actor.fill[j],actor.depth,'Support '+(actor.support?.mode??'unknown'),
+    actor.points[j]?.confidence!=null?'Confidence '+Math.round(100*actor.points[j].confidence)+'%':'Confidence unavailable'
   ].join(' · '):'No linked observation. Pose supplied by the scripted control or native performance.';
   const projection=native&&source&&frame.projection;
   $('note').textContent=(warning?'T '+tick+' · '+warning.code+'. ':'')+
@@ -536,12 +562,44 @@ function drawMovement(){
   for(const b of $('liftPhases').children)b.setAttribute('aria-pressed',Number(b.dataset.at)===tick);
 }
 
+let landing=null;
+function clearLanding(){
+  landing=null;
+  $('landingStudy').checked=false;
+  $('landingInfo').hidden=true;
+  $('landingInfo').textContent='';
+}
+$('landingStudy').onchange=async()=>{
+  if(!$('landingStudy').checked||!ep||loading||outage){clearLanding();draw();return;}
+  play(false);lock(true);
+  const id=sourceGeneration;
+  const live=()=>id===sourceGeneration&&(!reference||now()<reference.until);
+  try{
+    $('variant').value='native';
+    const result=await bake(landingStudy(ep,base,ep.track),'Solving the paired landing',live);
+    if(!live())return;
+    landing=result;
+    $('landingInfo').hidden=false;
+    if(!landing.frames[tick])tick=ep.beat;
+  }catch(e){
+    clearLanding();
+    if(live()){$('landingInfo').textContent=e.message;$('landingInfo').hidden=false;}
+  }finally{lock(false);draw();}
+};
 function draw(){
   if(loading||outage)return;
   if(practice.active()){practice.draw();return;}
   expire();
   if(reference?.motion){drawMovement();return;}
   const row=ep.frames[tick],settings={...view(),actor:Number($('actor').value)},variant=$('variant').value;
+  if(landing){
+    const frame=landing.frames[tick],d=frame?.diagnostics;
+    settings.alternative=frame?.players;
+    $('landingInfo').textContent=d?'Lavender · experimental response to the rig transfer. '+d.steps+
+      ' substeps · '+d.ground+' ground and '+d.pair+' pair solver contacts · '+d.sweptThrough+
+      ' swept warnings · '+fmt(1000*d.peakConstraintGapM)+' mm joint error. No damage effect.':
+      'Landing comparison · T '+landing.totals.start+'–'+landing.totals.end;
+  }
   const ref=sampleReference(reference?.packet,ep,tick);
   if(reference)syncVideo(ref,speed());
   cache.restore(row.snapshot);
@@ -637,22 +695,58 @@ $('dialog').onclose=()=>{
   $('import').reset();$('packet').onchange();
 };
 $('clear').onclick=()=>{clearReference();draw();};
-$('import').onsubmit=async event=>{
+$('import').onsubmit=event=>{
   event.preventDefault();
   if($('attach').disabled||reference||loading)return;
+  attach($('videoFile').files[0],$('packet').files[0]);
+};
+$('sampleTake').onclick=async()=>{
+  if(!canSample||loading||ep.reversal||reference||outage||practice.active())return;
+  play(false);lock(true);
+  $('sampleError').textContent='';
+  const generation=++sourceGeneration;
+  try{
+    const {makeSample}=await import('./browser-calibration.js');
+    const sample=await makeSample(ep,revision,(step,n,total)=>{
+      if(generation!==sourceGeneration||outage)throw Error('Sample canceled.');
+      $('loading').textContent=step+' · '+Math.round(100*n/total)+'%';
+    },{renderRigs:$('sampleRigs').checked});
+    if(generation!==sourceGeneration||outage)throw Error('Sample canceled.');
+    await attach(sample.video,null,sample);
+  }catch(e){
+    $('sampleError').textContent=e.message;lock(false);
+  }
+};
+function downloadSample(motion){
+  if(expire()||!reference?.sample)return;
+  const {video,artifact}=reference.sample;
+  const url=URL.createObjectURL(motion?new Blob([artifact]):video);
+  const a=document.createElement('a');a.href=url;a.download='paired-sample.'+(motion?'frwm':'webm');
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+$('saveFilm').onclick=()=>downloadSample(false);
+$('saveMotion').onclick=()=>downloadSample(true);
+async function attach(file,json,sample=null){
   $('attach').disabled=true;
   const generation=++sourceGeneration;
-  const file=$('videoFile').files[0],json=$('packet').files[0];
   let url=null;
   try{
-    if(!file||file.size>512*1024*1024||json?.size>32*1024*1024||!$('authorized').checked)
+    if(!file||file.size>512*1024*1024||json?.size>32*1024*1024||!sample&&!$('authorized').checked)
       throw Error('Check authorization and file size (512 MiB video, 32 MiB packet).');
-    let packet=null,intake=null,movement=null;
+    let packet=sample?inspectionPacket(sample.take):null,intake=null,movement=null,take=sample?.take??null;
     if(json){
+      const binary=/\.frwm$/i.test(json.name);
+      if(binary&&(json.size>maximumTakeBytes||file.size>128*1024*1024))throw Error('Compiled file or video exceeds the motion budget.');
       const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
       const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
-      const data=JSON.parse(await json.text());
-      if(data?.schema==='frwf2.dockyard.intake.v1')intake=validateIntake(data,hash,now());
+      const data=binary?null:JSON.parse(await json.text());
+      if(binary){
+        take=await decodeTake(new Uint8Array(await json.arrayBuffer()),{source:hash,now:now()});
+        if(ep.reversal||ep.seat!==take.header.seat||ep.approach!==take.header.approach)
+          throw Error('Select the matching Slam, initiator and opening first.');
+        packet=inspectionPacket(take);
+      }
+      else if(data?.schema==='frwf2.dockyard.intake.v1')intake=validateIntake(data,hash,now());
       else if(data?.schema==='frwf2.movement.review.v1'){
         intake=validateMovement(data,hash,now());movement=data;
       }
@@ -678,31 +772,37 @@ $('import').onsubmit=async event=>{
     if(intake&&intake.pts_s.at(-1)-intake.pts_s[0]>=video.duration+.001)throw Error('Video clock mismatch.');
     if((packet||intake)&&!displayMatches(packet??intake,video.videoWidth,video.videoHeight))
       throw Error('Decoded display size differs from the reference.');
+    if(take&&take.guide.frames.some(f=>f&&f.time>=video.duration+.001))throw Error('Video clock mismatch.');
     if(packet?.native){
-      const guide=videoGuide(ep,packet);
+      const guide=take?.guide??videoGuide(ep,packet);
       if(!guide)throw Error('Choose the matching route, seat and opening first.');
       lock(true);
       const live=()=>generation===sourceGeneration&&deadline>now();
       const raw=await bake(fitTrack(ep,base,guide,{correct:false}),'Applying the reviewed guide',live);
       const track=await bake(fitTrack(ep,base,guide),'Checking the corrected take',live);
       if(!track.metrics.guideActorTicks)throw Error('No usable joint directions.');
+      clearLanding();
       ep.raw=raw;ep.track=track;ep.guide=guide;ep.study=null;
       $('variant').value='native';
     }
-    if(generation!==sourceGeneration||deadline<=now()||!$('dialog').open)throw Error('Source unavailable.');
+    if(generation!==sourceGeneration||deadline<=now()||!sample&&!$('dialog').open)throw Error('Source unavailable.');
     const motion=movement?solveMovement(movement):null;
     if(now()>=deadline)throw Error('Expired during solve');
-    reference={packet,intake,until:deadline,notes:[]};
+    reference={packet,intake,take,sample,until:deadline,notes:[]};
+    $('sampleFiles').hidden=!sample;
+    if(take)review.bind(take,ep,ep.track,reviewVenue);
     $('windowRow').hidden=!intake?.windows.length;
     for(const w of intake?.windows??[])$('window').add(new Option(w.id+' · '+(intake.pts_s[w.marker]-intake.pts_s[0]).toFixed(2)+' s',w.id));
     $('guided').disabled=!packet||packet.clip_id==='G02'||packet.quality?.status!=='structural review only';$('offsetRow').hidden=!!packet||!!intake?.windows.length;
-    $('offset').value=String(ep.beat/60);$('layout').value=intake?'split':'overlay';
+    $('offset').value=String(ep.beat/60);$('layout').value=intake||take?'split':'overlay';
     if(motion){
       $('window').value=movement.window;
       presentMovement(movement,motion,false);
     }
     $('reference').hidden=false;$('openSource').hidden=true;
-    lock(false);$('dialog').close();draw();
+    lock(false);
+    if(sample){$('attach').disabled=false;stage.reset();}else $('dialog').close();
+    draw();
   }catch(err){
     if(url)URL.revokeObjectURL(url);
     if(sourceGeneration!==generation)return;
@@ -711,9 +811,9 @@ $('import').onsubmit=async event=>{
       video.pause();video.removeAttribute('src');video.load();
       ep.raw=ep.demoRaw;ep.track=ep.demo;ep.guide=ep.demoGuide;ep.study=null;lock(false);draw();
     }
-    $('error').textContent=err.message;
+    $(sample?'sampleError':'error').textContent=err.message;
   }
-};
+}
 setInterval(()=>{if(expire())draw();},500);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){play(false);practice.pause();}else draw();});
 window.addEventListener('pagehide',()=>{if(practice.active())practice.leave();play(false);clearReference();if(ep?.demo){lock(false);draw();}});

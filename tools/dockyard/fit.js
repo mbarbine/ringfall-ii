@@ -9,6 +9,7 @@ import {shadeContact} from '../../src/athlete.js';
 import {surfaceContact} from '../../src/surface-contact.js';
 import {meshClimb} from '../../src/support-map.js';
 import {supportGrip} from '../../src/grip-fit.js';
+import {palmCenter} from '../../src/contact-patches.js';
 import {throwStage} from '../../src/performance.js';
 import {createPairMotionAudit} from '../../src/pair-motion-audit.js';
 import {createPoseMotionAudit} from '../../src/pose-motion-audit.js';
@@ -141,11 +142,16 @@ export function inspect(actor,f,other,edits=[]){
     orientations[k]=vector(rot(actor.bones[k]));
   }
   const {gaps,support}=footEvidence(actor,f);
-  const grip=(actor.qualification?.gripPatches??[]).map(({side,residual,name,weight})=>({side,residual,name,weight}));
-  // poseTie stores the residual but not the original target point. Report a
-  // conservative triangle-inequality bound to that fixed world goal. Keep
-  // the stamped residual separately. Carry wrist goals can be recomputed.
+  const grip=(actor.qualification?.gripPatches??[]).map(({side,residual,name,weight,goal})=>
+    ({side,residual,name,weight,...(goal?{goal:[...goal]}:{})}));
+  // Measure the original world goal independently. Keep the conservative
+  // displacement charge on the historical offset experiment.
   for(const patch of grip){
+    if(patch.goal){
+      const palm=palmCenter(actor.contacts[Number(patch.side>0)].arm,new Vector3());
+      patch.goalErrorM=palm.distanceTo(new Vector3(...patch.goal));
+      if(!Number.isFinite(patch.goalErrorM))throw Error('Invalid palm goal');
+    }
     const change=edits.find(e=>e.basis==='experimental-surface-fit'&&e.side===patch.side);
     if(change){
       patch.originalResidual=patch.residual;
@@ -156,8 +162,10 @@ export function inspect(actor,f,other,edits=[]){
   if(f.mode==='throw' && !f.rack && throwStage(f)>=.32 && throwStage(f)<=.49){
     for(const [i,c] of actor.contacts.entries()){
       const target=new Vector3();
-      if(supportGrip(target,actor,other,f,i))grip.push({name:'carry',side:c.side,
-        residual:target.distanceTo(pos(c.arm.tip))});
+      if(supportGrip(target,actor,other,f,i)){
+        const residual=target.distanceTo(pos(c.arm.tip));
+        grip.push({name:'carry',side:c.side,residual,goal:vector(target),goalErrorM:residual});
+      }
     }
   }
   return {slot:f.slot,id:f.id,mode:f.mode,age:f.age,instance:f.actionInstance,move:f.action??null,

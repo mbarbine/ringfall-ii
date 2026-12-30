@@ -169,11 +169,23 @@ export function markers(canvas,video,packet,ref,projection,key,notes=[]){
     ctx.beginPath();ctx.moveTo(x(p[0]),y(p[1]));ctx.lineTo(x(q[0]),y(q[1]));ctx.stroke();
     ctx.strokeRect(x(q[0])-2,y(q[1])-2,4,4);
   }
+  if(packet.clip_id==='FRW1'){
+    for(const actor of ref.actors)for(const [from,to] of edges){
+      const a=actor.points[from],b=actor.points[to];
+      if(!a||!b)continue;
+      ctx.lineWidth=1.5;ctx.strokeStyle=actor===ref.actors[0]?'#66d9ff':'#ff9367';
+      ctx.globalAlpha=Math.min(a.confidence,b.confidence);
+      ctx.beginPath();ctx.moveTo(x(a.x),y(a.y));ctx.lineTo(x(b.x),y(b.y));ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
   for(const actor of ref.actors)for(const pt of actor.points){
     if(!pt)continue;
+    if(Number.isFinite(pt.confidence))ctx.globalAlpha=.25+.75*pt.confidence;
     ctx.fillStyle=packet.native?.sourceKind==='synthetic'?'#e5aaff':pt.kind==='manual'?'#84f7ff':'#ffc664';ctx.strokeStyle='#151820';
     ctx.beginPath();ctx.arc(x(pt.x),y(pt.y),4,0,Math.PI*2);
     ctx.fill();ctx.stroke();
+    ctx.globalAlpha=1;
   }
   for(const note of notes)if(note.source_frame===ref.source&&note.xy){
     ctx.strokeStyle='#ffffff';ctx.lineWidth=2;
