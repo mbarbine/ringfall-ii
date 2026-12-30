@@ -9,7 +9,7 @@ import {roomReceiptView,roomReceiptLimit} from '../src/room-input-readout.js';
 
 const capture=(pressId,act,status='dispatched')=>({pressId,act,status,at:10});
 const inputWith=(...captureHistory)=>Object.assign(Object.create(Input.prototype),{captureHistory});
-const frame=(viewer,rows)=>({version:currentRules,viewer,
+const frame=(viewer,rows)=>({version:currentRules,viewer,tick:100,
   players:rows.map((inputReceipts,slot)=>({slot,inputReceipts}))});
 
 test('host and guest may reuse a press ID without matching the other seat decision',()=>{
@@ -30,7 +30,7 @@ test('unobserved or mismatched ownership never inspects another fighter',()=>{
   const receipt={pressId:1,status:'started',tick:7,act:'punch',move:'jab'};
   const players=[{slot:0,inputReceipts:[receipt]}];
   Object.defineProperty(players,1,{get(){throw Error('opponent receipt inspected');}});
-  const own={version:currentRules,viewer:0,players};
+  const own={version:currentRules,viewer:0,tick:7,players};
   assert.deepEqual(roomReceiptView(own,0).inputReceipts,[receipt]);
   for(const value of [null,undefined,{}, {...own,viewer:null},{...own,viewer:1},
     {...own,version:currentRules-1},{...own,version:currentRules+1},
