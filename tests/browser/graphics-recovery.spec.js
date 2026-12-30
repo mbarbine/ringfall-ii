@@ -49,7 +49,12 @@ test('losing WebGL suspends a local exchange until its pose is restored and pres
   await page.waitForTimeout(5500);
   expect(await sample()).toEqual(held);
   await restore();
-  await expect.poll(async()=>(await sample()).frames,{timeout:30000}).toBeGreaterThan(held.frames);
+  // The first successful redraw can present the restored pose at its held
+  // tick. Require both a new frame and live simulation before measuring.
+  await expect.poll(async()=>{
+    const {frames,tick}=await sample();
+    return frames>held.frames&&tick>held.tick;
+  },{timeout:30000}).toBe(true);
   const resumed=await sample();
   expect(resumed).toMatchObject({active:true,blocked:false,lost:false,losses:1,restores:1});
   expect(resumed.tick).toBeGreaterThan(held.tick);

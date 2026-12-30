@@ -79,7 +79,13 @@ test('a received Exhibition shortcut stays pending until explicit keyboard navig
   const route='/?quick=1&source=pwa-shortcut';
   const steps=[];let waiting,captureError,captureAttempted=false;
   try {
-    await page.goto('/exhibition.html?live=0&seed=17&a=chad&b=dale&venue=dome');
+    const query='?live=0&seed=17&a=chad&b=dale&venue=dome';
+    await page.goto('/exhibition.html'+query);
+    // Worker assets canonicalize .html. Pin the exact URL reached before
+    // the first delivery, including the original card and query string.
+    const show=new URL(page.url());
+    expect(['/exhibition','/exhibition.html']).toContain(show.pathname);
+    expect(show.search).toBe(query);
     await expect(page.locator('#pause')).toBeEnabled({timeout:60000});
     await page.locator('#pause').click();
     await page.evaluate(()=>window.__receivePwaLaunch('https://outside.example/?quick=1'));
@@ -90,7 +96,7 @@ test('a received Exhibition shortcut stays pending until explicit keyboard navig
     await expect(received).toBeVisible();
     await expect(received).toHaveAttribute('href',new URL(route,page.url()).href);
     expect((await received.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    expect(new URL(page.url()).pathname).toBe('/exhibition.html');
+    expect(page.url()).toBe(show.href);
     await expect(page.locator('header a')).toHaveAttribute('href','/');
     waiting={url:page.url(),target:await received.getAttribute('href'),status:await page.locator('#pwa-show-status').textContent()};
     steps.push('received route retained with a 44px explicit link while show remains active');
@@ -102,7 +108,7 @@ test('a received Exhibition shortcut stays pending until explicit keyboard navig
     await expect(page.locator('#pwa-show-launch')).toBeHidden();
     await expect(received).not.toHaveAttribute('href',/.+/);
     await expect(page.locator('#pwa-show-status')).not.toContainText('link is waiting');
-    expect(new URL(page.url()).pathname).toBe('/exhibition.html');
+    expect(page.url()).toBe(show.href);
     steps.push('dismissal removes the link and stale message without leaving the show');
     await page.evaluate(route=>window.__receivePwaLaunch(location.origin+route),route);
     await expect(received).toBeVisible();await received.focus();

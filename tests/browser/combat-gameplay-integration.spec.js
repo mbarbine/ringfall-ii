@@ -120,7 +120,10 @@ test('Motion Lab practice uses the selected fighter and an actual reversal outco
   await expect(page.locator('#gym-line')).toContainText('Hold Guard to begin');
   await page.keyboard.down('i');
   try{
-    await expect(page.locator('#gym-line')).toContainText('Counter window open',{timeout:60000});
+    // Sample the painted cue every animation frame. Locator assertion retries
+    // can span the entire legal window. Keep the real keyboard and verdict.
+    await page.waitForFunction(()=>document.querySelector('#gym-line')?.textContent.includes('Counter window open'),
+      null,{polling:'raf',timeout:60000});
     await page.keyboard.press('l');
   }finally{await page.keyboard.up('i');}
   await expect.poll(async()=>(await evidence(page)).gameplay.eventCounts?.reversal??0,{timeout:30000}).toBe(1);
