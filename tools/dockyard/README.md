@@ -1,5 +1,7 @@
 # Dockyard Motion Lab
 
+The [synthetic video workflow](../../docs/renaissance/MOTION-PIPELINE.md) describes the built lab, two-camera CLI, practice review and time-limited files. The [landing study](../../docs/renaissance/PHYSICS-CONTRACT.md) runs alongside the recorded solution. For this engineering cycle use newly rendered original calibration footage only. The historical public route below has its own deployment record.
+
 Compare the same legal exchange on Chad and Dale, from approach through both returns to control. [Open the live lab](https://frwf2.ja1.io/motion-lab) or use the offline server below. Both run the same browser code. Use only synthetic or authorized non-sensitive samples on the public site. Keep private footage on the isolated local server. The public build bundles the browser dependencies and strips the development import map. Verify it with `node tests/dockyard/route.mjs https://frwf2.ja1.io/motion-lab`. The production game, network protocol, replay rules and packaged assets are unchanged.
 
 ```sh

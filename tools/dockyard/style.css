@@ -170,6 +170,13 @@ kbd{font:700 13px/1.4 var(--mono);border:1px solid;border-radius:4px;padding:2px
 #sweep .alt{box-shadow:0 4px #afcfff}
 #lesson .controls{gap:6px}
 #cadence{font-size:11px!important}
+#takeReview{border-top:1px solid var(--edge);padding-top:16px;margin-top:12px}
+#takeIdentity,#takeEvidence{white-space:pre-line;font-variant-numeric:tabular-nums}
+#takeReview label{align-items:flex-start;justify-content:flex-start;line-height:1.4}
+#takeReview input{flex-shrink:0}
+#takeReview button:disabled{cursor:default}
+#takeDecision{color:var(--acid)}
+#practiceSource[data-mode=take]{color:var(--acid)}
 @media(min-width:941px) and (min-height:850px){.practice .workspace{align-self:start;position:sticky;top:0}}
 @media(max-width:940px){.practice #stage{scroll-margin-top:12px}}
 

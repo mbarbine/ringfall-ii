@@ -1,0 +1,63 @@
+# From synthetic video to a playable exchange
+
+**Scope.** Use a new video of the project's original Chelsea and Wrecking Ball calibration rigs. Dockyard retargets one existing Dockyard Powerslam to Chad and Dale in the original arena. The visible markers come from posed game bones. The decoder must find them in the compressed frames. Matching this known source is a calibration, with a shared game prior. It cannot establish accuracy on people or unscripted wrestling. The retained lift example remains outside this workflow.
+
+## Try it locally
+
+1. Build the current checkout and open `/motion-lab` on loopback. Choose **Build a sample take** where WebCodecs and VP8 are available. The browser encodes a silent WebM, decodes the samples, detects the two sets of markers, reconstructs 3D and fits the existing action. Encoding and detection report progress. Keep the page foregrounded.
+2. Alternatively use the offline MP4 procedure below. In **Add local reference** choose the first camera's actual video and matching `take.frwm`. Select the same actor seat and approach. Confirm the scope for this source. The digest and available strokes of the action must agree with the build.
+3. Compare source, 2D landmarks, depth estimate, fitted pose, support and grip. Step to approach, tie, load, release, impact, recovery and both ready. Scrub the timeline at quarter speed and inspect reverse and low views. Distinguish a missing sample from a measured change. **Landing physics** compares the alternative landing against the fitted rig.
+4. Inspect confidence, crossings, body contact, gaps and source alignment. Choose **Approve for this drill** only if local practice is appropriate, or reject the take. The decision export records scope, revision and deadline. Acceptance applies to the current tab and only to eligible poses. Ordinary game saves and the live registry never read it.
+5. Select **Play the counter**. Let the first exchange complete. Use the other timing to change the outcome. Approving the take can change the matching poses on the first route. Divergence permanently drops the clip for that trial. Inspect the replay from both sides, check the actual result and step back to the first changed pose. Exit to discard the attempt.
+
+## Reproduce the offline path
+
+Use a clean checkout, locked JavaScript dependencies and local FFmpeg with ffprobe and libx264. Use an owner-only parent outside any checkout. The following names are fresh examples. Do not redirect command output containing health or source details into a public record.
+
+```sh
+umask 077
+PRIVATE=$(mktemp -d)
+npm run motion:compile -- --demo --stereo --checkpoint --out "$PRIVATE/left"
+npm run motion:compile -- --demo --resume "$PRIVATE/left" --out "$PRIVATE/rebuilt"
+cmp "$PRIVATE/left/take.frwm" "$PRIVATE/rebuilt/take.frwm"
+npm run motion:compile -- --verify "$PRIVATE/left/take.frwm"
+npm run motion:compare -- --take "$PRIVATE/left/take.frwm" --out "$PRIVATE/pairs" --gate
+npm run motion:compile -- --demo --seat 1 --stereo --out "$PRIVATE/right"
+npm run motion:compare -- --take "$PRIVATE/right/take.frwm" --out "$PRIVATE/returns" --gate
+FRWF_CALIBRATION_JOB="$PRIVATE/left" FRWF_STATIC_PREVIEW=1 npx playwright test tests/browser/renaissance-motion.spec.js
+```
+
+Omit `--stereo` to measure the single-view prior. Each job uses a new directory. `--checkpoint` stores completed cameras and their inputs' digests. Reuse is camera-granular, bound to calibration, method, rights reference, scope, deadline, bytes and revision. A resumed synthetic job references the original media. It does not issue a new grant. A new decode, failed candidate and held comparison are different outcomes. A comparison report may be produced with review holds even when the numerical round trip succeeds.
+
+## Camera and tracking contract
+
+[Ingestion](../../tools/dockyard/ingest.mjs) admits a local regular MP4, MOV or WebM up to 128 MiB, 2–900 frames, 15 seconds, square pixels, stable raster up to 4,096 on either axis and 8,294,400 total pixels. It reads the first video stream, ignores audio, validates increasing source timestamps, handles right-angle display rotation and optional display-space crop, then scales to at most 960 pixels on the long axis. FFmpeg has a bounded allocation size, protocol and format restrictions, frame ceiling and timeout. Use a patched local decoder in a restricted account. The decoder is still native code. The original file's digest must match before and after use.
+
+A future authorized processing job requires independent review of the rights record under [capture policy](../FRWF-CAPTURE-PRODUCTION.md). The command shape is `--authorized --binding FILE --source VIDEO [--second VIDEO] --out NEW`. It uses [macOS Vision revision 1](../../tools/dockyard/vision.swift) for 2D estimates. Vision processing is excluded from synthetic measurements. This is a short two-person shot with operator-supplied scale and timing. It does not identify real people or estimate forces. Do not supply unknown, expired or review-only material for practice or learning.
+
+The schema-1 binding specifies `seat`, `approach`, an opaque `rightsRef`, `scope`, a UTC `expiresAt` with millisecond precision and one or two `views`. Each view includes `sha256`, display `size`, floor-centred pixel `origin`, `pixelsPerMetre`, `yawRadians`, `leftSlot` and `anchors` keyed by the action's existing labels. An optional crop uses x, y, width, height. Review source-specific calibration before running. Use the demo's generated `binding.json` to inspect the field layout.
+
+[Pair tracking](../../tools/dockyard/tracking.js) records occlusion, shot cuts, ambiguous assignments and loss of the pair. The identity constraint is anatomical and temporal, never biometric. The same phase interval governs both roles. Source time maps to replay ticks, with gaps preserved. [Reconstruction](../../tools/dockyard/reconstruct.js) uses metric stage coordinates, +Y up. Two views need distinct hashes and at least 30 degrees of usable parallax. Only observations with compatible times, heights and depth limits can triangulate. Other joints use the existing game's depth prior. A damped tracker and length constraints refine the estimate. A missing point breaks that joint's history.
+
+Corrections apply once on the first view. Export manual marks or withheld points in Motion Lab. Repeat the compile with `--parent ORIGINAL.frwm --notes NOTES.json` and the same job binding. For synthetic work use `--demo --resume ORIGINAL_DIRECTORY`. Annotations must address an observed frame and its exact PTS and be bound to the source, original candidate, calibration, expiry and rights. Missed joints, inferred joints and corrected pixels remain distinct. An annotation does not grant training rights.
+
+## Binary representations
+
+| File | Framing | Content and checks |
+| --- | --- | --- |
+| [FRW1](../../tools/dockyard/take.js) · `take.frwm` | Four ASCII bytes, little-endian uint32 JSON size, ≤8 KiB UTF-8 header, 2–421 rows of 380 bytes, 32-byte SHA-256 of the preceding bytes | One 60 Hz action, roles, source, revision, cameras, phases, consent scope, immutable expiry and pending review. The full file digest binds review and learning |
+| FRW1 row | Two 10-byte clocks, then two actors × 15 joints × 12 bytes | One-based source frame, float64 PTS per camera. Signed int16 XYZ in half millimetres, unsigned int16 XY in eighth-pixels, uint8 confidence and stereo/manual bits. Zero marks absence. Positions are estimates |
+| [FRK1](../../tools/dockyard/kinematics.mjs) · `*.frwk` | Separate bounded local analysis with its own manifest, float32 rows and digest | Per slot, world root and quaternion xyzw, opponent pelvis in root space, support indicators, joint positions, orientations, velocities, angular velocities, local positions, rig lengths, contact windows, timing and provenance. First differences at tick zero are unavailable and encoded as zero. Inspection only |
+
+Runtime input is a bounded direction guide. No imported skeleton, command, absolute transform, executable, geometry or model replaces the original rigs. [Matching](../../src/motion-lab-matching.js) first requires the exact semantic, seat, action-instance, tick, transform, partner and opening contract, then compares joint-relative features, support, trajectory and velocities across at most 16 eligible takes. This drill loads one approved take. The [comparison](../../tools/dockyard/compare.mjs) exercises four pairings offline in the selected direction and checks the original defensive response window. It never promotes the transfer. The [learning admission](../../tools/dockyard/learning.mjs) requires an independent grant and re-evaluates the fit before reading any timing data. See [learning](LEARNING.md).
+
+## Retention and withdrawal
+
+The sample compiler issues an eleven-hour window. The maximum accepted grant is twelve hours and an earlier agreed expiry prevails. A local digest establishes binding only. Keep external evidence of authorization and check withdrawals before processing. Outputs are mode 0600 in owner-only folders. The desk adopts the earliest input expiry. The tab stops using an expired clip. Close all consumers and retire every derivative, private copy and backup on withdrawal or expiry. The tool does not run an unattended service.
+
+```sh
+npm run motion:retire -- --job "$PRIVATE/left"
+npm run motion:retire -- --job "$PRIVATE/left" --confirm EXACT_SEAL_FROM_PREVIEW
+```
+
+The [retirement command](../../tools/dockyard/retention.mjs) only handles sealed camera, pair and expiring desk outputs. Check the names first. A changed directory, linked file, added source or stale seal holds cleanup. It never scans adjacent folders. Interrupted jobs, originals, downloads, saved decisions, screen captures, separate permits and model records need independent retention handling. Remove a resumed or dependent job before retiring the original video. Do not retain evidence from a restricted source in Git.

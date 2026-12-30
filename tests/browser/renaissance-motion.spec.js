@@ -1,0 +1,135 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {decodeTake} from '../../tools/dockyard/take.js';
+import {createHash} from 'node:crypto';
+
+test('local synthetic film → 3D → reviewed drill → original counter branch',async({page},info)=>{
+  test.setTimeout(360000);
+  const faults=[],unexpected=[];
+  page.on('pageerror',e=>faults.push(e.message));
+  page.on('request',r=>{
+    if(!r.url().startsWith('blob:')&&!r.url().startsWith('data:')&&
+       (r.method()!=='GET'||new URL(r.url()).origin!==new URL(page.url()==='about:blank'?r.url():page.url()).origin))
+      unexpected.push(r.method());
+  });
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto('/motion-lab');
+  await expect(page.locator('#practice')).toBeEnabled({timeout:120000});
+  await expect(page.locator('#sampleTake')).toBeEnabled();
+  await page.locator('#sampleTake').click();
+  await expect(page.locator('#takeReview:visible,#sampleError:not(:empty)')).toBeVisible({timeout:140000});
+  expect(await page.locator('#sampleError').textContent()).toBe('');
+  await expect(page.locator('#takeIdentity')).toContainText('Synthetic');
+  await expect(page.locator('#takeDecision')).toContainText('Review the fit');
+  await expect(page.locator('#practice')).toBeDisabled();
+  const save=async(selector,name)=>{
+    const ready=page.waitForEvent('download');
+    await page.locator(selector).click();
+    const file=await ready,path=info.outputPath(name);
+    await file.saveAs(path);
+    return path;
+  };
+  const film=await save('#saveFilm','original.webm'),motion=await save('#saveMotion','original.frwm');
+  const source=createHash('sha256').update(await readFile(film)).digest('hex');
+  const take=await decodeTake(await readFile(motion),{source});
+  expect(take.summary.confidence).toBeGreaterThan(.5);
+  expect(take.header.scope).toBe('review-practice');
+  const seek=async t=>{
+    await page.locator('#seek').evaluate((input,t)=>{input.value=t;input.dispatchEvent(new Event('input'));},t);
+    await expect(page.locator('#source')).toHaveAttribute('data-pending','false');
+    await expect(page.locator('#guideLabel')).toContainText('Source '+t+'.00');
+  };
+  await page.locator('#bones').check();
+  await page.locator('#contact').check();
+  await page.locator('#support').check();
+  await page.locator('#residuals').check();
+  await page.locator('#landingStudy').check();
+  await expect(page.locator('#landingInfo')).toContainText('substeps',{timeout:30000});
+  await page.locator('#stage').screenshot({path:info.outputPath('landing-comparison.png'),timeout:30000});
+  await page.locator('#landingStudy').uncheck();
+  for(const angle of ['ringside','reverse']){
+    await page.locator('#angle').selectOption(angle);
+    const {ep}=take,grip=ep.marks.find(m=>m.label==='Tie-up').tick;
+    for(const t of [0,grip,ep.beat-25,ep.beat-8,ep.beat,ep.both-12]){
+      await seek(t);
+      await page.locator('#stage').screenshot({path:info.outputPath(angle+'-'+t+'.png'),timeout:30000});
+    }
+  }
+  await page.locator('#reviewedTake').check();await page.locator('#acceptTake').click();
+  await page.locator('#rejectTake').click();await expect(page.locator('#practice')).toBeDisabled();
+  const decision=JSON.parse(await readFile(await save('#saveDecision','decision.json'),'utf8'));
+  expect(decision).toMatchObject({sha256:take.sha256,decision:'rejected',trainingApproved:false,canPublish:false});
+  await page.locator('#clear').click();
+  await page.locator('#openSource').click();
+  await page.locator('#videoFile').setInputFiles(film);
+  const bytes=await readFile(motion);bytes[bytes.length-1]^=1;
+  await page.locator('#packet').setInputFiles({name:'bad.frwm',mimeType:'application/octet-stream',buffer:bytes});
+  await page.locator('#authorized').check();await page.locator('#attach').click();
+  await expect(page.locator('#error')).toContainText('checksum');
+  await page.locator('#packet').setInputFiles(motion);await page.locator('#attach').click();
+  await expect(page.locator('#takeReview')).toBeVisible({timeout:90000});
+  await page.locator('#reviewedTake').check();await page.locator('#acceptTake').click();
+  await page.locator('#practice').click();
+  await expect(page.locator('#drillDeck')).toHaveAttribute('data-state','armed');
+  await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','take');
+  await expect(page.locator('#source')).toBeHidden();
+  await page.locator('#begin').click();
+  await page.waitForFunction(()=>document.querySelector('#counter').dataset.tone==='go',null,{timeout:12000});
+  await page.keyboard.press('g');
+  await expect(page.locator('#drillDeck')).toHaveAttribute('data-state','replay',{timeout:45000});
+  await expect(page.locator('#result')).toContainText('reversed');
+  await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','original');
+  await page.locator('#other').click();await page.locator('#toResult').click();
+  await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','take');
+  await page.screenshot({path:info.outputPath('counterfactual.png')});
+  await page.locator('#practice').click();await page.locator('#clear').click();
+  await expect(page.locator('#takeReview')).toBeHidden();
+  await expect(page.locator('#practice')).toBeEnabled();
+  expect(faults).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+// Only the compiler's fresh in-house synthetic job may enter this path.
+if(process.env.FRWF_CALIBRATION_JOB)test('offline MP4 and compiled take use the same fitted counter drill',async({page},info)=>{
+  test.setTimeout(300000);
+  const dir=process.env.FRWF_CALIBRATION_JOB;
+  const film=join(dir,'calibration-0.mp4'),motion=join(dir,'take.frwm');
+  const take=await decodeTake(await readFile(motion));
+  expect(take.header.source).toBe('engine-simulation');
+  expect(take.header.rightsRef).toBe('fresh-engine-calibration');
+  expect(take.header.views[0].sha256).toBe(createHash('sha256').update(await readFile(film)).digest('hex'));
+  const faults=[];
+  page.on('pageerror',e=>faults.push(e.message));
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto('/motion-lab');
+  await expect(page.locator('#practice')).toBeEnabled({timeout:120000});
+  if(take.header.seat)await page.locator('#seat').selectOption('1');
+  await expect(page.locator('#openSource')).toBeEnabled({timeout:120000});
+  await page.locator('#openSource').click();
+  await page.locator('#videoFile').setInputFiles(film);
+  await page.locator('#packet').setInputFiles(motion);
+  await page.locator('#authorized').check();await page.locator('#attach').click();
+  await expect(page.locator('#takeReview:visible,#error:not(:empty)')).toBeVisible({timeout:90000});
+  expect(await page.locator('#error').textContent()).toBe('');
+  await expect(page.locator('#takeIdentity')).toContainText(take.sha256.slice(0,12));
+  for(const angle of ['ringside','reverse']){
+    await page.locator('#angle').selectOption(angle);
+    for(const {tick} of take.ep.marks){
+      await page.locator('#seek').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input'));},tick);
+      await expect(page.locator('#guideLabel')).toContainText('Source '+tick+'.00');
+      await expect(page.locator('#source')).toHaveAttribute('data-pending','false');
+      await page.locator('#stage').screenshot({path:info.outputPath('mp4-'+angle+'-'+tick+'.png'),timeout:30000});
+    }
+  }
+  await page.locator('#reviewedTake').check();await page.locator('#acceptTake').click();
+  await page.locator('#practice').click();
+  await expect(page.locator('#drillDeck')).toHaveAttribute('data-state','armed');
+  await page.locator('#begin').click();
+  await expect(page.locator('#drillDeck')).toHaveAttribute('data-state','replay',{timeout:45000});
+  await page.locator('#toResult').click();
+  await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','take');
+  await page.screenshot({path:info.outputPath('mp4-practice.png')});
+  await page.locator('#other').click();await page.locator('#toResult').click();
+  await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','original');
+  expect(faults).toEqual([]);
+});

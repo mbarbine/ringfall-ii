@@ -94,6 +94,7 @@ export function direction(guide,t,i,from,to){
   if(axis.length()<.025||axis.length()>1.4)return null;
   const donor=guide.kind==='scripted-donor';
   let weight=donor?.58:a.basis===b.basis && a.basis.startsWith('manual-')?.36:.22;
+  if(guide.kind==='compiled-video')weight*=Math.min(a.confidence,b.confidence);
   if(!donor)imageBearing(axis,a,b,guide.yaw);
   axis.normalize();
   // Short, zero-phase angular average, never across a missing sample or

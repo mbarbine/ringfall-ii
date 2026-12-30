@@ -5,6 +5,8 @@ import {loadActor} from '../../src/actors.js';
 import {highlightFrame} from '../../src/highlight-desk.js';
 import {audit,bakeFrame,rigCache} from './fit.js';
 import {scenario,beginTrial,contrast,fittedDifference,lastAge} from './decision.js';
+import {matchPractice} from '../../src/motion-lab-matching.js';
+import {applyPose} from './native.js';
 
 const $=id=>document.getElementById(id),label=(id,text)=>{
   if($(id).textContent!==text)$(id).textContent=text;
@@ -17,7 +19,7 @@ const ids=['chad','dale'];
 const menu=['drillTitle','drillHud','drillDeck','lesson'];
 const firstShot={live:true};
 
-async function recording(){
+async function recording(getTake,now){
   const actors=[];
   try{
     for(const id of ids){
@@ -26,11 +28,23 @@ async function recording(){
       actors.push(a);
     }
     const cache=rigCache(actors);
-    let tick=0;
+    let tick=0,previous,diverged=false;
     return {record(row){
       if(row.match.tick!==tick++)throw Error('Missing chronological pose');
       row.players=bakeFrame(row,actors);
       row.snapshot=cache.save();
+      const take=getTake();
+      if(take&&!diverged){
+        const sample=matchPractice([take],row,previous,now());
+        // Once a command branches out of the take, never graft a later
+        // matching pose onto the new outcome or recovery.
+        if(!sample)diverged=true;
+        else {
+          row.players=sample.frame.players;
+          row.transfer=sample;
+        }
+        previous=row.players;
+      }
     },release:()=>actors.splice(0).forEach(a=>a.release())};
   }catch(e){
     actors.forEach(a=>a.release());
@@ -113,7 +127,7 @@ function summary(ep,{sweep,fork,result,other,alternative,difference,warnings},in
   label('fork','Lavender shows the other pose at the same tick. It ends when that take ends.');
 }
 
-export function practiceController({getStage,getCache,available,returnToReview}){
+export function practiceController({getStage,getCache,available,returnToReview,getTake=()=>null,now=Date.now}){
   let state='closed',round=0,wins=0,played=0,generation=0,trial=null,card=null,writer=null;
   let pair=null,index=0,tick=0,elapsed=0,last=null,rolling=false,readyAt=0;
   let inspection=null;
@@ -145,8 +159,20 @@ export function practiceController({getStage,getCache,available,returnToReview})
     cache.restore(row.snapshot);
     stage.actors.forEach((a,i)=>a.qualification=row.players[i].fit);
     const angle=ep.live?'ringside':$('filmAngle').value;
+    const take=getTake();
+    // Apply to the separate display rig *after* restoring the original
+    // snapshot. Neither the scratch pose history nor the command tape is
+    // modified. A reversal immediately resumes the original performance.
+    const sample=take&&row.transfer;
+    if(sample)stage.actors.forEach((a,i)=>applyPose(a,sample.rigs[i],sample.frame.local[i]));
+    const source=$('practiceSource');
+    source.dataset.mode=sample?'take':'original';
+    label('practiceSource',sample?'Local take '+take.id.slice(0,10)+' · '+(sample.frame.players.some(
+      p=>p.edits.some(e=>Array.isArray(e.basis)))?'Video guidance':'Fitted support')+
+      ' · Match rules still control the result.':take?'Original game motion · This branch differs from the take.':
+      'Game poses on fitted rigs. No video input. Attempts stay in this tab and are cleared when you exit practice.');
     stage.draw(row,ep,{angle,reduced:$('quiet').checked,mesh:true,floor:true,alternative:echo},
-               row.players,[],null,null);
+               sample?.frame.players??row.players,[],null,sample?.frame.geometry??null);
   }
   function draw(){
     if(!active())return;
@@ -224,7 +250,8 @@ export function practiceController({getStage,getCache,available,returnToReview})
     discard();
     const token=generation;
     phase('loading');
-    card=scenario(round);
+    const take=getTake();
+    card=take?{seat:take.seat,approach:take.approach,wait:0}:scenario(round);
     getStage().reset();
     $('windowChart').hidden=true;
     $('cadence').hidden=true;
@@ -239,7 +266,7 @@ export function practiceController({getStage,getCache,available,returnToReview})
     label('fork','');
     facts([['Defending',defender],['Opening',card.approach?'Walk in':'Close start'],['Attack','Dockyard Slam']]);
     score();say('Preparing the opening');
-    const pending=await recording();
+    const pending=await recording(getTake,now);
     if(token!==generation){pending.release();return;}
     writer=pending;
     trial=beginTrial(card,$('pace').value==='learn'?.5:1);
@@ -253,7 +280,7 @@ export function practiceController({getStage,getCache,available,returnToReview})
       // insert, discard or duplicate the first simulation tick.
       const initial=trial.row;
       trial=beginTrial(card,$('pace').value==='learn'?.5:1);
-      Object.assign(trial.row,{snapshot:initial.snapshot,players:initial.players});
+      Object.assign(trial.row,{snapshot:initial.snapshot,players:initial.players,transfer:initial.transfer});
     }
     readyAt=performance.now();
     phase('playing');trial.resume(readyAt);draw();
@@ -336,7 +363,7 @@ export function practiceController({getStage,getCache,available,returnToReview})
     await nextFrame();
     if(token!==generation)return;
     const meta=contrast(card,mine,requested),other=meta.other;
-    const scratch=await recording();
+    const scratch=await recording(getTake,now);
     try{
       let at=performance.now();
       for(const row of other.frames){
