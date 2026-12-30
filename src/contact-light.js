@@ -56,15 +56,22 @@ export class ContactLight {
     this.anchor = new T.Vector3();
     const eye = new T.Vector3();
     const lift = new T.Vector3();
+    const forward = new T.Vector3();
     this.sprite.onBeforeRender = (_renderer,_scene,camera) => {
       if (!this.sprite.material.depthTest) return;
       // Repeat from the captured world anchor for each eye/pass or replay.
       camera.getWorldPosition(eye);
       const distance = lift.subVectors(eye,this.anchor).length();
-      if (camera.isOrthographicCamera) camera.getWorldDirection(lift).negate();
+      camera.getWorldDirection(forward);
+      const depth = -lift.dot(forward);
+      const clearance = depth-(camera.near??.05);
+      // The near plane is perpendicular to the viewing direction, not a sphere
+      // around the eye. Convert view depth to distance along the lift ray.
+      const available = camera.isOrthographicCamera ? clearance
+        : depth>0 ? clearance*distance/depth : 0;
+      if (camera.isOrthographicCamera) lift.copy(forward).negate();
       else lift.divideScalar(distance || 1);
-      // Do not move a cue into the near plane in especially tight views.
-      const bias = Math.min(maxDepthBias,Math.max(0,(distance-(camera.near??.05))*.25));
+      const bias = Math.min(maxDepthBias,Math.max(0,available*.25));
       this.sprite.position.copy(this.anchor).addScaledVector(lift,bias);
       this.sprite.updateWorldMatrix(false,false);
     };
