@@ -102,7 +102,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // start cannot authenticate descendants, but a later ordered sibling can.
   const admitted=Number.isFinite(started)&&(parent?.epoch!==epoch||
    (parent.admitted&&started>=parent.lastChildEnd));
-  const current={epoch,childMs:0,lastChildEnd:started,admitted,valid:admitted};
+  const current={epoch,childMs:0,lastChildEnd:started,recordedEnd:null,admitted,valid:admitted};
   span=current;
   try{return operation();}
   finally{
@@ -112,8 +112,16 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
     const valid=Number.isFinite(elapsed)&&elapsed>=0&&current.valid&&
      ended>=current.lastChildEnd&&current.childMs<=elapsed;
     if(parent?.epoch===epoch){
-     if(valid){parent.childMs+=elapsed;parent.lastChildEnd=ended;}
-     else parent.valid=false;
+     if(valid){parent.childMs+=elapsed;parent.lastChildEnd=parent.recordedEnd=ended;}
+     else{
+      parent.valid=false;
+      // A failed enclosing span cannot erase its completed descendants.
+      // Retain their watermark, not an unverified start or end of the span.
+      if(current.recordedEnd!==null){
+       parent.lastChildEnd=Math.max(parent.lastChildEnd,current.recordedEnd);
+       parent.recordedEnd=parent.lastChildEnd;
+      }
+     }
     }
     if(valid){
      const bucket=(opening?openingStages:stages)[stageNames.includes(name)?name:'other'];
