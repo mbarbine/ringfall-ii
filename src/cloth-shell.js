@@ -217,7 +217,11 @@ export function shellContacts(mesh,geometry){
                 if(test(j*3,k,-1))return pass(0);
                 continue;
               }
-              if(X<bounds[q]||x>bounds[q+3]||Y<bounds[q+1]||y>bounds[q+4]||Z<bounds[q+2]||z>bounds[q+5])continue;
+              // Most candidates share a cell but miss on different axes.
+              // Reduce all six strict comparisons to one branch, preserving
+              // the stored Float32 bounds and inclusive touching faces.
+              if((X<bounds[q])|(x>bounds[q+3])|(Y<bounds[q+1])|(y>bounds[q+4])|
+                 (Z<bounds[q+2])|(z>bounds[q+5]))continue;
               if(test(k,j*3,iteration)){
                 if(verify)return pass(0);
                 changed[a]=changed[b]=changed[c]=changed[d]=changed[e]=changed[f]=iteration;

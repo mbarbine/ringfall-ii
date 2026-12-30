@@ -10,29 +10,31 @@ const dot=(x,y,z,a,b,c)=>x*a+y*b+z*c;
 // Split at both stationary points before bracketing. An endpoint sign
 // check alone misses a crossing followed by a second crossing in one step.
 export function volumeRoots(a,b,c,d,visit){
-  const f=t=>((a*t+b)*t+c)*t+d;
-  let lo=0,u=d;
-  function interval(hi){
-    if(hi<=lo||hi>1)return;
-    const v=f(hi);
+  // A cubic has at most two stationary points. Keep both boundaries in
+  // locals instead of allocating a polynomial and interval callback for
+  // every feature. Preserve endpoint visits and all 30 bisections.
+  let lo=0,u=d,first=0,second=0,stops=0;
+  const disc=b*b-3*a*c;
+  if(Math.abs(a)<1e-18){
+    if(Math.abs(b)>1e-18){first=-c/(2*b);stops=1;}
+  }else if(disc>0){
+    const root=Math.sqrt(disc),x=(-b-root)/(3*a),y=(-b+root)/(3*a);
+    first=Math.min(x,y);second=Math.max(x,y);stops=2;
+  }
+  for(let i=0;i<=stops;i++){
+    const hi=i===stops?1:i===0?first:second;
+    if(hi<=lo||hi>1)continue;
+    const v=((a*hi+b)*hi+c)*hi+d;
     if(u*v<0){
       let x=lo,y=hi;
       for(let k=0;k<30;k++){
         const mid=(x+y)*.5;
-        if(u*f(mid)>0)x=mid;else y=mid;
+        if(u*(((a*mid+b)*mid+c)*mid+d)>0)x=mid;else y=mid;
       }
       visit((x+y)*.5);
     }else if(Math.abs(v)<1e-16)visit(hi);
     lo=hi;u=v;
   }
-  const disc=b*b-3*a*c;
-  if(Math.abs(a)<1e-18){
-    if(Math.abs(b)>1e-18)interval(-c/(2*b));
-  }else if(disc>0){
-    const x=(-b-Math.sqrt(disc))/(3*a),y=(-b+Math.sqrt(disc))/(3*a);
-    interval(Math.min(x,y));interval(Math.max(x,y));
-  }
-  interval(1);
 }
 
 // The same world axis must separate the two features at both ends.
@@ -276,7 +278,10 @@ function constraints(left,right,previous,world,rep,inside){
   const indices=paired?Uint32Array.from(right.index,i=>i+split/3):index;
   const terminals=paired?null:left.terminals;
   const sums=new Float64Array(world.length),hits=new Uint32Array(rep.length);
-  const proposal=world.slice(),start=world.slice();
+  // No positions change during visit(). All corrections accumulate in
+  // sums, so the current world is already the immutable proposal for this
+  // pass. Capture the rollback origin only before the first actual write.
+  const proposal=world,start=world.slice();
   let collisions=0;
   function add(i,w,x,y,z){
     if(Math.abs(w)<1e-9)return;
@@ -303,12 +308,16 @@ function constraints(left,right,previous,world,rep,inside){
     if(rep[a]===rep[d]||rep[a]===rep[e]||rep[a]===rep[f]||
        rep[b]===rep[d]||rep[b]===rep[e]||rep[b]===rep[f]||
        rep[c]===rep[d]||rep[c]===rep[e]||rep[c]===rep[f])return;
-    for(let k=0;k<3;k++){
-      const x=3*index[i+k],y=3*index[i+(k+1)%3];
-      feature(3*d,3*e,3*f,x,false);
-      feature(3*a,3*b,3*c,3*indices[j+k],false);
-      for(let l=0;l<3;l++)feature(x,y,3*indices[j+l],3*indices[j+(l+1)%3],true);
-    }
+    // Three rows in the historic order. Visit the opposing vertex/face
+    // features first, then this edge against DE, EF and FD. Keeping each
+    // offset local avoids repeated index reads and modulo in this loop.
+    const A=a*3,B=b*3,C=c*3,D=d*3,E=e*3,F=f*3;
+    feature(D,E,F,A,false);feature(A,B,C,D,false);
+    feature(A,B,D,E,true);feature(A,B,E,F,true);feature(A,B,F,D,true);
+    feature(D,E,F,B,false);feature(A,B,C,E,false);
+    feature(B,C,D,E,true);feature(B,C,E,F,true);feature(B,C,F,D,true);
+    feature(D,E,F,C,false);feature(A,B,C,F,false);
+    feature(C,A,D,E,true);feature(C,A,E,F,true);feature(C,A,F,D,true);
   }
   function interval(x,y){
     // Intersect each axis's interval of possible overlap. Two boxes may
@@ -394,14 +403,15 @@ function constraints(left,right,previous,world,rep,inside){
   }
   return function project(){
     let total=0;
-    start.set(world);
     for(let pass=0;pass<(paired?5:3);pass++){
-      hits.fill(0);sums.fill(0);collisions=0;
-      proposal.set(world);
+      // A clean pass never touches the accumulators, including when the
+      // next query is a rewind or another pose at the same tick.
+      if(collisions){hits.fill(0);sums.fill(0);collisions=0;}
       left.refit(previous,proposal);
       if(paired)right.refit(previous,proposal,split);
       visit(0,0);
       if(!collisions)break;
+      if(!pass)start.set(world);
       total+=collisions;
       // Isolated hits can spend the full travel budget. In a broad
       // compression distribute contact through the panel fit instead
@@ -442,16 +452,15 @@ export function sweepShell(mesh,geometry){
     if(moving&&!(free&&wasQuiet)){
       // Remove the common rigid motion first. A half-turn at a landing
       // must not interpolate every sleeve through the centre of the torso.
-      previous.set(from);
       if(mesh.frame){
         const m=motion.copy(mesh.frame).multiply(priorFrame).elements;
         for(let i=0;i<previous.length;i+=3){
-          const x=previous[i],y=previous[i+1],z=previous[i+2];
+          const x=from[i],y=from[i+1],z=from[i+2];
           previous[i]=m[0]*x+m[4]*y+m[8]*z+m[12];
           previous[i+1]=m[1]*x+m[5]*y+m[9]*z+m[13];
           previous[i+2]=m[2]*x+m[6]*y+m[10]*z+m[14];
         }
-      }
+      }else previous.set(from);
       total=project();
       if(total)refitStatic?.();
     }
