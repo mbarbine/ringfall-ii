@@ -1,23 +1,10 @@
 // src/pwa.js
 // Keep installation, offline storage and app lifecycle outside the combat loop.
+import {safeLaunchURL} from "./pwa-launch-url.js";
+export {safeLaunchURL};
 const idleTimeout=10_000;
 const downloadTimeout=45_000;
 const pendingLaunchMessage="A new FRWF2 link is waiting. Return to the match desk to open it.";
-const safeRootPaths=new Set(["/","/index.html"]);
-const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","angle","t","view","rate","source","seed"]);
-
-export function safeLaunchURL(value,origin) {
-  try {
-    if(typeof value!=="string"||value.length>2048)return null;
-    const url=new URL(value,origin);
-    if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
-    if([...url.searchParams.keys()].some(key=>!launchKeys.has(key)))return null;
-    if([...url.searchParams.values()].some(value=>value.length>120||/[\u0000-\u001f]/.test(value)))return null;
-    if(url.searchParams.has("room")&&!/^[0-9a-f-]{36}$/.test(url.searchParams.get("room")))return null;
-    url.hash="";
-    return url.href;
-  } catch { return null; }
-}
 
 // The worker's retained-generation redirect is document identity, not a public launch argument.
 function launchIdentity(value,origin,initialDocument=false) {

@@ -1,0 +1,18 @@
+// src/pwa-launch-url.js
+// Admit unambiguous, same-origin app launch routes.
+const safeRootPaths=new Set(["/","/index.html"]);
+const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","angle","t","view","rate","source","seed"]);
+
+export function safeLaunchURL(value,origin) {
+  try {
+    if(typeof value!=="string"||value.length>2048)return null;
+    const url=new URL(value,origin);
+    if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
+    const keys=[...url.searchParams.keys()];
+    if(new Set(keys).size!==keys.length||keys.some(key=>!launchKeys.has(key)))return null;
+    if([...url.searchParams.values()].some(value=>value.length>120||/[\u0000-\u001f]/.test(value)))return null;
+    if(url.searchParams.has("room")&&!/^[0-9a-f-]{36}$/.test(url.searchParams.get("room")))return null;
+    url.hash="";
+    return url.href;
+  } catch { return null; }
+}
