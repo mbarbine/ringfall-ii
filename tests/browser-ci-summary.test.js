@@ -33,6 +33,13 @@ test('raw bytes unchanged, separate output, stale summary removed on failure',()
   writeFileSync(input,'{broken');assert.throws(()=>writeBrowserCiSummary(root));assert(!existsSync(output));assert.equal(readFileSync(input,'utf8'),'{broken');
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+test('verification declares all three triggers and retains a read-only checkout',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+ const events=workflow.split(/^on:\s*\n/m)[1].split(/^permissions:/m)[0];
+ assert.deepEqual(events.match(/^  \w+:[ \t]*$/gm),['  push:','  pull_request:','  workflow_dispatch:']);
+ assert.match(events,/^    branches: \[main\]$/m);
+ assert.match(workflow,/^permissions:\n  contents: read\n\w/m);
+});
 test('browser workflow uploads only the separately derived summary',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  const uploads=workflow.split(/(?=^      - uses: actions\/upload-artifact@)/m);
