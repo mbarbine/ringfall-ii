@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,16 +22,46 @@ def digest(path: Path) -> str:
 
 def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".partial")
-    with temporary.open("w", encoding="utf-8") as f:
-        json.dump(value, f, indent=2, allow_nan=False)
-        f.write("\n")
-    os.replace(temporary, path)
+    # A unique mode-0600 sibling avoids following a stale partial symlink or
+    # exposing source-derived receipt content through the caller's umask.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=f".{path.name}.", suffix=".partial", delete=False) as f:
+            temporary = Path(f.name)
+            json.dump(value, f, indent=2, allow_nan=False)
+            f.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def _reject_constant(value: str) -> Any:
+    raise ValueError(f"Nonfinite JSON: {value}")
+
+
+def _finite_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        _reject_constant(value)
+    return result
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key in private evidence.")
+        result[key] = value
+    return result
 
 
 def load_json(path: Path) -> Any:
+    # Receipts must have one interpretation; parse_constant alone misses overflow.
     with path.open(encoding="utf-8") as f:
-        return json.load(f, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"Nonfinite JSON: {value}")))
+        return json.load(f, parse_constant=_reject_constant, parse_float=_finite_float,
+                         object_pairs_hook=_unique_object)
 
 
 def contained(root: Path, relative: str) -> Path:
