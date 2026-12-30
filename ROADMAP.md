@@ -1,5 +1,15 @@
 # Ringfall II production roadmap
 
+## Current state — December 29, 2026
+
+- **Production:** version `e29baa62` at 100% (deployment `cafdd238`, December 29, 2026, 17:59:47Z), deployed by Michael himself; Michael deploys FRWF2 himself, through his own route, outside the estate sequencing gate's deploy mechanics. Production source correspondence to `ea6db56d` is inferred from timing, not byte-proven.
+- **`/motion` is fixed live:** it redirects to the Motion Lab (`/motion-lab`); route commits `b534ab9f` and `3ec0d1a0` are in the production source's ancestry, and an estate record verified the fix live on production versions `0aff5080` / `f667f6d2` (v0.5.3).
+- **Main is ahead of production.** The Final Polish line and the December 29–30 evidence and verification commits on main (gameplay-evidence authority-tick work, A01 journal continuity and settlement, Render Lab cleanup retention, and highlight-capture finalization fixes, per their commit messages) are undeployed until Michael deploys them.
+- **Open items, not done:** there is no `?combat=1` game mode (that flag gates only `tools/move-atlas.html`); Change 3 is absent; browser-level gameplay verification remains open. The in-game combat loop itself is integrated.
+- **Health:** the estate error audit of December 29, 2026 found FRWF2 clean: 0 error-level events in 24 hours.
+
+Historical milestones below are retained unchanged.
+
 ## December 26 execution directive
 
 Full-scope development is approved. Run the existing six workstreams concurrently where authorized resources permit, plus player-informed AI refinement and schedule engineering. Sequence by critical path: establish actual runner and startup/freeze evidence, qualify native gameplay and rendering, validate edge/media/data delivery, then expand validated move, world, realism and streaming capabilities without reducing quality. New development need not wait for a separate freeze-exit authorization; each runtime release and policy promotion still needs its own evidence and approval boundaries. [Execution and provenance](docs/AI-REFINEMENT-AND-SCHEDULING.md) · [Cloudflare headroom](docs/CLOUDFLARE-HEADROOM.md) · [Current gaps](docs/CURRENT-STATE.md). Retain the historical milestones below.
