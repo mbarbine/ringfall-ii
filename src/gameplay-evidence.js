@@ -25,11 +25,11 @@ export function createGameplayEvidence(limit=600){
  const impacts=createImpactEvidence();
  let motionWarnings,receiptTotals;
  let frameP95Ms,drawP95Ms,frameStatsDirty;
- let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
+ let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
  function reset(){
   impacts.reset();pairMotion.reset();poseMotion.reset();poseHandoff.reset();footSlide.reset();motionWarnings=[];receiptTotals={};
   frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
-  lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
+  lastAt=lastTick=progressTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
   seenModes=new Set();seenMoves=new Set();fitCounts={};
   frameP95Ms=drawP95Ms=null;frameStatsDirty=true;
  }
@@ -69,13 +69,15 @@ export function createGameplayEvidence(limit=600){
  }
  function frame(m,visual,actors,at,drawMs){
   authority(m);
-  if(!visual||!Array.isArray(visual.players)||!finite(at)||!finite(drawMs)||drawMs<0||!finite(m?.tick)||!finite(visual.tick)||visual.tick>m.tick+1e-6){issue('invalid-frame',{tick:m?.tick});return;}
+  if(!visual||!Array.isArray(visual.players)||!finite(at)||!finite(drawMs)||drawMs<0||!Number.isSafeInteger(m?.tick)||m.tick<0||!finite(visual.tick)||visual.tick>m.tick+1e-6){issue('invalid-frame',{tick:m?.tick});return;}
   if(lastAt!==null&&at<lastAt){issue('clock-reversed',{tick:m.tick});return;}
   const gap=lastAt===null?null:at-lastAt;
   if(gap!==null)maxFrameGapMs=Math.max(maxFrameGapMs,gap);
   if(lastTick!==null&&m.tick<lastTick)issue('authority-reversed',{tick:m.tick,previous:lastTick});
-  if(lastTick!==m.tick||progressAt===null)progressAt=at;
-  if(m.phase==='live'&&m.tick>0)maxClockStallMs=Math.max(maxClockStallMs,at-progressAt);
+  // Only a new authority high-water tick is progress within this card.
+  // A regression to zero cannot masquerade as an intentional opening.
+  if(progressTick===null||m.tick>progressTick){progressTick=m.tick;progressAt=at;}
+  if(m.phase==='live'&&progressTick>0)maxClockStallMs=Math.max(maxClockStallMs,at-progressAt);
   lastTick=m.tick;lastAt=at;total++;
   const players=visual.players.map((f,i)=>{
    const actor=actors?.[i],bones=Object.fromEntries(names.map(name=>[name,point(actor?.bones?.[name])]));
