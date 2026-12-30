@@ -11,6 +11,7 @@ export function createReplayRetentionScheduler(store, {
   }
   let running = false, ready = false, timer = null, generation = 0, nextAt = null;
   let lastSeen = -1, refreshing = false, timerConsumed = false, knownDeadline = null;
+  let clockRecoveryAttempted = false;
   function disarm() {
     generation++;
     const old = timer;
@@ -45,6 +46,7 @@ export function createReplayRetentionScheduler(store, {
       throw Error('Retention clock invalid or regressed');
     }
     lastSeen = at;
+    clockRecoveryAttempted = false;
     return at;
   }
   function refresh() {
@@ -109,7 +111,14 @@ export function createReplayRetentionScheduler(store, {
           // An early failed wake must not replace a known expiry with a later idle poll.
           // A due cutoff gets a bounded short retry rather than a busy loop.
           try { retryAt = readClock(); } catch { /* clock unavailable: retry conservatively */ }
-          retryDelay = Math.min(retryDelay, retryAt === undefined || knownDeadline <= retryAt ? 1000 : knownDeadline - retryAt);
+          if (retryAt === undefined && lastSeen < knownDeadline && !clockRecoveryAttempted) {
+            // The last trusted cutoff may be imminent. Try once promptly, then
+            // back off on a sustained clock outage rather than spinning.
+            clockRecoveryAttempted = true;
+            retryDelay = 1;
+          } else {
+            retryDelay = Math.min(retryDelay, retryAt === undefined || knownDeadline <= retryAt ? 1000 : knownDeadline - retryAt);
+          }
         }
         if (running && arm(null, retryDelay) && retryAt !== undefined && retryAt < knownDeadline) {
           // Retry registration can consume the remaining retention window too.
