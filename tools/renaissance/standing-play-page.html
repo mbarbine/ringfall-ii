@@ -9,7 +9,9 @@
   canvas{display:block;width:100vw;height:calc(100vh - 54px)}
   nav{display:flex;align-items:center;gap:12px;padding:8px 18px}
   body.with-stick canvas{height:calc(100vh - 148px)}
-  #stick{position:relative;flex:0 0 128px;height:128px;touch-action:none;
+  /* Updating the clock between down and up must never shift the stick. */
+  #clock{font-variant-numeric:tabular-nums}
+  #stick{position:relative;flex:0 0 128px;height:128px;touch-action:none;margin-inline-start:auto;
     background:radial-gradient(#263048 0 48%,#151d2b 49% 68%,#64718a 69% 70%,transparent 71%)}
   #stick::before{content:"";position:absolute;left:50%;top:50%;margin:-12px;width:24px;height:24px;
     background:#f4c858;border-radius:50%;pointer-events:none;transform:translate(var(--tx,0),var(--ty,0))}

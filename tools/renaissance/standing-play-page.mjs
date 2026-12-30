@@ -35,7 +35,7 @@ function trusted(e){
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,trusted,true);
 const pad=document.querySelector('#stick');
-let pointer=null,bookTrial;
+let pointer=null,bookTrial,badPointer;
 function trustedPointer(e){
   if(!ready||pad.hidden)return;
   const down=e.type==='pointerdown';
@@ -45,6 +45,8 @@ function trustedPointer(e){
   if(!e.isTrusted||active!==seat||events.length>=512||e.pointerType!=='mouse'||e.button!==0||
      rect.width!==128||rect.height!==128||Math.abs(offset)!==24||e.clientY!==rect.top+64||
      (down?pointer!==null:pointer!==e.pointerId)){
+    badPointer??={type:e.type,tick:m.tick,seat,active,width:rect.width,height:rect.height,
+      x:offset,y:e.clientY-rect.top-64,kind:e.pointerType,button:e.button,owned:pointer===e.pointerId};
     failed=true;return;
   }
   pointer=down?e.pointerId:null;
@@ -140,6 +142,7 @@ function draw(){
 }
 async function tick(){
   await nextFrame();
+  if(badPointer)throw Error('Rejected standing pointer '+JSON.stringify(badPointer));
   check(ready&&!failed&&active!==null&&document.visibilityState==='visible'&&m.phase==='live'&&
     !Array.from(navigator.getGamepads?.()??[]).some(Boolean),'Unexpected standing input or clock.');
   let raw;

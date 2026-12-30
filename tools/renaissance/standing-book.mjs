@@ -25,7 +25,9 @@ export function openBookTrial({book,options,local,seat},m,copy){
       if(f.mode==='attack'&&f.actionInstance!==starts.at(-1)?.instance)
         starts.push({tick,move:f.action,pressId:f.actionPressId,instance:f.actionInstance});
       for(const e of g.events)if(e.n>row.serial&&e.slot===seat&&e.type==='combo')
-        finishes.push({tick:e.t,code:e.comboCode,move:e.move});
+        // A standard streak can have no named recipe. Keep both keys on
+        // the JSON wire so this control survives an exact browser replay.
+        finishes.push({tick:e.t,code:e.comboCode??null,move:e.move??null});
       row.serial=g.serial;
     }
   }

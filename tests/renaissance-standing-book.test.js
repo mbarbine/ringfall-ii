@@ -40,6 +40,8 @@ for(const c of planPlay(...args).cases)
       const contact=p.visits[c.beat].contact;
       const valid=r=>verifyBook(r,c,!!i,contact,p.ticks);
       assert.equal(valid(p.books),true);
+      assert.deepEqual(JSON.parse(JSON.stringify(p.books)),p.books);
+      assert.ok(p.books.standard.finishes.some(e=>e.code===null&&e.move===null));
       assert.equal(p.visits[c.beat].outcome,i?'block':'hit');
       assert.equal(p.visits[3].move,'rail_cross');
       assert.ok(p.follow.owned);
