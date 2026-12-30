@@ -5,6 +5,7 @@ import {openDeskSection} from "./desk-navigation.mjs";
 import {test,expect} from "@playwright/test";
 import {createMatch,step,cleanInput,currentRules} from "../../src/simulation.js";
 import art from "../../src/data/visuals.json" with {type:"json"};
+import {REPLAY_RETENTION_MS} from "../../src/replay-tape.js";
 
 function savedMatTape(rules) {
   const m=createMatch({rules,mode:"training",drill:"mat",ids:["chad","dale"],venue:"dome",seed:32030});
@@ -101,6 +102,30 @@ function observeRenderers({tape,ids}) {
   }};
 }
 
+// Inspect the actual durable handoff. A successful migration removes
+// the old storage key. Neither replay nor a subsequent drill may replace
+// the original commands or restart the retention interval.
+async function retainedTape(page) {
+  const result=await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open("ringfall2-replays");
+    request.onupgradeneeded=()=>request.transaction.abort();
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      try{
+        const tx=db.transaction("tapes","readonly");
+        const read=tx.objectStore("tapes").get("legacy-last");
+        tx.oncomplete=()=>resolve({saved:read.result,old:localStorage.getItem("ringfall2.replay")});
+        tx.onabort=()=>reject(tx.error??Error("Unable to read migrated replay"));
+      }catch(error){reject(error);}
+      finally{db.close();}
+    };
+  }));
+  expect(result.old).toBeNull();
+  expect(result.saved).toBeDefined();
+  return result.saved;
+}
+
 async function renderedStage(page,index) {
   await expect.poll(()=>page.evaluate(index=>{
     const row=window.__rulesMigration.snapshot().renderers[index];
@@ -146,6 +171,10 @@ for(const rules of [30,31,32,37,38])test(`saved rules${rules}, current rules39 a
     await expect(page.locator("#overlay-kicker")).toHaveText("REPLAY · FINAL",{timeout:60000});
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete");
     await renderedStage(page,0);
+    const saved=await retainedTape(page);
+    expect(Number.isSafeInteger(saved.createdAt)).toBe(true);
+    expect(saved).toEqual({...tape,schema:1,kind:"legacy-replay",id:"legacy-last",highlights:[],
+      createdAt:saved.createdAt,expiresAt:saved.createdAt+REPLAY_RETENTION_MS});
     await page.locator("#overlay-actions").getByRole("button",{name:"Match desk",exact:true}).click();
 
     await page.locator("[data-mode=training]").click();
@@ -158,12 +187,13 @@ for(const rules of [30,31,32,37,38])test(`saved rules${rules}, current rules39 a
     await renderedStage(page,1);
     await page.keyboard.press("Escape");
     await page.locator("#overlay-actions").getByRole("button",{name:"Match desk",exact:true}).click();
-    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("ringfall2.replay")))).toEqual(tape);
+    expect(await retainedTape(page)).toEqual(saved);
 
     await page.getByRole("button",{name:"Last replay",exact:true}).click();
     await expect(page.locator("#overlay-kicker")).toHaveText("REPLAY · FINAL",{timeout:60000});
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete");
     await renderedStage(page,2);
+    expect(await retainedTape(page)).toEqual(saved);
     expect(await canvas.evaluate(node=>node===document.getElementById("arena"))).toBe(true);
     expect([...loadedModels].sort()).toEqual([...new Set(models)].sort());
     report=await page.evaluate(()=>window.__rulesMigration.finish());
