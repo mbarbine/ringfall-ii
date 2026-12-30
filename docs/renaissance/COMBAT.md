@@ -37,6 +37,8 @@ Times ending in `Ms` use the observing browser clock. `cueAt` uses audio-context
 
 Room diagnostics use the [admitted seat projection](../../src/room-input-readout.js) and a stable connection identity across changing frame objects. Only a received admitted frame supplies an authority heartbeat. Frame callbacks, input service, advancing room ticks and advancing poses are separate quantities. The local trace excludes tickets, URLs, seeds, other seats' input and state, raw commands, hidden choices, partner geometry and identity. Full local arena observations are unavailable in rooms. A projected public attack outcome is retained only for the admitted actor. No diagnostic flag changes who can issue commands.
 
+The room focus case uses a disposable Chromium profile and an anonymous test pipe. [The focus fixture](../../tests/browser/native-focus.mjs) switches off the automatic Playwright focus override when Chromium receives the command. A second session cannot release the original session’s override. The host opens a second blank tab and returns to its real lobby. The guest uses a separate browser context. The test checks focus before, during and after the switch and requires a new neutral packet. The real room service still supplies every decision. Brawl measures seat ticks, completed render submissions and advancing poses independently. Full local arena capture remains disabled in rooms.
+
 ## Reproduction
 
 Use a clean pinned checkout, original assets and the locked dependencies. Record full source and runtime identities. The focused unit and fitted-rig set is available independently of the longer browser and network runs.

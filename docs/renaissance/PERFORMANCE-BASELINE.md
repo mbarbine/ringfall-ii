@@ -11,6 +11,7 @@ REV=$(git rev-parse HEAD)
 npm run build
 npm run renaissance:endurance -- --root "$BASE" --mode benchmark --quality auto --out "$PRIVATE/prior"
 npm run renaissance:endurance -- --root . --mode benchmark --quality auto --out "$PRIVATE/current"
+npm run renaissance:endurance -- --root . --mode responsiveness --quality auto --out "$PRIVATE/ready"
 npm run renaissance:render -- --root . --revision "$REV" --out "$PRIVATE/paired"
 npm run renaissance:endurance -- --root . --mode combat --quality auto --out "$PRIVATE/combat"
 FRWF_BRAWL_OUT="$PRIVATE/brawl" npx playwright test tests/browser/multiplayer-input.spec.js -g 'ten-minute uninterrupted'
@@ -23,6 +24,7 @@ npm run renaissance:endurance -- --root . --mode rematch --quality auto --out "$
 | --- | --- | --- |
 | Original / current desk | 960 × 540 at DPR 1. Chad and Dale in the dome. Same quality selection and keyboard sequence, normal booker seeds, entrances and auto replay off. At least 30 active seconds | Time to the first observed running tick includes card preparation. The seeds, CPU reactions and browser schedules can differ. Use paired Render Lab runs for fixed-frame comparison |
 | [Render Lab](GRAPHICS.md) | Full arena, fixed seed, same simulation, both rendering orders at each of two resolutions | Check authority, draws, triangles, actual dimensions and hardware before interpreting comparisons. A WebGPU request can be unavailable. Separate untimed stills from timings |
+| Ready strikes | Repeated ordinary keyboard Punch and Kick presses at normal pace, after recovery with sufficient reserve | The [latency ledger](../../tools/renaissance/latency.mjs) targets 120 distinct eligible presses. F01 requires at least 100 at 60 Hz. Count each card, press and instance once. Keep the measured start when a pose is missing and report missing submissions separately |
 | Combat | Five-minute Iron Man cards. At least 600 active seconds and 36,000 total authority ticks | This tests prolonged local play across regulation cards. Count rematches separately |
 | Private Brawl | Two local keyboard clients, one v4 Worker match and live samples in both views. At least 600 seconds and 36,000 additional ticks per seat | Untimed format with light sparring, guarding and retreat to avoid an early ten-count. Any interruption, lost peer, new card, clock reversal, missing presentation, error or five-second gap fails the run. No WAN claim |
 | Rematch | At least 1,800 active seconds using ordinary 60-second sprints and the real Rematch control | Excludes result and menu time. Compare fresh per-card traces, gaps and action starts. Report heap series, growth and sustained trend. A fluctuating heap alone cannot establish a leak or its absence |

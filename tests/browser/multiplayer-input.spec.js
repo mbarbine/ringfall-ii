@@ -206,10 +206,12 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
 test('desktop host and mobile guest can both attack through independent v4 connections',async({baseURL,launchOptions,headless},info)=>{
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
   await nativeFocus({...launchOptions,headless},async(browser,overrides)=>{
-    const page=await browser.newPage({baseURL,viewport:{width:1280,height:800},
+    const context=await browser.newContext({baseURL,viewport:{width:1280,height:800},
       deviceScaleFactor:1,reducedMotion:'no-preference'});
-    try{await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:true,overrides});}
-    finally{await page.close();}
+    try{
+      const page=await context.newPage();
+      await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:true,overrides});
+    }finally{await context.close();}
   });
 });
 
