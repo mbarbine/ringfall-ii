@@ -69,7 +69,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { groundedDefenseCue } from "./grounded-defense-cue.js";
-import { inputCaption, interruptedStrike } from "./input-feedback.js";
+import { inputCaption, interruptedStrike, visibleWindup } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
 import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
@@ -2051,6 +2051,11 @@ function paintHud(m = match) {
   }
   // Apply the defender's context last, after standing, object and chase cues.
   showFloorPad(floor);
+  const windup=ws||replay||floor||!mobile.matches?"":visibleWindup(m,p);
+  const padRoot=$("game");
+  if(windup){
+    if(padRoot.dataset.windup!==windup)padRoot.dataset.windup=windup;
+  }else if(padRoot.hasAttribute("data-windup"))padRoot.removeAttribute("data-windup");
   if(floor?.cue&&!gym&&!timing)label(coach,floor.cue);
   if(floor&&!m.pin&&!m.standCount)label($("guard-cue"),floor.cue??floor.buttons.guard??"");
   const watching=Boolean(p.eliminated && m.options.mode==="royale" && !replay);

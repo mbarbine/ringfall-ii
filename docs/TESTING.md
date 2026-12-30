@@ -250,6 +250,8 @@ Run `node tools/capture-guard.mjs` with Playwright Chromium installed. Set `FRWF
 
 ### Ground entries and Quick Match touch delivery
 
+The [changing pad witness](renaissance/COMBAT.md#touch-on-a-changing-pad) distinguishes a missed coordinate from a captured or admitted command. The standing preflight waits for the visible incoming strike and ground layout to clear before requesting each one-shot touch. A down outside the buttons on the game surface fails the test, including one that lands after the layout changed.
+
 Run `node --test tests/ground-control-preview.test.js tests/ground-review.test.js tests/primary-touch.test.js` to check both seats, stamina boundaries, invalidated shortcuts, rope clearance, guarded lifts, apron alignment, local ground choices and the touch deadline. The combat review command also replays [32 defended takes](research/combat-atlas/README.md#ground-controls-and-defended-takes) and checks receiver joints against the original eight attacks. Keep the 66 unresolved catalog IDs separate from the recorded comparisons.
 
 Run `npm run test:browser -- tests/browser/quick-match-opening.spec.js` to exercise the real Quick Match entry path. The touch test reads the center of the visible, enabled primary button at every press and checks the topmost element there before sending one native touchscreen tap. The target read and tap share five seconds. A hidden or covered control, a slow target read or a missed deadline fails the run. The harness never retries a press.

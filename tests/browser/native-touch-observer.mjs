@@ -1,7 +1,7 @@
 // tests/browser/native-touch-observer.mjs
 // Observe trusted delivery without dispatching input or changing the game clock.
 export function observeNativeTouch() {
-  const events=[],timings=[],longTasks=[],active=new Map(),limit=256;
+  const events=[],timings=[],longTasks=[],outside=[],active=new Map(),limit=256;
   const append=(list,entry)=>{list.push(entry);if(list.length>limit)list.shift();};
   const control=target=>target?.closest?.('#game .buttons [data-control]')?.dataset.control??null;
   for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel']) {
@@ -9,6 +9,14 @@ export function observeNativeTouch() {
       const pointer=type.startsWith('pointer')||type==='lostpointercapture';
       if(pointer&&event.pointerType!=='touch')return;
       const action=control(event.target)??active.get(event.pointerId)??null;
+      // Retain a miss at the same coordinates even when the primary pair
+      // retired during native delivery. It never counts as a button edge.
+      if(!action&&pointer&&event.target?.closest?.('#game')&&event.type==='pointerdown'){
+        const game=document.getElementById('game');
+        append(outside,{type,at:performance.now(),timeStamp:event.timeStamp,pointerId:event.pointerId,
+          x:Math.round(event.clientX),y:Math.round(event.clientY),trusted:event.isTrusted,
+          floor:game.hasAttribute('data-floor'),windup:game.dataset.windup??null});
+      }
       if(!action)return;
       if(type==='pointerdown')active.set(event.pointerId,action);
       if(type==='pointerup'||type==='pointercancel')active.delete(event.pointerId);
@@ -30,6 +38,7 @@ export function observeNativeTouch() {
   }).observe({type:'longtask',buffered:true});
   Object.defineProperty(window,'frwfNativeTouchEvidence',{value:()=>({
     events:events.map(event=>({...event})),timings:timings.map(entry=>({...entry})),
+    outside:outside.map(row=>({...row})),
     longTasks:longTasks.map(entry=>({...entry})),activePointers:[...active].map(([pointerId,action])=>({pointerId,action})),
     eventTimingAvailable:supported.includes('event'),longTasksAvailable:supported.includes('longtask'),limit,
   })});

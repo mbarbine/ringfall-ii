@@ -65,3 +65,9 @@ The browser room cases exercise desktop host, touch host, immediate admission an
 ## Acceptance boundary
 
 Keep per-case failed, blocked and unrun results visible. Cross-check the [testing expectations](../USER-TESTING-EXPECTATIONS.md), [coverage ledger](../GAMEPLAY-COVERAGE.md) and [testing contract](../TESTING.md). The physical phone, controller, native GPU, WAN, ten-minute continuous bout, thirty-minute rematch soak and human motion review require their own evidence. A short run, multiple shorter cards, synthetic clocks, CPU fitting or software rendering cannot supply those results. The original F00–F10 gates, owner review and deployment decision remain separate.
+
+### Touch on a changing pad
+
+On a local mobile Singles card, a thin inner rim on Guard marks an opponent's visible strike windup when the player is standing ready and has guard stamina. Neither an unchosen CPU action nor a room opponent's future input enters this indicator. The hint ends on contact, on a floor layout or when Guard is already held. It cannot guarantee a block. The pad slots, key bindings, hit tests and authoritative moves are unchanged.
+
+The Quick Match trace stores unclaimed touch downs that reached the game outside its visible primary buttons separately. For example, on `606b521be2f584bdb7ce77466964678aa41063f4`, a knockdown on tick 504 retired the standing pad. The next OS gesture reached the game layer at tick 509. Counting resolution of the tap promise would have hidden this miss. The opening harness now waits in its existing 18-second preflight for the visible windup and fallen layout to clear. It still requires the first target read and native tap in five seconds, 32 ordered alternating down/up pairs, no misses or cancels, four advancing batches, the final clock target and the original total deadline. There is no retry, injected action or clock change. The first-Kick and ten eligible Punches exercise remains separate.

@@ -104,10 +104,10 @@ for(const device of ["keyboard","touch"]){
         const batchRecord={batch,before,inputs:[],after:null};progress.push(batchRecord);
         for(let i=0;i<8;i++){
           stage=`batch ${batch} input ${i}`;
-          // The fallen player's pad intentionally retires the standing pair.
-          // Wait for recovery before requesting the tap. Keep all 32 native
-          // edges and the original tap, progress and overall deadlines.
-          if(touch)await page.locator('#game[data-floor]').waitFor({state:'detached',timeout:18000});
+          // A painted attack can retire the standing pair between the
+          // center read and OS delivery. Start the same one-shot tap in a
+          // standing window. Never retry or credit an off-button gesture.
+          if(touch)await page.locator('#game:is([data-floor],[data-windup])').waitFor({state:'detached',timeout:18000});
           const requestedAtMs=performance.now()-began,action=i%2?'punch':'kick';
           pendingInput={batch,index:i,action,requestedAtMs};
           // Record the attempt before reading the target, even on an early result screen.
@@ -142,6 +142,7 @@ for(const device of ["keyboard","touch"]){
         expect(up.map(event=>event.pointerId)).toEqual(down.map(event=>event.pointerId));
         expect(nativeTouch.events.filter(event=>event.type==='pointercancel'||event.type==='touchcancel')).toEqual([]);
         expect(nativeTouch.activePointers).toEqual([]);
+        expect(nativeTouch.outside.filter(event=>event.trusted)).toEqual([]);
       }
       expect(errors).toEqual([]);
       stage='complete';await record('complete',{finalClock,errors});

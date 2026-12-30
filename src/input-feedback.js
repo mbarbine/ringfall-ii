@@ -1,6 +1,21 @@
 // src/input-feedback.js
-import {moves} from "./league.js";
+import {moves,moveAt} from "./league.js";
+import {canGuard} from "./kinetic-recovery.js";
 import {inputEffect} from "./input-effect.js";
+
+// Show pressure only for an attack already being performed in local Singles.
+// This never looks at the CPU's choice, predicts a hit or reserves a counter.
+export function visibleWindup(m,f) {
+  if(m.version!==39 || m.phase!=="live" || m.options.mode!=="singles" || m.players.length!==2 ||
+     m.pin || m.lock || m.standCount || m.result || m.intermission || f.eliminated)return "";
+  const rival=m.players[1-f.slot];
+  if(!rival || rival.eliminated || rival.mode!=="attack" || rival.target!==f.slot ||
+     rival.outside!==f.outside || rival.hit || !(rival.age>=0))return "";
+  const contact=Math.ceil(moveAt(rival.action,m.version)?.anticipationDuration*60);
+  if(!(rival.age<contact))return "";
+  return f.mode==="ready" && !f.guard && !f.launch && !f.flight && !f.rebound && !f.wire &&
+    !f.climb && !f.commit && canGuard(m,f) ? "guard" : "committed";
+}
 
 const names={fly:"Fly",kung:"Kung kick",smack:"Smack",slam:"Slam",drag:"Drag",headbutt:"Headbutt",throw:"Throw",punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
 export function inputCaption(f,tick,lastEventTick=-1) {

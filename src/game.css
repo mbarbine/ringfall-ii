@@ -913,6 +913,10 @@ dialog p {
 #game .buttons [data-control=punch] {background:linear-gradient(145deg,#ff865e,#fb4d27);border-color:#ff987f #fb552d #a52a0e;color:#1c0d08}
 #game .buttons [data-control=kick] {background:linear-gradient(145deg,#fff7e8,#ded6c8);color:#1d1b18;border-color:#fff #e2d9cb #998d7f}
 #game .buttons [data-control=guard] {border-color:#79bfd0 #5791a4 #204554;color:#c4f4ff;background:linear-gradient(155deg,#295066,#182f3d)}
+#game[data-windup=guard]:not([data-floor]) .buttons [data-control=guard]:not(.held):enabled {
+  box-shadow:inset 0 0 0 2px #adeefe,0 0 0 1px #102336;
+  color:#fff;
+}
 #game .buttons [data-control=action] {border-color:#edbd6a #ad8647 #5c401d;color:#ffd796}
 #game .buttons [data-control=action].urgent {color:#181006;background:#ffd170;border-color:#ffebbe}
 
