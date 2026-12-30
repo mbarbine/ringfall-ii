@@ -32,12 +32,17 @@ function refit(node,vertex){
 }
 
 function tree(probe,name){
-  const {indices,vertex}=probe.region(name);
+  return indexedTree(probe.region(name));
+}
+
+function indexedTree({indices,vertex}){
   let node=cache.get(indices);
   if(!node){
     const items=[];
     for(let k=0;k<indices.length;k+=3){
-      const ids=indices.slice(k,k+3);
+      // A full skin uses a typed index. Mapping a Vector3 into that
+      // storage would coerce it to a scalar during the initial BVH build.
+      const ids=[indices[k],indices[k+1],indices[k+2]];
       const tri=new Triangle(...ids.map(vertex));
       items.push({ids,tri,bounds:new Box3(),center:tri.getMidpoint(new Vector3())});
     }
@@ -95,6 +100,26 @@ export function handQuery(probes,i,k,name){
   return ()=>{
     probes[i].update();
     return surfaceDistance(tree(probes[i],k?'rightHand':'leftHand'),opponent);
+  };
+}
+
+// Only the holder moves while this query is alive. Measure the selected
+// patch separately from accidental interference anywhere else on the rival.
+export function supportQuery(probes,i,k){
+  const a=probes[i],b=probes[1-i];
+  b.update();
+  const full=indexedTree(b.skin),target=tree(b,'carry');
+  return {
+    gap(){
+      a.update();
+      return surfaceDistance(tree(a,k?'rightHand':'leftHand'),target).gap;
+    },
+    check(){
+      a.update();
+      const hand=surfaceDistance(indexedTree(a.armSkin(k,false)),full);
+      const arm=surfaceDistance(indexedTree(a.armSkin(k,true)),full);
+      return {handM:hand.gap,armM:arm.gap};
+    }
   };
 }
 

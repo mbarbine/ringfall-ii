@@ -198,7 +198,25 @@ export function bindGeometry(actor){
     }
     return y;
   }
-  return {update,boot,closest,handFloor,palmFloor,shin,wristFloor,hairFloor,hand:i=>hands[i].map(vertex),
+  // Unlike the regional gap, include seam triangles with any vertex
+  // belonging to this chain. Only materialize them for the support audit.
+  const sleeves=new Map();
+  function armSkin(k,lower){
+    if(k!==0&&k!==1)throw Error('Unknown fitted arm');
+    const side=sides[k],key=side+(lower?'Arm':'Hand');
+    if(!sleeves.has(key)){
+      const indices=body.geometry.index.array,list=[];
+      const re=new RegExp('^'+side+(lower?'Forearm$':'(Hand|Index|Little|Middle|Ring|Thumb)'));
+      for(let j=0;j<indices.length;j+=3){
+        const a=indices[j],b=indices[j+1],c=indices[j+2];
+        if(re.test(labels[a])||re.test(labels[b])||re.test(labels[c]))list.push(a,b,c);
+      }
+      if(!list.length)throw Error('Missing fitted sleeve');
+      sleeves.set(key,list);
+    }
+    return {indices:sleeves.get(key),vertex};
+  }
+  return {update,boot,closest,handFloor,palmFloor,shin,wristFloor,hairFloor,hand:i=>hands[i].map(vertex),armSkin,
     skin:{indices:body.geometry.index.array,vertex},
     region:name=>({indices:groups[name],vertex}),
     inventory:{palmSamples:palms.map(s=>s.length),wristTapeSamples:tape.map(s=>s.length),shinSamples:calves.map(s=>s.length),hairSamples:hair?.geometry.attributes.position.count??0,bootSamples:feet.map(s=>s.length),handSamples:hands.map(s=>s.length),handFloorSamples:handIds.map(s=>s.length),

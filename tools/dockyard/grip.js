@@ -95,7 +95,7 @@ function outward(other,k,name,origin){
   return offset.addScaledVector(axis,-Math.max(0,Math.min(p.distanceTo(pos(b)),offset.dot(axis)))).normalize();
 }
 
-function gripNodes(actor,k,full){
+export function gripNodes(actor,k,full){
   const {upper,lower,tip}=actor.contacts[k].arm;
   const nodes=[upper,lower,tip];
   if(full)nodes.push(...actor.fingers.filter(f=>f.side===actor.contacts[k].side).map(f=>f.bone));

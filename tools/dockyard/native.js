@@ -72,6 +72,19 @@ function worldPose(actor,rig){
   });
 }
 
+// Re-measure directly from both fitted skeletons. A detached replacement
+// grip uses the identical local transforms, FK and goal residual accounting.
+export function capturePair({actors,probes,rigs},row,edits,guide,previous){
+  const t=row.match.tick;
+  const players=actors.map((a,i)=>inspect(a,row.match.players[i],actors[1-i],edits[i]));
+  const geometry=measurePose(actors,probes,row,players);
+  const local=actors.map((a,i)=>locals(a,rigs[i],players[i],previous?.local[i]));
+  const source=guide?.frames[t]??null;
+  const projection=compareProjection(row,source,players,guide?.yaw);
+  const world=actors.map((a,i)=>worldPose(a,rigs[i]));
+  return {tick:t,players,geometry,local,world,projection,index:source?.index??null};
+}
+
 function* progress(iterator,start,scale){
   for(;;){
     const {value,done}=iterator.next();
@@ -118,13 +131,7 @@ export function* fitTrack(ep,base,guide,{correct=true,surface=false}={}){
     const edits=[[],[]];
     solvePair(row,actors,probes,steps[t],guide,release,edits,base.grip[t],entry,correct);
     if(surface)applySkin(actors,base.skin[t],edits);
-    const players=actors.map((a,i)=>inspect(a,row.match.players[i],actors[1-i],edits[i]));
-    const geometry=measurePose(actors,probes,row,players);
-    const local=actors.map((a,i)=>locals(a,rigs[i],players[i],frames[t-1]?.local[i]));
-    const source=guide?.frames[t]??null;
-    const projection=compareProjection(row,source,players,guide?.yaw);
-    const world=actors.map((a,i)=>worldPose(a,rigs[i]));
-    frames.push({tick:t,players,geometry,local,world,projection,index:source?.index??null});
+    frames.push(capturePair(base,row,edits,guide,frames[t-1]));
     yield (surface?.45:0)+(surface?.35:.8)*(t+1)/ep.frames.length;
   }
   const quality=audit(frames.map((r,i)=>({match:ep.frames[i].match,players:r.players})));

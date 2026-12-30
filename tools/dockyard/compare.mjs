@@ -14,6 +14,7 @@ import {landingStudy} from './landing-study.js';
 import {hash,json,fresh,limited,save} from './workspace.mjs';
 import {analysis,maxAnalysisBytes,readAnalysis} from './kinematics.mjs';
 import {sealJob} from './retention.mjs';
+import {studySupport} from './support.mjs';
 
 const pairs=[['chad','dale'],['chelsea','wrecking_ball'],['wrecking_ball','chad'],['dale','chelsea']];
 const identity=ep=>hash(JSON.stringify(ep.frames.map(f=>[f.commands,f.events,f.match])));
@@ -37,7 +38,7 @@ export function bindTake(take,ep){
   return {...take.guide,frames};
 }
 
-export async function comparePair(take,ids,dir){
+export async function comparePair(take,ids,dir,{supportStudy=false}={}){
   if(take.header.source!=='engine-simulation'||take.header.revision!==revision()||
      !(Date.now()<Date.parse(take.header.expiresAt)))throw Error('Use current synthetic footage only.');
   const {seat,approach}=take.header;
@@ -49,6 +50,13 @@ export async function comparePair(take,ids,dir){
     const base=finish(bakeBase(ep,actors)),track=finish(fitTrack(ep,base,guide));
     const playback=verifyPlayback(ep,track);
     const physics=[false,true].map(adaptive=>finish(landingStudy(ep,base,track,{adaptive})).totals);
+    // A different support target must never enter the transfer packet.
+    // Retain only a detached record of the fit and a cold, reverse seek.
+    let study;
+    if(supportStudy){
+      const {report,candidate}=studySupport(ep,base,track,guide);
+      study={...report,playback:candidate?verifyPlayback(ep,candidate):null};
+    }
     if(identity(ep)!==authority||identity(simulate({ids,seat,approach}))!==authority)
       throw Error('Replay or pose drift.');
     const a=analysis(take,ep,track,guide,authority);
@@ -70,12 +78,12 @@ export async function comparePair(take,ids,dir){
       perActorRecovery:recovery.map(r=>({ready:r.ready,unbracedTicks:r.unbracedRiseTicks})),
       floorM:support.penetrationM,loadMarginM:transfer.marginM?.min??null,
       peakSlideM:support.gait.peakSlide,peakSpeed:derivatives.body.peakMps,
-      jerkChangePct:track.comparison.jerkChangePct};
+      jerkChangePct:track.comparison.jerkChangePct,...(study?{supportStudy:study}:{})};
   }finally{actors.forEach(a=>a.release());}
 }
 async function main(){
-  const {values:v}=parseArgs({options:{take:{type:'string'},out:{type:'string'},gate:{type:'boolean'}}});
-  if(!v.take||!v.out)throw Error('Use --take /path/take.frwm --out NEW_DIRECTORY [--gate].');
+  const {values:v}=parseArgs({options:{take:{type:'string'},out:{type:'string'},gate:{type:'boolean'},support:{type:'boolean'}}});
+  if(!v.take||!v.out)throw Error('Use --take /path/take.frwm --out NEW_DIRECTORY [--support] [--gate].');
   const take=await decodeTake(await limited(v.take,maximumTakeBytes,true));
   const dir=await fresh(v.out);
   const report={schema:1,kind:'renaissance-pairs',revision:take.header.revision,source:take.sha256,
@@ -83,7 +91,7 @@ async function main(){
     canPublish:false,trainingEligible:false,rows:[]};
   for(const ids of pairs){
     let row;
-    try{row=await comparePair(take,ids,dir);}
+    try{row=await comparePair(take,ids,dir,{supportStudy:v.support});}
     catch(e){row={ids,seat:take.header.seat,failed:true,reason:e.message.slice(0,180)};}
     report.rows.push(row);
     console.log(json({ids,failure:row.reason,holds:row.holds,counters:row.counterAges,
@@ -91,7 +99,7 @@ async function main(){
   }
   if(revision()!==report.revision||!(Date.now()<Date.parse(report.expiresAt)))
     throw Error('Source revision or deadline changed during comparison.');
-  report.reviewHolds=report.rows.filter(r=>r.failed||r.holds.length||!r.counterAges.length||
+  report.reviewHolds=report.rows.filter(r=>r.failed||r.supportStudy?.holds.length||r.holds.length||!r.counterAges.length||
     r.handoffs.length||Object.values(r.contacts).some(h=>h.afterIntersections||
       h.volume.after.buried||h.volume.after.uncertain)).map(r=>r.ids);
   await save(join(dir,'pairs.json'),json(report));
