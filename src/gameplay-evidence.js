@@ -56,12 +56,17 @@ export function createGameplayEvidence(limit=600){
   }
   for(const f of m.players)for(const r of f.inputReceipts??[]){
    if(!Number.isSafeInteger(r.seq)||r.seq<1||r.seq<=(seq.get(f.slot)??0))continue;
+   // A timed decision must belong to the sampled authority frame. Do not
+   // advance the sequence watermark for a malformed or future decision.
+   if(r.tick!==undefined&&(!Number.isSafeInteger(r.tick)||r.tick<0||!Number.isSafeInteger(m.tick)||m.tick<0||r.tick>m.tick)){
+    issue('invalid-receipt-tick',{slot:f.slot,seq:r.seq,tick:r.tick,authorityTick:m.tick});continue;
+   }
    const previous=seq.get(f.slot)??0;
    seq.set(f.slot,r.seq);
    const totals=receiptTotals[f.slot]??(receiptTotals[f.slot]={observed:0,missing:0,started:0,queued:0,rejected:0,canceled:0,expired:0,latencySamples:0,latencyTotalTicks:0,latencyMaxTicks:0});
    totals.observed++;totals.missing+=Math.max(0,r.seq-previous-1);
    if(['started','queued','rejected','canceled','expired'].includes(r.status))totals[r.status]++;
-   if(r.status==='started'&&finite(r.pressedAt)&&finite(r.tick)&&r.tick>=r.pressedAt){
+   if(r.status==='started'&&Number.isSafeInteger(r.pressedAt)&&r.pressedAt>=0&&Number.isSafeInteger(r.tick)&&r.tick>=r.pressedAt){
     const latency=r.tick-r.pressedAt;totals.latencySamples++;totals.latencyTotalTicks+=latency;totals.latencyMaxTicks=Math.max(totals.latencyMaxTicks,latency);
    }
    tail(receipts,{slot:f.slot,seq:r.seq,pressId:r.pressId,pressedAt:r.pressedAt,tick:r.tick,act:r.act,status:r.status,reason:r.reason,move:r.move,actionInstance:r.actionInstance},limit);
