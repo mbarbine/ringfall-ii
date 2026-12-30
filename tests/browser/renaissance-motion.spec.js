@@ -4,6 +4,28 @@ import {join} from 'node:path';
 import {decodeTake} from '../../tools/dockyard/take.js';
 import {createHash} from 'node:crypto';
 
+// Downloads are local inputs to the round trip. A qualification receipt can
+// outlive the take. Never put the bytes, DOM snapshots or traces in that tree.
+test.use({trace:'off',video:'off',screenshot:'off'});
+const frameOptions=(info,file)=>({
+  timeout:30000,
+  ...(process.env.FRWF_REVIEW_SYNTHETIC_STILLS==='1'&&!process.env.GITHUB_ACTIONS?
+    {path:info.outputPath(file)}:{}),
+});
+async function readDownload(file,limit){
+  try{
+    const parts=[];
+    let total=0;
+    for await(const part of await file.createReadStream()){
+      total+=part.length;
+      if(total>limit)throw Error('Sample download is larger than the calibration envelope.');
+      parts.push(part);
+    }
+    if(!total)throw Error('Missing sample bytes.');
+    return Buffer.concat(parts,total);
+  }finally{await file.delete();}
+}
+
 test('local synthetic film → 3D → reviewed drill → original counter branch',async({page},info)=>{
   test.setTimeout(360000);
   const faults=[],unexpected=[];
@@ -24,16 +46,14 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await expect(page.locator('#takeIdentity')).toContainText('Synthetic');
   await expect(page.locator('#takeDecision')).toContainText('Review the fit');
   await expect(page.locator('#practice')).toBeDisabled();
-  const save=async(selector,name)=>{
+  const download=async(selector,limit)=>{
     const ready=page.waitForEvent('download');
     await page.locator(selector).click();
-    const file=await ready,path=info.outputPath(name);
-    await file.saveAs(path);
-    return path;
+    return readDownload(await ready,limit);
   };
-  const film=await save('#saveFilm','original.webm'),motion=await save('#saveMotion','original.frwm');
-  const source=createHash('sha256').update(await readFile(film)).digest('hex');
-  const take=await decodeTake(await readFile(motion),{source});
+  const film=await download('#saveFilm',16*1024*1024),motion=await download('#saveMotion',200000);
+  const source=createHash('sha256').update(film).digest('hex');
+  const take=await decodeTake(motion,{source});
   expect(take.summary.confidence).toBeGreaterThan(.5);
   expect(take.header.scope).toBe('review-practice');
   expect(take.header.rightsRef).toBe('browser-rig-calibration');
@@ -48,7 +68,7 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await page.locator('#residuals').check();
   await page.locator('#landingStudy').check();
   await expect(page.locator('#landingInfo')).toContainText('substeps',{timeout:30000});
-  await page.locator('#stage').screenshot({path:info.outputPath('landing-comparison.png'),timeout:30000});
+  await page.locator('#stage').screenshot(frameOptions(info,'landing-comparison.png'));
   await page.locator('#landingStudy').uncheck();
   await seek(70);
   const detail=await page.locator('#source video').evaluate(video=>{
@@ -72,21 +92,22 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
     const {ep}=take,grip=ep.marks.find(m=>m.label==='Tie-up').tick;
     for(const t of [0,grip,ep.beat-25,ep.beat-8,ep.beat,ep.both-12]){
       await seek(t);
-      await page.locator('#stage').screenshot({path:info.outputPath(angle+'-'+t+'.png'),timeout:30000});
+      await page.locator('#stage').screenshot(frameOptions(info,angle+'-'+t+'.png'));
     }
   }
   await page.locator('#reviewedTake').check();await page.locator('#acceptTake').click();
   await page.locator('#rejectTake').click();await expect(page.locator('#practice')).toBeDisabled();
-  const decision=JSON.parse(await readFile(await save('#saveDecision','decision.json'),'utf8'));
+  const decision=JSON.parse((await download('#saveDecision',8192)).toString('utf8'));
   expect(decision).toMatchObject({sha256:take.sha256,decision:'rejected',trainingApproved:false,canPublish:false});
   await page.locator('#clear').click();
   await page.locator('#openSource').click();
-  await page.locator('#videoFile').setInputFiles(film);
-  const bytes=await readFile(motion);bytes[bytes.length-1]^=1;
+  await page.locator('#videoFile').setInputFiles({name:'original.webm',mimeType:'video/webm',buffer:film});
+  const bytes=Buffer.from(motion);bytes[bytes.length-1]^=1;
   await page.locator('#packet').setInputFiles({name:'bad.frwm',mimeType:'application/octet-stream',buffer:bytes});
   await page.locator('#authorized').check();await page.locator('#attach').click();
   await expect(page.locator('#error')).toContainText('checksum');
-  await page.locator('#packet').setInputFiles(motion);await page.locator('#attach').click();
+  await page.locator('#packet').setInputFiles({name:'original.frwm',mimeType:'application/octet-stream',buffer:motion});
+  await page.locator('#attach').click();
   await expect(page.locator('#takeReview')).toBeVisible({timeout:90000});
   await page.locator('#reviewedTake').check();await page.locator('#acceptTake').click();
   await page.locator('#practice').click();
@@ -101,7 +122,7 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','original');
   await page.locator('#other').click();await page.locator('#toResult').click();
   await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','take');
-  await page.screenshot({path:info.outputPath('counterfactual.png')});
+  await page.screenshot(frameOptions(info,'counterfactual.png'));
   await page.locator('#practice').click();await page.locator('#clear').click();
   await expect(page.locator('#takeReview')).toBeHidden();
   await expect(page.locator('#practice')).toBeEnabled();
@@ -137,7 +158,7 @@ if(process.env.FRWF_CALIBRATION_JOB)test('offline MP4 and compiled take use the 
       await page.locator('#seek').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input'));},tick);
       await expect(page.locator('#guideLabel')).toContainText('Source '+tick+'.00');
       await expect(page.locator('#source')).toHaveAttribute('data-pending','false');
-      await page.locator('#stage').screenshot({path:info.outputPath('mp4-'+angle+'-'+tick+'.png'),timeout:30000});
+      await page.locator('#stage').screenshot(frameOptions(info,'mp4-'+angle+'-'+tick+'.png'));
     }
   }
   await page.locator('#reviewedTake').check();await page.locator('#acceptTake').click();
@@ -147,7 +168,7 @@ if(process.env.FRWF_CALIBRATION_JOB)test('offline MP4 and compiled take use the 
   await expect(page.locator('#drillDeck')).toHaveAttribute('data-state','replay',{timeout:45000});
   await page.locator('#toResult').click();
   await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','take');
-  await page.screenshot({path:info.outputPath('mp4-practice.png')});
+  await page.screenshot(frameOptions(info,'mp4-practice.png'));
   await page.locator('#other').click();await page.locator('#toResult').click();
   await expect(page.locator('#practiceSource')).toHaveAttribute('data-mode','original');
   expect(faults).toEqual([]);

@@ -61,3 +61,5 @@ npm run motion:retire -- --job "$PRIVATE/left" --confirm EXACT_SEAL_FROM_PREVIEW
 ```
 
 The [retirement command](../../tools/dockyard/retention.mjs) only handles sealed camera, pair and expiring desk outputs. Check the names first. A changed directory, linked file, added source or stale seal holds cleanup. It never scans adjacent folders. Interrupted jobs, originals, downloads, saved decisions, screen captures, separate permits and model records need independent retention handling. Remove a resumed or dependent job before retiring the original video. Do not retain evidence from a restricted source in Git.
+
+The browser round trip in `tests/browser/renaissance-motion.spec.js` keeps file payloads in memory and deletes the browser download after reading it. Traces, failure screenshots and video are disabled for that file. To inspect the same in-house synthetic performance locally, opt in with `FRWF_REVIEW_SYNTHETIC_STILLS=1` and direct `--output` to a new private folder. Retire those stills within one hour or by the take's earlier cutoff. The normal test still captures each view in memory. It does not need a persistent film directory.
