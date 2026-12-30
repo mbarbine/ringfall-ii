@@ -7,7 +7,7 @@ import {extensionRecipes} from '../../src/modern-combo-catalog.js';
 import {localCombatCommand} from '../../src/local-combat-context.js';
 import {rushRoute} from '../../src/breakneck.js';
 import {legalLocalSenton} from '../../src/mat-exchange.js';
-import {canGuard,kineticPolicy} from '../../src/kinetic-recovery.js';
+import {canGuard,kineticPolicy,recoveryRate,responsive,timing} from '../../src/kinetic-recovery.js';
 import {observeDecisions} from '../../src/exchange-read.js';
 import {floorStrikePolicy} from '../../src/strike-context.js';
 import {guardPolicy} from '../../src/guard-response.js';
@@ -66,12 +66,39 @@ export function scripts(seeds){
     out.push({seat,seed:57137+i,ids,kind:'neutral',inputs,
       ...(seat===0&&i%10<8?{discipline:(i/2)%4}:{})});
   }
+  // Append extra paths so historical script indices keep their meaning.
+  // A held Run modifier from a walk is a different legal call from a
+  // committed sprint. The public roster supplies each contextual menu.
+  for(const [i,f] of roster.entries()){
+    const seat=i%2,ids=pair(seat,f.id,f.id==='wrecking_ball'?'dale':'wrecking_ball');
+    out.push({seat,seed:17,ids,kind:'rotation',range:1.32,
+      inputs:Array.from({length:f.kicks.length},()=>({act:'kick',run:true,x:seat?-.36:.36}))});
+    out.push({seat,seed:17,ids,kind:'direction',inputs:[{act:'kick',run:true,x:-1}]});
+  }
+  for(const seat of [0,1]){
+    const ids=pair(seat,'chad','dale');
+    for(const [x,z] of [[0,-1],[Math.SQRT1_2,-Math.SQRT1_2],[-Math.SQRT1_2,Math.SQRT1_2]])
+      out.push({seat,seed:17,ids,kind:'direction',inputs:[{act:'kick',run:true,x,z}]});
+    for(const [act,range,count] of [['punch',1.47,2],['punch',1.97,1],['grapple',1.42,1]]){
+      out.push({seat,seed:17,ids,kind:'sprint',range,
+        inputs:Array.from({length:count},()=>({act,run:true,x:seat?-.36:.36}))});
+    }
+    // The second confirmed string can earn an alternate exhibition finish
+    // from the actual recent-strike history of the first.
+    out.push({seat,seed:17,ids:pair(seat,'chelsea','wrecking_ball'),kind:'repeat',inputs:sequence('KKKKKKKK')});
+  }
+  // A sustained kick sequence with an explicit Singles discipline covers a
+  // different return menu from alternating hands and feet.
+  out.push({seat:0,seed:42,ids:['thomas','wrecking_ball'],kind:'discipline',discipline:2,
+    inputs:sequence('PPPKKKKK')});
   return out;
 }
 
+const neutral=s=>s.kind==='neutral'||s.kind==='discipline';
+
 export function optionsFor(s){
   return {rules:currentRules,mode:'singles',format:'standard',venue:'dome',ids:s.ids,seed:s.seed,
-    ...(s.kind==='direct'||s.kind==='neutral'?{closeStart:true}:{}),
+    ...(s.kind==='direct'||neutral(s)?{closeStart:true}:{}),
     ...(s.discipline!=null?{discipline:s.discipline}:{}),
     spacing:'footwork-v3',directRoutes:'ring-v2',kineticPolicy,guardPolicy,
     strikeFalls:true,strikeContact:floorStrikePolicy};
@@ -81,7 +108,7 @@ export function optionsFor(s){
 // Nothing changes through selection, including the opponent's state. Replay
 // uses the exact delivered packets, without another adapter or any fitting.
 export function drive(s,{pick,guard=false,pose}={}){
-  const {seat}=s,local=s.kind==='exhibition';
+  const {seat}=s,local=s.kind==='exhibition'||s.kind==='repeat';
   const open=()=>local?enableOpenRulesExhibition(createMatch(optionsFor(s))):createMatch(optionsFor(s));
   const advance=local?stepOpenRulesExhibition:step;
   const m=open(),f=m.players[seat],p=m.players[1-seat];
@@ -125,6 +152,15 @@ export function drive(s,{pick,guard=false,pose}={}){
   if(pick&&pick.tick<=4)pose?.(m,journey);
   function approach(){
     const limit=m.tick+160;
+    if(s.kind==='sprint'||s.kind==='rotation'){
+      // Walk back to make room, then move forward through the real velocity
+      // threshold. No counters, recent moves or positions are assigned.
+      const sprint=s.kind==='sprint';
+      const walk=(sign,run=false)=>tick({run,x:sign*(p.x-f.x)/gap(),z:sign*(p.z-f.z)/gap()});
+      while(room()&&ready()&&gap()>0&&gap()<(sprint?3.15:1.77)&&m.tick<limit)walk(-1);
+      while(room()&&ready()&&gap()>s.range&&m.tick<limit)walk(1,sprint);
+      return room()&&ready()&&m.tick<limit;
+    }
     while(room()&&m.tick<limit){
       const d=gap();
       if(ready()&&d>=1.04&&d<=1.22){
@@ -142,6 +178,9 @@ export function drive(s,{pick,guard=false,pose}={}){
     const focus=pick?.beat===beat;
     const cost=f.stamina,before=p.hp,serial=m.serial,distance=gap();
     const guardDrain=command.guard&&canGuard(m,f)?balance.block.holdDrainPerSecond/60:0;
+    const mag=Math.hypot(command.x??0,command.z??0);
+    const runDrain=command.run&&mag&&!guardDrain?
+      -recoveryRate(f,command,Math.min(1,mag),responsive(m),timing(m))/60:0;
     const prefix=f.combo?.target===p.slot&&f.combo.until>=m.tick+1?f.combo.code:'';
     const pressId=tick(command);
     const receipt=f.inputReceipts?.findLast(r=>r.pressId===pressId);
@@ -150,7 +189,7 @@ export function drive(s,{pick,guard=false,pose}={}){
       reason:receipt?.reason??null,instance:receipt?.actionInstance??null,mode:f.mode,
       owned:f.actionPressId===pressId&&f.actionInstance===receipt?.actionInstance&&f.action===receipt?.move&&
         f.target===p.slot&&receipt?.target===p.slot,
-      prefix,distance,before:cost,after:f.stamina,guardDrain,spent:cost-f.stamina-guardDrain,
+      prefix,distance,before:cost,after:f.stamina,guardDrain,runDrain,spent:cost-f.stamina-guardDrain-runDrain,
       laterSpend:0,bid:decision?.options.find(c=>c.id===receipt?.move)?.bid??null};
     visits.push(visit);
     if(focus)selected=visit;
@@ -187,7 +226,7 @@ export function drive(s,{pick,guard=false,pose}={}){
       break;
     }
     if(refusal)break;
-    if(s.kind==='neutral'&&beat>=2&&beat+1<s.inputs.length){
+    if((neutral(s)&&beat>=2||s.kind==='rotation'||s.kind==='repeat'&&beat===3)&&beat+1<s.inputs.length){
       // Expire the last confirmed prefix naturally for another open choice.
       while(room()&&f.combo?.until>=m.tick)tick();
     }

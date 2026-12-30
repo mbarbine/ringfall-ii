@@ -68,3 +68,20 @@ test('blocked Wizard reaches the glove at contact and releases without extending
     assert.ok(distances.at(-1)>.04);
   }finally{for(const a of actors)a.release();}
 });
+
+test('a native sprint and Grapple witness the Spear shoulder against the chest',async t=>{
+  const script=cards.find(s=>s.kind==='sprint'&&s.seat===0&&s.inputs[0].act==='grapple');
+  const [pick]=chooseRoutes([discover(script)]);
+  assert.equal(pick.move,'spear');
+  const hit=await fit(script,pick,false),guard=await fit(script,pick,true);
+  assert.ok(sharedStart(pick,hit,guard));
+  for(const r of [hit,guard]){
+    const g=r.row.results[0].pose.geometry;
+    t.diagnostic([pick.move,r.row.results[0].outcome,g.from,g.to,'joint',g.jointGapM,'skin',r.skin?.gapM].join(' '));
+    assert.equal(g.from,'rightUpperArm');
+    assert.equal(g.to,'chest');
+    assert.ok(g.jointGapM<.266);
+    assert.ok(r.skin.gapM<.015);
+    assert.deepEqual(r.issues,[]);
+  }
+});

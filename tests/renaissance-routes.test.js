@@ -21,13 +21,42 @@ test('route search is bounded and separates stock commands from local exhibition
     assert.equal(own.filter(c=>c.kind==='recipe').length,14);
     assert.equal(own.filter(c=>c.kind==='exhibition').length,21);
     assert.equal(own.filter(c=>c.kind==='neutral').length,1);
-    for(const c of own)for(const input of c.inputs)
-      assert.ok(Object.keys(input).every(k=>['act','x','z','guard'].includes(k)));
+    for(const c of own)for(const input of c.inputs){
+      assert.ok(Object.keys(input).every(k=>['act','x','z','guard','run'].includes(k)));
+      for(const axis of ['x','z'])assert.ok(Math.abs(input[axis]??0)<=1);
+      for(const modifier of ['guard','run'])assert.equal(typeof (input[modifier]??false),'boolean');
+    }
   }
   for(const seeds of [-1,.5,4097,NaN])assert.throws(()=>scripts(seeds));
   for(const value of ['0/2','2/1','1/0','1/999','1.2/3','01/2'])assert.throws(()=>shardOf(value));
   const shards=['1/3','2/3','3/3'].map(shardOf);
   for(const i of standing.keys())assert.equal(shards.filter(include=>include(i)).length,1);
+});
+
+test('native run chords, sprint commitments and a repeated exhibition earn the missing standing IDs',()=>{
+  // 256 neutral seeds at 0e26c60 left these identities unobserved. The
+  // event called "combo" must never substitute for the Lead Cross action.
+  const expected=`axe_heel_kick axe_kick bicycle_kick capoeira_kick crane_kick diving_forearm
+    dragon_kick dropkick enzuigiri heel_hook_kick high_kick jumping_side_kick mule_kick overhead_kick
+    posting_front_kick rebound roundhouse running_uppercut scissor_kick scorpion_kick spear
+    spinning_heel_kick spinning_hook_kick stomp_kick superkick sweep_kick thrust_kick tornado_kick
+    twisting_fly_kick`.split(/\s+/);
+  const extra=cards.filter(s=>['rotation','sprint','direction','repeat','discipline'].includes(s.kind));
+  const attempts=extra.map(discover),picks=chooseRoutes(attempts);
+  assert.deepEqual(expected.filter(id=>!picks.some(p=>p.move===id&&p.score===1)),[]);
+  for(const id of ['running_uppercut','spinning_heel_kick','posting_front_kick']){
+    const pick=picks.find(p=>p.move===id),s=extra[pick.trial],r=drive(s,{pick});
+    assert.deepEqual(authorityIssues(pick,r,false),[],id);
+    if(id==='running_uppercut'){
+      assert.equal(r.visits[0].move,'rebound');
+      assert.ok(r.selected.runDrain>0);
+    }
+    if(id==='spinning_heel_kick'){
+      assert.equal(r.visits[3].move,'tornado_heel_kick');
+      assert.equal(r.selected.prefix,'KKK');
+      assert.equal(r.selected.beat,7);
+    }
+  }
 });
 
 test('Holly native Punch selects the same ID before the guarded fork, through recovery and a fresh start',async()=>{
@@ -57,6 +86,9 @@ test('Holly native Punch selects the same ID before the guarded fork, through re
     assert.deepEqual(fitIssues(pick,JSON.parse(JSON.stringify(r)),!!i),[]);
   }
   const corrupt=structuredClone(hit);
+  const separated=structuredClone(hit);
+  separated.skin.gapM=.145;
+  assert.deepEqual(fitIssues(pick,separated,false),['skin-separation']);
   corrupt.selected.spent+=1;
   corrupt.outcomes.push(hit.outcomes[0]);
   corrupt.damage[0].tick++;
@@ -74,6 +106,8 @@ test('native earned prefixes select the observed finisher, with no booking from 
     const script=cards.find(c=>c.kind===kind&&c.code===code&&c.seat===seat);
     const result=discover(script);
     assert.equal(result.recipe,true,JSON.stringify(result));
+    assert.equal(result.visits.at(-1).combo,true);
+    assert.equal(chooseRoutes([result]).some(p=>p.move==='combo'),false);
     const pick=chooseRoutes([result]).find(p=>p.move===script.expected);
     assert.equal(pick.beat,code.length-1);
     const r=drive(script,{pick});

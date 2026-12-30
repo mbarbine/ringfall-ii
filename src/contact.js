@@ -11,6 +11,7 @@ import {landingSupport} from "./landing-support.js";
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
 import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
+import {patches} from "./contact-patches.js";
 import {checkedShinTarget} from "./checked-shin-target.js";
 import {rearGermanWaist} from "./rear-german-waist.js";
 import {guardHand} from "./guard-motion.js";
@@ -1195,7 +1196,9 @@ function meetShoulder(actor,f,partner,p) {
     actor.root.getWorldQuaternion(rootQ);
     const braking=clamp(-time*.055,0,.13);
     const scored=actor.rules>=39 && f.hit;
-    const depth=scored ? -.166 : actor.rules>=38 ? -.191 : -.196;
+    // The shoulder meets the forward face of the torso patch. Preserve
+    // the side bias across the chest even when the stance limits rise.
+    const depth=scored ? -patches.torso.radius : actor.rules>=38 ? -.191 : -.196;
     rib.add(offset.set(-side*(scored ? .04 : .055),scored ? -.055 : -.095,depth-braking).applyQuaternion(rootQ));
     if(f.hit)actor.impactMark={action:f.action,target:f.target,tick,start:tick-f.age,range,
       point:rib.clone(),grip:grip.clone()};

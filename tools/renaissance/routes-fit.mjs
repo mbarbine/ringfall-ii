@@ -54,6 +54,9 @@ export function fitIssues(pick,r,guard){
   if(!Number.isFinite(g?.jointGapM)||g.jointGapM>.45)issues.push('joint-witness');
   if(!Number.isFinite(r.skin?.gapM)||r.skin.gapM<0||r.skin.from!==g?.from||r.skin.to!==g?.to||
      r.skin.tick!==r.row?.results[0]?.tick)issues.push('skin-witness');
+  // A nearby joint alone can conceal a visible gap (for example a knee
+  // whose folded shin stops short of a raised guard). Inspect the patches.
+  else if(r.skin.gapM>.1)issues.push('skin-separation');
   if(r.frames[0]?.tick!==Math.max(0,pick.tick-4)||r.frames.at(-1)?.tick!==r.ticks||
      r.frames.some((frame,i)=>frame.tick!==r.frames[0].tick+i))issues.push('pose-clock');
   return issues;
