@@ -36,3 +36,30 @@ Target 60 Hz fixed authority. The initial Balanced desktop target on an M2-class
 Report mixed input latency and the immediate ready-strike subset independently. A committed pair, a held reservation or a legal queue can delay an action. A network observation includes receipt delivery. An action stamp, visible pose submission and actual light on a display are different boundaries. A rolling p95 peak is the worst observed window statistic. Frame averages do not measure tail latency. A sample with no visible press or unavailable timing has no value for that metric. Do not coerce it to zero.
 
 The [evidence desk](QUALIFICATION-MATRIX.md) accepts only measurements on its exact revision. Open a separate desk on the original checkout or retain the original output as a detached baseline. Raw profiles and per-frame browser observations remain private. Actual results, missing hardware, known limitations and release decisions belong to the [execution record](EXECUTION-LEDGER.md).
+
+## Desktop profiles and first measurements
+
+Use `node tools/renaissance/profile.mjs --root "$CLEAN_BUILD" --revision "$REV" --out "$PRIVATE/profile" --maps` after a regular production build. The diagnostic compares independent ordinary, evidence, tracked and polled matches in both orders. CPU sampling, WebGL observation and in-game phase counters each have their own window. Add `--series cpu`, `--series graphics` or `--series timing` for a subset. The browser receives the local build. Stack attribution requires a byte match against an in-memory mapped build. Timing samples include setup, idle and VM work. Do not attribute every difference to instrumentation or infer the cost of one function from an inclusive sample count.
+
+Observed on Apple M2 Pro, macOS arm64, headless Chrome 159.0.8154.113 with hardware-backed ANGLE Metal. Node 24.24.0. No thermal or battery reading. Each row is independent.
+
+| Revision and workload | Frames and pacing | Additional observations |
+| --- | --- | --- |
+| `884073e25a53d8befb68b9af8e20600486beaa93` ordinary Auto benchmark with measurements | 34.10 FPS over 1,818 ticks, worst rolling p95 89.0 ms, longest gap 410.3 ms | First playable after 4,317.6 ms |
+| `8accce81bcd976b6c431a1d957f4c43973a7ea0f` same benchmark | 33.77 FPS over 1,812 ticks, worst rolling p95 79.0 ms, longest gap 296.2 ms | First playable after 1,458.0 ms. Eleven immediate eligible strikes gave p95 32.8 ms. Mixed queue p95 204.9 ms |
+| `7fbe7fbddd451755e7b25cbc37cc1234ecca2d02` uninstrumented game, two keyboard timing windows | 34.76 and 32.49 callbacks/s, p95 53.2 and 76.7 ms | Separate stats window p95 simulation 0.6 ms, arena 39.4 ms, HUD 0.6 ms, GPU 14.8 ms over 31 GPU samples |
+
+The benchmark starts and action histories vary. Neither speedup nor a persistent regression is established. The desk misses 60 FPS. The separate CPU profile mapped 4,016 of 4,168 leaf samples over 5.80 s. Cloth sweep, shell, contact and folds accounted for 1,366, 1,234, 621 and 263 samples respectively, **83.6% of all samples**. There was one invalid gap and the maximum reported sample gap was 207 ms. Prioritize collision work and repeat a whole match before drawing conclusions. The profiling tool was external to the observed revision. Harness SHA-256 `74afdc0e73880f50105da1ac9339ccbd83b1143cefb07ab5f842bac440328fbd`, profile `11b56f2fd356948ac31b6c621952df9338e06e06bbb015335b8f51acce17a75c`.
+
+### Paired Arena
+
+On `8accce81bcd976b6c431a1d957f4c43973a7ea0f` all four comparisons held on an unmatched native color conversion draw. On `7fbe7fbddd451755e7b25cbc37cc1234ecca2d02` run `node tools/renaissance/render.mjs --root . --revision "$REV" --out "$PRIVATE/render" --require-hardware`. All four order/size comparisons matched authority and submissions with four samples per pixel on both hardware adapters. Twelve captured frames cover opening, resolution and aftermath. Render report SHA-256 `10fa151c44c7902c14ec871e0a796de53008042c5b90c0b54856c3a4bfa5e838`.
+
+| Pixels | First backend | Draws / triangles | WebGL p95 frame / CPU / GPU (ms) | WebGPU p95 frame / CPU / GPU (ms) |
+| --- | --- | --- | --- | --- |
+| 960 × 540 | WebGL | 234 / 506,536 | 16.7 / 9.4 / 7.81 | 16.7 / 9.7 / 4.92 |
+| 960 × 540 | WebGPU | 234 / 506,536 | 16.7 / 9.0 / 7.65 | 16.8 / 10.0 / 4.98 |
+| 1280 × 720 | WebGPU | 202 / 497,408 | 16.7 / 9.1 / 9.45 | 16.7 / 9.8 / 10.42 |
+| 1280 × 720 | WebGL | 202 / 497,408 | 16.7 / 9.2 / 9.25 | 16.7 / 9.9 / 6.49 |
+
+The paired fixture replays fixed Dome poses with 120 measured samples per backend per run. GPU times come from the respective backend queries. One endpoint varies strongly with order. This is evidence of working hardware paths, with no inference of universal speed, visual equivalence or full-match readiness.
