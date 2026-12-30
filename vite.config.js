@@ -4,6 +4,7 @@ import {execFileSync} from "node:child_process";
 import {realpathSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {pwaBuild} from "./tools/pwa-build.mjs";
+import {assertGraphicsIsolation} from "./tools/renaissance/graphics-entry.mjs";
 
 // Compile the same viewer used by the offline server. Only the browser
 // entry graph is bundled. No lab directory, jobs or local files are copied.
@@ -45,7 +46,11 @@ function labRevision(){
 }
 export default defineConfig({
   define:{__FRWF_LAB_REVISION__:JSON.stringify(labRevision())},
-  plugins:[motionLab,pwaBuild()],
+  plugins:[motionLab,{
+    name:"frwf-graphics-isolation",
+    apply:"build",
+    generateBundle:{order:"post",handler(_,bundle){assertGraphicsIsolation(bundle);}},
+  },pwaBuild()],
   build: {
     rolldownOptions: {
       input: ["index.html", "exhibition.html", "render-lab.html", "gpu-arena.html", "tools/dockyard/index.html"],
@@ -54,7 +59,10 @@ export default defineConfig({
         // updates to the ring, wardrobe and combat animation code.
         codeSplitting: {
           groups: [
-            { name: "three-core", test: /node_modules[/\\]three[/\\]build[/\\]three\.core/ },
+            // Rolldown groups also capture transitive dependencies. Reserve
+            // the shared math first so native effects cannot absorb it and
+            // pull the WebGPU renderer into the ordinary desk's preload.
+            { name: "three-core", priority: 20, test: /node_modules[/\\]three[/\\]build[/\\]three\.core/ },
             // The native-only lens depends on WebGPU. Keep it out of the
             // loader and geometry chunk shared with the regular match desk.
             { name: "three-film", priority: 10, test: /node_modules[/\\]three[/\\]examples[/\\]jsm[/\\](tsl[/\\]|utils[/\\]Reprojection\.js|math[/\\]Halton\.js)/ },

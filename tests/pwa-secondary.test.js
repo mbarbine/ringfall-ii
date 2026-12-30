@@ -8,6 +8,7 @@ import {MessageChannel} from "node:worker_threads";
 import {createPwaController} from "../src/pwa.js";
 import {syncDeskPwa} from "../src/desk-navigation.js";
 import {profiles,selectProfile,ArenaPacing} from "../src/gpu-arena-quality.js";
+import {ArenaCues} from "../src/gpu-arena-cues.js";
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -134,7 +135,7 @@ async function fixture(file) {
     qualifyWebGPU:async()=>({status:"unavailable",reason:"test fixture"}),
     renderLabProfiles:{standard:[960,540]},compareRenderResults:()=>({status:"not-comparable"}),
     FixedClock:class{dropped=0;reset(){}},
-    profiles,selectProfile,ArenaPacing,angles:["Auto"],venues:{dome:{name:"FRWF Arena"}},
+    profiles,selectProfile,ArenaPacing,ArenaCues,angles:["Auto"],venues:{dome:{name:"FRWF Arena"}},
     filmDesk:()=>({close(){},stop(){},evidence:()=>null}),ArenaReview:class{},currentRules:39,
     createMatch:options=>({options,version:39,tick:0,players:[{hp:100,mode:"ready"},{hp:100,mode:"ready"}],events:[]}),
     createArenaView:async renderer=>{
@@ -204,7 +205,7 @@ test("GPU arena remains busy while paused and becomes idle only after explicit e
   const starting=f.nodes.get("start").emit("click");await tick();
   assert(!f.options.isIdle());assert(!f.enabled());
   f.compile.resolve();await starting;
-  assert(!f.options.isIdle());assert(f.options.isPlaying());assert(f.enabled());
+  assert(!f.options.isIdle(),f.nodes.get("status").textContent);assert(f.options.isPlaying());assert(f.enabled());
   await f.nodes.get("pause").emit("click");
   assert(!f.options.isIdle(),"a paused live renderer is not an idle page");assert(!f.options.isPlaying());assert(!f.enabled());
   const before=f.renders;await f.window.emit("resize");assert.equal(f.renders,before+1,"paused resize still submits a frame");
