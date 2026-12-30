@@ -59,6 +59,7 @@ import {previewContextTarget} from "./context-target.js";
 import {arenaContextAdvice} from "./arena-context-calls.js";
 import {variation} from "./variations.js";
 import {breakoutCue} from "./struggle.js";
+import {clutchReadout} from "./clutch-controls.js";
 import {BoutStory,encoreGoals} from "./bout-story.js";
 let story=null;
 import {attachScore,scoreTable,rematchCue} from "./scoreboard.js";
@@ -721,9 +722,9 @@ function updatePresentation(m,p,heat,clutch){
       meter.style.setProperty("--surge",Math.max(0,1-(m.tick-last)/8));
     }
     if(clutch){
-      const progress=battle&&!battle.out?" · "+battle.points+" / "+battle.need:"";
-      label($("meter-name"),clutch.title+progress);
-      label($("pin-note"),clutch.note);
+      const meterText=clutchReadout(clutch,battle,m.tick,settings.paced);
+      label($("meter-name"),meterText.title);
+      label($("pin-note"),meterText.note);
       meter.classList.toggle("beat-spent",clutch.spent);
       meter.classList.toggle("on-beat",clutch.ready && (!battle||battle.beat));
     }else meter.classList.toggle("on-beat",battle?!battle.out && (battle.beat || battle.kind!=="pin" && m.tick-battle.last<6):open);

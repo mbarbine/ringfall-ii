@@ -125,7 +125,8 @@ test("one failed background model leaves the desk usable and the ordinary Start 
 
 test("a failed optional native Arena import does not poison the following Start",async({page},info)=>{
   const log=observe(page);await prepare(page);
-  const arenaChunk=/\/(?:assets\/arena-(?!runtime)[^/]+\.js|src\/arena\.js)$/;
+  // Only fail the Arena itself. The evidence and runtime chunks arrive earlier.
+  const arenaChunk=/\/(?:assets\/arena-[a-zA-Z0-9_-]{8}\.js|src\/arena\.js)$/;
   let requests=0,failures=0,chunk=null;
   page.on("requestfailed",request=>{if(arenaChunk.test(pathOf(request.url())))failures++;});
   await page.route(url=>arenaChunk.test(url.pathname),route=>{

@@ -20,6 +20,10 @@ test("Air time accepts keyboard Jump then Punch and Jump then Kick on the fitted
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:20000});
   expect(errors).toEqual([]);
 });
+test.describe("escape inputs on the running match clock",()=>{
+// A DOM and canvas snapshot per native tap stalled the driver for 600+ ms.
+// Keep explicit screenshots, trace events and actual tap spacing.
+test.use({trace:{mode:"retain-on-failure",screenshots:false,snapshots:false,sources:true,attachments:true}});
 test("Beat the count accepts repeated taps on the primary touch controls",async({browser},info)=>{
   const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:820,height:410}});
   const page=await context.newPage();
@@ -34,11 +38,15 @@ test("Beat the count accepts repeated taps on the primary touch controls",async(
   await page.screenshot({path:info.outputPath("escape-touch.jpg")});
   // Direct touchscreen events avoid requiring a settled animation and two
   // rendered frames between taps on software WebGL.
+  const taps=[];
   for(let n=0;n<24 && !await page.locator("#overlay").isVisible();n++){
+    taps.push(Math.round(performance.now()));
     const {x,y,width,height}=points[n%2];
     await page.touchscreen.tap(x+width/2,y+height/2);
     await page.waitForTimeout(92);
   }
+  await info.attach("touch-intervals-ms",{body:JSON.stringify(taps.slice(1).map((t,i)=>t-taps[i])),
+    contentType:"application/json"});
   await expect(title).toHaveText("Drill complete",{timeout:12000});
   await context.close();
 });
@@ -64,4 +72,5 @@ test("paced escape survives a reload and lets a defender break the clutch",async
   }
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:12000});
   expect(errors).toEqual([]);
+});
 });

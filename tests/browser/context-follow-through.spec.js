@@ -168,7 +168,9 @@ test('chair placement follows a one-finger Guard slide and accessible focused co
     cdp=await page.context().newCDPSession(page);
     const beforeSlide=await report(page,false);
     await beginGuard(page,cdp);
-    await releaseGuardOnto(page,cdp,'Set chair');
+    // The current guarded shortcut shares its label across portable props.
+    // Require the chair before and after this choice.
+    await releaseGuardOnto(page,cdp,'Set down');
     journey.push({stage:'one-finger guarded placement',started:await oneStart(page,beforeSlide,'prop')});
     await expect.poll(async()=>count(await report(page),'gear-set'),poll).toBe(count(beforeSlide,'gear-set')+1);
     await expect(pad(page,'guard')).toHaveAttribute('aria-pressed','false');
@@ -188,7 +190,7 @@ test('chair placement follows a one-finger Guard slide and accessible focused co
     await expect(pad(page,'guard')).toHaveAttribute('aria-pressed','true');
     await capture(page,info,'03-chair-accessible-guard-choices',log,{journey});
     const beforeSet=await report(page,false);
-    await focusActivate(call(page,'Set chair'));
+    await focusActivate(call(page,'Set down'));
     journey.push({stage:'focused Space guarded placement',started:await oneStart(page,beforeSet,'prop')});
     await expect.poll(async()=>count(await report(page),'gear-set'),poll).toBe(count(beforeSet,'gear-set')+1);
     await focusActivate(pad(page,'guard'),'Enter');

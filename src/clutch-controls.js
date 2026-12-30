@@ -30,3 +30,15 @@ export function clutchLayout(m,f,battle=breakoutCue(m,f)){
     ready?'Tap now':'Wait for the green zone';
   return frame(owner?{action:'Tighten hold'}:{grapple:'Break hold'},note,ready,taken);
 }
+
+// A paced defender can bank two elapsed input slots at six ticks. The
+// ordinary three-tick input remains legal. Never disable a legal press to
+// draw the longer pacing cue. Owners and timed-only drills keep their beat.
+export function clutchReadout(clutch,battle,tick,paced){
+  const progress=battle&&!battle.out?' · '+battle.points+' / '+battle.need:'';
+  if(paced&&battle?.kind==='lock'&&!battle.out&&battle.title&&clutch.note){
+    const ready=clutch.ready&&tick+1-battle.last>=6;
+    return {title:battle.title+progress,note:(ready?'Tap now':'Release between taps')+' · '+clutch.title};
+  }
+  return {title:clutch.title+progress,note:clutch.note};
+}
