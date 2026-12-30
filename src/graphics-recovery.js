@@ -70,3 +70,16 @@ export async function prepareRecovery({canvas,current,read,configure,commit,
     }
   }
 }
+
+// Match only the renderer constructor. An asset error or draw failure must
+// not start a second match, and a detached button cannot retry a later card.
+export function startupRetry(error,current,resume){
+  if(!/^(?:THREE\.WebGLRenderer:\s*)?Error creating WebGL context(?: with your selected attributes)?\.$/.test(error?.message)||
+    !current())return null;
+  let used=false;
+  return ()=>{
+    if(used||!current())return;
+    used=true;
+    return resume();
+  };
+}

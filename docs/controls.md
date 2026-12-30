@@ -212,6 +212,8 @@ At 60 ticks per second, a Punch takes 100 ms to reach contact. The shortcuts rea
 
 ## Recovering the arena display
 
+If **Arena graphics unavailable** appears before a new booking starts, choose **Retry in Performance mode** to try the same booking on a new canvas. In a room, the game keeps the same connection and uses the latest available frame. An imported recording still uses the existing playback entry.
+
 If the display disappears, leave the **Restoring arena graphics** dialog open to wait for the browser. The game releases held controls. Local play waits, including a saved replay. **The room clock continues online.**
 
 In an active current-rules match you can also choose **Retry in Performance mode**. The game checks a new canvas before switching, keeps a manual pause in place and preserves your graphics choice for the next booking. If the new canvas cannot draw, close other graphics-heavy apps and try again. **Match desk** leaves the match. Historical playback, highlights and free exploration keep the existing automatic recovery and exit controls.

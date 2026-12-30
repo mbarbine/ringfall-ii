@@ -180,3 +180,47 @@ test('an unsuccessful replacement keeps the existing pause and permits another d
   expect(errors).toEqual([]);
   await info.attach('pause-retry',{contentType:'application/json',body:JSON.stringify({held,restored,errors})});
 });
+
+test('a failed opening context can retry the existing Quick booking once from the keyboard',async({page},info)=>{
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/?gameplayEvidence=1&combatTrace=1');
+  await page.locator('#controls').click();
+  await page.locator('#graphics').selectOption('cinema');
+  await page.locator('#entrances').uncheck();
+  await page.locator('#close-help').click();
+  await openDeskSection(page,'custom-match');
+  await page.locator('#player').selectOption(openingCard.ids[0]);
+  await page.locator('#opponent').selectOption(openingCard.ids[1]);
+  await page.evaluate(pinQuickOpeningSeed,openingCard.seed);
+  await page.evaluate(()=>{
+    const proto=HTMLCanvasElement.prototype,get=proto.getContext;
+    window.refusals=0;
+    window.failedSurface=document.querySelector('#arena');
+    window.allowNewSurface=()=>{proto.getContext=get;};
+    proto.getContext=function(kind,...args){
+      if(kind==='webgl2'&&this===window.failedSurface){window.refusals++;return null;}
+      return get.call(this,kind,...args);
+    };
+  });
+  try{
+    await page.locator('#quick').click();
+    await expect(page.locator('#overlay-title')).toHaveText('Arena graphics unavailable',{timeout:30000});
+    await expect(page.getByRole('button',{name:'Retry in Performance mode'})).toBeFocused();
+    const count=await page.evaluate(()=>window.refusals);
+    expect(count).toBeGreaterThan(0);
+    await page.waitForTimeout(350);
+    expect(await page.evaluate(()=>window.refusals)).toBe(count);
+    expect(await page.evaluate(()=>window.frwfGameplayEvidence(true).graphics.tick)).toBe(null);
+  }finally{await page.evaluate(()=>window.allowNewSurface());}
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
+  await expect.poll(async()=>(await recoveryState(page)).frames,{timeout:30000}).toBeGreaterThan(2);
+  const started=await recoveryState(page);
+  expect(started).toMatchObject({active:true,seed:openingCard.seed,quality:'performance',saved:'cinema',
+    attempts:0,performanceRetry:true,blocked:false,losses:0,restores:0,replacements:0,original:false});
+  await page.keyboard.press('k');
+  await expect.poll(async()=>(await recoveryState(page)).attempts,{timeout:10000}).toBe(1);
+  expect(errors).toEqual([]);
+  await info.attach('opening-retry',{contentType:'application/json',body:JSON.stringify({started,errors})});
+});

@@ -112,7 +112,7 @@ import {
 } from "./gauntlet.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
 import { ArenaRuntime, loadArena } from "./arena-runtime.js";
-import {emptySurface,retireSurface,prepareRecovery} from "./graphics-recovery.js";
+import {emptySurface,retireSurface,prepareRecovery,startupRetry} from "./graphics-recovery.js";
 import {createDeskPrefetch} from "./desk-prefetch.js";
 import {attachPwa} from "./pwa.js";
 import {archivedTraining} from "./archive/training.js";
@@ -1080,7 +1080,7 @@ async function openReel(scene,shot){
   if(token===null)return;
   try{
     const a=await getArena();
-    if(token!==epoch)return;
+    if(!a||token!==epoch)return;
     const {game,film}=makeReel(scene);
     await a.setCard(game.options.ids,game.options.venue,game.options.designs);
     if(token!==epoch)return;
@@ -2081,22 +2081,39 @@ function paintHud(m = match) {
       p.age<22?"Hang on · wait for the rope-save cue":"Losing grip"));
   }
 }
-async function getArena(rules = currentRules) {
+function offerOpeningRetry(error,current,resume){
+  const retry=startupRetry(error,current,resume);
+  if(!retry)return false;
+  overlay("Match desk","Arena graphics unavailable",ws?
+    "The room clock continues. Close other graphics-heavy apps and try a new Performance canvas.":
+    "The match hasn’t started. Close other graphics-heavy apps and try Performance mode for this booking. Your saved settings stay the same.",
+    [["Retry in Performance mode",retry],["Match desk",leave]]);
+  $("overlay-actions").querySelector("button")?.focus();
+  return true;
+}
+async function getArena(rules = currentRules,temporary=false) {
   // A new booking must never inherit a lost context, or the fixed
   // antialiasing of a temporary Performance canvas.
-  if(graphicsBlocked||arena?.recoverySurface){
+  if(temporary||graphicsBlocked||arena?.recoverySurface){
     discardFailedArena();
     updateGraphicsNotice();
   }
   arenaRuntime ??= new ArenaRuntime($("arena"));
-  const next = await arenaRuntime.get(rules,settings.graphics);
+  const quality=temporary?"performance":settings.graphics;
+  const owner=arenaRuntime;
+  const next = await owner.get(rules,quality);
+  if(owner!==arenaRuntime){
+    retireSurface(next);
+    return null;
+  }
   if (arena !== next) {
     arena = next;
     const angle = new URLSearchParams(location.search).get("cam")==="live"?"Auto":storage.get("angle","Auto");
     arena.angle = angles.includes(angle) ? angle : "Auto";
     label($("view-angle"),"Cam · "+arena.angle);
     label($("pace"),pace+"×");
-    arena.blood=blood;arena.configure(settings.graphics,settings.reduced);
+    if(temporary){arena.recoverySurface=true;performanceRetry=true;}
+    arena.blood=blood;arena.configure(quality,settings.reduced);
     if(arena.controlFrame)arena.controlFrame.lower=controlLower;
   }
   arena.resize();
@@ -2233,8 +2250,19 @@ async function play(
     }
     setVenuePlate(options.venue);
     const selected = saved ? {...options,rules:saved.v} : options;
-    const a = await getArena(["ground", "walk"].includes(options.mode) ? currentRules : selected.rules);
-    if (token !== epoch) return;
+    let a;
+    try{
+      const rules=["ground","walk"].includes(options.mode)?currentRules:selected.rules;
+      a=await getArena(rules,presentation.retryPerformance===true);
+    }catch(error){
+      // No inputs, learning episode or clock have started. Re-use the
+      // already selected booking. Never retain a tape in a retry button.
+      if(!saved&&!branch&&offerOpeningRetry(error,
+        ()=>token===epoch&&screen==="game"&&!match&&!ws&&!runtimeBoundary.failure,
+        ()=>play(options,null,titleRun,outing,null,{...presentation,retryPerformance:true})))return;
+      throw error;
+    }
+    if (!a||token !== epoch) return;
     if (options.mode === "ground") {
       const { openGround } = await import("./showground.js");
       if(token!==epoch)return;
@@ -3496,21 +3524,32 @@ async function online(existing,pass){
         overlay(ranked?"Ranked singles":capacity===4?"Online Tag":"Private room",
           "Preparing the match","Players connected. Loading the arena and wrestlers. Controls activate when the arena is ready.",
           [["Leave match",leave]]);
-        try{
-          const a=await getArena(msg.match.version);
-          if(token!==epoch || generation!==loading)return;
-          await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
-        }catch(error){
-          if(token!==epoch||generation!==loading)return;
-          throw error;
+        const current=()=>token===epoch&&generation===loading&&!active;
+        async function admit(temporary=false){
+          if(!current())return;
+          if(temporary)overlay("Private room","Preparing the match","Opening a Performance canvas.",[["Leave match",leave]]);
+          let a;
+          try{
+            try{a=await getArena(msg.match.version,temporary);}
+            catch(error){
+              if(offerOpeningRetry(error,current,()=>admit(true)))return;
+              throw error;
+            }
+            if(!a||!current())return;
+            await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
+            if(!current())return;
+            // Keep receiving v4 frames during a retry. Never rewind to the
+            // start packet or duplicate the seat, connection or match.
+            match=latest;observeRoomFrame(match);
+            active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
+            if(match.result){openingPending=false;finish();return;}
+            if(disconnected){reconnect();return;}
+            resumeReady();
+          }catch(error){
+            if(token===epoch&&generation===loading)problem(error,token);
+          }
         }
-        if(token!==epoch||generation!==loading)return;
-        match=latest;observeRoomFrame(match);
-        active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
-        // Other seats receive a frame and connection vote, not a fresh start.
-        if(match.result){openingPending=false;finish();return;}
-        if(disconnected){reconnect();return;}
-        resumeReady();
+        await admit();
       }
       if(msg.type==="frame"||msg.type==="sample"){
         netPrevious=latest;netArrival=performance.now();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptySurface,prepareRecovery,submittedPose,retireSurface} from '../src/graphics-recovery.js';
+import {emptySurface,prepareRecovery,submittedPose,retireSurface,startupRetry} from '../src/graphics-recovery.js';
 
 function trial({cancel,fail,afterLoad,afterFence}={}){
   let valid=true,lost=false,removed=0,adopted=0,released=0;
@@ -114,4 +114,24 @@ for(const fail of ['runtime','create','configure','card','draw','fence','commit'
 test('a previously retired or absent surface is safe to clean twice',()=>{
   retireSurface(null);
   retireSurface({disposed:true,renderer:{getContext(){throw Error('retired twice');}}});
+});
+
+test('startup retries belong to one unstarted booking and require an explicit action for each request',()=>{
+  for(const message of ['THREE.WebGLRenderer: Error creating WebGL context.',
+    'THREE.WebGLRenderer: Error creating WebGL context with your selected attributes.']){
+    const calls=[];
+    let epoch=12;
+    const make=()=>startupRetry(new Error(message),()=>epoch===12,()=>calls.push(epoch));
+    const button=make(),other=make();
+    assert.deepEqual(calls,[]);
+    button();button();
+    assert.deepEqual(calls,[12]);
+    epoch++;
+    other();
+    assert.deepEqual(calls,[12]);
+    assert.equal(make(),null);
+  }
+  for(const error of [null,new TypeError('Unable to preload CSS'),new Error('lost'),
+    new Error('WebGL context unavailable'),new Error('Loading the scene failed: Error creating WebGL context.')])
+    assert.equal(startupRetry(error,()=>true,()=>assert.fail('Unexpected retry')),null);
 });

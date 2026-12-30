@@ -345,7 +345,9 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
   }
 });
 
-test('room authority and neutral input survive a local Performance canvas replacement',async({page:host,browser,baseURL},info)=>{
+for(const refuseOpening of [false,true])
+test('room authority and neutral input survive a local Performance canvas replacement'+
+  (refuseOpening?' after an initial creation failure':''),async({page:host,browser,baseURL},info)=>{
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
   const peer=await browser.newContext({baseURL,viewport:{width:960,height:540},deviceScaleFactor:1});
   const guest=await peer.newPage(),first=observeRoom(host),second=observeRoom(guest);
@@ -362,9 +364,22 @@ test('room authority and neutral input survive a local Performance canvas replac
     const invite=await host.locator('#overlay-text').innerText();
     await guest.goto('/');
     await quality(guest,'performance');
+    if(refuseOpening)await host.evaluate(()=>{
+      const canvas=document.querySelector('#arena');
+      const get=canvas.getContext;
+      // Affect only this first surface, never the new canvas or visitor.
+      canvas.getContext=function(kind,...args){return kind==='webgl2'?null:get.call(this,kind,...args);};
+    });
     await guest.goto(invite);
     await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
     await host.bringToFront();
+    if(refuseOpening){
+      await expect(host.locator('#overlay-title')).toHaveText('Arena graphics unavailable',{timeout:30000});
+      const start=first.latest.tick;
+      await expect.poll(()=>first.latest.tick,{timeout:15000}).toBeGreaterThan(start+20);
+      await host.locator('#overlay-actions').getByRole('button',{name:'Retry in Performance mode'}).click();
+      await expect.poll(async()=>(await read()).tick,{timeout:60000}).toBeGreaterThan(start+20);
+    }
     await expect(host.locator('#overlay')).toBeHidden({timeout:60000});
     await expect.poll(()=>first.latest?.tick,{timeout:20000}).toBeGreaterThan(5);
     expect(second.seat).toBe(1);
