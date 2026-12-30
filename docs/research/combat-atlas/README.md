@@ -29,7 +29,13 @@ The [new samples](ringside-data.js) add 158 paired runs for all 76 environmental
 
 **Movement review.** Steer Fly through six launch choices. The fitted knee follows a single hinge, the boot returns on an arc and the support foot settles first on applicable descents. Neutral opponents have 23 individual movement profiles with separate timing, hand position and weight shifts. The movement eases out for close contact, guard and corner work. Reduced motion removes the cyclic shifts.
 
-Run `node --test tests/ringside-routes.test.js tests/ringside-grip.test.js tests/flight-hinge.test.js` for the route, grip, stance and landing checks. Use `node tools/combat-fitted-review.mjs --check` to reproduce both sets of paired poses. The Playwright checks in `npm run test:combat-review` exercise the review queues and replay 158 keyboard sequences. Each sequence must match the move ID, event tick and return to ready in the ledger.
+Run `node --test tests/ringside-routes.test.js tests/ringside-grip.test.js tests/flight-hinge.test.js` for the route, grip, stance and landing checks. Use `node tools/combat-fitted-review.mjs --check` to reproduce both sets of paired poses against the pinned engine. The Playwright checks in `npm run test:combat-review` exercise the review queues and replay 158 keyboard sequences. Each sequence must match the move ID, event tick and return to ready in the ledger.
+
+### Comparing fitted samples
+
+Choose **Compare engine fit** in the [paired viewer](motion.html#exploder_suplex) to align the historical recording with an independent replay at `884073e25a53d8befb68b9af8e20600486beaa93`. Both views share the same sampled ticks and camera bounds. The slider jumps to the largest absolute change on a single joint axis. The display reports that difference in millimetres. It does not measure body penetration or prove contact.
+
+The old fitted comparison already failed on the baseline. Command, seat, actor and timing data matched, but 108 of 162 fitted rows and 150 of 158 ringside rows differed in joint positions. The largest changes were 909 mm and 733 mm respectively. An independent replay on `e47cfa6312e2b9567978b23bda860d16cf0cac38` reproduced both baseline outputs byte for byte. The cause of the historical differences remains open. The [comparison file](fitted-comparison.js) stores only changed integer coordinates. The [verifier](../../../tools/combat-fit-reference.mjs) requires the full original and replayed file hashes plus the exact comparison file, with no tolerance for further drift.
 
 ## Baseline cards without ringside-v1
 
@@ -317,7 +323,7 @@ When the register changes, verify its commit and regenerate the semantic ledger 
 
 The focused `npm run test:combat-review` gate checks the generated evidence before both browser runs. The probes recorded 160 route observations and 44 additional defenses across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The shortcut harness exercised 50 scenarios through the input queue. Ground strikes use a simulated two-thumb stick and tray in the first seat, keyboard in the second and a virtual controller in both. Keep the stick inside the sprint threshold when steering on touch. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
 
-The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
+The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to regenerate the comparison file from a verified replay. It refuses changed source or playback bytes and leaves the historical files alone. Review any new rig output independently before introducing another reference. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
 
 The 67 SVG sheets each group up to ten candidates and embed named SVG views; use the offline HTML viewer for an individual candidate and case. The viewer regenerates the selected schematic locally using the same renderer/spec, and also links the committed vector sheet. All SVG sheet bytes are recorded with SHA-256 and Git blob identity. The complete checkout is needed for the actual files. The generator supports appended moves and additional body/arena pairs within an explicit page budget; validate source before regenerating. Stale sheets are not automatically deleted.
 

@@ -12,6 +12,8 @@ try{
   const viewer=new URL('../docs/research/combat-atlas/motion.html',import.meta.url);
   await page.goto(viewer.href+'#env_table_crash,env_chair_thrust');
   const [a,b]=await page.locator('#cards article').all();
+  assert.deepEqual(errors,[]);
+  assert.ok(a&&b,'Both paired review panels must mount');
   const text=card=>card.locator('small').innerText();
   const jump=(card,name)=>card.getByRole('button',{name,exact:true}).click();
   await jump(a,'Surface · 97');
@@ -122,6 +124,24 @@ try{
       }
     }
   }
+  await page.click('#reset');
+  await selector.selectOption('exploder_suplex');
+  await page.click('#compare-fit');
+  assert.equal(await a.locator('.engine-fit').isChecked(),false);
+  assert.equal(await b.locator('.engine-fit').isChecked(),true);
+  assert.equal(await text(a),await text(b));
+  const key=async card=>(await card.locator('svg title').textContent()).match(/[a-f0-9]{64}$/)[0];
+  assert.notEqual(await key(a),await key(b));
+  const delta=await b.locator('.fit-delta').innerText();
+  assert.match(delta,/^Largest axis change · 54 mm · (initiator|receiver) · tick \d+$/);
+  assert.ok((await text(b)).endsWith(delta.split(' · ').at(-1)));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await b.locator('.engine-fit').uncheck();
+  assert.equal(await key(a),await key(b));
+  assert.equal(await page.innerText('#notice'),'Identical displayed coordinates');
+  await a.locator('.track').selectOption('archive');
+  assert.equal(await a.locator('.fit-toggle').isVisible(),false);
+  assert.equal(await page.isDisabled('#compare-fit'),true);
   assert.deepEqual(errors,[]);
   console.log('Paired review passed in Chromium '+browser.version()+' at 1366 and 390 px');
 }finally{await browser.close()}

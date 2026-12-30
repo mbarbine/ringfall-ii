@@ -16,16 +16,20 @@ function shape(parent, name, attrs, text) {
   return node;
 }
 function draw(row, at, view) {
-  const bytes = Uint8Array.from(atob(row.data ?? samples[row.key]), c => c.charCodeAt(0));
-  const data = new DataView(bytes.buffer);
-  if (bytes.length !== row.size * 180) throw Error('Truncated pose data for ' + row.id);
   const angle = {side:0, reverse:Math.PI, front:Math.PI/2, top:0, oblique:.53}[view];
   const c = Math.cos(angle), s = Math.sin(angle);
-  const projected = Array.from({length:row.size * 30}, (_,i) => {
-    const [x,y,z] = [0,2,4].map(off => data.getInt16(i*6 + off,true));
-    return [x*c-z*s, view === 'top' ? z : -y + (view === 'oblique' ? .18*(x*s+z*c) : 0)];
-  });
-  const xs = projected.map(p => p[0]), ys = projected.map(p => p[1]);
+  const project=encoded=>{
+    const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0)),data=new DataView(bytes.buffer);
+    if(bytes.length!==row.size*180)throw Error('Truncated pose data for '+row.id);
+    return Array.from({length:row.size*30},(_,i)=>{
+      const [x,y,z]=[0,2,4].map(off=>data.getInt16(i*6+off,true));
+      return [x*c-z*s,view==='top'?z:-y+(view==='oblique'?.18*(x*s+z*c):0)];
+    });
+  };
+  const projected=project(row.data??samples[row.key]);
+  // Both sides and the entire timeline use the same camera bounds.
+  const bounds=row.otherFit?projected.concat(project(row.otherFit)):projected;
+  const xs = bounds.map(p => p[0]), ys = bounds.map(p => p[1]);
   const cx = (Math.max(...xs)+Math.min(...xs))/2, cy = (Math.max(...ys)+Math.min(...ys))/2;
   const scale = Math.min(590/(Math.max(...xs)-Math.min(...xs)+370),275/(Math.max(...ys)-Math.min(...ys)+310));
   const svg = shape(null,'svg',{viewBox:'0 0 640 425',role:'img','aria-label':row.name + ' · ' + row.source + ' · sample ' + (at+1)});
@@ -71,6 +75,19 @@ function draw(row, at, view) {
 
 const currentRuns=typeof ringsideRuns==='undefined'?[]:ringsideRuns.map(r=>({...r,ringside:true}));
 const runs=[...(typeof fittedRuns==='undefined'?[]:fittedRuns),...currentRuns];
+const comparisonAvailable=typeof fittedComparison!=='undefined'&&typeof comparisonFit==='function'&&
+ typeof fittedRuns!=='undefined'&&typeof ringsideRuns!=='undefined'&&
+ fittedComparison.groups[0].length===fittedRuns.length&&fittedComparison.groups[1].length===ringsideRuns.length;
+const fittedViews=new Map();
+if(comparisonAvailable){
+  for(const [groupIndex,group] of fittedComparison.groups.entries()){
+    for(const change of group.changes){
+      const index=change.index+(groupIndex?fittedRuns.length:0);
+      const original=runs[index],engine=comparisonFit(original,change);
+      fittedViews.set(index,{original,engine,change});
+    }
+  }
+}
 function inQueue(row,queue) {
   const finding=row.audit?.result;
   switch(queue){
@@ -113,12 +130,14 @@ function start() {
     const select = card.querySelector('select');
     select.onchange = render;
     card.querySelector('.track').onchange = render;
+    card.querySelector('.engine-fit').onchange=()=>render();
     card.querySelector('.save').onclick = () => {
       const svg = card.querySelector('svg');
       const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
       const link = document.createElement('a');
       link.href = url;
-      link.download = current(select).id+'-'+card.querySelector('.track').value+'-'+byId('angle').value+'-'+svg.dataset.sample+'.svg';
+      const sample=current(select);
+      link.download = sample.id+'-'+card.querySelector('.track').value+(sample.engine?'-884073e':'')+'-'+byId('angle').value+'-'+svg.dataset.sample+'.svg';
       link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
@@ -144,9 +163,12 @@ function start() {
       track.disabled=!options.length;
     }
     if(track.value==='archive')return row;
-    const run=runs[Number(track.value.slice(4))];
-    return {...run,name:map.get(run.id)?.name??run.id,source:run.outcome==='block'?'Blocked':run.outcome==='evade'?'Evaded':
-      run.type==='impact'?'Surface event':'Command run'};
+    const index=Number(track.value.slice(4)),fit=fittedViews.get(index);
+    const engine=comparisonAvailable&&select.closest('article').querySelector('.engine-fit').checked;
+    const run=fit&&engine?fit.engine:runs[index];
+    const kind=run.outcome==='block'?'Blocked':run.outcome==='evade'?'Evaded':run.type==='impact'?'Surface event':'Command run';
+    return {...run,name:map.get(run.id)?.name??run.id,engine,source:kind+(engine?' · 884073e':''),
+      change:fit?.change,otherFit:fit&&(engine?fit.original:fit.engine).data};
   }
   function paint(select, updateText) {
     const card = select.closest('article'), row = map.get(select.value), sample=current(select);
@@ -156,6 +178,14 @@ function start() {
     card.querySelector('.stage').replaceChildren(svg);
     card.querySelector('small').textContent = 'Sample '+(at+1)+' / '+sample.size+(sample.ticks?' · tick '+sample.ticks[at]:' · untimed');
     if (!updateText) return;
+    const toggle=card.querySelector('.fit-toggle'),details=card.querySelector('.fit-delta');
+    toggle.hidden=details.hidden=!comparisonAvailable||!sample.data;
+    if(!details.hidden){
+      const change=sample.change;
+      const side=change?.at%90>=45?'receiver':'initiator';
+      details.textContent=change?'Largest axis change · '+change.peak+' mm · '+side+' · tick '+
+        sample.ticks[Math.floor(change.at/90)]:'Same fitted coordinates on both revisions';
+    }
     card.querySelector('h2').textContent = row.name;
     card.querySelector('.restriction').textContent = row.audit?.disposition ?
       (sample.ringside?'Ringside run for catalog ID '+row.id+'.':sample.data?
@@ -238,6 +268,7 @@ function start() {
     const left = map.get(a.value), right = map.get(b.value);
     byId('compare').disabled = !left.shared.length;
     const x=current(a),y=current(b);
+    byId('compare-fit').disabled=!comparisonAvailable||!x.data;
     byId('notice').textContent = x.key===y.key?'Identical displayed coordinates':
       left.key===right.key?'Shared archive · displayed samples differ':'Different displayed coordinates';
     byId('fraction').textContent = slider.value+'%';
@@ -259,6 +290,7 @@ function start() {
     byId('empty').hidden = !!rows.length;
     byId('results').hidden = !rows.length;
     byId('compare').disabled = !rows.length;
+    byId('compare-fit').disabled = !rows.length;
     if (rows.length) render();
   }
   function reset(id) {
@@ -275,6 +307,18 @@ function start() {
   for (const [source,n] of Object.entries(motionReview.sources)) byId('origin').add(new Option(source+' · '+n,source));
   for (const name of ['search','origin','queue']) byId(name).oninput = () => filter();
   byId('reset').onclick = () => reset();
+  byId('compare-fit').onclick=()=>{
+    const x=current(a);
+    if(!x.data||!comparisonAvailable)return;
+    b.value=a.value;
+    current(b);
+    const left=a.closest('article'),right=b.closest('article');
+    right.querySelector('.track').value=left.querySelector('.track').value;
+    left.querySelector('.engine-fit').checked=false;
+    right.querySelector('.engine-fit').checked=true;
+    if(x.change)slider.value=Math.round(Math.floor(x.change.at/90)*100/(x.size-1));
+    render();
+  };
   byId('compare').onclick = () => {
     b.value = map.get(a.value).shared[0];
     for(const select of [a,b]){

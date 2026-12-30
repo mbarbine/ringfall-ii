@@ -24,6 +24,9 @@ button{cursor:pointer}button:hover{background:#244351}button:disabled{cursor:aut
 #summary{display:flex;flex-wrap:wrap;gap:6px 26px;padding:14px 0;border-bottom:1px solid var(--line);color:var(--soft)}
 #summary strong{font-size:21px;color:var(--ink);font-weight:600}
 .controls{margin:14px 0}.slider{flex:1 0 160px}.slider input{padding:0;accent-color:var(--accent);width:100%;margin:0}
+.fit-toggle{display:flex;align-items:center;gap:9px;min-height:44px;color:var(--accent);cursor:pointer}
+.fit-toggle input{margin:0;accent-color:var(--accent);width:19px;min-height:19px}
+.fit-delta{font:13px/1.5 ui-monospace,monospace}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 article{background:#12232d;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 section{padding:16px}section,footer,article{overflow-wrap:anywhere}
@@ -56,7 +59,7 @@ footer{padding-top:20px}
 <option value="surface-comparison">Drop or leap with a break comparison</option>
 </optgroup><option value="audited">All audited entries</option><option value="observed-held">Verified held thrusts</option><option value="observed-action">Exact action hits</option><option value="observed-impact">Observed scenery tags</option><option value="observed-mat">Verified ground strikes</option><option value="different-event">Other moves or events</option><option value="component">Shared procedural component</option><option value="unseen">Impact tags pending</option><option value="shared">Shared archive coordinates</option><option value="unclear">Route unclear</option><option value="proxy">Different sampled action</option><option value="unmapped">Environment · no selector</option><option value="absent">Environment · no portable fixture</option><option value="impact">Environment · impact tags</option><option value="held">Environment · held actions</option><option value="name">Exact research overlap</option></select></label>
 </div>
-<div class="row"><output id="count" role="status"></output><button id="compare">Compare shared archive</button><button id="reset">Reset filters</button></div>
+<div class="row"><output id="count" role="status"></output><button id="compare">Compare shared archive</button><button id="compare-fit">Compare engine fit</button><button id="reset">Reset filters</button></div>
 <div id="empty" hidden role="status">No matches. Change a filter or reset to the full inventory.</div>
 <div id="results">
 <div class="row controls">
@@ -73,6 +76,8 @@ footer{padding-top:20px}
 </main>
 <template id="card">
 <article><section><label><span></span><select></select></label><h2></h2><label>Motion source<select class="track"></select></label>
+<label class="fit-toggle" hidden><input type="checkbox" class="engine-fit">Use engine fit · 884073e</label>
+<p class="fit-delta" hidden></p>
 <p class="restriction warn"></p><output></output></section>
 <div class="stage"></div><section>
 <div class="row"><small></small><button class="save">Save SVG</button></div>
@@ -81,5 +86,6 @@ footer{padding-top:20px}
 <details><summary></summary><div class="refs"></div></details>
 </section></article>
 </template>
-<script src="motion-data.js"></script><script src="fitted-data.js"></script><script src="ringside-data.js"></script><script src="motion.js"></script>
+<script src="motion-data.js"></script><script src="fitted-data.js"></script><script src="ringside-data.js"></script>
+<script src="fitted-comparison.js"></script><script src="fit-decoder.js"></script><script src="motion.js"></script>
 </body></html>
