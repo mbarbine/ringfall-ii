@@ -442,3 +442,20 @@ test('archived, occupied, eliminated, ringless and nonlive contexts never invent
  const entering={...p,mode:'ring-in'},crossingMatch={...m,players:m.players.map(q=>q.slot===p.slot?entering:q)};
  assert.equal(arenaContextCalls(crossingMatch,f,entering).some(c=>c?.name==='Exit ring'),false);
 });
+
+test('a playable apron pull preserves both controls until the opportunity closes',()=>{
+ const m=createMatch({ids:['chad','dale'],rules:39,mode:'training',drill:'apron',seed:41123});
+ const [f,p]=m.players;
+ const tip=guidance(m,f,{}, {},p);
+ assert.equal(tip.grab,'Pull out');
+ assert.equal(tip.action,'Return');
+ assert.match(tip.cue,/Grab feet to pull out/);
+ assert.ok(option(m,f,p,'Return to ring'));
+ assert.equal(arenaContextAdvice(m,f,p),null);
+ const before=f.stamina;
+ f.stamina=13;
+ assert.match(arenaContextAdvice(m,f,p).cue,/Return through the ropes/);
+ f.stamina=before;
+ step(m,{0:{act:'grapple'}});
+ assert.equal(f.matPlay?.id,'pull_out');
+});

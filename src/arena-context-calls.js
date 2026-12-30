@@ -8,6 +8,7 @@ import {apronWindow,DT} from './simulation.js';
 import {gripTicks} from './chain.js';
 import {engaged} from './grip-policy.js';
 import {heldPiece} from './environment.js';
+import {matOption} from './mat-exchange.js';
 import {previewContextTarget} from './context-target.js';
 import {readyStamina,neutralReadyTravel} from './context-readiness.js';
 import {ownsPerchReach} from './perch-reach.js';
@@ -173,6 +174,9 @@ export function arenaContextAdvice(m,f,p,guard=false,aim={}){
    f.stamina<Math.min(...diveActions.map(act=>moves[perchedDive(m.version,f,target,{act}).id].staminaCost))?
     'Top rope · Low stamina · Climb down to recover':'Top rope · Target out of reach · Action to climb down'};
  }
+ // The mat cue already explains both Grab and Action at the apron.
+ // Keep the independent Return command available in the shortcuts.
+ if(f.outside&&!p.outside&&p.mode==='down'&&matOption(m,f,p)?.axis)return null;
  const calls=arenaContextCalls(m,f,p,guard);
  if(!calls)return null;
  if(calls.some(c=>c.name===pullName)){
