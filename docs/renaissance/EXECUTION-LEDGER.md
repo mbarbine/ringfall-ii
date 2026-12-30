@@ -18,6 +18,10 @@ Implementation preceded test execution at the owner's request. Before-and-after 
 
 The workstreams use separate files. Combat owns match input and room hooks. Graphics owns renderer and cinematography. Learning owns the tactical probe and offline registry. Integration owns motion, physics, performance, the desk, packaging, audio additions and reconciliation. Shared Vite and audio edits are reviewed together. No simulation rule, research ID, private performer asset, model promotion or production deployment is part of this baseline entry.
 
+## Direct main checkpoints
+
+The [engineering results](MEASUREMENTS-2026-12-30.md) list the exact source revisions, limits, failures, changes and reruns. Main updates trigger the owner's connected Cloudflare Worker build. For each measured rollout the record distinguishes the Git ref, observed Worker version, asset comparison and custom-domain response. A successful automatic rollout does not stand in for F acceptance, human review or release approval.
+
 ## How to read results
 
 The [matrix](QUALIFICATION-MATRIX.md) describes entry, exit and required review. A failed measurement, a blocked environment and an unexecuted condition are distinct. Preserve failure counts alongside successful reruns and mark the exact source pin. [Testing](../TESTING.md) defines the existing F handoff. The [release and engineering record](../CURRENT-STATE.md) remains the source for historical deployments.

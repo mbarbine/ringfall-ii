@@ -2,7 +2,7 @@
 
 ## December 30 · Project Renaissance
 
-The [execution ledger](renaissance/EXECUTION-LEDGER.md) follows the December 30 reconciliation. The [candidate guide](renaissance/README.md) distinguishes the current match desk from optional rendering, synthetic motion, physics and learning studies. The [supplemental gates](renaissance/QUALIFICATION-MATRIX.md) leave existing stabilization, full user testing, release and served-byte decisions independent.
+The [execution ledger](renaissance/EXECUTION-LEDGER.md) follows the December 30 reconciliation. The [engineering results](renaissance/MEASUREMENTS-2026-12-30.md) identify direct main integrations, measured Worker deliveries, synthetic-only studies, performance observations and open holds. The [candidate guide](renaissance/README.md) distinguishes the current match desk from optional rendering, synthetic motion, physics and learning studies. The [supplemental gates](renaissance/QUALIFICATION-MATRIX.md) leave existing stabilization, full user testing, release and served-byte decisions independent.
 
 ## December 29 combat fidelity, playable Motion Lab and local learning
 

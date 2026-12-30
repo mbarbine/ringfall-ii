@@ -12,7 +12,7 @@ Renaissance extends the existing Ringfall II simulation. Every match still has o
 | Train and compare a challenger | Run a private `refine:study`, `refine:learn` and `refine:infer` sequence | [Learning and evaluation](LEARNING.md) |
 | Search results, holds and action IDs | Run `npm run renaissance:report` in a clean checkout and open its private HTML locally | [Qualification matrix](QUALIFICATION-MATRIX.md) |
 
-See the [execution ledger](EXECUTION-LEDGER.md), [technology decisions](RESEARCH-REGISTER.md), [existing engineering gates](../TESTING.md), [deployment policy](../CURRENT-STATE.md) and [owner testing contract](../USER-TESTING-EXPECTATIONS.md). Local routes refer to the candidate build. Source integration, release qualification, served code, user acceptance and owner approval have separate records.
+See the [measured results and open issues](MEASUREMENTS-2026-12-30.md), [execution ledger](EXECUTION-LEDGER.md), [technology decisions](RESEARCH-REGISTER.md), [existing engineering gates](../TESTING.md), [deployment policy](../CURRENT-STATE.md) and [owner testing contract](../USER-TESTING-EXPECTATIONS.md). Local routes refer to the candidate build. Source integration, release qualification, served code, user acceptance and owner approval have separate records.
 
 ## Architecture and reversibility
 
