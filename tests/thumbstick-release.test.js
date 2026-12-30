@@ -68,11 +68,33 @@ for (const event of ["blur","pagehide","resize","visibilitychange","lostpointerc
         assert.equal(f.stick.run,true);
         f.doc.visibilityState="hidden";
         f.send(f.doc,event);
-      } else f.send(event==="lostpointercapture"?f.pad:f.host,event,{pointerId:1,touches:[]});
+      } else if(event==="lostpointercapture"){
+        // A real loss clears the pending capture before notifying the pad.
+        f.pad.releasePointerCapture(1);
+        f.send(f.pad,event,{pointerId:1});
+      } else f.send(f.host,event,{pointerId:1,touches:[]});
       cleared(f);
     } finally { f.restore(); }
   });
 }
+test("a delayed loss cannot cancel a fresh capture of the same pointer ID",()=>{
+  const f=fixture();
+  try {
+    start(f);
+    f.send(f.host,"pointerup",{pointerId:1});
+    cleared(f);
+    start(f);
+    assert.equal(f.pad.hasPointerCapture(1),true);
+    const before=f.aims();
+    f.send(f.pad,"lostpointercapture",{pointerId:1});
+    assert.equal(f.stick.run,true);
+    assert.equal(f.aims(),before);
+    f.pad.releasePointerCapture(1);
+    f.send(f.pad,"lostpointercapture",{pointerId:1});
+    cleared(f);
+    assert.equal(f.aims(),before+1);
+  } finally { f.restore(); }
+});
 test("mouse movement with no button stops a stuck mouse drag",()=>{
   const f=fixture();
   try {

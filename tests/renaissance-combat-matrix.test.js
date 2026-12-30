@@ -6,7 +6,10 @@ import {readFile} from "node:fs/promises";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {buildActor} from "../src/actors.js";
 import {poseCard} from "../src/ensemble.js";
-import {ACTIONS,createMatch,currentRules,step,stepMountPractice} from "../src/simulation.js";
+import {ACTIONS,canCover,createMatch,currentRules,step,stepMountPractice} from "../src/simulation.js";
+import {localCombatCommand} from "../src/local-combat-context.js";
+import {rushRoute} from "../src/breakneck.js";
+import {legalLocalSenton} from "../src/mat-exchange.js";
 import {venues} from "../src/league.js";
 import {kineticPolicy} from "../src/kinetic-recovery.js";
 import {equipmentPolicy} from "../src/held-combat.js";
@@ -51,6 +54,13 @@ function route(actors,venue,seat,act){
   const ids=actors.map(a=>a.id),m=opening(venue,ids,seat,act),f=m.players[seat];
   const replay=opening(venue,ids,seat,act),label=[venue,ids,seat,act].join(" / ");
   const j=tracedPlayer(m,seat,undefined,(game,packet)=>{
+    // The local host translates the physical Corner button at a ring post
+    // into an inward Action. Feed the recorder the delivered command.
+    const physical=packet[seat];
+    const delivered=localCombatCommand(game,f,game.players[1-seat],physical,venues[venue],
+      rushRoute,canCover,legalLocalSenton);
+    j.input.noteTranslation(physical,delivered);
+    packet[seat]=delivered;
     step(replay,structuredClone(packet));step(game,packet);
   });
   poseCard(actors,m);
@@ -75,6 +85,13 @@ function route(actors,venue,seat,act){
   assert.equal(receipts.length,1,label+" has one terminal disposition");
   const [r]=receipts;
   assert.equal(row.decision.status,r.status,label);
+  if(act==="corner"){
+    const ring=!!venues[venue].ring;
+    assert.equal(row.input.act,"corner",label);
+    assert.equal(row.input.dispatched.act,ring?"action":"corner",label);
+    assert.equal(r.status,ring?"started":"rejected",label);
+    if(ring)assert.equal(row.start.mode,"perched",label);
+  }
   if(r.status==="started"){
     assert.equal(row.start.instance,r.actionInstance,label);
     assert.equal(row.start.tick,r.tick,label);
