@@ -1,0 +1,60 @@
+# Non-standing combat routes
+
+The [context recorder](../../tools/renaissance/routes-context.mjs) follows the 286 catalog IDs outside the [253 standing routes](ROUTES.md). It attempts a separate match as each seat, using the stock 60 Hz rules 39 authority. The schedule contains 572 seat rows. The counts below describe **scheduled roles**, independent of how many attempts resolve on a particular revision.
+
+| Role | IDs | Evidence sought |
+| --- | ---: | --- |
+| Action | 226 | Exact pressed start, expected contact, an applicable defense, recovery and a new accepted Punch in both seats |
+| Conditional | 40 | A matching scenery hit or break on a particular piece during a real source attack, using arranged starting positions |
+| Implement | 9 | A specific thrown article on a `prop_throw` release with a matching `moveId` at impact |
+| Carrier | 1 | The shared `prop_throw` action |
+| Automatic | 1 | Running Jump into Canyon Press |
+| Transfer | 1 | Flying Clinch catching the opponent and handing off to a later Quarry Spinebuster landing |
+| Miss | 1 | An out-of-range Grab producing `grapple_miss` and a short result |
+| Comparison | 7 | Actual behavior of `counter`, `finisher`, `kick_up`, `prop`, `prop_pickup`, `prop_drop` and `taunt` |
+
+Keep the last seven labels on hold. A state, event, custody change or more specific action does not establish an exact start for its generic label. Each comparison records the observed alternative and the reason. A gear hit and a break caused by it share a causal chain. Counting those as two separately selected attacks would inflate coverage.
+
+## Collect and replay
+
+Use the project Node version and dependencies in the root of a clean candidate checkout. Choose a fresh, private output directory outside every checkout. Use one writer per job. A full collection, independent verification and optional fitted collection can run in this order.
+
+```sh
+node tools/renaissance/routes-context.mjs --out /private/tmp/frwf-context
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context --verify
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context --fit
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context --fit --verify
+```
+
+For a small run or an interrupted job, select an ID or shard. The commands below use a different directory and show a partial job followed by completion. A pick always covers both seats. Shards are one-based and partition ordered IDs. The shard count may change on resume.
+
+```sh
+node tools/renaissance/routes-context.mjs --out /private/tmp/frwf-context-parts --pick pull_out
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context-parts --pick pull_out --fit
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context-parts --pick pull_out --fit --verify
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context-parts --shard 1/2
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context-parts --shard 2/2
+node tools/renaissance/routes-context.mjs --resume /private/tmp/frwf-context-parts --summary
+```
+
+Omitting the selection completes missing work. `--summary` requires every seat checkpoint, and `--fit --summary` requires the separate fit checkpoints too. Both only assemble reports. A full `--verify` requires its report to exist first. Verification regenerates native input, receipts, events and authority from the original opening, then independently replays the delivered packets. Adding `--fit` to verification also regenerates fitted samples. Missing or altered checkpoints, changes to the SHA, dirty checkout, changed Node version and replay drift stop the command. Choose a new directory to measure another revision.
+
+## Read a seat file
+
+The immutable `<id>-<seat>.json` payload contains the selected card, primary run, optional reply and analysis. A checkpoint binds the card to the exact job header and to a digest of the payload. Files use owner-only permissions, an atomic publish and a 1 MiB limit per file. Keep them local. The command never writes qualification records.
+
+* The initial state and resolved options distinguish native close starts, normal footwork, Yard, Dome and Brawl. Native runs use two explicit local seats throughout. The recorder drives the edge sampler and local context translator for actions and supplies ordinary movement and Guard values per tick. The tape stores the delivered packets for both seats in consecutive runs. The digest covers the full serialized state after **every** tick. Each branch stops by tick 1,024 with an additional 410-tick bound on recovery after the selected sequence.
+* [Cards](../../tools/renaissance/routes-context-cards.mjs) use the existing flight, clinch, aerial and mat command tables. Generic casts may consult the existing selector on up to 1,024 untouched seed previews per seat. Only the action observed during the subsequent played match can satisfy the check. Power selections earn chain history. Signatures earn hype with actual taunts. Perch attacks walk to the post. Four extended ground strikes explicitly register the local Open Rules Exhibition stepper. The Brawl pull-out walks both players to the rope, earns a takedown, crosses the ropes and reaches the downed opponent.
+* Handheld attacks walk to real Yard gear, pick it up, retain the selected piece and launch it. Only the 40 scenery cases reuse the [ringside opening](../../tools/ringside-routes.mjs) that places both fighters around a stock obstacle at tick zero. These rows require the correct initiating move and the matching fixture event. They provide conditional evidence only. They do not demonstrate that a player can navigate there from the bell.
+* The [driver](../../tools/renaissance/routes-context-drive.mjs) records setup events, raw action edges, delivered commands, queued and terminal receipts, action instances, event serials, targets, paired states, health changes and reactions. The [audit](../../tools/renaissance/routes-context-audit.mjs) checks event order, expected outcomes, damage including applicable landing or obstacle costs, and a distinct fresh Punch after both wrestlers regain control. An observed reserve delta can include elapsed recovery. It does not prove full stamina accounting.
+* A reply shares the opening and packet prefix through the tick before intervention. Most defenses share the actual started action and its state digest. A grip reversal can preempt a short release. A carry escape can cancel a queued attack before release. Those rows share the grip or loaded carry state instead. The `preempted` flag preserves the difference. A preempted release must have no started attack.
+
+## Interpret the reports
+
+`summary.json` groups the rows by catalog ID. `bothSeatsNative` requires the direct action role, exact clean starts in both seats, checked defensive outcomes and no branch issues. It includes legal preemptions. `bothSeatsPostStart` additionally requires both defenses to have the same owned start as the corresponding clean run. Filter rows by `exhibition` and `format` to separate the locally registered extension and Brawl. The `pending` list preserves every excluded role or failed ID. Inspect each row's `issues`, response and seat. A completed file can contain unresolved routes.
+
+`summary-fit.json` adds independent presentation observations. Each `<id>-<seat>-<branch>-fit.json` uses locally loaded roster GLBs, records their digests and drives both fitted actors from up to four ticks before the start or denial checkpoint through the follow-up. It samples world-space bones in millimeters, checks the exact contact serial and rejects authority mutation. The report separates skips and pre-release poses. It measures throw support on applicable frames and uses the available flight, aerial, ground and clinch landmarks at contact. A missing gap means no specialized distance was measured. The 450 mm inspection flag and articulation checks are diagnostic. Joint distances cannot establish skin separation, visible contact or absence of clipping.
+
+These headless runs use tick-derived input timing. They cannot establish device behavior, rendered latency, sound, camera visibility, every matchup or refusal, human review or the [F00–F10 engineering receipts](../TESTING.md#engineering-acceptance-before-user-testing). The measured snapshot and review status stay separate from production.
+
+Run the focused checks with `node --test --test-concurrency=1 tests/renaissance-routes-context.test.js`.
