@@ -210,6 +210,12 @@ At 60 ticks per second, a Punch takes 100 ms to reach contact. The shortcuts rea
 
 **Saved matchups:** replay an opening with its seed and designs, or choose a new seed. A shared link exposes the names and designs in its fragment to its recipient. Reusing a seed repeats the opening, not the player's later choices or a guaranteed winner.
 
+## Recovering the arena display
+
+If the display disappears, leave the **Restoring arena graphics** dialog open to wait for the browser. The game releases held controls. Local play waits, including a saved replay. **The room clock continues online.**
+
+In an active current-rules match you can also choose **Retry in Performance mode**. The game checks a new canvas before switching, keeps a manual pause in place and preserves your graphics choice for the next booking. If the new canvas cannot draw, close other graphics-heavy apps and try again. **Match desk** leaves the match. Historical playback, highlights and free exploration keep the existing automatic recovery and exit controls.
+
 ## Report a broken exchange
 
 Record the package/rules identity, matchup, venue, seed/opening, seat, input order, direction/modifiers, device/browser and relevant tuning. For replay defects include the shot, camera and tick. Distinguish input captured, attempt started, hit/blocked/missed and visual motion. Keep failed cases; do not count every button highlight as a moving attack.

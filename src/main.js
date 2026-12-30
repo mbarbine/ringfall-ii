@@ -31,7 +31,8 @@ const combatLiveness=gameplayEvidence||combatTrace?createCombatLiveness():null;
 const openingPreparation=gameplayEvidence?createOpeningPreparationEvidence():null;
 if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
  ...gameplayEvidence.report(compact==='poll'?'poll':compact===true),
- graphics:{blocked:graphicsBlocked,losses:graphicsLosses,restores:graphicsRestores,tick:match?.tick??null},
+ graphics:{blocked:graphicsBlocked,losses:graphicsLosses,restores:graphicsRestores,tick:match?.tick??null,
+   replacements:graphicsReplacements,replacedPose,performanceRetry},
  openingPreparation:openingPreparation.report(epoch),
  liveness:combatLiveness.report(performance.now())
 })});
@@ -111,6 +112,7 @@ import {
 } from "./gauntlet.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
 import { ArenaRuntime, loadArena } from "./arena-runtime.js";
+import {emptySurface,retireSurface,prepareRecovery} from "./graphics-recovery.js";
 import {createDeskPrefetch} from "./desk-prefetch.js";
 import {attachPwa} from "./pwa.js";
 import {archivedTraining} from "./archive/training.js";
@@ -371,6 +373,7 @@ let updateAt = performance.now(), frameAt = updateAt,
   audioCtx;
 let inputFocused=true;
 let graphicsBlocked=false,restorePending=false,graphicsLosses=0,graphicsRestores=0;
+let graphicsReplacements=0,replacedPose=null,performanceRetry=false,replacementReady=false;
 const slowFrames=createSlowFrameYield();
 const input = new Input(() => !graphicsBlocked && inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
 if(combatTrace)input.onTrace=(entry,source)=>{
@@ -588,7 +591,8 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
   el[prop]=settings[key];
   el.onchange=()=>{
     settings[key]=el[prop];storage.set("settings",settings);
-    arena?.configure(settings.graphics,settings.reduced);
+    if(key==="graphics")performanceRetry=false;
+    arena?.configure(performanceRetry?"performance":settings.graphics,settings.reduced);
     syncFrameCapture();
     if(["stats","graphics","reduced"].includes(key)){frameTimes.reset();framePhases.reset();}
     if(!frameStatsRequested()){arena?.resetFrameMetrics?.();$("frame-readout").hidden=true;}
@@ -2078,6 +2082,12 @@ function paintHud(m = match) {
   }
 }
 async function getArena(rules = currentRules) {
+  // A new booking must never inherit a lost context, or the fixed
+  // antialiasing of a temporary Performance canvas.
+  if(graphicsBlocked||arena?.recoverySurface){
+    discardFailedArena();
+    updateGraphicsNotice();
+  }
   arenaRuntime ??= new ArenaRuntime($("arena"));
   const next = await arenaRuntime.get(rules,settings.graphics);
   if (arena !== next) {
@@ -3024,9 +3034,15 @@ function updateGraphicsNotice(){
     if(recovery.open)recovery.close();
     return;
   }
-  recovery.querySelector("p").textContent=ws
-    ?"Controls released. The room clock continues while graphics recover."
-    :"Play is suspended. It will return when graphics recover.";
+  const button=$("graphics-retry");
+  button.hidden=!canRetryGraphics()&&!retry;
+  button.disabled=!!retry;
+  recovery.querySelector("p").textContent=(ws
+    ?"Controls released. The room clock continues."
+    :"Play is suspended.")+" "+(retry?"Checking a new arena in Performance mode…":
+      retryFailed?"The new canvas couldn’t draw the match. Close other graphics apps and retry, or wait for recovery.":
+      button.hidden?"Waiting for the display to recover.":
+      "Wait for the display to recover, or try Performance mode for this match. Your saved settings stay the same.");
   if(!recovery.open)recovery.showModal();
 }
 function loseGraphics(){
@@ -3054,18 +3070,91 @@ function loseGraphics(){
   if(first)runtimeBoundary.stage(first.stage,()=>{throw first.error;});
   runtimeBoundary.stage("graphics-notice",updateGraphicsNotice);
 }
-$("arena").addEventListener("webglcontextlost",event=>{
-  event.preventDefault();
-  runtimeBoundary.run("graphics-loss",()=>match??ground?.m,loseGraphics);
-});
-$("arena").addEventListener("webglcontextrestored",()=>{
-  // Three rebuilds its state in the same event. Wait for the next frame.
-  if(graphicsBlocked)restorePending=true;
-});
+let retry=null,retryFailed=false,unbindArena=watchArena($("arena"));
+function watchArena(canvas){
+  const lost=event=>{
+    event.preventDefault();
+    // The new surface may itself be lost before its first visible redraw.
+    replacementReady=false;
+    runtimeBoundary.run("graphics-loss",()=>match??ground?.m,loseGraphics);
+  };
+  const restored=()=>{
+    // Three rebuilds its state in the same event. Wait for the next frame.
+    if(graphicsBlocked)restorePending=true;
+  };
+  canvas.addEventListener("webglcontextlost",lost);
+  canvas.addEventListener("webglcontextrestored",restored);
+  return ()=>{
+    canvas.removeEventListener("webglcontextlost",lost);
+    canvas.removeEventListener("webglcontextrestored",restored);
+  };
+}
 function graphicsLost(){
   if(arena?.renderer.getContext().isContextLost())loseGraphics();
   return graphicsBlocked;
 }
+function replaceArenaSurface(surface,runtime,next){
+  const old=arena,canvas=$("arena");
+  const unbind=watchArena(surface);
+  canvas.replaceWith(surface);
+  surface.id=canvas.id;
+  unbindArena();
+  unbindArena=unbind;
+  arenaRuntime=runtime;
+  arena=next;
+  retireSurface(old);
+}
+function discardFailedArena(){
+  retry=null;
+  replaceArenaSurface(emptySurface($("arena")),null,null);
+  graphicsBlocked=restorePending=retryFailed=replacementReady=performanceRetry=false;
+}
+function canRetryGraphics(){
+  return graphicsBlocked&&!restorePending&&!runtimeBoundary.failure&&screen==="game"&&
+    arena&&!arena.disposed&&!ground&&match?.version===currentRules&&match.options?.ids?.length&&
+    !showing&&!celebration&&match.phase==="live"&&!replayPlayback?.expired();
+}
+$("graphics-retry").onclick=async()=>{
+  if(retry||!canRetryGraphics())return;
+  const source=arena,token=epoch,loss=graphicsLosses,room=ws,local=match,owner={};
+  const current=()=>retry===owner&&canRetryGraphics()&&token===epoch&&source===arena&&room===ws&&
+    (room||local===match)&&loss===graphicsLosses&&!document.hidden;
+  retry=owner;
+  retryFailed=false;
+  updateGraphicsNotice();
+  try{
+    const outcome=await prepareRecovery({
+      canvas:$("arena"),current,read:()=>intro?entrancePose():match,
+      configure:next=>{
+        next.recoverySurface=true;
+        next.angle=source.angle;
+        next.blood=blood;
+        next.configure("performance",settings.reduced);
+        if(next.controlFrame){
+          next.controlFrame.lower=controlLower;
+          next.controlFrame.enabled=liveControlFraming({screen,paused,replay,showing,intro,celebration,ground});
+        }
+      },
+      commit:(canvas,runtime,next,tick)=>{
+        replaceArenaSurface(canvas,runtime,next);
+        performanceRetry=replacementReady=restorePending=true;
+        graphicsReplacements++;
+        replacedPose=tick;
+      }
+    });
+    if(current()&&outcome!=="ready")retryFailed=true;
+  }catch(error){
+    if(current()){
+      retryFailed=true;
+      console.warn("Performance recovery unavailable",error);
+    }
+  }finally{
+    if(retry===owner){
+      retry=null;
+      updateGraphicsNotice();
+    }
+  }
+};
 function abandonGraphicsRecovery(){
   // A faulted match cannot resume. Release the graphics modal so that the
   // runtime recovery UI, rather than a stale recovery promise, owns the exit.
@@ -3080,10 +3169,15 @@ function restoreGraphics(){
   if(runtimeBoundary.failure){abandonGraphicsRecovery();return;}
   const completed=runtimeBoundary.run("graphics-restore",()=>match??ground?.m,()=>{
     runtimeBoundary.stage("frame-metrics",syncFrameCapture);
+    // A loss during first submission can precede assignment of the card.
+    // Offer retry as soon as it owns an actual match and legible pose.
+    if(!retry&&!restorePending&&screen==="game"&&$("graphics-retry").hidden===!!canRetryGraphics())
+      runtimeBoundary.stage("graphics-notice",updateGraphicsNotice);
     if(!restorePending || document.hidden || arena?.renderer.getContext().isContextLost())return;
     restorePending=false;
     if(arena && !arena.disposed){
-      arena.restoreGraphics?.();
+      if(!replacementReady)arena.restoreGraphics?.();
+      replacementReady=false;
       resetShot();
       arena.resize();
       // Re-submit the held pose before any tick can spend the outage time.
@@ -3096,6 +3190,8 @@ function restoreGraphics(){
     }
     runtimeBoundary.stage("input",()=>input.clear());
     frameAt=updateAt=performance.now();
+    retry=null;
+    retryFailed=false;
     graphicsBlocked=false;
     runtimeBoundary.stage("frame-metrics",syncFrameCapture);
     runtimeBoundary.stage("graphics-notice",updateGraphicsNotice);
@@ -3130,12 +3226,17 @@ function serviceInputWork() {
   if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) frameStage("hud",()=>paintHud());
 }
 
+function entrancePose(){
+  const stage=stageMoment(match,intro.time*2.25/(intro.royal?3.25:2.25),false);
+  if(intro.royal)stage.royalArrival=Math.min(1,intro.time/3.25);
+  return stage;
+}
 function drawFrame() {
   // rAF's timestamp can predate the input microtask by a full GPU queue.
   // Sample the same monotonic clock on the input and rendering paths.
   const now = performance.now();
   const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
-  const slowCard=settings.graphics==="performance" && screen==="game" &&
+  const slowCard=(performanceRetry||settings.graphics==="performance") && screen==="game" &&
     !paused && !intro && !celebration && !showing && !replay && !ws && !ground &&
     match?.version===currentRules && match.phase==="live" && match.options.mode!=="training"
     ?match:null;
@@ -3149,8 +3250,7 @@ function drawFrame() {
     if(first.act||first.x||first.z||first.guard||first.run)skipEntrance(first);
     else if(intro.time>=length)skipEntrance();
     else {
-      const stage=stageMoment(match,intro.time*2.25/length,false);
-      if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
+      const stage=entrancePose();
       if(matchCinema){
         const state=matchCinema.update(dt);
         setLetterbox(state?.letterbox??0);

@@ -410,6 +410,23 @@ dialog p {
   height: 100%;
   touch-action: none;
 }
+#graphics-recovery .recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#graphics-recovery button {
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid #817b6f;
+  border-radius: 6px;
+  font-weight: 700;
+}
+#graphics-retry {
+  background: var(--gold);
+  color: var(--ink);
+}
+#graphics-retry:disabled {opacity:.7}
 #hud {
   position: absolute;
   inset: 0 0 auto;

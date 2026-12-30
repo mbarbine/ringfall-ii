@@ -61,7 +61,7 @@ for(const fault of ['input','music','crowd','effects','liveness','metrics','noti
       updateGraphicsNotice:()=>hit('notice'),music:{pause:()=>hit('music')},
       crowd:{pause:()=>hit('crowd')},sound:true,audioCtx:{},muteEffects:()=>hit('effects'),
       releaseRoomInput:()=>hit('input'),console:{warn(){}}};
-    const state=new Function(...Object.keys(env),'let restorePending=true,graphicsBlocked=false,graphicsLosses=0,credit=5,localPrevious={};\n'+loss+'\nreturn ()=>({graphicsBlocked,graphicsLosses,credit,localPrevious});')(...Object.values(env));
+    const state=new Function(...Object.keys(env),'let restorePending=true,graphicsBlocked=false,graphicsLosses=0,credit=5,localPrevious={},replacementReady=false;\n'+loss+'\nreturn ()=>({graphicsBlocked,graphicsLosses,credit,localPrevious});')(...Object.values(env));
     let canceled=false;
     const event={preventDefault(){canceled=true;}};
     assert.doesNotThrow(()=>listeners.get('webglcontextlost')(event));

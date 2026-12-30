@@ -187,6 +187,8 @@ export class Arena {
     this.resize();
   }
   restoreGraphics(){
+    // A canceled Performance retry may have prepared lower-cost gear.
+    setKitClothScale(this.quality==="cinematic"?2:1);
     this.resetFrameMetrics();
     // Render targets have no CPU copy. Regenerate the room reflections and
     // the cinema buffers instead of sampling a stale pre-loss texture.

@@ -1,5 +1,9 @@
 # Ringfall II release history
 
+## Graphics recovery candidate · December 30, 2026 · unreleased
+
+An active current-rules match can request a fresh Performance canvas if WebGL stops. The replacement must submit a complete pose and pass a GPU fence. Manual pause, the recording and room ownership stay in place. [Recovery controls](controls.md#recovering-the-arena-display) and [qualification cases](TESTING.md#graphics-recovery-candidate) cover the new path. Source candidate only.
+
 ## 0.5.3 · engineering continuation, December 26, 2026
 
 The owner approved full-scope development. The recovered offline refinement toolkit and scoped Cloudflare platform audit add analysis, scheduling, reproducible evaluation execution and read-only inspection. The broader integrated runtime includes streaming build inventory, cache rules, SQLite indexes, R2 cache budgets, telemetry attribution and PWA executable integrity. Scoped evidence: 9/9 refinement fixtures, 39/39 integrated infrastructure fixtures, latest exact PWA serial 204/205 and diagnostic-only 205/205. These are not a new published tag, deployment, full acceptance receipt or gameplay improvement claim. Version and rules 39 remain unchanged. [Current state](CURRENT-STATE.md) · [refinement](AI-REFINEMENT-AND-SCHEDULING.md) · [headroom](CLOUDFLARE-HEADROOM.md).

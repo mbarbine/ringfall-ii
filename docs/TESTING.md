@@ -338,6 +338,7 @@ FRWF_STATIC_PREVIEW=1 npm run test:gameplay-evidence -- --grep 'corner aerial'
 npm run test:browser -- tests/browser/visual-action-qualification.spec.js
 npm run test:browser -- tests/browser/gamepad-stall.spec.js
 npm run test:browser -- tests/browser/graphics-recovery.spec.js
+npm run test:browser -- tests/browser/multiplayer-input.spec.js --grep "room authority and neutral input"
 npm run test:browser -- tests/browser/match-entry-regression.spec.js
 npm run test:browser -- tests/browser/showground-route.spec.js
 npm run test:browser -- tests/browser/venue-audio.spec.js
@@ -497,3 +498,7 @@ persistent HTTP 403, manual retry and match entry with restricted devices.
 ### Replay tape and retention foundations
 
 Run `npm run test:replay` for the scoped command tape, reconstruction and retention suite. See [Replay integrity, retention and refinement](REPLAY-RETENTION-AND-TRAINING.md) for the distinction between component evidence and native/browser/room qualification.
+
+### Graphics recovery candidate
+
+Use the local Worker with a single browser test worker. Run `node --test tests/graphics-recovery.test.js tests/recovery-entry-regression.test.js`, the graphics recovery browser spec and the two-seat room recovery case above. Keep real out-of-memory or creation errors distinct from an injected `WEBGL_lose_context` event and a refused replacement. Capture the trigger, held tick, replacement pose, room progression, first post-restore input, saved and active quality and manual pause. A failed replacement must leave the original canvas, notice, retry and exit usable. A normal browser restore must win if it arrives before commitment. On a fresh booking confirm the selected quality returns. A GPU signal only establishes command completion. Physical display and touch checks remain separate. To withdraw this candidate revert its surface handoff, dialog and associated tests together. No recording migration is needed.

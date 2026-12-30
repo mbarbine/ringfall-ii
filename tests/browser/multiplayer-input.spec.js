@@ -344,3 +344,60 @@ if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',asyn
     await guest.close();
   }
 });
+
+test('room authority and neutral input survive a local Performance canvas replacement',async({page:host,browser,baseURL},info)=>{
+  test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
+  const peer=await browser.newContext({baseURL,viewport:{width:960,height:540},deviceScaleFactor:1});
+  const guest=await peer.newPage(),first=observeRoom(host),second=observeRoom(guest);
+  const read=()=>host.evaluate(()=>window.frwfGameplayEvidence(true).graphics);
+  try{
+    await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
+    await quality(host,'performance');
+    await host.locator('#player').selectOption('chad');
+    await host.locator('#opponent').selectOption('dale');
+    await host.locator('#venue').selectOption('dome');
+    await host.locator('#start').click();
+    await expect(host.locator('#overlay-title')).toHaveText('Waiting for opponent',{timeout:30000});
+    await expect.poll(()=>first.seat,{timeout:15000}).toBe(0);
+    const invite=await host.locator('#overlay-text').innerText();
+    await guest.goto('/');
+    await quality(guest,'performance');
+    await guest.goto(invite);
+    await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
+    await host.bringToFront();
+    await expect(host.locator('#overlay')).toBeHidden({timeout:60000});
+    await expect.poll(()=>first.latest?.tick,{timeout:20000}).toBeGreaterThan(5);
+    expect(second.seat).toBe(1);
+    const prior=first.inputOrder.at(-1)?.seq??-1;
+    await host.keyboard.down('i');
+    await host.evaluate(()=>{
+      const gl=document.querySelector('#arena').getContext('webgl2');
+      const ext=gl.getExtension('WEBGL_lose_context');
+      if(!ext)throw Error('WEBGL_lose_context unavailable');
+      ext.loseContext();
+    });
+    await expect(host.locator('#graphics-status')).toContainText('room clock continues');
+    await expect.poll(()=>first.inputOrder.some(r=>r.neutral&&r.seq>prior)).toBe(true);
+    const held=await read(),actions=first.sent.length;
+    expect(held.blocked).toBe(true);
+    await host.keyboard.up('i');
+    await host.keyboard.press('k');
+    await expect.poll(()=>second.latest?.tick,{timeout:15000}).toBeGreaterThan(held.tick+20);
+    await expect.poll(async()=>(await read()).tick,{timeout:15000}).toBeGreaterThan(held.tick+20);
+    expect(first.sent.length).toBe(actions);
+    await host.locator('#graphics-retry').click();
+    await expect(host.locator('#graphics-recovery')).toBeHidden({timeout:45000});
+    const resumed=await read();
+    expect(resumed).toMatchObject({blocked:false,losses:1,restores:1,replacements:1,performanceRetry:true});
+    expect(resumed.replacedPose).toBeGreaterThan(held.tick);
+    expect(resumed.tick).toBeGreaterThanOrEqual(resumed.replacedPose);
+    await expect.poll(()=>first.latest?.players[0]?.mode,{timeout:10000}).toBe('ready');
+    const result=await attack(host,first,{act:'kick'});
+    expect(result.status).toBe('started');
+    expect(first.sent.length).toBe(actions+1);
+    expect([first,second].map(r=>r.connections)).toEqual([1,1]);
+    expect([first,second].map(r=>r.errors.length)).toEqual([0,0]);
+    await info.attach('room-recovery',{contentType:'application/json',
+      body:JSON.stringify({held,resumed,result:result.status,observations:[first.samples,second.samples]})});
+  }finally{await peer.close();}
+});
