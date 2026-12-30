@@ -89,6 +89,21 @@ test('provider fallback, different cameras and broken room continuity stay visib
   assert.ok(rooms.every(r=>r.state==='Review hold'));
   assert.doesNotMatch(JSON.stringify([outputs,still,rooms]),/private/);
 });
+test('the responsiveness aggregate separates eligible starts from mixed card and frame budgets',()=>{
+  const input={kind:'renaissance-endurance',schema:1,revision,mode:'responsiveness',quality:'auto',
+    authorityHz:60,passed:true,cards:[{samples:[{keyboardToObservedP95Ms:180}],fps:40}],
+    latency:{passed:true,issues:[],rows:[{device:'private'}],counts:{eligibleSubmissions:120},
+      metrics:{eligiblePressToStartP95Ms:20,eligiblePressSamples:120,fixedStepHz:60}}};
+  const [performance,control]=observations(input,revision,artifact);
+  assert.equal(performance.state,'Review hold');
+  assert.equal(control.state,'Observed');
+  assert.equal(control.metrics.Eligible,120);
+  assert.doesNotMatch(JSON.stringify(control),/private/);
+  for(const change of [{eligiblePressSamples:99},{eligiblePressToStartP95Ms:null},{fixedStepHz:30}]){
+    const copy=structuredClone(input);Object.assign(copy.latency.metrics,change);
+    assert.equal(observations(copy,revision,artifact)[1].state,'Review hold');
+  }
+});
 test('offline rendering uses a complete script hash and resists script terminators in file data',()=>{
   const result=html({test:'</script><img src=x>'});
   const source=result.match(/<script>([\s\S]*?)<\/script>/)[1];

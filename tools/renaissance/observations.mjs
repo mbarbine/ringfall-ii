@@ -43,7 +43,7 @@ export function observations(input,revision,artifact,now=Date.now()){
     }
   }else if(x.kind==='renaissance-endurance'&&x.schema===1&&Array.isArray(x.cards)&&x.cards.length<=1000){
     const samples=x.cards.flatMap(card=>card.samples);
-    if(samples.length>20000||!['combat','benchmark','rematch'].includes(x.mode)||x.authorityHz!==60)
+    if(samples.length>20000||!['combat','benchmark','rematch','responsiveness'].includes(x.mode)||x.authorityHz!==60)
       throw Error('Unexpected endurance data.');
     const frames=x.cards.map(c=>c.fps),heap=samples.map(r=>r.heapBytes);
     const latency=peak(samples.map(s=>s.keyboardToObservedP95Ms));
@@ -61,6 +61,24 @@ export function observations(input,revision,artifact,now=Date.now()){
       'Peak heap bytes':peak(heap),'Errors':count(x.errors),
       'Heap delta, bytes':heap.length&&heap.at(-1)!=null&&heap[0]!=null?n(heap.at(-1)-heap[0]):null
     },'R10');
+    if(x.mode==='responsiveness'){
+      const {metrics:m,counts:c,issues}=x.latency??{};
+      if(!m||!c||!Array.isArray(issues))throw Error('Missing responsiveness data.');
+      const p=n(m.eligiblePressToStartP95Ms);
+      add('Controls','Ready strike · '+(code(x.quality)??'unknown'),x.passed!==true||
+        x.latency.passed!==true||issues.length||m.fixedStepHz!==60||p===null||p<0||p>100||
+        !Number.isSafeInteger(m.eligiblePressSamples)||m.eligiblePressSamples<100||
+        c.eligibleSubmissions!==m.eligiblePressSamples||c.missingCaptures||c.missingDecisions||
+        c.missingSubmissions||c.missingRecoveries||c.clockGaps||c.missingMotion,{
+        'Step rate · Hz':n(m.fixedStepHz),Eligible:n(m.eligiblePressSamples),Attempts:n(c.attempted),
+        Captures:n(c.captured),Starts:n(c.started),Refusals:n(c.rejected),Queued:n(c.queued),
+        Canceled:n(c.canceled),Expired:n(c.expired),Punches:n(c.eligiblePunches),Kicks:n(c.eligibleKicks),
+        'Missing captures':n(c.missingCaptures),'Missing submissions':n(c.missingSubmissions),
+        'Missing recovery':n(c.missingRecoveries),'Clock gaps':n(c.clockGaps),'Missing motion':n(c.missingMotion),
+        ...ms('Press to start P95',p),...ms('Press to submission P95',x.latency.eligiblePressToSubmissionP95Ms),
+        ...ms('Start to submission P95',x.latency.startToSubmissionP95Ms)
+      },'R01');
+    }
   }else if(x.kind==='renaissance-physics'&&x.schema===1&&x.rules===39&&x.hz===60&&
     x.promotionAuthorized===false&&Array.isArray(x.cases)&&x.cases.length===8){
     for(const r of x.cases)add('Physics',pair(r.ids)+' · '+(r.reversal?'counter':'Slam'),

@@ -6,31 +6,45 @@ import {parseArgs} from 'node:util';
 import {execFileSync} from 'node:child_process';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {openDeskSection} from '../../tests/browser/desk-navigation.mjs';
+import {createLatencyLedger,latencyTarget} from './latency.mjs';
 
-const {values:v}=parseArgs({options:{mode:{type:'string'},quality:{type:'string',default:'cinema'},
+const {values:v}=parseArgs({options:{mode:{type:'string'},quality:{type:'string'},
   out:{type:'string'},root:{type:'string',default:'.'}}});
-const plans={benchmark:[30000,600,'standard'],combat:[600000,36000,'ironman-5'],rematch:[1800000,0,'sprint']};
+const responsive=v.mode==='responsiveness';
+v.quality??=responsive?'auto':'cinema';
+const plans={benchmark:[30000,600,'standard'],combat:[600000,36000,'ironman-5'],rematch:[1800000,0,'sprint'],
+  responsiveness:[0,0,'standard']};
 if(!Object.hasOwn(plans,v.mode)||!['cinema','performance','auto','cinematic'].includes(v.quality)||!v.out)
-  throw Error('Use --mode benchmark|combat|rematch --quality cinema|auto|performance|cinematic --out NEW_DIRECTORY');
+  throw Error('Use --mode benchmark|combat|rematch|responsiveness --quality cinema|auto|performance|cinematic --out NEW_DIRECTORY');
 const [duration,minTicks,format]=plans[v.mode],root=resolve(v.root),out=resolve(v.out);
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 const revision=git('rev-parse','HEAD');
 if(git('status','--porcelain'))throw Error('Use a clean candidate checkout.');
 const asset=await readFile(join(root,'dist/index.html'));
+const runtime=responsive?await import(pathToFileURL(join(root,'src/simulation.js')).href):null;
+const latency=responsive?createLatencyLedger(runtime.HZ,runtime.DT):null;
 const result={schema:1,kind:'renaissance-endurance',mode:v.mode,revision,
   indexSha256:createHash('sha256').update(asset).digest('hex'),quality:v.quality,format,
-  desktop:{width:960,height:540},input:'Playwright keyboard',venue:'dome',ids:['chad','dale'],authorityHz:60,wallTargetMs:duration,
+  desktop:{width:960,height:540},input:'Playwright keyboard',venue:'dome',ids:['chad','dale'],authorityHz:runtime?.HZ??60,wallTargetMs:duration,
   tickTarget:minTicks,errors:[],cards:[],rematches:0,passed:false,startedAt:new Date().toISOString()};
+if(responsive){
+  result.eligibleTarget=latencyTarget;
+  result.scope='Local ready-state keyboard capture to observed authority start. Submission is separate. No physical switch or display latency.';
+}
 await mkdir(out,{mode:0o700});
 let server,browser;
 function requireThat(value,message){if(!value)throw Error(message);}
 async function bounded(promise){
   let handle;
   try{return await Promise.race([promise,new Promise((_,reject)=>{
-    handle=setTimeout(()=>reject(Error('Observer did not respond in five seconds.')),5000);
+    handle=setTimeout(()=>{
+      latency?.timeout();
+      reject(Error('Observer did not respond in five seconds.'));
+    },5000);
   })]);}finally{clearTimeout(handle);}
 }
 const moving=(previous,next)=>previous==null||next>=previous;
@@ -72,9 +86,13 @@ try{
   const start=performance.now();
   await page.locator('#start').click();
   let total=0,ticks=0,turn=0,lastProgress=-30000;
-  while(total<duration||ticks<minTicks){
+  const more=()=>responsive?!latency.complete:total<duration||ticks<minTicks;
+  while(more()){
     await page.locator('#overlay').waitFor({state:'hidden',timeout:60000});
-    await page.keyboard.press('k');
+    latency?.beginCard();
+    latency?.request('kick');
+    if(responsive)await bounded(page.keyboard.press('k'));
+    else await page.keyboard.press('k');
     await page.waitForFunction(()=>window.frwfGameplayEvidence?.(true)?.latest?.tick>0,null,{timeout:30000});
     if(!result.graphics){
       result.firstPlayableMs=performance.now()-start;
@@ -88,9 +106,9 @@ try{
     const card={samples:[],ended:false};
     result.cards.push(card);
     const began=performance.now();
-    let last=-1,lastTickAt=began;
+    let last=-1,lastTickAt=began,lastPressAt=began;
     for(;;){
-      const state=await bounded(page.evaluate(()=>{
+      const state=await bounded(page.evaluate(responsive=>{
         const r=window.frwfGameplayEvidence(true),trace=window.frwfCombatTrace?.();
         const heartbeats=Object.values(r.liveness.channels);
         return {tick:r.latest?.tick,frames:r.totalFrames,pace:document.querySelector('#pace').textContent,
@@ -103,15 +121,26 @@ try{
           startToPoseP95Ms:trace?.observedStartToPresentationP95Ms,
           frameP95Ms:r.frameP95Ms,drawP95Ms:r.drawP95Ms,
           maxGapMs:Math.max(r.maxClockStallMs,r.maxFrameGapMs,...heartbeats.map(c=>Math.max(c.maxGapMs,c.maxProgressGapMs??0))),
+          ...(responsive?{mode:r.metadata?.mode,visible:!document.hidden,losses:r.graphics.losses,
+            active:r.liveness.active,channels:Object.fromEntries(Object.entries(r.liveness.channels)
+              .map(([key,{samples,advances,maxGapMs,maxProgressGapMs}])=>[key,{samples,advances,maxGapMs,maxProgressGapMs}])),
+            ready:r.latest?.players[0]?.mode==='ready'&&r.latest.players[0].stamina>=18,
+            capture:trace&&{card:trace.card,seat:trace.seat,room:trace.room,lastTick:trace.lastTick,
+              total:trace.evicted+trace.rows.length,last:trace.rows.at(-1)}}:{}),
           heapBytes:performance.memory?.usedJSHeapSize??null};
-      }));
+      },responsive));
       const now=performance.now(),elapsedMs=now-began;
+      if(responsive){
+        latency.observe(state,state.capture,now);
+        delete state.capture;
+      }
       card.samples.push({...state,elapsedMs});
       if(total+elapsedMs-lastProgress>30000){
         lastProgress=total+elapsedMs;
         console.log('Active seconds',Math.round(lastProgress/1000),'card',result.cards.length,'tick',state.tick,'frames',state.frames);
       }
       requireThat(result.errors.length===0&&!state.faults&&!state.invalid&&!state.traceInvalid,'Runtime or evidence fault.');
+      requireThat(!latency?.fault,'Invalid responsiveness trace or clock gap.');
       requireThat(state.maxGapMs<5000,'Observed heartbeat gap of five seconds.');
       requireThat(Number.isSafeInteger(state.tick)&&moving(last,state.tick),'Lost or reversed match clock.');
       if(state.tick>last){lastTickAt=now;last=state.tick;}
@@ -121,6 +150,19 @@ try{
       }
       requireThat(now-lastTickAt<5000,'Match stopped progressing for five seconds.');
       requireThat(state.pace==='1×','Unexpected pace change.');
+      if(responsive){
+        if(latency.complete)break;
+        requireThat(now-start<1200000,'Exceeded twenty minutes without sufficient eligible actions.');
+        requireThat(latency.settled||now-lastPressAt<10000,'Keyboard action never settled.');
+        if(latency.settled&&state.ready){
+          const punch=turn++%2===0;
+          latency.request(punch?'punch':'kick');
+          lastPressAt=now;
+          await bounded(page.keyboard.press(punch?'j':'k'));
+        }
+        await wait(150);
+        continue;
+      }
       if(total+elapsedMs>=duration&&ticks+state.tick>=minTicks)break;
       if(now-start>duration*6+120000)throw Error('Exceeded wall-time limit before sufficient ticks.');
       const act=['j','k','l','n','i','j','k','h','q','k','j','d'][turn++%12];
@@ -137,20 +179,26 @@ try{
       requireThat(!prior||card.samples[0].traceCard!==prior.traceCard,'No new trace after rematch.');
     }
     total+=card.activeMs;ticks+=card.ticks;
-    if(total<duration||ticks<minTicks){
+    if(more()){
       await page.getByRole('button',{name:'Rematch',exact:true}).click();
       result.rematches++;
     }
   }
   result.activeMs=total;result.authorityTicks=ticks;
+  if(responsive){
+    result.latency=latency.report();
+    requireThat(result.latency.passed,'Responsiveness hold: '+result.latency.issues.join(', '));
+  }
   requireThat(v.mode!=='rematch'||result.rematches>1,'No repeated rematch.');
   requireThat(git('rev-parse','HEAD')===revision&&!git('status','--porcelain'),'Checkout changed.');
   result.passed=true;
 }catch(e){result.errors.push(e.message.slice(0,400));process.exitCode=1;}
 finally{
   result.finishedAt=new Date().toISOString();
+  if(responsive&&!result.latency)result.latency=latency.report();
   for(const card of result.cards)summarise(card);
   await writeFile(join(out,'endurance.json'),JSON.stringify(result)+'\n',{flag:'wx',mode:0o600});
-  console.log(JSON.stringify({...result,cards:result.cards.map(({samples,...summary})=>summary)}));
+  console.log(JSON.stringify({...result,...(responsive?{latency:{...result.latency,rows:undefined}}:{}),
+    cards:result.cards.map(({samples,...summary})=>summary)}));
   await browser?.close();await server?.close();
 }
