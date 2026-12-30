@@ -33,10 +33,15 @@ const controlAvailable=el=>!!el && el.isConnected!==false && !el.disabled &&
 const touchOwner=({control,element})=>controlAvailable(element) &&
   (element.dataset.command || element.dataset.control)===control;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
-function currentPad() {
+const unavailablePad=Symbol("unavailable-pad");
+function currentPad(auxiliary=false) {
   let pads;
   try { pads = navigator.getGamepads?.(); }
-  catch { return; } // A permissions policy can deny gamepads while keyboard and touch still work.
+  catch(error) {
+    // A transient auxiliary query is not evidence that the selected pad left.
+    // Polling and permission denial still invalidate its physical baseline.
+    return auxiliary && error?.name!=="SecurityError" ? unavailablePad : undefined;
+  }
   if (!pads) return;
   for (let i = 0; i < pads.length; i++) {
     if (pads[i] && pads[i].connected!==false) return pads[i];
@@ -333,7 +338,7 @@ export class Input {
   }
   captureMovement(at) {
     if((this.rules?.()??currentRules)<39)return false;
-    const {x,z,run}=this.controls(currentPad());
+    const {x,z,run}=this.controls(currentPad(true));
     this.moveCapture=x||z?{x,z,run,at}:null;
     return !!this.moveCapture;
   }
@@ -357,7 +362,7 @@ export class Input {
   push(act, at, controls, source=controls?"gamepad":"keyboard") {
     if(this.active && !this.active())return;
     if(act==="action")act=this.climbShortcut?.()??act;
-    const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
+    const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad((this.rules?.()??currentRules)>=39))),act};
     if(!command){
       // Use a local-only ID so an unavailable special never renumbers accepted presses.
       const pressId=this.unavailableCaptureId=(this.unavailableCaptureId??0)-1;
@@ -448,12 +453,13 @@ export class Input {
   // Preview the same direction as a press, without consuming a queued
   // command or counting down a Guard tap.
   get aim() {
-    return this.controls(currentPad());
+    return this.controls(currentPad((this.rules?.()??currentRules)>=39));
   }
   controls(p) {
     // The first observation may be a keyboard, touch or aim read between
     // polling callbacks. Adopt a replacement without consuming its next edge.
-    this.syncPadOwnership(p);
+    if(p===unavailablePad)p=undefined;
+    else this.syncPadOwnership(p);
     if(this.touches.size)this.pruneTouches?.();
     const h = this.held,
       t = this.touches.size ? new Set(Array.from(this.touches.values(),touch=>touch.control)) : null;
