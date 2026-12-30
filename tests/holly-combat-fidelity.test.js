@@ -12,6 +12,7 @@ import {design} from '../src/creations.js';
 import {contactZone} from '../src/impact.js';
 import {moveAt} from '../src/league.js';
 import {exchangePaint,movingStrikePaint} from '../src/combat-clock.js';
+import {tracedPlayer} from './helpers/combat-trace-fixture.js';
 import art from '../src/data/visuals.json' with {type:'json'};
 
 const sources=new Map();
@@ -66,14 +67,15 @@ test('Holly Claw attempts each punch in both seats with honest hit, block and mi
    assert.equal(actor.ringwear.cloth.skeleton,actor.surfaces[0].mesh.skeleton,'cloth follows the actual fitted skeleton');
    for(const [move,input] of Object.entries(creation?{jab:routes.jab}:routes))for(const seat of [0,1])for(const outcome of ['hit','block','short']){
     const m=matchFor(seat,outcome,creation),actors=seat?[partner,actor]:[actor,partner],label=`${creation?'custom':'original'} ${move}, seat ${seat}, ${outcome}`;
+    const journey=tracedPlayer(m,seat);
     poseCard(actors,m);const initial=measure(),initialHP=m.players[1-seat].hp,capStart=cap?position(cap):null;
     let peak=0,capTravel=0,samples=0,gap=null;
     for(let n=0;n<40;n++){
-     step(m,{[seat]:n===0?{act:'punch',pressId:1,...input}:{},[1-seat]:outcome==='block'?{guard:true}:{}});
+     journey.advance(n===0?{act:'punch',...input}:{},outcome==='block'?{guard:true}:{});
      const event=m.events.findLast(e=>e.t===m.tick&&e.attacker===seat&&e.outcome),now=m.tick*1000/60;
      const cue=movingStrikePaint(m,null,null,now,true,0,1/60,seat)??exchangePaint(m,null,null,moveAt,now,true,0,1/60,seat);
      if(m.tick%6!==0&&!cue&&!event)continue;
-     poseCard(actors,m);const points=measure();
+     poseCard(actors,m);const points=measure();journey.submit(actors);
      assert.ok(points.every(p=>p.toArray().every(Number.isFinite)),label);
      if(m.players[seat].mode==='attack'){
       peak=Math.max(peak,...points.map((p,i)=>p.distanceTo(initial[i])));samples++;
@@ -101,6 +103,25 @@ test('Holly Claw attempts each punch in both seats with honest hit, block and mi
     assert.ok(Math.abs(loss-outcomes[0].loss)<.011,label+' damage follows the recorded outcome');
     if(outcome==='short')assert.equal(loss,0,label);
     assert.equal(m.players[seat].mode,'ready',label+' recovers');
+    const report=journey.trace.report(),row=report.rows[0],result=row.results[0];
+    assert.equal(report.invalid,0,label);
+    assert.equal(journey.audit.report().invalid,0,label);
+    assert.equal(row.start.instance,receipts[0].actionInstance,label);
+    assert.equal(row.start.move,move,label);
+    assert.equal(row.presentation.frames,samples,label);
+    assert.ok(row.presentation.motionM>.05&&row.presentation.firstMotion,label+' has measured articulation');
+    assert.equal(result.n,outcomes[0].n,label);
+    assert.equal(result.tick,result.pose.tick,label);
+    assert.equal(result.outcome,outcome,label);
+    assert.ok(Math.abs(result.hpLoss-result.loss)<.011,label);
+    assert.equal(row.end.mode,'ready',label);
+    assert.ok(row.start.tick<row.window.tick&&row.window.tick<=result.tick&&
+      result.tick<=row.recovery.tick&&row.recovery.tick<=row.end.tick,label);
+    if(outcome==='short')assert.equal(result.pose.geometry,null,label);
+    else {
+      assert.ok(Math.abs(result.pose.geometry.jointGapM-gap)<1e-6,label+' trace and independent world-space probe agree');
+      assert.equal(outcome==='block'?result.reaction.braced:result.reaction.reacted,true,label);
+    }
     assert.ok(samples>=3&&peak>.10,label+' articulates weighted hand skin beyond body travel');
     if(cap)assert.ok(capTravel>.01,label+' carries the cap with the moving head');
     rows.push({custom:!!creation,move,seat,outcome,skinMotionM:peak,contactWristGapM:gap,capTravelM:cap?capTravel:null});

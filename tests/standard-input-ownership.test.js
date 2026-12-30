@@ -74,6 +74,14 @@ test('focused native buttons own Space while ordinary running attacks remain ava
   for(const key of ['ShiftLeft','KeyD','KeyJ'])f.up(key);
   assert.deepEqual(f.sample(),neutral);
 }));
+test('focused composite and activation widgets retain native navigation keys',()=>fixture(f=>{
+  for(const [key,role] of [['Space','summary'],['Space',"[role='switch']"],['ArrowLeft',"[role='tablist']"],['ArrowDown',"[role='grid']"]]){
+    const target={closest:s=>s.includes(role)?{}:null};
+    assert.equal(f.down(key,{target}).defaultPrevented,false);assert.deepEqual(f.sample(),neutral);
+  }
+  assert.deepEqual(actions(f),[]);
+  f.down('Space');assert.equal(f.sample().act,'jump');
+}));
 test('consumed pointer and accessible click events do not dispatch duplicate actions',()=>fixture(f=>{
   f.attack.fire('pointerdown',{pointerId:1,defaultPrevented:true});f.win.fire('pointerup',{pointerId:1});
   f.attack.fire('click',{detail:0,defaultPrevented:true});assert.deepEqual(f.sample(),neutral);assert.deepEqual(actions(f),[]);

@@ -111,6 +111,20 @@ const fields = [
 // Ordinary frames retain the established 91-field row. A missing tail
 // clears support state on the first frame after landing.
 const groundFields=fields.slice(0,-2);
+const wireIndex=Object.fromEntries(fields.map((key,i)=>[key,i]));
+const finitePoseFields=["x","z","angle","hp","stamina","age"];
+// Guard the live compact decoder before a packet can replace its previous
+// interpolation base. Historical readers and replay projections are separate.
+export function validRoomPose(row,full,slot,tick){
+  if(full?row?.slot!==slot:!Array.isArray(row)||(row.length!==groundFields.length&&row.length!==fields.length))return false;
+  const get=key=>row[full?key:wireIndex[key]];
+  for(const key of finitePoseFields)if(!Number.isFinite(get(key)))return false;
+  if(typeof get("mode")!=="string"||!Number.isSafeInteger(get("actionInstance"))||get("actionInstance")<0)return false;
+  const transitions=get("actionTransitions"),receipts=get("inputReceipts");
+  const dated=r=>Number.isSafeInteger(r?.tick)&&r.tick>=0&&r.tick<=tick;
+  return Array.isArray(transitions)&&transitions.length<=8&&transitions.every(dated)&&
+    Array.isArray(receipts)&&receipts.length<=16&&receipts.every(r=>dated(r)&&Number.isSafeInteger(r.seq)&&r.seq>0);
+}
 const poseFields = ["mode","action","target","duration","guard","hit","strikeKey","chain",
   "stepIn","gripLink","airFrom","flight","jumpRun","spring","inside","rear","kicks","switches",
   "turnStart","takeoff","pressSide","dragSide","guardContact","reaction","returning",

@@ -1,7 +1,8 @@
 // tests/sound.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { impactAt, muteEffects, soundEvents, setImpactVolume } from "../src/sound.js";
+import { impactAt, muteEffects, soundEvents, setImpactVolume, arenaCue } from "../src/sound.js";
+import { ArenaCues, spatialCue } from "../src/gpu-arena-cues.js";
 
 function audioContext() {
   const sources = [], pans = [], outputs = [], levels = [], gains=[];
@@ -44,6 +45,81 @@ function audioContext() {
     createBuffer:(_, n) => ({getChannelData:() => new Float32Array(n)}),
   };
 }
+
+test("fitted gait, exertion and finish cues respect cuts, stereo, distance and immediate mute",()=>{
+  const ctx=audioContext(),camera={matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,2,5,1]}};
+  const p={x:-1,y:0,z:0};
+  const left=spatialCue(camera,p);
+  assert.ok(left.pan<0&&spatialCue(camera,{...p,z:-9}).level<left.level);
+  camera.matrixWorld.elements[0]=-1;
+  assert.equal(spatialCue(camera,p).pan,-left.pan);
+  const f={id:"chad",x:-1,z:0,mode:"ready",gaitPhase:.9,speed:3,slot:0,stamina:80};
+  const foot={side:-1,leg:{},phase:.91,placed:p},actor={contacts:[foot]};
+  const cursor=new ArenaCues(),m={players:[f],tick:1};
+  const play=()=>cursor.sample(m,[actor],camera,cue=>arenaCue(ctx,cue,"dome"));
+  play();m.tick++;foot.phase=.01;play();play();
+  assert.equal(cursor.counts.step,1);
+  assert.equal(ctx.sources.length,2);
+  assert.ok(ctx.pans[0].value>0);
+  m.tick++;foot.phase=.96;play();m.tick+=10;foot.phase=.03;play();
+  assert.equal(cursor.counts.step,1);
+  Object.assign(f,{mode:"throw",age:1,duration:12});m.tick++;play();
+  f.age=5;m.tick+=4;play();
+  assert.equal(cursor.counts.exhale,1);
+  m.result={winner:0};m.tick++;play();play();
+  assert.equal(cursor.counts.finish,1);
+  assert.ok(ctx.sources.some(s=>s.time>ctx.currentTime+.35));
+  muteEffects(ctx);
+  assert.ok(ctx.sources.every(s=>s.end===ctx.currentTime));
+});
+
+test("an event observer reports only cues that scheduled voices, with their own audio-clock times",()=>{
+  const ctx=audioContext(),observed=[];
+  const events=[
+    {type:"release",pairRecovery:true,t:1,n:1},
+    {type:"punch",outcome:"hit",t:3,n:2},
+    {type:"kick",outcome:"miss",t:4,n:3},
+    {type:"unvoiced",t:5,n:4},
+    {type:"block",outcome:"block",t:10,n:5},
+  ];
+  soundEvents(ctx,events,5,"dome",(...args)=>observed.push(args));
+  assert.deepEqual(observed.map(([n,at])=>[n,at]),[[2,5.016],[3,5.024],[5,5.034]]);
+  for(const [,at,count] of observed){
+    assert.ok(count>0);
+    assert.ok(ctx.sources.some(voice=>Math.abs(voice.time-at)<1e-6));
+  }
+  muteEffects(ctx);
+  assert.ok(ctx.sources.every(voice=>voice.end===ctx.currentTime));
+});
+
+test("one interrupted output and a failed source stop cannot leave other scheduled cues alive",()=>{
+  const ctx=audioContext();
+  soundEvents(ctx,[{type:"punch",outcome:"hit",t:1,n:1},{type:"kick",outcome:"block",t:5,n:2}],15,"dome");
+  const old=ctx.sources.slice();
+  assert.ok(old.length>2);
+  ctx.outputs[0].disconnect=()=>{throw Error("lost output");};
+  old[0].stop=()=>{throw Error("source ended");};
+  old[0].disconnect=()=>{old[0].detached=true;};
+  muteEffects(ctx);muteEffects(ctx);
+  assert.equal(old[0].detached,true);
+  assert.ok(old.slice(1).every(voice=>voice.end===ctx.currentTime));
+  soundEvents(ctx,[{type:"block",t:6,n:3}],17);
+  assert.equal(ctx.outputs.length,2,"fresh playback cannot reconnect the discarded graph");
+  assert.ok(ctx.sources.slice(old.length).every(voice=>voice.end>17));
+});
+
+test("a voice that started but refused to schedule its stop is disconnected and canceled",()=>{
+  const ctx=audioContext(),source=ctx.createBufferSource;
+  ctx.createBufferSource=()=>{
+    const voice=source(),stop=voice.stop;
+    voice.disconnect=()=>{voice.detached=true;};
+    voice.stop=at=>{if(at!==ctx.currentTime)throw Error("scheduled stop failed");stop(at);};
+    return voice;
+  };
+  assert.throws(()=>soundEvents(ctx,[{type:"miss",t:1,n:1}],15),/scheduled stop failed/);
+  assert.equal(ctx.sources[0].detached,true);
+  assert.equal(ctx.sources[0].end,ctx.currentTime);
+});
 
 test("impact volume controls dry and reflected audio independently per context",()=>{
   for(const [setting,expected] of [[0,0],[1.25,1.25],[7,1.6]]){

@@ -1,5 +1,8 @@
 // src/visual-action-audit.js
 // Read-only, bounded qualification of presented rig motion by action instance.
+import {inputEffect} from "./input-effect.js";
+import {mountedFollowup,mountedFrame} from "./mounted-action.js";
+import {beatOpen} from "./chain.js";
 const terminal=new Set(['started','rejected','canceled','expired']);
 const names=['leftHand','rightHand','leftFoot','rightFoot','head','chest'];
 // Invert the affine pelvis basis so locomotion and whole-rig turning cannot
@@ -33,12 +36,27 @@ export function createVisualActionAudit(limit=512){
       }
       const row={...r,frames:0,motion:0,peak:0};
       rows.set(r.pressId,row);
-      if(r.status==='started' && r.move==='escape-effort'){
+      if(r.status==='started' && (r.reason==='hold-pressure'||r.reason==='hold-escape')){
+        // Beat commands adjust an existing reciprocal hold. Validate the
+        // scored side and window without claiming a new rig instance.
+        row.kind='beat';
+        if(!inputEffect(r)||r.act!==(r.reason==='hold-pressure'?'action':'grapple')||
+           r.actionInstance!=null||!Number.isSafeInteger(r.age)||r.age<0||!beatOpen(r.age)||
+           r.beat!==Math.floor(r.age/42))invalid++;
+      }else if(r.status==='started' && r.move==='escape-effort'){
         // A tap advances the existing struggle meter. It owns no new
         // pose and cannot claim motion from the hold or the next strike.
         row.kind='effort';
         if(r.actionInstance!=null || !Number.isSafeInteger(r.points) || !Number.isSafeInteger(r.required) ||
            r.points<1 || r.points>r.required || r.reason!==(r.points===r.required?'escaped':'struggle'))invalid++;
+      }else if(inputEffect(r)){
+        row.kind='adjustment';
+        const instantaneous=['release-canceled','chair-counter','surge-approach','escape'].includes(r.reason);
+        if(!instantaneous&&(!Number.isSafeInteger(r.actionInstance)||r.actionInstance<0))invalid++;
+      }else if(mountedFollowup(r)){
+        row.kind='mounted';
+        const parent=instances.get(r.actionInstance);
+        if(parent&&(parent.move!=='mount'||parent.pressId===r.pressId))invalid++;
       }else if(r.status==='started'){
         // An ambiguous or missing instance must never borrow rendered motion.
         if(!Number.isSafeInteger(r.actionInstance)||r.actionInstance<0||instances.has(r.actionInstance))invalid++;
@@ -50,7 +68,8 @@ export function createVisualActionAudit(limit=512){
   }
   function frame(f,actor,at){
     frames++;
-    const row=instances.get(f?.actionInstance);
+    const mounted=mountedFrame(f);
+    const row=mounted?rows.get(mounted.pressId):instances.get(f?.actionInstance);
     if(lastRow&&lastRow!==row)delete lastRow.last;
     lastRow=row??null;
     if(!Number.isFinite(at)||(lastAt!=null&&at<lastAt)){
@@ -61,15 +80,17 @@ export function createVisualActionAudit(limit=512){
     const local=pelvisLocal(actor?.bones?.pelvis?.matrixWorld?.elements);
     const points=local?names.map(name=>local(actor.bones[name]?.matrixWorld?.elements)):null;
     if(!points||points.some(p=>!p||!p.every(Number.isFinite))){invalid++;if(row)delete row.last;return;}
-    if(!row||f.action!==row.move){if(row)delete row.last;return;}
+    if(!row||((mounted?mounted.move:f.action)??null)!==(row.move??null)){if(row)delete row.last;return;}
     // The sampled pose must belong to the physical edge, not just the move and instance.
-    if(f.actionPressId!==row.pressId){invalid++;delete row.last;return;}
+    if(mounted?row.kind!=='mounted'||mounted.tick!==row.tick||mounted.actionInstance!==row.actionInstance:
+       f.actionPressId!==row.pressId){invalid++;delete row.last;return;}
     row.frames++;
-    row.kind=f.strikeKey??null;
-    const indices=/headbutt|head_bop/.test(row.move)?[4]:row.kind==='P'?[0,1]:row.kind==='K'?[2,3]:[0,1,2,3,4,5];
+    row.kind=mounted?'mounted':f.strikeKey??f.mode??null;
+    const indices=/headbutt|head_bop/.test(row.move)?[4]:row.kind==='P'||mounted?[0,1]:row.kind==='K'?[2,3]:[0,1,2,3,4,5];
     if(row.last){const d=Math.max(...indices.map(i=>Math.hypot(...points[i].map((x,j)=>x-row.last[i][j]))));
       row.motion+=d;row.peak=Math.max(row.peak,d);}
     row.last=points;
+    return {frames:row.frames,motion:row.motion,peak:row.peak};
   }
   function report(){return {frames,invalid,maxGapMs,rows:[...rows.values()].map(({last,...r})=>({...r}))};}
   return {reset,receipts,frame,report};

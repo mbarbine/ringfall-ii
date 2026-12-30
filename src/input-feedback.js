@@ -1,5 +1,6 @@
 // src/input-feedback.js
 import {moves} from "./league.js";
+import {inputEffect} from "./input-effect.js";
 
 const names={fly:"Fly",kung:"Kung kick",smack:"Smack",slam:"Slam",drag:"Drag",headbutt:"Headbutt",throw:"Throw",punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
 export function inputCaption(f,tick,lastEventTick=-1) {
@@ -8,6 +9,10 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   const name=names[decision.act]??"Move";
   if(decision.reason==="hands-full")return "Drop the object to wrestle";
   if(decision.reason==="pursuit")return "Pursuit · Step committed";
+  if(decision.reason==="beat-taken")return "Wait for the next beat";
+  if(decision.reason==="timing")return "Watch the beat";
+  if(decision.reason==="too-fast")return "Space your taps";
+  if(decision.reason==="choice-locked")return "Choice already made";
   if(decision.reason==="knockdown")return "Rival down · Tap for a ground attack";
   if(decision.reason==="target-changed")return "Target moved · Reset";
   if(decision.status==="canceled")return name+" canceled";
@@ -16,8 +21,13 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   if(decision.reason==="interrupted")return "";
   if(decision.status==="queued" && decision.reason==="landing")return "Follow-up queued";
   if(decision.status==="queued")return decision.reason==="grip"?"Release set · Dodge to switch":name+" queued"+(decision.depth>1?" ×"+decision.depth:"");
-  if(decision.status==="started")return tick-decision.tick<16?
-    moves[decision.move]?.displayName??name:"";
+  if(decision.status==="started"){
+    if(tick-decision.tick>=16)return "";
+    const effect=inputEffect(decision);
+    if(effect&&decision.reason==="struggle"&&Number.isSafeInteger(decision.points)&&Number.isSafeInteger(decision.required))
+      return effect+" · "+decision.points+"/"+decision.required;
+    return effect||moves[decision.move]?.displayName||name;
+  }
   if(decision.reason==="stamina")return "Catch your breath";
   if(decision.reason==="queue-full")return "Finish the current combination";
   if(decision.reason==="busy")return "Recovering";

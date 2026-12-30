@@ -72,3 +72,51 @@ test('a detached Guard cannot turn its eventual release into a new contextual at
  const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'touch'});f.node('guard').isConnected=false;
  f.point('guard','pointerup',{kind:'touch',buttons:0});assert.deepEqual(f.input.recentCaptures(),[]);assert.deepEqual(f.sample(),neutral);
 });
+
+for(const kind of ['mouse','pen'])test(`${kind} reentry without the initiating button retires stale Guard and leaves a queued Kick intact`,t=>{
+ const f=fixture(t);f.point('guard','pointerdown',{kind});
+ f.point('kick','pointerdown',{id:2,kind:'touch'});f.setHit('action');
+ f.point('guard','pointerover',{kind,buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,guard:true,act:'kick',pressId:1});
+ assert.deepEqual(f.sample(),neutral);assert.equal(f.input.touches.has(1),false);
+});
+for(const type of ['touchend','touchcancel'])test(`${type} releases stranded touch controls only after the final contact`,t=>{
+ const f=fixture(t);f.point('guard','pointerdown',{kind:'touch'});f.point('run','pointerdown',{kind:'pen',id:2});
+ f.node('window').fire(type,{touches:[{}]});assert.deepEqual(f.sample(),{...neutral,guard:true,run:true});
+ f.node('window').fire(type,{touches:[]});assert.deepEqual(f.sample(),{...neutral,run:true});
+ assert.equal(f.node('guard').classList.contains('held'),false);
+});
+for(const change of ['detach','disabled','rebind','resting','fieldset'])test(`${change}: stale Guard cannot modify an attack after the control becomes unavailable`,t=>{
+ const f=fixture(t),el=f.node('guard');f.point('guard','pointerdown',{kind:'touch'});
+ if(change==='detach')el.isConnected=false;
+ if(change==='disabled')el.disabled=true;
+ if(change==='rebind')el.dataset.command='action';
+ if(change==='resting')el.dataset.resting='';
+ if(change==='fieldset')el.matches=s=>s===':disabled';
+ f.point('kick','pointerdown',{kind:'touch',id:3});
+ assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});
+ assert.deepEqual(f.sample(),neutral);assert.equal(el.classList.contains('held'),false);
+});
+test('a legitimately recaptured Guard survives the previous button’s capture loss',t=>{
+ const f=fixture(t);let captured=true;f.node('guard').hasPointerCapture=()=>captured;
+ f.point('guard');f.point('guard','lostpointercapture');assert.equal(f.input.aim.guard,true);
+ captured=false;f.point('guard','lostpointercapture');assert.deepEqual(f.sample(),neutral);
+});
+test('a completed pointer with no future release retains one attack without stranding Guard or Run',t=>{
+ const f=fixture(t);
+ for(const code of ['guard','run','action']) {
+  f.node(code).setPointerCapture=()=>{throw new DOMException('inactive','NotFoundError');};
+  f.point(code);
+ }
+ assert.equal(f.input.touches.size,0);
+ assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:1});assert.deepEqual(f.sample(),neutral);
+});
+test('a new primary contact with a reused ID retires its previous hold before guessing the chord',t=>{
+ const f=fixture(t);f.point('guard','pointerdown',{kind:'touch'});
+ f.point('guard','pointerdown',{kind:'touch',id:2});
+ f.node('window').fire('pointerdown',{pointerId:1,pointerType:'touch',button:0,buttons:1});
+ assert.equal(f.input.touches.has(1),false);assert.equal(f.input.touches.has(2),true);
+ f.node('window').fire('pointerdown',{pointerId:2,pointerType:'touch',button:0,buttons:1});
+ f.point('kick','pointerdown',{kind:'touch',id:2});
+ assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});
+});

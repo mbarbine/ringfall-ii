@@ -4,6 +4,7 @@ import {Input} from "../src/input.js";
 import {recentInputSequence} from "../src/input-readout.js";
 import {createMatch,step} from "../src/simulation.js";
 import {moves} from "../src/league.js";
+import {createCombatTrace} from "../src/combat-trace.js";
 function withDevice(action,run) {
   const previous=new Map(["window","document","navigator"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   const listeners=new Map();
@@ -21,7 +22,7 @@ function withDevice(action,run) {
     return run(input,{
       keyboard:()=>tap(action==="kick"?"KeyK":"KeyJ"),
       touch:pointerId=>{
-        listeners.get("button:pointerdown")({pointerId,timeStamp:performance.now(),preventDefault(){}});
+        listeners.get("button:pointerdown")({pointerId,pointerType:"touch",timeStamp:performance.now(),preventDefault(){}});
         listeners.get("pointerup")({type:"pointerup",pointerId});
       },
       gamepad:()=>{
@@ -41,12 +42,16 @@ test(`five rapid ${device} ${action} presses are accounted for by authority and 
   for(const seat of [0,1])withDevice(action,(input,press)=>{
     const options={rules:39,closeStart:true},m=createMatch(options),replay=createMatch(options),commands=[];
     const fighter=m.players[seat],opponent=m.players[1-seat];
+    const trace=createCombatTrace();
+    input.onTrace=(entry,source)=>trace.capture(entry,source,seat,m.tick,performance.now());
+    trace.authority(m,seat,performance.now());
     for(let id=0;id<5;id++)press[device](id+1);assert.equal(input.edges.length,5);
     const observed=new Map(),marks=[];
     const times=input.recentCaptures().map(entry=>entry.at);
     for(let tick=0;tick<220;tick++) {
       const command=input.sample(fighter,39),packet={[seat]:command,[1-seat]:{guard:true}};
       commands.push(packet);step(m,packet);input.observeAuthority(fighter);
+      trace.authority(m,seat,performance.now());
       const mark=input.strikeCaptureTime(fighter,m.tick);
       if(mark!=null)marks.push(mark);
       for(const row of fighter.inputReceipts??[])if(row.status==="started")observed.set(row.pressId,row);
@@ -57,6 +62,13 @@ test(`five rapid ${device} ${action} presses are accounted for by authority and 
     const retained=input.recentCaptures({inputReceipts:[]});
     assert.deepEqual(retained.map(row=>row.authority?.status),Array(5).fill("started"));
     const sequence=[...observed.values()].map(row=>row.move);
+    const report=trace.report();
+    assert.equal(report.invalid,0);
+    assert.deepEqual(report.rows.map(row=>row.start.move),sequence);
+    assert.ok(report.rows.every(row=>row.input.device===device&&row.seat===seat&&row.decision.status==="started"));
+    assert.ok(report.rows.every(row=>row.results.length===1&&row.results[0].outcome==="block"&&row.end));
+    assert.ok(report.rows.slice(1).some(row=>row.queued&&row.start.queueTicks>0));
+    assert.ok(report.rows.every(row=>!row.presentation&&row.results[0].pose===null),"simulating a strike is not a paint");
     assert.ok(new Set(sequence).size>1);
     assert.deepEqual(retained.map(row=>row.authority.move),sequence);
     assert.equal(recentInputSequence(retained,performance.now()),

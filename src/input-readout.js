@@ -1,4 +1,5 @@
 import {moves} from "./league.js";
+import {inputEffect} from "./input-effect.js";
 
 // Presentation-only; physical capture is not an authoritative move outcome.
 export function inputOverflowCaption(rejection, now, duration=650) {
@@ -89,6 +90,8 @@ export function recentInputSequence(receipts,now,duration=5000) {
     const original=traceActions[entry.act]??"Move";
     const sent=traceActions[entry.sentAct];
     const action=sent&&entry.sentAct!==entry.act?original+" → "+sent:original;
+    const effect=inputEffect(decision);
+    if(effect)return action+" → "+effect;
     const name=decision.status==="started" && moves[decision.move]?.displayName;
     if(name)return action+" → "+name+" started";
     const stopped=["expired","rejected","canceled"].includes(decision.status);

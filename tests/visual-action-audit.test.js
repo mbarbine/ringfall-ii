@@ -155,3 +155,20 @@ test('a malformed effort or a strike without a valid instance still fails qualif
   assert.equal(audit.report().invalid,1);
  }
 });
+
+test("hold timing is an accepted adjustment only on the correct side of the scoring window",()=>{
+  for(const pressure of [false,true]){
+    const row={seq:1,pressId:1,status:"started",age:20,beat:0,
+      act:pressure?"action":"grapple",reason:pressure?"hold-pressure":"hold-escape",
+      move:pressure?"hold-pressure":"escape-effort"};
+    const audit=createVisualActionAudit();
+    audit.receipts({inputReceipts:[row]});
+    assert.equal(audit.report().invalid,0);
+    assert.equal(audit.report().rows[0].kind,"beat");
+    for(const invalid of [{age:1},{age:20.5},{beat:1},{act:"punch"},{actionInstance:0},{move:"jab"}]){
+      audit.reset();audit.receipts({inputReceipts:[{...row,...invalid}]});
+      assert.equal(audit.report().invalid,1);
+      assert.equal(audit.report().rows[0].frames,0);
+    }
+  }
+});

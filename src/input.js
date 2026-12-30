@@ -28,7 +28,10 @@ export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"f
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
 // View/Share with RB calls an ordinary throw rather than signature Action.
 const padThrow={button:8,since:39};
-const controlAvailable=el=>!!el && !el.disabled && el.dataset.resting===undefined;
+const controlAvailable=el=>!!el && el.isConnected!==false && !el.disabled &&
+  !el.matches?.(":disabled") && el.dataset.resting===undefined;
+const touchOwner=({control,element})=>controlAvailable(element) &&
+  (element.dataset.command || element.dataset.control)===control;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
 function currentPad() {
   let pads;
@@ -73,6 +76,7 @@ function captureReceipt(input,edge,status,reason,queueMs) {
   const index=log.findIndex(receipt=>receipt.pressId===pressId);
   if(index>=0)log[index]=entry;
   else {log.push(entry);if(log.length>inputCaptureHistoryLimit)log.shift();}
+  input.onTrace?.(entry,edge.source);
 }
 function authoritySnapshot({status,reason,tick,move,act}) {
   return {status,reason,tick,...(act?{act}:{}),...(status==="started" && move ? {move} : {})};
@@ -123,6 +127,11 @@ export class Input {
         if(button.disabled||button.hidden||e.repeat)e.preventDefault();
         return;
       }
+      // Space activates native and ARIA widgets. Arrow keys inside composite
+      // widgets belong to navigation, even if a descendant has focus.
+      if(e.code==="Space" && e.target?.closest?.("summary,a[href],[role='button'],[role='link'],[role='checkbox'],[role='switch'],[role='radio'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio']"))return;
+      if(e.code?.startsWith("Arrow") && !e.target?.closest?.("[data-control]") &&
+          e.target?.closest?.("[role='tablist'],[role='radiogroup'],[role='menu'],[role='menubar'],[role='tree'],[role='treegrid'],[role='grid'],[role='toolbar']"))return;
       if (
         this.keys[e.code] || extraKeys[e.code] || /^Digit[1-4]$/.test(e.code) ||
         [
@@ -159,10 +168,21 @@ export class Input {
       if (document.visibilityState === "hidden") this.clear();
     });
     window.addEventListener("pagehide", () => this.clear());
-    // A disconnect can occur entirely between polls, even if the replacement
-    // controller presents the same index and model. Preserve admitted edges.
+    // Observe the idle replacement now. Its first attack after connection
+    // may arrive before the next poll and must not become its held baseline.
+    window.addEventListener("gamepadconnected", e => {
+      const selected=currentPad();
+      if(!active())this.padSeen=true;
+      if(samePad(this.padOwner,e.gamepad) && samePad(e.gamepad,selected))this.syncPadOwnership(null);
+      this.syncPadOwnership(selected);
+    });
     window.addEventListener("gamepaddisconnected", e => {
-      if(samePad(this.padOwner,e.gamepad))this.syncPadOwnership(null);
+      if(!samePad(this.padOwner,e.gamepad))return;
+      this.syncPadOwnership(null);
+      // The browser may still expose the disconnected device. Only a
+      // distinguishable fallback can safely establish a new baseline here.
+      const selected=currentPad();
+      if(!samePad(e.gamepad,selected))this.syncPadOwnership(selected);
     });
     // A capture request can fail, so an up/cancel anywhere in the page must
     // release the original button. Lost capture uses the same one-shot path.
@@ -170,7 +190,11 @@ export class Input {
       const touch = this.touches.get(e.pointerId);
       if (!touch) return;
       const {control:k,element:el} = touch;
-      if (e.type==="pointerup" && !e.defaultPrevented && k==="guard" && el.isConnected!==false && active()) {
+      // A previous target can report capture loss after this button has
+      // already acquired the pointer. Keep the new owner's hold.
+      if(e.type==="lostpointercapture" && el.hasPointerCapture?.(e.pointerId))return;
+      const lifted=e.type==="pointerup" && touchOwner(touch);
+      if (lifted && !e.defaultPrevented && k==="guard" && active()) {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
         const act=target?.dataset.command || target?.dataset.control;
@@ -178,23 +202,39 @@ export class Input {
             (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act) || /^call[1-4]$/.test(act))) {
           // Match a second-finger attack while Guard is still physically held.
           this.guardTap=0;
-          this.push(act,e.timeStamp);
+          this.push(act,e.timeStamp,undefined,touch.pointerType??"pointer");
         }
       }
       this.touches.delete(e.pointerId);
       const remaining = [...this.touches.values()];
-      if (k==="guard" && (e.type!=="pointerup" || el.isConnected===false) && !remaining.some(t=>t.control==="guard")) this.guardTap=0;
+      if (k==="guard" && !lifted && !remaining.some(t=>t.control==="guard") && this.guardSource==="touch") this.guardTap=0;
       if (!remaining.some(t=>t.element===el)) el.classList.remove("held");
       if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
+    };
+    this.pruneTouches=()=>{
+      for(const [pointerId,touch] of this.touches)
+        if(!touchOwner(touch))release({pointerId,type:"pointercancel"});
     };
     // Lost capture may be retargeted after the original button is removed.
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) window.addEventListener(type,release,true);
     // Mouse and pen chords emit pointermove when their initiating primary input
     // is released before another button. Cancel that hold without a Guard slide.
-    window.addEventListener("pointermove",e=>{
+    for(const type of ["pointermove","pointerover"])window.addEventListener(type,e=>{
       // Capture may never have been established; a removed owner cannot keep steering.
       if(this.touches.get(e.pointerId)?.element.isConnected===false ||
           (e.pointerType==="mouse" || e.pointerType==="pen") && (e.buttons & 1)===0)release(e);
+    },true);
+    // A missing pointerup can leave a modifier owned by a dead contact.
+    // Neither an unrelated touch ending nor a pen release ends the others.
+    for(const type of ["touchend","touchcancel"])window.addEventListener(type,e=>{
+      if(e.touches?.length!==0)return;
+      for(const [pointerId,touch] of this.touches)
+        if(touch.pointerType==="touch")release({pointerId,type:"pointercancel"});
+    },{capture:true,passive:true});
+    window.addEventListener("pointerdown",e=>{
+      // A new primary down proves an earlier lifetime of this ID ended.
+      if(e.button===0 && e.buttons===1 && this.touches.has(e.pointerId))
+        release({pointerId:e.pointerId,type:"pointercancel"});
     },true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
@@ -203,17 +243,21 @@ export class Input {
         e.preventDefault();
         // Capture can fail if the pointer ended while WebGL was drawing.
         // The press still belongs to the fighter.
-        try { el.setPointerCapture(e.pointerId); } catch {}
+        let canHold=true;
+        try { el.setPointerCapture(e.pointerId); }
+        catch(error) { if(error?.name==="NotFoundError")canHold=false; }
         const k = el.dataset.command || el.dataset.control;
-        this.touches.set(e.pointerId,{control:k,element:el});
+        if(canHold)this.touches.set(e.pointerId,{control:k,element:el,pointerType:e.pointerType});
         // Retain a short tap until the next simulation samples, even on a
         // frame that stalls while uploading a texture. Slides keep the chord.
-        if(k==="guard"){
+        if(k==="guard" && canHold){
           this.captureGuard(10);
+          this.guardSource="touch";
           if(this.onPress)queueMicrotask(this.onPress);
         }
-        if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
-        el.classList.add("held");
+        if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call"))
+          this.push(k, e.timeStamp,undefined,e.pointerType??"pointer");
+        if(canHold)el.classList.add("held");
       });
       // Assistive technology and keyboard activation can send a click
       // with no preceding pointerdown. A mouse click has already fired.
@@ -229,7 +273,7 @@ export class Input {
           return;
         }
         if(Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call"))
-          this.push(k,e.timeStamp);
+          this.push(k,e.timeStamp,undefined,"activation");
       });
       el.addEventListener("lostpointercapture", release);
     }
@@ -310,19 +354,19 @@ export class Input {
     this.guardAfter = this.pressSerial ?? 0;
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
-  push(act, at, controls) {
+  push(act, at, controls, source=controls?"gamepad":"keyboard") {
     if(this.active && !this.active())return;
     if(act==="action")act=this.climbShortcut?.()??act;
     const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
     if(!command){
       // Use a local-only ID so an unavailable special never renumbers accepted presses.
       const pressId=this.unavailableCaptureId=(this.unavailableCaptureId??0)-1;
-      captureReceipt(this,{command:{act,pressId},at},"rejected","call-unavailable");
+      captureReceipt(this,{command:{act,pressId},at,source},"rejected","call-unavailable");
       return;
     }
     const pressId=this.pressSerial=(this.pressSerial??0)+1;
     const limit=(this.rules?.() ?? currentRules) <= 30 ? captureLimit : intentCaptureLimit;
-    const edge={command:{...command,pressId},at};
+    const edge={command:{...command,pressId},at,source};
     if (!enqueuePress(this.edges,edge.command,at,limit)) {
       captureReceipt(this,edge,"rejected","queue-full");
       this.rejected={act,reason:"queue-full",at};
@@ -339,9 +383,11 @@ export class Input {
   }
   noteReservation(command,status,reason) {
     noteLocalReservation(this.captureHistory,command,status,reason);
+    this.onTrace?.(this.captureHistory?.find(entry=>entry.pressId===command?.pressId));
   }
   noteTranslation(raw,command) {
     noteLocalTranslation(this.captureHistory,raw,command);
+    if(raw?.act!==command?.act)this.onTrace?.(this.captureHistory?.find(entry=>entry.pressId===raw?.pressId));
   }
   observeAuthority(fighter) {
     const rows=fighter?.inputReceipts,log=this.captureHistory;
@@ -405,6 +451,10 @@ export class Input {
     return this.controls(currentPad());
   }
   controls(p) {
+    // The first observation may be a keyboard, touch or aim read between
+    // polling callbacks. Adopt a replacement without consuming its next edge.
+    this.syncPadOwnership(p);
+    if(this.touches.size)this.pruneTouches?.();
     const h = this.held,
       t = this.touches.size ? new Set(Array.from(this.touches.values(),touch=>touch.control)) : null;
     const has = (...k) => k.some((v) => h.has(v) || t?.has(v));

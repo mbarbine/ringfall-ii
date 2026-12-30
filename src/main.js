@@ -19,11 +19,15 @@ import {createGameplayEvidence} from "./gameplay-evidence.js";
 import {arenaEvidence} from "./arena-evidence.js";
 import {waitForOpeningFrame,createSlowFrameYield,createOpeningPreparationEvidence} from "./opening-frame.js";
 import {createCombatLiveness} from "./combat-liveness.js";
+import {createCombatTrace} from "./combat-trace.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
-const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
+const reviewParams=["localhost","127.0.0.1"].includes(location.hostname)?new URLSearchParams(location.search):null;
+const combatTrace=reviewParams?.get("combatTrace")==="1"?createCombatTrace():null;
+const visualAudit=combatTrace||reviewParams?.get("visualAudit")==="1" ? createVisualActionAudit() : null;
 if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
-const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
-const combatLiveness=gameplayEvidence?createCombatLiveness():null;
+if(combatTrace)Object.defineProperty(window,"frwfCombatTrace",{value:()=>combatTrace.report()});
+const gameplayEvidence=reviewParams?.get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
+const combatLiveness=gameplayEvidence||combatTrace?createCombatLiveness():null;
 const openingPreparation=gameplayEvidence?createOpeningPreparationEvidence():null;
 if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
  ...gameplayEvidence.report(compact==='poll'?'poll':compact===true),
@@ -34,7 +38,8 @@ if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(
 function syncCombatLiveness(admitFirstStep=false){
  if(!combatLiveness)return;
  combatLiveness.matchActivity(match,!graphicsBlocked && screen==="game" && !!match && match.version>=39 && match.phase==="live" &&
-  !paused && !intro && !showing && !document.hidden && !ws && !replay && !ground,performance.now(),admitFirstStep);
+  !paused && !intro && !showing && !document.hidden && !replay && !ground &&
+  (!ws||match.viewer===seat&&match.players[seat]?.slot===seat),performance.now(),admitFirstStep,ws??match);
 }
 function suspendCombatLiveness(){combatLiveness?.activity(false,performance.now());}
 import {createOptionalFeedback} from "./optional-feedback.js";
@@ -68,7 +73,9 @@ import { inputCaption, interruptedStrike } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
 import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
-import {roomReceiptView} from "./room-input-readout.js";
+import {roomReceiptView,roomMotionView} from "./room-input-readout.js";
+import {createRoomPresentation} from "./room-presentation.js";
+const roomPresentation=createRoomPresentation();
 import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
@@ -199,7 +206,7 @@ let mode = "singles",
   lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
-if(gameplayEvidence)Object.defineProperty(window,"frwfArenaEvidence",{value:()=>arenaEvidence(arena,match)});
+if(gameplayEvidence)Object.defineProperty(window,"frwfArenaEvidence",{value:()=>ws?null:arenaEvidence(arena,match)});
 import {releaseHint} from "./breakfall.js";
 import {deal,targets,rivalNames} from "./wild-card.js";
 import {sequences} from "./gym-card.js";
@@ -365,6 +372,12 @@ let inputFocused=true;
 let graphicsBlocked=false,restorePending=false,graphicsLosses=0,graphicsRestores=0;
 const slowFrames=createSlowFrameYield();
 const input = new Input(() => !graphicsBlocked && inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
+if(combatTrace)input.onTrace=(entry,source)=>{
+  if(!ground&&!replay&&match?.version===currentRules){
+    const slot=controlledSeat();
+    combatTrace.capture(entry,source,slot,match.tick,performance.now(),match.players[slot]?.mode);
+  }
+};
 const noteReservation=(cmd,status,reason)=>input.noteReservation(cmd,status,reason);
 function closeLocalReservations(){
   clearLocalLandingCall(match);
@@ -398,14 +411,21 @@ function paintAudio(){
   }
 }
 function startAudio(){
-  if(!sound || graphicsBlocked)return;
+  if(!sound || graphicsBlocked || document.hidden)return;
   try {
-    audioCtx ??= new AudioContext();
+    if(!audioCtx||audioCtx.state==="closed")audioCtx=new AudioContext();
     setImpactVolume(audioCtx,studio.hitMix);
     if(audioCtx.state!=="running")audioCtx.resume().catch(()=>{});
   }catch{}
   if(screen==="game" && !showing && !paused && !match?.result && music.paused)
     music.play().catch(()=>{});
+}
+function quietMatch(){
+  // Mute and page suspension must cancel scheduled impacts even if one
+  // of the optional media elements has already lost its playback context.
+  try{music.pause();}catch{}
+  try{crowd.pause();}catch{}
+  muteEffects(audioCtx);
 }
 function audio(on) {
   sound = on;
@@ -414,9 +434,7 @@ function audio(on) {
   if (on) {
     startAudio();
   } else {
-    music.pause();
-    muteEffects(audioCtx);
-    crowd.pause();
+    quietMatch();
   }
 }
 // On a direct play or film URL the saved preference can predate a user
@@ -429,7 +447,7 @@ window.addEventListener("keydown",resumeAudio,true);
 window.addEventListener("pointerdown",resumeAudio,true);
 window.addEventListener("pointerup",resumeAudio,true);
 function tone(freq, len) {
-  if (!graphicsBlocked && audioCtx && sound) toneAt(audioCtx, freq, len);
+  if (!graphicsBlocked && !document.hidden && audioCtx && sound) toneAt(audioCtx, freq, len);
 }
 const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -612,12 +630,14 @@ $("skip-intro").onclick=()=>skipEntrance();
 const strokeTimes=new Map();
 const poseLatencies=new PoseLatencySamples();
 function controlledSeat(){
-  return gym?.practice && gym.lesson===freeMountLesson ? openMatSeat(gym.matMode) : 0;
+  // Free mat, scripted practice and private rooms already admit their seat.
+  return seat;
 }
 function observeLocalInput(fighter){
   combatLiveness?.sample("authority",performance.now(),match.tick);
   input.observeAuthority(fighter);
   visualAudit?.receipts(fighter);
+  combatTrace?.authority(match,fighter.slot,performance.now());
   if(gameplayEvidence&&!ws&&!replay)gameplayEvidence.authority(match);
   if(frameStatsRequested())rememberStroke(match.tick,input.strikeCaptureTime(fighter,match.tick));
 }
@@ -1217,6 +1237,7 @@ function leave() {
   epoch++;stopPresentation();
   arena?.retireCard?.();
   if (ws) {
+    roomPresentation.reset();
     ws.close();
     ws = null;
   }
@@ -1476,8 +1497,9 @@ function paintHud(m = match) {
         if(contact)input.rumble(contact);
       }));
     }
-    if(sound && audioCtx)optionalFeedback.run("audio",()=>runtimeBoundary.stage("audio",()=>{
-      if(soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue)) {
+    if(sound && audioCtx && !graphicsBlocked && !document.hidden)optionalFeedback.run("audio",()=>runtimeBoundary.stage("audio",()=>{
+      if(soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue,
+         combatTrace?(n,cueAt,voices)=>combatTrace.audio(n,cueAt,voices,performance.now()):undefined)) {
         crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
         crowd.currentTime = 0;
         crowd.play().catch(() => {});
@@ -1508,6 +1530,11 @@ function paintHud(m = match) {
   if(overflow)label(feed,overflow);
   if(feedback && event.type==="apron" && m.players[event.slot])
     label(feed,fighters[m.players[event.slot].id].name+" · Hanging on");
+  if(combatTrace && contact && contact.attacker===seat && combatTrace.needsHud(contact.n)){
+    const visible=!quiet&&!splashRecovery&&!decision&&!overflow&&event.type!=="apron"&&
+      !document.hidden&&!!feed.textContent&&!!feed.getClientRects().length&&getComputedStyle(feed).visibility==="visible";
+    combatTrace.hud(contact.n,feed.dataset.outcome,visible,performance.now());
+  }
   const range = Math.min(
     ...m.players
       .filter((o) => o !== p && !o.eliminated)
@@ -2066,7 +2093,7 @@ function beginView() {
   $("game").classList.remove("eliminated-seat");
   runtimeBoundary.clear();
   optionalFeedback.reset();
-  visualAudit?.reset();
+  if(visualAudit){visualAudit.reset();combatTrace?.reset();}
   gameplayEvidence?.reset();
   combatLiveness?.reset();
   openingPreparation?.reset();
@@ -2082,6 +2109,7 @@ function beginView() {
   $("fall-card").hidden = true;
   stopPresentation();excursion=null;campaign=null;
   if (ws) {
+    roomPresentation.reset();
     ws.close();
     ws = null;
   }
@@ -2821,10 +2849,16 @@ function advancePlay(now, singleStep = false, painting = false) {
           if (ws.readyState === 1) {
             const c = sampleControls(match.players[seat],match.version),
               packed = JSON.stringify(c);
-            if (c.act || packed !== lastInput || now - lastNet > 250) {
-              ws.sendInput(c);
-              lastNet = now;
-              lastInput = packed;
+            if (c.act || c.neutral || packed !== lastInput || now - lastNet > 250) {
+              if(ws.sendInput(c)){
+                lastNet = now;
+                lastInput = packed;
+              }else{
+                // A failed send must not renew a held-control lease. Never
+                // replay a lost attack into a replacement ownership epoch.
+                if(c.neutral)pendingNeutral=true;
+                if(c.act)input.noteReservation(c,"rejected","connection");
+              }
             }
           }
           break;
@@ -2926,9 +2960,9 @@ function advancePlay(now, singleStep = false, painting = false) {
             credit = impactCredit(credit,realTime);
           }
         }
-        // A slow first paint can skip from the bell straight to a CPU counter.
-        // Submit the first moving strike frame once, retaining catch-up credit.
-        if (!replay && match.tick === 2 && match.players[0].mode === "attack" &&
+        // Legacy openings have a distinct latch. Current openings use the
+        // same strike pose as later attacks, including a late first paint.
+        if (!replay && match.version<39 && match.tick === 2 && match.players[0].mode === "attack" &&
             match.players[0].strikeKey && match.players[0].age === 1) {
           localPrevious = null;
           pendingImpact = { game:match, tick:match.tick, at:now };
@@ -2959,7 +2993,7 @@ function releaseRoomInput() {
   pendingNeutral=true;
   if (ws?.readyState !== 1) return;
   const neutral = {x:0,z:0,guard:false,run:false,act:null,neutral:true};
-  ws.sendInput(neutral);
+  if(!ws.sendInput(neutral))return;
   lastInput=JSON.stringify(neutral);
   lastNet=performance.now();
   pendingNeutral=false;
@@ -3132,7 +3166,7 @@ function drawFrame() {
         const event={...clip.event,frames:clip.frames,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
         const frame=highlights.at(showing.tick);
         runtimeBoundary.stage("render",()=>drawArena(frame,dt,event));
-        if(sound && audioCtx && showing.playing && showing.tick>prior){
+        if(sound && audioCtx && !graphicsBlocked && !document.hidden && showing.playing && showing.tick>prior){
           const hits=frame.events.filter(e=>e.t>prior && e.t<=showing.tick);
           if(hits.length)runtimeBoundary.stage("audio",()=>soundEvents(audioCtx,hits,audioCtx.currentTime,frame.options?.venue ?? match.options.venue));
         }
@@ -3144,28 +3178,26 @@ function drawFrame() {
     if (ground) runtimeBoundary.stage("render",()=>drawArena(ground.m, dt));
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
-      const visual =
-        previous && match.phase === "live"
-          ? sampleFrame(
-              previous,
-              match,
-              previous.tick + (ws ? (now - netArrival) * 0.06 : credit / DT),
-            )
-          : match;
+      const visual = !previous || match.phase!=="live" ? match :
+        ws ? roomPresentation.sample(previous,match,previous.tick+(now-netArrival)*.06,now) :
+          sampleFrame(previous,match,previous.tick+credit/DT);
       const evidenceActive=gameplayEvidence&&!ws&&!replay&&visual.phase==="live";
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
       const drawAt=evidenceActive?performance.now():0;
       runtimeBoundary.stage("render",()=>drawArena(visual, dt));
       if(graphicsLost())return;
       if(slowCard)slowFrames.submitted(slowCard,elapsed);
-      if(evidenceActive){
+      if(combatLiveness && !replay && visual.phase==="live"){
         const done=performance.now();
         combatLiveness.sample("render",done,visual.tick);
-        runtimeBoundary.stage("diagnostics",()=>gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt));
+        if(evidenceActive)runtimeBoundary.stage("diagnostics",()=>gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt));
       }
-      if(visualAudit && !ws && !replay && visual.phase==="live"){
+      if(visualAudit && !replay && visual.phase==="live" && (!ws||visual.viewer===seat)){
         const seat=controlledSeat();
-        runtimeBoundary.stage("diagnostics",()=>visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now()));
+        runtimeBoundary.stage("diagnostics",()=>{
+          const at=performance.now(),sample=visualAudit.frame(visual.players[seat],arena.actors[seat],at);
+          combatTrace?.frame(visual,arena.actors,sample,at);
+        });
       }
       if(!ws && !replay && frameStatsRequested())newPose=measureStrike(visual);
       pendingImpact = null;
@@ -3197,7 +3229,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
   cleanup("crowd",()=>crowd.pause());
   if(sound)cleanup("effects",()=>muteEffects(audioCtx));
   cleanup("pwa",()=>pwa?.refresh());
-  cleanup("evidence",()=>gameplayEvidence?.fault(failure));
+  cleanup("evidence",()=>gameplayEvidence?.fault(ws?{stage:failure.stage,tick:failure.tick}:failure));
   cleanup("console",()=>console.error("FRWF runtime fault",failure,error));
   const details=JSON.stringify(failure,null,2);
   const message="Tick "+(failure.tick??"unknown")+" · "+failure.stage+" · "+failure.message;
@@ -3275,7 +3307,7 @@ async function online(existing,pass){
       [...(ranked?[]:[["Copy invite",async()=>{try{await navigator.clipboard.writeText(join.href);$("overlay-kicker").textContent="Invite copied";}catch{$("overlay-text").textContent=join.href;}}]]),["Match desk",leave]]);
     lobby(1,2);
     function reconnect(){
-      paused=true;input.clear();
+      paused=true;suspendCombatLiveness();roomPresentation.reset();input.clear();
       syncFrameCapture();
       pwa?.refresh();
       overlay("Match paused","Reconnecting","The room holds each disconnected seat for 12 seconds.",[["Leave match",leave]]);
@@ -3283,7 +3315,20 @@ async function online(existing,pass){
     function resumeReady(){
       $("overlay").hidden=true;paused=false;
       syncFrameCapture();pwa?.refresh();frameAt=updateAt=performance.now();lastInput="";
+      syncCombatLiveness(true);
       if(openingPending){openingPending=false;startAudio();tone(780,.3);}
+    }
+    function observeRoomFrame(frame){
+      const view=visualAudit?roomMotionView(frame,seat):roomReceiptView(frame,seat);
+      if(!view)return;
+      input.observeAuthority(view);
+      if(!visualAudit&&!combatLiveness)return;
+      const at=performance.now();
+      // Only a received packet may advance the room's authority heartbeat.
+      // Project the local seat before observing motion or reporting receipts.
+      combatLiveness?.sample("authority",at,frame.tick);
+      visualAudit?.receipts(view);
+      combatTrace?.authority(frame,seat,at,view);
     }
     function onLost(retrying){
       if(token!==epoch)return;
@@ -3324,6 +3369,10 @@ async function online(existing,pass){
       }
       if(msg.type==="start"){
         const generation=++loading;openingPending=true;
+        roomPresentation.reset();
+        if(!msg.resumed){
+          visualAudit?.reset();combatTrace?.reset();combatLiveness?.reset();
+        }
         latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;lastInput="";eventsSeen=latest.serial;
         syncFrameCapture();
         pwa?.refresh();
@@ -3341,7 +3390,7 @@ async function online(existing,pass){
           throw error;
         }
         if(token!==epoch||generation!==loading)return;
-        match=latest;input.observeAuthority(roomReceiptView(match,seat));
+        match=latest;observeRoomFrame(match);
         active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
         // Other seats receive a frame and connection vote, not a fresh start.
         if(match.result){openingPending=false;finish();return;}
@@ -3351,8 +3400,15 @@ async function online(existing,pass){
       if(msg.type==="frame"||msg.type==="sample"){
         netPrevious=latest;netArrival=performance.now();
         latest=msg.type==="frame"?msg.match:readFrame(latest,msg.frame);
+        if(msg.type==="frame"&&latest.version===currentRules){
+          // A re-admission replaces ownership even when the tick is equal.
+          // Never interpolate through a retired seat's pending controls.
+          netPrevious=null;roomPresentation.reset();
+        }else if(active&&!paused&&!document.hidden&&!graphicsBlocked)
+          roomPresentation.receive(netPrevious,latest,netArrival);
+        else roomPresentation.reset();
         // Keep admitted-seat decisions even when a slow paint misses a receipt page.
-        input.observeAuthority(roomReceiptView(latest,seat));
+        observeRoomFrame(latest);
         highlights.record(latest);
         if(active){match=latest;if(match.result)finish();}
       }
@@ -3568,6 +3624,7 @@ window.addEventListener("keydown", (e) => {
 // Browsers can cache a departing document and defer transport teardown.
 window.addEventListener("pagehide", e => {
   saveGroundPosition();releaseRoomInput();
+  if(sound)quietMatch();
   ws?.close(true);
   if(!e.persisted)arena?.expose?.dispose?.();
 });
@@ -3575,11 +3632,22 @@ window.addEventListener("blur", () => {
   inputFocused=false;
   releaseRoomInput();
 });
-window.addEventListener("focus", () => { input.clear();inputFocused=true; });
+function resumeGameInput(){
+  // Duplicate visible/focus notifications share an ownership epoch and
+  // cannot retire the player's first attack after a join or tab switch.
+  if(inputFocused||document.hidden)return;
+  input.clear();inputFocused=true;
+}
+window.addEventListener("focus", resumeGameInput);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {suspendCombatLiveness();saveGroundPosition();releaseRoomInput();}
+  if (document.hidden) {
+    inputFocused=false;suspendCombatLiveness();saveGroundPosition();releaseRoomInput();
+    if(sound)quietMatch();
+  } else {
+    if(document.hasFocus?.()!==false)resumeGameInput();
+    if(screen==="game"&&!paused)resumeAudio();
+  }
   if (document.hidden && screen === "game" && !paused && !ws) pause();
-  input.clear();
 });
 // Gym matches are local, use both input seats, and never call finish(),
 // update records, load a recorded tape or save a result to the desk.
@@ -3660,7 +3728,7 @@ function resetGym(practice,keepPress=false) {
   match=createMatch(gym.openRulesCard??gym.motionLabCard??{...gameOptions,equipmentPolicy,traversal:meshPolicy,holdCorner:true});
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
   // Restarted ticks and action serials must not borrow the preceding card's evidence.
-  visualAudit?.reset();
+  if(visualAudit){visualAudit.reset();combatTrace?.reset();}
   gameplayEvidence?.reset();
   combatLiveness?.reset();
   openingPreparation?.reset();

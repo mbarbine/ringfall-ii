@@ -2,10 +2,15 @@
 // Verify native desktop and touch input against the real v4 room authority.
 import {test,expect} from '@playwright/test';
 import {readFrame} from '../../src/broadcast.js';
+import {roomMotionView} from '../../src/room-input-readout.js';
 import {readSourceIdentity} from './source-identity.mjs';
+import {fresh,save,json} from '../../tools/dockyard/workspace.mjs';
+import {join} from 'node:path';
 
+// An automatic browser trace or failure screenshot can include a host URL,
+// invite or rotating resume ticket. Retain only the scoped observations below.
 test.use({viewport:{width:1280,height:800},deviceScaleFactor:1,reducedMotion:'no-preference',
-  trace:{mode:'retain-on-failure',screenshots:false,snapshots:false,sources:true,attachments:true}});
+  trace:'off',screenshot:'off'});
 
 function observeRoom(page) {
   const observation={seat:null,connections:0,sent:[],inputOrder:[],decisions:[],errors:[],transport:[],samples:0,latest:null,lastFrames:[]};
@@ -24,8 +29,7 @@ function observeRoom(page) {
       if(Number.isSafeInteger(value.seq))observation.inputOrder.push({at:Date.now(),seq:value.seq,
         neutral:value.neutral===true,act:value.act??null});
       if(observation.inputOrder.length>256)observation.inputOrder.shift();
-      if(value.act)observation.sent.push({sentAt:Date.now(),act:value.act,pressId:value.pressId,seq:value.seq,
-        guard:value.guard,x:value.x,z:value.z});
+      if(value.act)observation.sent.push({sentAt:Date.now(),act:value.act,pressId:value.pressId,seq:value.seq});
     });
     socket.on('framereceived',({payload})=>{
       const value=JSON.parse(String(payload));
@@ -36,16 +40,16 @@ function observeRoom(page) {
       if(value.type==='start'||value.type==='frame')observation.latest=value.match;
       if(value.type==='sample'&&observation.latest)observation.latest=readFrame(observation.latest,value.frame);
       const frame=observation.latest;
+      const ownReceipts=roomMotionView(frame,observation.seat)?.inputReceipts;
       if(['start','frame','sample'].includes(value.type)&&frame){
         observation.samples++;
         observation.lastFrames.push({type:value.type,receivedAt:Date.now(),tick:frame.tick,viewer:frame.viewer,
           phase:frame.phase,ownMode:frame.players[observation.seat]?.mode,
-          ownReceipts:frame.players[observation.seat]?.inputReceipts});
+          ownReceipts});
         if(observation.lastFrames.length>10)observation.lastFrames.shift();
       }
       if(!frame||frame.viewer!==observation.seat)return;
-      const fighter=frame.players[observation.seat];
-      for(const row of fighter.inputReceipts??[]) {
+      for(const row of ownReceipts??[]) {
         if(!observation.decisions.some(prior=>prior.seq===row.seq))observation.decisions.push({...row});
       }
     });
@@ -53,9 +57,9 @@ function observeRoom(page) {
   return observation;
 }
 
-async function quality(page) {
+async function quality(page,profile='cinema') {
   await page.locator('#controls').click();
-  await page.locator('#graphics').selectOption('cinema');
+  await page.locator('#graphics').selectOption(profile);
   await page.getByRole('checkbox',{name:'Reduce motion and disable flashes',exact:true}).uncheck();
   await page.getByRole('checkbox',{name:'Wrestler entrances',exact:true}).uncheck();
   await page.getByRole('checkbox',{name:'Show frame time, input queue and press to pose',exact:true}).check();
@@ -72,22 +76,50 @@ async function attack(page,observation,{touch=false,act='punch'}={}) {
   expect(edge.act).toBe(act);expect(Number.isSafeInteger(edge.pressId)).toBe(true);
   await expect.poll(()=>observation.decisions.find(row=>row.pressId===edge.pressId&&
     ['started','rejected','canceled','expired'].includes(row.status)),{timeout:10000}).toBeTruthy();
-  return observation.decisions.find(row=>row.pressId===edge.pressId&&
+  const decision=observation.decisions.find(row=>row.pressId===edge.pressId&&
     ['started','rejected','canceled','expired'].includes(row.status));
+  if(decision.status==='started'){
+    // The server can acknowledge an attack the renderer never submitted.
+    // Keep the seat foregrounded through recovery and inspect that edge.
+    let presented;
+    await expect.poll(async()=>{
+      presented=await page.evaluate(id=>window.frwfCombatTrace()?.rows.find(r=>r.pressId===id),edge.pressId);
+      return presented?.end?.mode;
+    },{timeout:15000}).toBe('ready');
+    expect(presented.seat).toBe(observation.seat);
+    expect(presented.input.device).toBe(touch?'touch':'keyboard');
+    expect(presented.start.instance).toBe(decision.actionInstance);
+    expect(presented.start.tick).toBe(decision.tick);
+    expect(presented.presentation?.frames).toBeGreaterThanOrEqual(2);
+    expect(presented.presentation?.motionM).toBeGreaterThan(.02);
+    expect(presented.results).toHaveLength(1);
+    const result=presented.results[0];
+    expect(observation.latest.events.find(e=>e.n===result.n)).toMatchObject({
+      attacker:observation.seat,move:decision.move,t:result.tick,outcome:result.outcome
+    });
+    expect(result.outcome).toBe('short');
+    expect(result.hud).toMatchObject({outcome:result.outcome,visible:true});
+    expect(result).not.toHaveProperty('reaction');
+  }
+  return decision;
 }
 
-async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur}) {
+const seatReport=page=>page.evaluate(()=>({
+  trace:window.frwfCombatTrace?.(),liveness:window.frwfGameplayEvidence?.(true)?.liveness,
+  arenaAvailable:window.frwfArenaEvidence?.()!=null
+})).catch(()=>null);
+async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false}) {
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
-  const guestContext=await browser.newContext({baseURL,viewport:{width:390,height:844},deviceScaleFactor:1,
-    isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+  const guestContext=await browser.newContext({baseURL,viewport:mobileHost?{width:1280,height:800}:{width:390,height:844},
+    deviceScaleFactor:1,isMobile:!mobileHost,hasTouch:!mobileHost,reducedMotion:'no-preference'});
   const guest=await guestContext.newPage(),hostRoom=observeRoom(host),guestRoom=observeRoom(guest);
   const results=[],focusSessions=[];
   const focusBackend={browser:browser.browserType().name(),requireLobbyBlur,forcedFocusDisabledFor:[],
     before:null,after:null};
   try {
-    await host.goto('/?mode=online#custom-match');
+    await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
     await quality(host);
-    await host.locator('#player').selectOption('chad');
+    await host.locator('#player').selectOption(mobileHost?'holly_claw':'chad');
     await host.locator('#opponent').selectOption('dale');
     await host.locator('#venue').selectOption('dome');
     await host.locator('#start').click();
@@ -115,24 +147,27 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
     }
     await guest.goto('/');
     await quality(guest);
-    await guest.goto(invite);
+    const joining=new URL(invite);
+    joining.searchParams.set('combatTrace','1');
+    joining.searchParams.set('gameplayEvidence','1');
+    await guest.goto(joining.href);
     await host.bringToFront();
     await expect(host.locator('#overlay')).toBeHidden({timeout:60000});
     expect(hostRoom.seat).toBe(0);expect(hostRoom.protocol).toBe('4');
     // A ready host must retain the first edge while the phone is still loading.
-    const firstHost=await attack(host,hostRoom);
-    results.push({cycle:0,seat:0,input:'keyboard',decision:firstHost});
+    const firstHost=await attack(host,hostRoom,{touch:mobileHost});
+    results.push({cycle:0,seat:0,input:mobileHost?'touch':'keyboard',decision:firstHost});
     expect(firstHost.status,JSON.stringify(firstHost)).toBe('started');
     expect(hostRoom.inputOrder.every((row,index,rows)=>!index||row.seq>rows[index-1].seq)).toBe(true);
     await guest.bringToFront();
     await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
     expect(guestRoom.seat).toBe(1);expect(guestRoom.protocol).toBe('4');
-    const firstGuest=await attack(guest,guestRoom,{touch:true});
-    results.push({cycle:0,seat:1,input:'touch',decision:firstGuest});
+    const firstGuest=await attack(guest,guestRoom,{touch:!mobileHost});
+    results.push({cycle:0,seat:1,input:mobileHost?'keyboard':'touch',decision:firstGuest});
     expect(firstGuest.status,JSON.stringify(firstGuest)).toBe('started');
     // Standing at the opening distance still starts a complete, honest miss.
     for(let cycle=1;cycle<3;cycle++) {
-      for(const [page,room,touch] of [[host,hostRoom,false],[guest,guestRoom,true]]) {
+      for(const [page,room,touch] of [[host,hostRoom,mobileHost],[guest,guestRoom,!mobileHost]]) {
         await expect.poll(()=>room.latest?.players[room.seat]?.mode,{timeout:10000}).toBe('ready');
         const decision=await attack(page,room,{touch,act:cycle===1?'kick':'punch'});
         results.push({cycle,seat:room.seat,input:touch?'touch':'keyboard',decision});
@@ -144,8 +179,17 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
     expect(hostRoom.errors).toEqual([]);expect(guestRoom.errors).toEqual([]);
     await expect(host.locator('#graphics')).toHaveValue('cinema');
     await expect(guest.locator('#graphics')).toHaveValue('cinema');
+    for(const [page,seat] of [[host,0],[guest,1]]){
+      const report=await seatReport(page);
+      expect(report.trace).toMatchObject({room:true,seat,invalid:0});
+      expect(report.trace.rows).toHaveLength(3);
+      expect(report.arenaAvailable).toBe(false);
+      expect(report.liveness.channels.authority.advances).toBeGreaterThan(2);
+      expect(report.liveness.channels.render.advances).toBeGreaterThan(2);
+    }
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
+      mobileHost,hostEvidence:await seatReport(host),guestEvidence:await seatReport(guest),
       scenario:requireLobbyBlur?'lobby-focus-loss':'immediate-join',
       scope:requireLobbyBlur
         ?'Real local Worker with genuine lobby focus loss and a new neutral release, independent keyboard/touch browser contexts. No native GPU or physical phone claim.'
@@ -163,4 +207,106 @@ test('desktop host and mobile guest can both attack through independent v4 conne
 
 test('desktop host and mobile guest can both attack immediately after joining',async({page,browser,baseURL},info)=>{
   await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false});
+});
+
+test.describe('touch host',()=>{
+  test.use({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+  test('mobile host and desktop guest each present their own room attacks and recover',async({page,browser,baseURL},info)=>{
+    await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,mobileHost:true});
+  });
+});
+
+// A separate, deliberate soak. One untimed room, 36,000+ live ticks AND at
+// least 600 real seconds after both clients paint. Never extend a match by
+// writing health, reseeding, resetting a clock or changing the rules.
+if(process.env.FRWF_BRAWL_OUT)test('ten-minute uninterrupted private Brawl',async({page:host,browser,baseURL})=>{
+  test.setTimeout(845000);
+  const identity=readSourceIdentity();
+  expect(identity.dirty).toBe(false);
+  expect(identity.gitHead).toMatch(/^[0-9a-f]{40}$/);
+  expect(new URL(baseURL).hostname).toBe('127.0.0.1');
+  expect(process.env.FRWF_STATIC_PREVIEW).not.toBe('1');
+  const dir=await fresh(process.env.FRWF_BRAWL_OUT);
+  const guest=await browser.newPage({baseURL,viewport:{width:960,height:540},deviceScaleFactor:1});
+  const pages=[host,guest],rooms=pages.map(observeRoom);
+  const data={kind:'renaissance-brawl',schema:1,revision:identity.gitHead,quality:'auto',
+    venue:'dome',authorityHz:60,input:'Two browser keyboards',format:'brawl',browser:browser.version(),
+    passed:false,startedAt:new Date().toISOString(),clients:pages.map(()=>({samples:[],errors:0}))};
+  const beat=async page=>page.evaluate(()=>{
+    const r=window.frwfGameplayEvidence(true),t=window.frwfCombatTrace();
+    return {seat:t.seat,card:t.card,tick:t.lastTick,frames:r.totalFrames,phase:r.latest?.phase,
+      invalid:r.invalid+t.invalid+window.frwfVisualAudit().invalid,faults:r.faults.length,
+      heap:performance.memory?.usedJSHeapSize??null,visible:!document.hidden,
+      maxGapMs:Math.max(r.maxClockStallMs,r.maxFrameGapMs),losses:r.graphics.losses,
+      frameP95Ms:r.frameP95Ms,immediateMs:t.immediateStrikeP95Ms,starts:t.startSamples,
+      painted:t.rows.some(x=>x.start&&x.presentation?.frames>=2&&x.presentation.motionM>.02)};
+  });
+  try{
+    for(const [i,p] of pages.entries()){
+      p.on('pageerror',()=>data.clients[i].errors++);
+      p.on('crash',()=>data.clients[i].errors++);
+    }
+    await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
+    await quality(host,data.quality);
+    for(const [id,value] of Object.entries({venue:'dome',player:'chad',opponent:'dale',format:'brawl'}))
+      await host.locator('#'+id).selectOption(value);
+    await host.locator('#start').click();
+    await expect.poll(()=>rooms[0].seat,{timeout:20000}).toBe(0);
+    const invite=new URL(await host.locator('#overlay-text').innerText());
+    expect(invite.origin===new URL(baseURL).origin).toBe(true);
+    invite.searchParams.set('combatTrace','1');invite.searchParams.set('gameplayEvidence','1');
+    await guest.goto('/');await quality(guest,data.quality);await guest.goto(invite.href);
+    for(const page of pages)await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
+    for(const r of rooms)await expect.poll(()=>r.latest?.options.format,{timeout:20000}).toBe('brawl');
+    const start=performance.now(),advanced=[start,start],painted=[start,start];
+    let round=0;
+    for(;;){
+      const observations=await Promise.all(pages.map(beat)),now=performance.now();
+      const ms=now-start;
+      for(const [i,s] of observations.entries()){
+        const c=data.clients[i],r=rooms[i],prev=c.samples.at(-1);
+        c.samples.push({ms,...s,wireTick:r.latest.tick,messages:r.samples});
+        if(!prev||s.tick>prev.tick)advanced[i]=now;
+        if(!prev||s.frames>prev.frames)painted[i]=now;
+        const problem=s.seat!==i||c.errors||r.errors.length||s.invalid||s.faults||s.losses||
+          r.connections!==1||r.latest.phase!=='live'||s.phase!=='live'||!s.visible||
+          !Number.isSafeInteger(s.tick)||prev&&(s.tick<prev.tick||s.card!==prev.card)||
+          s.maxGapMs>=5000||now-advanced[i]>=5000||now-painted[i]>=5000||prev&&ms-prev.ms>=5000;
+        if(problem)throw Error('Lost Brawl continuity on seat '+i+' after '+Math.round(ms)+' ms');
+      }
+      if(round%30===0)console.log('Brawl active seconds',Math.round(ms/1000),'ticks',...observations.map(s=>s.tick));
+      if(ms>=600000&&data.clients.every(c=>c.samples.at(-1).tick-c.samples[0].tick>=36000))break;
+      // Keep both players engaged with legal edges at distance. Once a minute
+      // step in behind guard, trade one strike and back out to avoid a KO.
+      const i=round%2,a=pages[i],b=pages[1-i],f=rooms[0].latest.players;
+      const distance=Math.hypot(f[0].x-f[1].x,f[0].z-f[1].z);
+      const inward=f[i].x<f[1-i].x?'d':'a',outward=inward==='d'?'a':'d';
+      if(round%60<4&&distance>1.21){
+        await a.keyboard.down(inward);await a.waitForTimeout(164);await a.keyboard.up(inward);
+      }else if(round%60>6&&distance<3.2){
+        await a.keyboard.down(outward);await a.waitForTimeout(171);await a.keyboard.up(outward);
+      }else{
+        await b.keyboard.down('i');
+        try{await a.keyboard.press(['k','j','j','k','h','t','k','j'][round%8]);await a.waitForTimeout(480);}
+        finally{await b.keyboard.up('i');}
+      }
+      await a.waitForTimeout(570);round++;
+    }
+    for(const [i,c] of data.clients.entries()){
+      const first=c.samples[0],last=c.samples.at(-1);
+      c.fps=1000*(last.frames-first.frames)/(last.ms-first.ms);
+      c.ticks=last.tick-first.tick;
+      c.actions=rooms[i].sent.length;
+      c.starts=rooms[i].decisions.filter(d=>d.status==='started').length;
+      expect(c.starts).toBeGreaterThan(50);
+      expect(c.samples.some(s=>s.painted)).toBe(true);
+    }
+    const final=readSourceIdentity();
+    expect(final.dirty).toBe(false);expect(final.gitHead).toBe(identity.gitHead);
+    data.passed=true;
+  }finally{
+    data.finishedAt=new Date().toISOString();
+    await save(join(dir,'brawl.json'),json(data));
+    await guest.close();
+  }
 });

@@ -6,19 +6,26 @@ import {strikeBaseline,freshStrike} from './fresh-strike.mjs';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {recordMotionLabBout} from '../helpers/motion-lab-bout.js';
+import {readSourceIdentity} from './source-identity.mjs';
 
+test.use({trace:{mode:'retain-on-failure',screenshots:false,snapshots:false}});
 const evidence=page=>page.evaluate(()=>({gameplay:window.frwfGameplayEvidence?.(true),
-  visual:window.frwfVisualAudit?.(),pwa:window.frwfPwaEvidence?.()}));
+  visual:window.frwfVisualAudit?.(),trace:window.frwfCombatTrace?.(),pwa:window.frwfPwaEvidence?.()}));
 async function details(page){
-  return page.evaluate(()=>({url:location.href,viewport:{width:innerWidth,height:innerHeight},
+  return page.evaluate(()=>{
+    const gameplay=window.frwfGameplayEvidence?.(true);
+    const gl=gameplay?.totalFrames?document.querySelector('#arena')?.getContext('webgl2'):null;
+    const info=gl?.getExtension('WEBGL_debug_renderer_info');
+    return {url:location.pathname,viewport:{width:innerWidth,height:innerHeight},
+    backend:gl?.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)??null,
     graphics:document.querySelector('#graphics')?.value,
     reduced:document.querySelector('#motion-reduced')?.checked,
     canvases:[...document.querySelectorAll('canvas')].map(canvas=>({width:canvas.width,height:canvas.height})),
-    evidence:{gameplay:window.frwfGameplayEvidence?.(true),visual:window.frwfVisualAudit?.()}}));
+    evidence:{gameplay,visual:window.frwfVisualAudit?.(),trace:window.frwfCombatTrace?.()}};
+  });
 }
 async function capture(page,info,name){
-  const metadata={revision:process.env.FRWF_EVIDENCE_REVISION??'uncommitted-candidate',
-    browser:page.context().browser().version(),backend:'SwiftShader',...await details(page)};
+  const metadata={source:readSourceIdentity(),browser:page.context().browser().version(),...await details(page)};
   await info.attach(name+'-evidence',{body:JSON.stringify(metadata,null,2),contentType:'application/json'});
   const path=info.outputPath(name+'.png');
   await page.screenshot({path,timeout:10000});
@@ -58,26 +65,31 @@ test('narrow match desk exposes learning and Motion Lab without overflowing',asy
 
 for(const fighter of ['chad','holly_claw'])test(`${fighter} local singles exposes real learning outcomes and a fresh rendered punch`,async({page},info)=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/?gameplayEvidence=1&visualAudit=1');
+  await page.goto('/?gameplayEvidence=1&visualAudit=1&combatTrace=1');
   await openDeskSection(page);
   await page.locator('[data-mode=singles]').click();
   await page.locator('#player').selectOption(fighter);
   await page.locator('#opponent').selectOption('dale');
   await page.locator('#venue').selectOption('dome');
   await highDetail(page);
-  // Quick match owns its first input, so selector reads cannot let the CPU
-  // grapple the player before this deliberately tested standing punch.
+  // Quick match starts at its first visible frame. Submit the punch as
+  // soon as the controls open, before doing optional metadata reads.
   await page.locator('#quick').click();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
-  await expect(page.locator('#combat-learning-status')).toBeVisible();
-  await expect(page.locator('#combat-learning-status')).toContainText('resolved strikes');
   const before=strikeBaseline((await evidence(page)).visual);
   await page.keyboard.press('j');
+  await expect(page.locator('#combat-learning-status')).toBeVisible();
+  await expect(page.locator('#combat-learning-status')).toContainText('resolved strikes');
   await expect.poll(async()=>freshStrike((await evidence(page)).visual,before,'punch')?.actionInstance,
     {timeout:15000,intervals:[16,32,50]}).toBeDefined();
   await expect.poll(async()=>(await evidence(page)).gameplay.latest?.tick??0,{timeout:15000}).toBeGreaterThan(30);
   const seen=await evidence(page);
   expect(seen.gameplay.latest.players[0].id).toBe(fighter);
+  const started=freshStrike(seen.visual,before,'punch');
+  const row=seen.trace.rows.find(r=>r.pressId===started.pressId);
+  expect(row.start.instance).toBe(started.actionInstance);
+  expect(row.presentation.motionM).toBeGreaterThan(.02);
+  expect(seen.trace.invalid).toBe(0);
   expect(seen.visual.invalid).toBe(0);
   expect(seen.gameplay.faults).toEqual([]);
   expect(errors).toEqual([]);
@@ -94,7 +106,7 @@ for(const fighter of ['chad','holly_claw'])test(`${fighter} local singles expose
 
 test('Motion Lab practice uses the selected fighter and an actual reversal outcome',async({page},info)=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/?gameplayEvidence=1&visualAudit=1');
+  await page.goto('/?gameplayEvidence=1&visualAudit=1&combatTrace=1');
   await openDeskSection(page);
   await page.locator('#player').selectOption('chad');
   await page.locator('#opponent').selectOption('dale');
@@ -114,6 +126,8 @@ test('Motion Lab practice uses the selected fighter and an actual reversal outco
   await expect.poll(async()=>(await evidence(page)).gameplay.eventCounts?.reversal??0,{timeout:30000}).toBe(1);
   await expect(page.locator('#gym-line')).toContainText('Reversal complete',{timeout:30000});
   const before=await evidence(page);
+  expect(before.trace.seat).toBe(1);
+  expect(before.trace.rows.some(r=>r.seat===1&&r.input.act==='grapple'&&r.decision?.status==='started')).toBe(true);
   expect(before.gameplay.latest.players.every(player=>player.mode==='ready')).toBe(true);
   expect(before.gameplay.faults).toEqual([]);
   let captureError=null;

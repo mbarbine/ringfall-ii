@@ -66,9 +66,14 @@ function mix(ctx) {
 export function muteEffects(ctx) {
   const bus = mixes.get(ctx);
   if (!bus) return;
-  bus.output.disconnect();
+  // Retire the generation even when an interrupted context refuses to
+  // disconnect. One stale source must never strand later scheduled tails.
   mixes.delete(ctx);
-  for (const voice of bus.active) voice.stop(ctx.currentTime);
+  try {bus.output.disconnect();}catch{}
+  for (const voice of bus.active) {
+    try {voice.stop(ctx.currentTime);}
+    catch {try {voice.disconnect();}catch{}}
+  }
   bus.active.clear();
 }
 
@@ -110,8 +115,14 @@ function playSource(ctx, voice, at, end, offset) {
   const active = mix(ctx).active;
   voice.addEventListener?.("ended", () => active.delete(voice), {once:true});
   voice.start(at, offset);
-  voice.stop(end);
   active.add(voice);
+  try {voice.stop(end);}
+  catch(error) {
+    // An oscillator with a failed stop must not keep playing indefinitely.
+    try {voice.disconnect();}catch{}
+    try {voice.stop(ctx.currentTime);active.delete(voice);}catch{}
+    throw error;
+  }
 }
 
 function resonance(ctx, out, at, start, end, level, length, shape = "sine") {
@@ -292,7 +303,37 @@ function ropeAt(ctx, event, at) {
   resonance(ctx, out, at + .027, 256, 224, .046, .182);
 }
 
-export function soundEvents(context, fresh, at = context.currentTime, venue) {
+// The local cinematic host supplies camera-relative cues from a presented
+// frame. These share the same cancellation bus as impacts and crowd voices.
+export function arenaCue(ctx,cue,venue){
+  if(!["step","exhale","finish"].includes(cue.type)||
+    ![cue.pan,cue.level,cue.seed].every(Number.isFinite)||cue.level<=0||
+    cue.type==="step"&&!(Number.isFinite(cue.speed)&&cue.speed>0))return;
+  const at=ctx.currentTime,out=position(ctx,cue.pan),gain=clamp(cue.level,.02,1);
+  const variation=.96+Math.abs(cue.seed%9)*.01;
+  if(cue.type==="step"){
+    const [high,low,fundamental]=contactFloor(cue,venue);
+    const load=clamp(cue.speed/4,.24,1)*gain;
+    burst(ctx,out,at,high*.78*variation,low,.064*load,.066,cue.seed);
+    resonance(ctx,out,at+.005,fundamental*variation,fundamental*.53,.043*load,.094);
+  }else if(cue.type==="exhale"){
+    burst(ctx,out,at,1140*variation,510,.075*gain,.195,cue.seed,.034,true);
+    burst(ctx,out,at+.037,2140,1060*variation,.035*gain,.138,cue.seed+3,.027,true);
+  }else{
+    for(const offset of [0,.19,.39]){
+      burst(ctx,out,at+offset,4240,830,.084*gain,.038,cue.seed+offset*100);
+      resonance(ctx,out,at+offset,784,780,.117*gain,.62);
+      resonance(ctx,out,at+offset,2091,2086,.041*gain,.37);
+    }
+  }
+}
+
+function reportSources(context,onCue,event,at,before){
+  const count=(mixes.get(context)?.active.size??0)-before;
+  if(count>0)onCue(event.n,at,count);
+}
+
+export function soundEvents(context, fresh, at = context.currentTime, venue, onCue) {
   let cheer = false;
   const reactions=[];
   let firstTick=Infinity;
@@ -301,11 +342,15 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
     const { type } = event;
     // An ownership repair is administrative, not a wrestling move.
     if(event.pairRecovery)continue;
+    // Count voices actually admitted to the graph, before audience mixing.
+    // An event or caption alone is not evidence that a cue was scheduled.
+    const before=onCue?(mixes.get(context)?.active.size??0):0;
     // When a frame catches up, don't collapse a prop fracture, release and
     // landing into one sound. Cap the spacing to avoid a queued audio lag.
     const cueAt=Number.isSafeInteger(event.t)?at+Math.min(.034,(event.t-firstTick)*.008):at;
     if (event.outcome === "miss" && type !== "dive-miss" && type !== "miss") {
       airAt(context, cueAt, event);
+      if(onCue)reportSources(context,onCue,event,cueAt,before);
       continue;
     }
     // Prevent an aerial's paired hit from doubling its landing. Other pairs
@@ -425,6 +470,7 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
     } else if (type === "rope" || type === "whip") {
       ropeAt(context, event, cueAt);
     } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission","rope-save","pin-save"].includes(type)) cheer = true;
+    if(onCue)reportSources(context,onCue,event,cueAt,before);
   }
   for(const row of selectCrowdReactions(reactions))
     playCrowdReaction(context,mix(context),row,profileFor(venue).crowd,{position,envelope,playSource});
