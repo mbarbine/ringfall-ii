@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import stat
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -104,12 +105,27 @@ def verify_reference(reference: Path, source: Path) -> dict:
 
 def inventory(root: Path, *, exclude: set[str] | None = None) -> dict[str, dict]:
     entries = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            raise ValueError("Generated output must not contain symbolic links.")
-        if path.is_file() and path.name not in (exclude or set()):
-            entries[str(path.relative_to(root))] = {"bytes": path.stat().st_size, "sha256": digest(path)}
-    return entries
+    excluded = exclude or set()
+    # rglob can silently omit unreadable subtrees. A receipt must cover every
+    # accessible regular artifact, and unexpected filesystem types fail closed.
+    try:
+        if not stat.S_ISDIR(root.lstat().st_mode):
+            raise ValueError("Artifact inventory requires a real directory.")
+        pending = [root]
+        while pending:
+            for path in pending.pop().iterdir():
+                info = path.lstat()
+                if stat.S_ISLNK(info.st_mode):
+                    raise ValueError("Generated output must not contain symbolic links.")
+                if stat.S_ISDIR(info.st_mode):
+                    pending.append(path)
+                elif not stat.S_ISREG(info.st_mode):
+                    raise ValueError("Artifact inventory contains a non-regular filesystem entry.")
+                elif path.name not in excluded:
+                    entries[str(path.relative_to(root))] = {"bytes": info.st_size, "sha256": digest(path)}
+    except OSError as error:
+        raise ValueError("Artifact inventory could not inspect the complete directory.") from error
+    return dict(sorted(entries.items(), key=lambda item: Path(item[0])))
 
 
 def verify_inventory(root: Path, entries: dict[str, dict]) -> None:
@@ -118,6 +134,14 @@ def verify_inventory(root: Path, entries: dict[str, dict]) -> None:
     for relative, expected in entries.items():
         if not isinstance(relative, str) or not isinstance(expected, dict):
             raise ValueError("Artifact inventory has an invalid entry.")
+        # Python equates booleans and integral floats with integers. An exact
+        # receipt must use the recorded JSON types, not merely equal values.
+        if (expected.keys() != {"bytes", "sha256"}
+                or type(expected["bytes"]) is not int or expected["bytes"] < 0
+                or not isinstance(expected["sha256"], str)
+                or len(expected["sha256"]) != 64
+                or any(c not in "0123456789abcdef" for c in expected["sha256"])):
+            raise ValueError("Artifact inventory has invalid byte-count or digest metadata.")
         contained(root, relative)
     actual = inventory(root)
     if actual.keys() != entries.keys():
