@@ -26,7 +26,9 @@ export function venueProbe(renderer,scene,Generator=T.PMREMGenerator) {
     // Relinquish the old attachment without restoring stale scene intensity.
     if(attached && scene.environment!==target?.texture)detach();
     if(scene.environment && scene.environment!==target?.texture)return;
-    if(id!==venue){
+    // A missing venue id may still resolve to default radiance. The target,
+    // not the initial null venue sentinel, determines whether a probe exists.
+    if(!target || id!==venue){
       release();
       let source,generator;
       try{
