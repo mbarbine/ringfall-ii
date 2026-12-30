@@ -54,3 +54,54 @@ Each of the 105 unordered pairings among 15 development wrestlers appears once a
 **Abstention.** A failed development check selects `brain-v1`. The calibrated probe remains pinned as `rejected-diagnostic-only` so a precommitted independent evaluation can measure the failure. The probe's receipts describe the counterfactual policy. They do not describe a change to the incumbent. The evaluation retains the original utility, coverage, fairness and quality checks and adds two requirements. Development must have advanced the proposal, and imitation must beat the training prior on the full 90-pair independent sample. A favorable diagnostic cannot reverse an earlier rejection.
 
 Development uses ledger offsets 12,000, 13,000 and 13,800. This profile's holdout starts at 14,500, separate from earlier profiles at 14,000. All profiles share the same one-use registry reservation per 20,000-seed block. Private pins, reports and weights must remain outside source, asset and deployment directories. Closing the study leaves the existing CPU unchanged.
+
+## Optional tactical league
+
+The [league experiment](../../tools/refinement-learning-league.mjs) adds a short self-play curriculum between calibration and validation. The question is whether paired search against several opposing styles can improve match utility while retaining predictive fidelity and the existing quality checks. It has its own manual CLI and commitment format. No switch enables this policy in play.
+
+Use a **different unused UTC block** for each study, including comparisons with another profile or revision. The block is an experiment identifier. The commands launch local work immediately. Set `REG` and `SLOT` as above. Run only on a clean recorded checkout with locked dependencies.
+
+```sh
+umask 077
+node tools/refinement-learning-league.mjs --registry "$REG" --action train --slot "$SLOT"
+```
+
+Before independent evaluation, record the returned `pin` as `PIN` together with the revision, model digest, plan digest, development decision and UTC time. The private `league-<pin>.json` file contains the plan, calibration and search evidence, selection, and model commitment. No weight file is written.
+
+```sh
+node tools/refinement-learning-league.mjs --registry "$REG" --action evaluate --pin "$PIN" --gate
+```
+
+Keep the report even on a nonzero qualification exit. Save the resulting `reportSha256` as `REPORT`. As with the original profile, stop if no valid report exists and preserve the seed reservation.
+
+```sh
+node tools/refinement-learning-league.mjs --registry "$REG" --action replay --pin "$PIN" --report "$REPORT"
+```
+
+### Bounded search and controls
+
+| Work | Ledger offset | Bouts per pass |
+| --- | ---: | ---: |
+| Three-fold teacher calibration | 12,200 | 90 |
+| Three curriculum stages | 12,500 | 180 |
+| Frozen validation on different pairings | 13,200 | 240 |
+| Independent comparison with ordinary CPU | 14,600 | 360 |
+| Independent opponent stress test | 14,800 | 120 |
+
+One serial CPU runs at most 510 development bouts. Evaluation first reproduces the entire development commitment in memory. It then consumes the same exclusive seed reservation as every other profile and runs 480 independent bouts. Verification and the separate replay command each consume up to 16 extra bouts. This gives 1,500 scheduled bouts through evaluation plus up to 32 diagnostic bouts. Each development pass has a 25-minute ceiling. Independent evaluation including internal replay has another 25 minutes. The separate replay command has its own ceiling. No network service, provider fee, player evidence or motion permit is involved.
+
+The [trainer](../../tools/renaissance/league-training.mjs) starts from the three-fold calibrated model. Each stage rehearses ten teaching matchups on fresh seeds. Every proposal and its unchanged parent face identical opponents in both seat orders. The ordinary CPU, a grip-biased rival and a kick-biased rival occur at every stage. The latter two are synthetic pressure tests on the normal sampler. They have no special commands, reaction speed, damage or access to pending inputs.
+
+1. Rookie explores a spacing response using delayed distance and approach observations.
+2. Normal explores variation after prior exchanges. The opponent pool adds the raw clone and the frozen current champion.
+3. Hard explores rhythm and available stamina against a pool including the previous and current champion snapshots.
+
+The two opposing directions on each axis adjust the three action logits in integer space. Each coefficient stays within 24 units of the calibrated anchor and inside the signed model range. The score takes mean paired utility gain, subtracts one paired standard error, subtracts a quarter of the worst adverse mean against any rival and deducts 0.05 times any increase in teacher NLL. A step needs a positive score, no newly flagged bout, NLL below the teacher prior and at most 0.05 NLL deterioration from the anchor. Ties keep the parent. Search receipts include snapshot digests, chosen steps and distinct coefficient changes. A snapshot can equal its predecessor.
+
+### Reading independent evidence
+
+The [assessment](../../tools/renaissance/league.mjs) tests one frozen proposal against ordinary CPU on the 60 independent development pairings. All earlier validation requirements remain binding. Development rejection keeps `brain-v1` selected. The league can still measure the precommitted probe as a rejected diagnostic. A positive result cannot reverse that decision.
+
+The independent comparison uses 90 paired encounters from the reserved roster. It requires the original quality and fairness checks and stronger-than-prior predictive evidence. Another 30 paired encounters test grip pressure, kick pressure and an unseen responsive rival. That rival uses only delayed observations of its own last strike and failed attempts. Both control and challenger face the same opponent condition. Stress approval requires positive lower-bound utility, no new flags, no worse repeat rate or longest lull, seat fairness, changed trajectories in all three styles and no negative mean utility change in any style. The stress test does not contribute labels to the ordinary CPU imitation score.
+
+Inspect `byOpponent`, `byRival`, `byDifficulty` and `byVenue` alongside the pooled results. Small strata are descriptive. A rival's tactical reads never count as challenger interventions. Replay reconstructs both sides of the comparison from applied signals, including the rival's signals, and checks entire receipts. A passing result supports independent engineering review only. The executable incumbent, rollback and authority remain `brain-v1`.
