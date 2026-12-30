@@ -5,7 +5,8 @@ const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","for
 
 export function safeLaunchURL(value,origin) {
   try {
-    if(typeof value!=="string"||value.length>2048)return null;
+    // URL parsing strips some raw controls; reject them before route interpretation.
+    if(typeof value!=="string"||value.length>2048||/[\u0000-\u001f]/.test(value))return null;
     const url=new URL(value,origin);
     if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
     const keys=[...url.searchParams.keys()];
