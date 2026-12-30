@@ -81,24 +81,50 @@ def require_live(deadline: str, *, now: datetime | None = None) -> datetime:
     return expiry
 
 
+def _reference_artifact(root: Path, relative: str, *, optional: bool = False) -> Path | None:
+    # Validate lexical components before opening any evidence. Resolving a path
+    # first would hide links, and exists() would hide a dangling optional link.
+    path = Path(relative)
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        raise ValueError("Reference artifact path must stay within its declared root.")
+    try:
+        if not stat.S_ISDIR(root.lstat().st_mode):
+            raise ValueError("Reference root must be a real directory.")
+        current = root
+        for index, part in enumerate(path.parts):
+            current = current / part
+            final = index == len(path.parts) - 1
+            try:
+                mode = current.lstat().st_mode
+            except FileNotFoundError:
+                if optional and final:
+                    return None
+                raise
+            if not (stat.S_ISREG(mode) if final else stat.S_ISDIR(mode)):
+                raise ValueError("Reference artifacts must be regular files in real directories.")
+        return current
+    except OSError as error:
+        raise ValueError("Reference artifact could not be inspected.") from error
+
+
 def verify_reference(reference: Path, source: Path) -> dict:
-    manifest = load_json(reference / "manifest.json")
+    manifest = load_json(_reference_artifact(reference, "manifest.json"))
     if manifest.get("schema") != "frwf2.motion-reference.bundle.v1":
         raise ValueError("Unsupported reference bundle schema.")
     require_live(manifest["private_raw_reference_delete_no_later_than_utc"])
     if digest(source) != manifest["source"]["sha256"]:
         raise ValueError("The selected source does not match the reference landmarks.")
     for item in manifest["clips"]:
-        clip = load_json(contained(reference, item["clip_path"]))
+        clip = load_json(_reference_artifact(reference, item["clip_path"]))
         if clip.get("training_eligible") is not False:
             raise ValueError("Reference-only processing requires explicit training_eligible=false.")
-    checksum_file = reference / "SHA256SUMS"
-    if checksum_file.exists():
+    checksum_file = _reference_artifact(reference, "SHA256SUMS", optional=True)
+    if checksum_file is not None:
         for line in checksum_file.read_text().splitlines():
             if not line.strip():
                 continue
             expected, name = line.split(maxsplit=1)
-            if digest(contained(reference, name.lstrip("*"))) != expected:
+            if digest(_reference_artifact(reference, name.lstrip("*"))) != expected:
                 raise ValueError(f"Reference checksum mismatch: {name}")
     return manifest
 
