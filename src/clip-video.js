@@ -9,13 +9,14 @@ export function videoFilename(seed,tick,type){
  const n=Number.isSafeInteger(seed)&&seed>=0?seed:0,at=Number.isSafeInteger(tick)&&tick>=0?tick:0;
  return "frwf2-"+n+"-tick-"+at+(type.startsWith("video/mp4")?".mp4":".webm");
 }
+const FINALIZATION_TIMEOUT_MS=30_000;
 export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=64*1024*1024,audioTracks=[],onDone}={}){
  if(!Number.isSafeInteger(maxBytes)||maxBytes<=0)throw Error("Invalid video size limit");
  if(typeof Recorder!=="function"||typeof canvas?.captureStream!=="function")throw Error("Video capture unavailable");
  const mimeType=chooseVideoType(type=>Recorder.isTypeSupported(type),audioTracks.length>0);
  if(!mimeType)throw Error("No supported video encoder");
  const stream=canvas.captureStream(30);
- let recorder,bytes=0,parts=[],outcome=null,closed=false;
+ let recorder,bytes=0,parts=[],outcome=null,closed=false,finalizationTimer=null;
  // Own captured and cloned tracks even if stream admission fails or membership changes.
  const ownedTracks=new Set(stream.getTracks());
  const release=()=>{
@@ -28,7 +29,8 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
  };
  const settle=(error,blob=null)=>{
   if(closed)return;
-  closed=true;const cleanupError=release();parts=[];
+  closed=true;clearTimeout(finalizationTimer);finalizationTimer=null;
+  const cleanupError=release();parts=[];
   const failure=error??cleanupError;onDone?.(failure,failure?null:blob);
  };
  const stop=(save,error)=>{
@@ -43,6 +45,8 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
    // Discarded exports need no final bytes. Do not retain tracks or chunks
    // waiting for an encoder event that may be delayed or never delivered.
    if(!outcome.save)settle(outcome.error);
+   // A missing terminal encoder event must not pin an abandoned export forever.
+   else if(!closed)finalizationTimer=setTimeout(()=>settle(Error("Video finalization timed out")),FINALIZATION_TIMEOUT_MS);
   }else settle(error??Error("Recording ended unexpectedly"));
  };
  try{
