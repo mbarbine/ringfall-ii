@@ -10,7 +10,9 @@ export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
   let cursor=0;
   // Admit recorded intervals before ranking so malformed rows cannot consume the clip budget.
   const admitted=marks.map(mark=>makeHighlightClip(mark,recordedThrough)).filter(Boolean);
-  for(const clip of admitted.sort((a,b)=>a.tick-b.tick||b.score-a.score).slice(0,18)){
+  for(const clip of admitted.sort((a,b)=>a.tick-b.tick||b.score-a.score)){
+    // Count emitted clips, not candidates rejected by the nonoverlap rule.
+    if(clips.length>=18)break;
     const start=Math.max(clip.start,clips.at(-1)?.sourceOut??0);
     if(start>clip.tick||start>=clip.end)continue;
     const shots=[];
