@@ -37,7 +37,7 @@ import { shadeContact } from "./athlete.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lightVenue, crowdReaction, ImpactFX } from "./ringside.js";
-import { stageVenue } from "./scenery.js";
+import { fixedPlacement,stageVenue } from "./scenery.js";
 import { loadActor } from "./actors.js";
 import art from "./data/visuals.json" with { type: "json" };
 import { venues } from "./league.js";
@@ -51,6 +51,16 @@ const posters = [
   "beer-bandits",
   "mondo-vs-karate-kyle",
 ];
+// A packed instance changes its slot when a neighbouring seat leaves
+// the frame. Keep stable slots for spatial views and motion history.
+export function arenaSightlines({camera,renderer,spectator,presentation,decoration,actors},m,tabletop){
+  const effects=presentation?.effects;
+  const single=m.version===39 && !tabletop && !spectator && !renderer.xr?.isPresenting &&
+    !camera.isArrayCamera && !presentation?.preparing && !effects?.temporal && !effects?.shutter;
+  const cull=single && !renderer.shadowMap.enabled;
+  if(single&&!cull)decoration.gallery?.singleView?.(camera);
+  clearSightlines(decoration,camera.position,actors,m,!!tabletop,cull?camera:null);
+}
 export class Arena {
   // The opt-in GPU lab supplies an already initialized renderer and owns
   // its drawing buffer. Ordinary matches and archived hosts need no adapter.
@@ -73,7 +83,7 @@ export class Arena {
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.03;
-    this.scene = new T.Scene();
+    this.scene = fixedPlacement(new T.Scene());
     this.venueProbe=(presentation?.probe ?? venueProbe)(this.renderer,this.scene);
     this.immersiveLook=false;
     this.showLight=houseLight(this.scene);
@@ -81,7 +91,7 @@ export class Arena {
     this.impactFX = new ImpactFX(this.scene);
     this.blood = true;
     this.camera = new T.PerspectiveCamera(34, 1, 0.05, 100);
-    this.venue = new T.Group();
+    this.venue = fixedPlacement(new T.Group());
     this.scene.add(this.venue);
     this.actors = [];
     this.tokens = 0;
@@ -526,6 +536,9 @@ export class Arena {
       }
       this.mesh(combined, material);
     }
+    // The stage is now placed. Ropes and the canvas deform their vertices,
+    // screens update their maps, and camera flash sprites still move.
+    for(const part of this.venue.children)if(part.isMesh)fixedPlacement(part);
   }
   retireCard() {
     ++this.tokens;
@@ -1201,11 +1214,7 @@ export class Arena {
     }
     // Resolve occlusion from the final camera, including reverse replays,
     // static broadcasts, recoil, dolly and corner clearance.
-    if(this.decoration){
-      // Only the final single-camera, unshadowed pass can discard seats.
-      const cull=m.version===39 && !tabletop && !this.spectator && !this.renderer.shadowMap.enabled;
-      clearSightlines(this.decoration,this.camera.position,this.actors,m,!!tabletop,cull?this.camera:null);
-    }
+    if(this.decoration)arenaSightlines(this,m,tabletop);
     this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
     this.renderPresentation(replayEvent,tabletop);
   }

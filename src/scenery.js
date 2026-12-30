@@ -49,8 +49,18 @@ function movingPerson(source, skeletons) {
   });
   return person;
 }
+
+// Retain the authored local transform. Three still propagates parent
+// motion, including table placement, through the ordinary world matrix.
+export function fixedPlacement(node){
+  if(node.matrixAutoUpdate){
+    node.updateMatrix();
+    node.matrixAutoUpdate=false;
+  }
+  return node;
+}
 export async function stageVenue(id, v, native=false) {
-  const group = new T.Group(),
+  const group = fixedPlacement(new T.Group()),
     mixers = [],
     fans = [],
     skeletons = new Set();
@@ -81,11 +91,16 @@ export async function stageVenue(id, v, native=false) {
     return g;
   };
   const backdrop = (...args) => {
-    place(...args).userData.sightline = true;
+    const model=place(...args);
+    model.userData.sightline=true;
+    model.traverse(fixedPlacement);
   };
   const rear = -v.z - (v.ring?6.75:4.5);
   const climbs=stageClimbs(id,v,group,oak?fit(oak.scene.clone(),5.65):null);
+  const start=group.children.length;
   const gallery=buildGallery(group,audience.scene,v,id,native);
+  // The risers are fixed and the crowd moves through instance attributes.
+  for(const part of group.children.slice(start))fixedPlacement(part);
   if(id==="backstage")for(let j=-3;j<=3;j++)
     backdrop(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
   if(id==="underground")for(const side of [-1,1])
@@ -203,6 +218,10 @@ export async function stageVenue(id, v, native=false) {
   debris.frustumCulled = false;
   group.add(debris);
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
+  // Equipment moves and breaks at its root. The fitted model beneath
+  // that root is rigid, even while carried or settling against the floor.
+  for(const model of Object.values(equipment.models))
+    for(const child of model.children)child.traverse(fixedPlacement);
   return { group, mixers, fans, gallery, climbs, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
     release() {
       if(released)return;

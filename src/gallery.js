@@ -11,6 +11,10 @@ import {dressStand,seatShadows,terracePose,showInstance,reactToPlay} from "./ter
 import {attachCrowdDeformation} from "./heritage/fan-gestures.js";
 
 const dummy=new T.Object3D(), gesture={};
+// The original meshes fit a 2.623 m radius about the seat's pelvis even
+// after articulated reach, the widest possible kit, crouch and recoil.
+// Keep additional clearance at the viewport edge and for projection jitter.
+export const terraceRadius=2.8;
 const colors=[0x303b57,0xa43d2e,0xf0c058,0x4c7983,0xddd3bf,0x702b4e,0x265440,0x36313d,0x9b7042,0x455a94,0xb94d51,0x834631].map(c=>new T.Color(c));
 function elbow({shoulder,elbow,hand}) {
   const upper=new T.Vector3(...shoulder),joint=new T.Vector3(...elbow);
@@ -84,6 +88,7 @@ export function buildGallery(group,scene,v,id,native=false) {
   const merch=tourShirts();
   const washLight={value:new T.Vector3()};
   const shadows=seatShadows(group,seats);
+  const view=new T.Frustum(),projection=new T.Matrix4(),seat=new T.Sphere(new T.Vector3(),terraceRadius);
   const variants=[];
   scene.traverse(c=>{if(c.isMesh && Object.hasOwn(anchors.variants,c.name))variants.push(c);});
   if(!variants.length)throw Error("Missing crowd anchors");
@@ -112,7 +117,8 @@ export function buildGallery(group,scene,v,id,native=false) {
     if(native)mesh.userData.galleryRig={...arms,head:data.head,height:max.y-min.y};
     mesh.frustumCulled=false;
     group.add(mesh);
-    batches.push({members,angles,forward,body,mesh,kit,scale,y:min.y,
+    const moving=stream?[stream,mesh.instanceMatrix]:[angles,forward,body,mesh.instanceMatrix];
+    batches.push({members,angles,forward,body,mesh,kit,moving,scale,y:min.y,pivot:.51*(max.y-min.y),
       sourceSeat:new Int32Array(members.length).fill(-1)});
   }
   return {
@@ -124,12 +130,17 @@ export function buildGallery(group,scene,v,id,native=false) {
       frame.reduced=reduced;
       frame.event=event;
       frame.compact=compact;
+      frame.singleView=false;
       if(lastSeed!==m.options.seed || lastCount!==m.players.length){
         lastSeed=m.options.seed;lastCount=m.players.length;
-        for(const {members,sourceSeat} of batches){
+        for(const {members,sourceSeat,scale,y,pivot} of batches){
           sourceSeat.fill(-1);
           for(const s of members){
             const fan=s.fan=crowdIdentity(lastSeed,s.index,lastCount,s);
+            s.width=scale*fan.width;
+            s.height=scale*fan.stature;
+            s.renderY=s.level-y*s.height;
+            s.centerY=s.renderY+pivot*s.height;
             const dye=colors[Math.floor(fan.tint*colors.length)];
             // Old tour shirts vary from charcoal to washed burgundy.
             const wash=fan.outfit<.67?.13+.29*fan.look:1;
@@ -139,6 +150,15 @@ export function buildGallery(group,scene,v,id,native=false) {
       }
       // Standalone draws have no camera pass to finish the frame.
       if(!defer)this.clear(null);
+    },
+    // The ordinary shadowed view can omit off-screen non-casters. Leave
+    // the independently animated front row, signs and light pass untouched.
+    singleView(camera){
+      camera.updateMatrixWorld();
+      group.updateWorldMatrix(true,false);
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(group.matrixWorld);
+      view.setFromProjectionMatrix(projection,camera.coordinateSystem,camera.reversedDepth);
+      frame.singleView=true;
     },
     clear(eye,targets,inView){
       const {match:m,heat,reduced,event,compact}=frame;
@@ -161,7 +181,8 @@ export function buildGallery(group,scene,v,id,native=false) {
       const attention=m.players[m.result?.winner]??(flight||watchLift||who||m.players[0]);
       const count=m.pin?1-(m.pin.age%60)/60:0;
       const cheer=!reduced?(directed?attentionFrame.celebrate:m.result?Math.min(1,Math.max(0,(m.tick-m.result.tick)/23)):0):0;
-      for(const {members,angles,forward,body,mesh,kit,sourceSeat,scale,y} of batches) {
+      for(const {members,angles,forward,body,mesh,kit,moving,sourceSeat} of batches) {
+        const project=frame.singleView&&!mesh.castShadow&&!mesh.receiveShadow;
         let visible=0,recolor=false;
         for(let n=0;n<members.length;n++) {
           const s=members[n];
@@ -169,6 +190,10 @@ export function buildGallery(group,scene,v,id,native=false) {
           const cut=distant || (inView && !inView(s)) || (eye && blocksView(s,eye,targets));
           showInstance(shadows.pool,s.index,s.level+.004,!cut);
           if(distant || (inView && cut))continue;
+          if(project){
+            seat.center.set(s.x,s.centerY,s.z);
+            if(!view.intersectsSphere(seat))continue;
+          }
           // Use the original seat for every timing offset. Only the output
           // index changes on a cut. Shadow and multi-view passes keep order.
           const slot=visible++;
@@ -266,7 +291,6 @@ export function buildGallery(group,scene,v,id,native=false) {
           }
           angles.setXYZW(slot,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(slot,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
-          const height=scale*fan.stature;
           const observed=directed && read.strength>.08?(read.cue??attentionFrame):attentionFrame;
           const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
             m.players[attention.target]:null)??(directed && !flight && !watchLift ? observed : attention);
@@ -283,17 +307,21 @@ export function buildGallery(group,scene,v,id,native=false) {
           const side=scatter?.28*scatter*Math.tanh((s.x-impact.x)*Math.cos(s.yaw)-(s.z-impact.z)*Math.sin(s.yaw)):0;
           const stepX=-Math.sin(s.yaw)*retreat+Math.cos(s.yaw)*side;
           const stepZ=-Math.cos(s.yaw)*retreat-Math.sin(s.yaw)*side;
-          s.renderY=s.level-y*height;
           dummy.position.set(s.x+stepX,s.renderY,s.z+stepZ);
           dummy.rotation.set(0,yaw,0,"YXZ");
-          const width=scale*fan.width;
-          dummy.scale.set(width,height,width);dummy.updateMatrix();
+          dummy.scale.set(s.width,s.height,s.width);dummy.updateMatrix();
           mesh.setMatrixAt(slot,dummy.matrix);
           if(cut)showInstance(mesh,slot,s.renderY,false);
         }
         mesh.count=visible;
         if(recolor)kit.needsUpdate=true;
-        body.needsUpdate=angles.needsUpdate=forward.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
+        // All moving channels are rewritten as a dense prefix. WebGPU
+        // interleaves three of them in one buffer, so notify it only once.
+        if(visible)for(const buffer of moving){
+          buffer.clearUpdateRanges();
+          if(visible<buffer.count)buffer.addUpdateRange(0,visible*(buffer.stride??buffer.itemSize));
+          buffer.needsUpdate=true;
+        }
       }
     },
     review(){
