@@ -60,3 +60,47 @@ test('malformed or mismatched timer, seat and window traces remain unusable',()=
     assert.throws(()=>correlate(job.run,job.trace));
   }
 });
+
+function rotations(){
+  return [
+    {at:19001,start:17000,end:19000,sequence:2,current:20500,next:27500,failures:0},
+    {at:24491,start:20500,end:24490,sequence:3,current:27500,next:30500,failures:0}
+  ];
+}
+test('count only completed rotations and samples strictly inside both seats’ common time',()=>{
+  const {run,trace}=example(),shows=rotations();
+  assert.equal(correlate(run,trace).broadcast,undefined);
+  const b=correlate(run,trace,shows).broadcast;
+  assert.deepEqual([b.alarms,b.contained,b.confirmed,b.progressOnBoth],[2,1,1,1]);
+  assert.equal(b.inside[0].lateCallbacks,1);
+  for(const c of b.inside[0].clients){
+    assert.equal(c.samples,5);assert.equal(c.delayedPackets,1);
+    assert.deepEqual(c.progress,{spanMs:3230,frames:160,poseSteps:2,wireTicks:4,displayedTicks:4});
+  }
+  shows[1].end=24030;
+  const frozen=correlate(run,trace,shows).broadcast;
+  assert.equal(frozen.progressOnBoth,0);
+  assert.equal(frozen.inside[0].clients[1].progress.wireTicks,0);
+  shows[1].end=21100;
+  assert.equal(correlate(run,trace,shows).broadcast.inside[0].clients[0].progress,null);
+  run.clients[1].samples.shift();
+  assert.equal(correlate(run,trace,shows).broadcast.contained,0);
+});
+test('a retry, skipped successor or first observed alarm cannot certify a hand-off',()=>{
+  const {run,trace}=example();
+  for(const change of [{sequence:2},{sequence:4},{failures:1},{current:28000}]){
+    const shows=rotations();Object.assign(shows[1],change);
+    const b=correlate(run,trace,shows).broadcast;
+    assert.equal(b.contained,1);assert.equal(b.confirmed,0);assert.equal(b.progressOnBoth,0);
+  }
+  assert.equal(correlate(run,trace,rotations().slice(1)).broadcast.confirmed,0);
+});
+test('reject reordered, incomplete and unbounded alarm observations',()=>{
+  const {run,trace}=example();
+  for(const change of [{sequence:1},{start:18800},{end:24900},{at:null},
+    {failures:7},{current:30500},{next:0},{unknown:1}]){
+    const shows=rotations();Object.assign(shows[1],change);
+    assert.throws(()=>correlate(run,trace,shows));
+  }
+  for(const rows of [[],Array(129).fill({}),[null]])assert.throws(()=>correlate(run,trace,rows));
+});

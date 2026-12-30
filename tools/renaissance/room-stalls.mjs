@@ -17,7 +17,8 @@ function stalls(client,seat){
   required(Array.isArray(s)&&s.length>=2&&s.length<=2000&&s.every((x,i)=>
     x.seat===seat&&[x.tick,x.wall,x.frames,x.advances,x.wireTick].every(natural)&&
     x.service&&Number.isFinite(x.maxGapMs)&&x.maxGapMs>=0&&
-    (!i||x.wall>=s[i-1].wall&&x.frames>=s[i-1].frames&&x.tick>=s[i-1].tick)),
+    (!i||x.wall>=s[i-1].wall&&x.frames>=s[i-1].frames&&x.tick>=s[i-1].tick&&
+      x.advances>=s[i-1].advances&&x.wireTick>=s[i-1].wireTick)),
     'Missing monotone browser observations');
   required(t?.total>0&&t.reversals===0&&t.omitted===0&&Array.isArray(t.gaps)&&
     t.gaps.length===t.delayed&&t.gaps.length<=128&&Number.isFinite(t.maximum)&&
@@ -33,7 +34,45 @@ function stalls(client,seat){
     return {priorTick:g.from,nextTick:g.to,wall:g.at,gapMs:g.ms,observed};
   });
 }
-export function correlate(run,trace){
+// The scheduler can wake without generating a successor. Only count a
+// confirmed hand-off if the prior *observed* next bout is now current and
+// one seed advanced. Never infer uninterrupted play between browser probes.
+function broadcastDuringMatch(run,worker,shows){
+  const fields=['at','start','end','sequence','current','next','failures'];
+  required(Array.isArray(shows)&&shows.length>0&&shows.length<=128&&shows.every((s,i)=>
+    s&&Object.keys(s).length===fields.length&&fields.every(k=>natural(s[k]))&&
+    s.start>0&&s.start<=s.end&&s.end<=s.at&&s.failures<=6&&
+    (!s.next||s.current<s.next)&&(s.failures||s.current&&s.next)&&
+    (!i||s.start>=shows[i-1].end&&s.sequence>=shows[i-1].sequence)),
+    'Expected bounded, ordered local booking observations');
+  const begin=Math.max(...run.clients.map(c=>first(c.samples).wall));
+  const end=Math.min(...run.clients.map(c=>last(c.samples).wall));
+  const inside=[],overlaps=(start,finish,at,dt)=>at>start&&at-dt<finish;
+  for(const [i,s] of shows.entries()){
+    if(s.start<begin||s.end>end)continue;
+    const prev=shows[i-1];
+    const confirmed=Boolean(prev&&!prev.failures&&!s.failures&&s.sequence===prev.sequence+1&&
+      s.current===prev.next&&s.start<=s.current&&s.end<s.next);
+    const clients=run.clients.map(({samples,transport},seat)=>{
+      const rows=samples.filter(x=>x.wall>s.start&&x.wall<s.end);
+      const a=first(rows),b=last(rows);
+      const progress=rows.length<2||a.wall===b.wall?null:{
+        spanMs:b.wall-a.wall,frames:b.frames-a.frames,poseSteps:b.advances-a.advances,
+        wireTicks:b.wireTick-a.wireTick,displayedTicks:b.tick-a.tick};
+      return {seat,samples:rows.length,progress,
+        delayedPackets:transport.gaps.filter(g=>overlaps(s.start,s.end,g.at,g.ms)).length};
+    });
+    const lateCallbacks=worker.filter(w=>Math.max(w.dt,w.micros/1000)>=gapMs&&
+      overlaps(s.start,s.end,w.wall,w.dt)).length;
+    const bothAdvanced=clients.every(({progress:p})=>p&&p.frames>0&&p.poseSteps>0&&
+      p.wireTicks>0&&p.displayedTicks>0);
+    inside.push({sequence:s.sequence,confirmed,failed:s.failures>0,durationMs:s.end-s.start,
+      lateCallbacks,bothAdvanced,clients});
+  }
+  return {alarms:shows.length,contained:inside.length,confirmed:inside.filter(s=>s.confirmed).length,
+    progressOnBoth:inside.filter(s=>s.confirmed&&s.bothAdvanced).length,inside};
+}
+export function correlate(run,trace,shows=undefined){
   required(run?.kind==='renaissance-brawl'&&run.schema===1&&run.authorityHz===60&&
     /^[a-f0-9]{40}$/.test(run.revision)&&run.clients?.length===2,'Expected one private Brawl');
   required(Array.isArray(trace)&&trace.length>=2&&trace.length<2048&&trace.every(r=>
@@ -74,13 +113,17 @@ export function correlate(run,trace){
     observedWorkerPauses:timers.length,bothSeats:timers.filter(t=>t.delivery.every(Boolean)).length,
     timers,clients:seats.map((gaps,i)=>({seat:i,maxWireMs:run.clients[i].transport.maximum,
       maxGapMs:max(run.clients[i].samples.map(s=>s.maxGapMs)),unmatched:gaps.filter(g=>!matched.has(g))})),
+    ...(shows===undefined?{}:{broadcast:broadcastDuringMatch(run,worker,shows)}),
     scope:'Local timer-to-delivery correlation. No attribution to a particular production service, machine or player.'};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const {values:v}=parseArgs({options:{run:{type:'string'},timers:{type:'string'}}});
-  if(!v.run||!v.timers)throw Error('Use --run PRIVATE_MATCH_JOB --timers PRIVATE_TIMER_JOB');
+  const {values:v}=parseArgs({options:{run:{type:'string'},timers:{type:'string'},shows:{type:'boolean'}}});
+  if(!v.run||!v.timers)throw Error('Use --run PRIVATE_MATCH_JOB --timers PRIVATE_TIMER_JOB [--shows]');
   const data=await limited(join(await privateJob(v.run),'brawl.json'),8*1024*1024,true);
   const trace=await limited(join(await privateJob(v.timers),'clock.ndjson'),512*1024,true);
-  const result=correlate(JSON.parse(data),trace.toString().trim().split('\n').map(row=>JSON.parse(row)));
-  console.log(JSON.stringify({...result,matchSha256:hash(data),timersSha256:hash(trace)},null,2));
+  const events=v.shows?await limited(join(await privateJob(v.timers),'shows.ndjson'),64*1024,true):null;
+  const lines=bytes=>bytes.toString().trim().split('\n').map(row=>JSON.parse(row));
+  const result=correlate(JSON.parse(data),lines(trace),events?lines(events):undefined);
+  console.log(JSON.stringify({...result,matchSha256:hash(data),timersSha256:hash(trace),
+    ...(events?{showsSha256:hash(events)}:{})},null,2));
 }
