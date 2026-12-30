@@ -1318,6 +1318,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const zone = contactZone(f.action);
   // The two rigs face one another. A right hook meets the defender's left hand.
   const guarded = deflected || (opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1);
+  const flyingBlock=actor.rules>=39 && guarded && f.action==="shining_wizard_kick";
   const frontBlock=guarded && f.action==="front_kick" && partner.guardRead?.lane==="ribs";
   if(frontBlock)actor.bracedKnee=actor.transition.tick;
   const guardSide = actor.strikeSide < 0 ? "right" : "left";
@@ -1360,7 +1361,10 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   // clearance for the closed hand, kneepad or heel and the rival's kit.
   const kneeDrive=risingKnee(f.action);
   const heel=f.action==="spinning_back_kick";
-  const front = guarded ? (hook ? .076 : .095) :
+  // Keep the raised knee clear of the incoming wrist until the scored
+  // frame. The approach uses the same lead speed as a rising knee.
+  const front = flyingBlock ? .095+clamp(-time*60*.094,0,.24) :
+    guarded ? (hook ? .076 : .095) :
     kneeDrive ? .206+clamp((Math.ceil(60*move.anticipationDuration)-f.age)*.094,0,.135) : heel ? .21 : f.action==="rebound" ? .201 :
     line ? .133 : hook ? .129 : zone === "head" ? (actor.rules>=38 && actor.kickingSide && !f.flight ? .093 : .126) : actor.kickingSide ? .135 : .16;
   palm.x -= front * Math.sin(f.angle);
@@ -1394,7 +1398,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   }
   // The defender can now recoil independently of the attacking limb.
   // Tracking the face during recoil used to glue the fist to a moving head.
-  if((actor.planted || f.flight) && f.hit && !deflected) {
+  if((actor.planted || f.flight || flyingBlock) && f.hit && !deflected) {
     const key=actor.transition.tick-f.age;
     const saved=actor.impactMark;
     if(!saved || saved.action!==f.action || Math.abs(saved.start-key)>.5 ||
@@ -1422,7 +1426,10 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   if(actor.rules>=38 && f.hit && since<=.025 && weight>.95)actor.fittedStrike=chain;
   const elbow=f.action==="comet_high_elbow";
   const kneeStrike = /knee|wizard/.test(f.action);
-  if (actor.planted || f.flight || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
+  // Shining Wizard lands with a folded shin. Even the facing wrist can
+  // sit beyond one thigh's reach. Carry the airborne hip toward the guard
+  // with the same bounded transfer that already fits an uncovered target.
+  if (actor.planted || f.flight || flyingBlock || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
     const reach = Math.min(reachLimit(move),
       strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,actor.rules>=39 && guarded));
     // Fold out the correction on a whiff instead of snapping forward on the last windup tick.

@@ -43,13 +43,15 @@ function geometry(actor,partner,f,result){
   }
   if(f.mode!=="attack"||!["P","K"].includes(f.strikeKey))return null;
   const left=actor.strikeSide<0,side=left?"left":"right",guard=left?"right":"left";
-  const head=/headbutt|head_bop/.test(f.action),knee=/^(jumping_knee|flying_knee_strike)$/.test(f.action);
-  const chain=actor.contacts?.[left?0:1]?.[actor.kickingSide?"leg":"arm"];
-  const from=head?"head":side+(knee?"Shin":actor.kickingSide?"Foot":"Hand");
+  // Follow the fitted strike in contact.js. Double Fist Head Bop lands
+  // with a hand. Shining Wizard pins the knee and folds the foot away.
+  const head=f.action==="headbutt",knee=/knee|wizard/.test(f.action),shoulder=f.action==="spear";
+  const chain=actor.contacts?.[left?0:1]?.[shoulder?"arm":actor.kickingSide?"leg":"arm"];
+  const from=head?"head":side+(shoulder?"UpperArm":knee?"Shin":actor.kickingSide?"Foot":"Hand");
   const zone=contactZone(f.action);
-  const to=result.outcome==="block"?guard+(zone==="leg"?"Shin":"Hand"):
+  const to=shoulder?"chest":result.outcome==="block"?guard+(zone==="leg"?"Shin":"Hand"):
     zone==="head"?"head":zone==="leg"?(/^inside_/.test(f.action)?"rightShin":"leftShin"):"chest";
-  const source=head?actor.bones?.head:knee?chain?.lower:chain?.tip;
+  const source=head?actor.bones?.head:shoulder?chain?.upper:knee?chain?.lower:chain?.tip;
   return jointDistance(from,to,source,partner.bones?.[to]);
 }
 
