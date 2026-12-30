@@ -1,5 +1,15 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Current state — December 29, 2026
+
+- **Production is the owner's own deploy.** Production version `e29baa62` at 100% (deployment `cafdd238`, December 29, 2026, 17:59:47Z) was deployed by Michael himself; Michael deploys FRWF2 himself, through his own route. Its source correspondence to `ea6db56d` is inferred from timing in the estate deployment-currency record, not byte-proven. Package 0.5.3 / rules 39.
+- **`/motion` is fixed live.** `/motion` now redirects to the Motion Lab (route commits `b534ab9f` and `3ec0d1a0` are in the production source's ancestry); the Motion Lab's real address is `/motion-lab`. An estate record verified the fix live on production versions `0aff5080` / `f667f6d2` (v0.5.3). This supersedes the earlier record of `/motion` as a dead address.
+- **Main has advanced past production.** Work merged to main after that deploy — including the Final Polish line and the December 29–30 evidence and verification commits (gameplay-evidence authority-tick work, A01 journal continuity and settlement, Render Lab cleanup retention, and highlight-capture finalization fixes, per their commit messages) — is on main only and is not live until Michael deploys it.
+- **Combat status, stated plainly.** The in-game combat loop is integrated. There is no `?combat=1` game mode (that flag gates only `tools/move-atlas.html`), Change 3 is absent, and browser-level gameplay verification remains open. These are open items, not completed work.
+- **Health.** The estate error audit of December 29, 2026 found FRWF2 clean: 0 error-level events in 24 hours.
+- FRWF2 sits outside the estate sequencing gate's deploy mechanics (the owner's own deploy route above); it is a game project, not a Vanagon service.
+
+
 ## Current program — full-scope engineering
 
 Package 0.5.3, rules 39. On December 26 Michael authorized the entire development roadmap, including Cloudflare infrastructure and experimental AI evaluation. The original stabilization milestone remains independently gated. [Current state](docs/CURRENT-STATE.md) · [Cloudflare headroom and nested audit](docs/CLOUDFLARE-HEADROOM.md) · [Player-informed AI refinement and scheduling](docs/AI-REFINEMENT-AND-SCHEDULING.md) · [Qualification](docs/TESTING.md). The new offline tooling is implemented; the integrated runtime still requires full qualification. Earlier release and feature-freeze notes below are historical; they do not assert the current candidate is qualified.
