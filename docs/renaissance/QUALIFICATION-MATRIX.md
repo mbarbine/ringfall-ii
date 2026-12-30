@@ -29,3 +29,16 @@ A detached UTF-8 receipt has `schema: 1`, `kind: renaissance-review`, the exact 
 - **QUALIFIED** requires all listed checks to pass on the same source with a `human-review` attestation and qualified dependencies. R13 also requires the original F checker to accept the candidate.
 - **ACCEPTED, PENDING USER TESTING** additionally requires all F batches and `engineering-acceptance`. **USER ACCEPTED** adds `user-acceptance`. **RELEASE APPROVED** adds `owner-release`. **DEPLOYED AND VERIFIED** adds `served-bytes`. Attestations are cumulative, dated and independently reviewable.
 - No measurement, test, script or counter supplies an attestation. This accounting is offline. It grants no authority to promote a model, invite the full user pass, publish a build or change production.
+
+## Import a completed local qualification run
+
+After `npm run qualify` ends, retain its original `test-results/qualification-…` directory on the clean, unchanged candidate. Pass its directory name in `RUN`. Choose two new directories in an owner-only parent outside any repository. Use the exact candidate SHA as `REV`.
+
+```sh
+node tools/renaissance/stage-review.mjs --revision "$REV" --run "$RUN" --out "$PRIVATE/stages"
+node tools/renaissance/report.mjs --revision "$REV" --receipt "$PRIVATE/stages/review.json" --out "$PRIVATE/desk" --gate
+```
+
+The first command returns 1 **after writing the review** when the source qualification failed. Exit 2 signals an invalid or interrupted import. A second checkout can read an intact earlier run via `--root` if the runner, stage plan and browser artifact code are identical. Open its review on the original clean revision. A mismatched report digest, a stale checkout, a missing browser result for a passing stage or mismatched stage order prevents import. The importer checks the local receipt and the referenced report identities. This is a local record, with no independent authentication of the author.
+
+Only directly corresponding machine checks enter the ledger. The evidence directory also retains the disposition of every original stage. Fight Lab cannot stand in for an independent model comparison. The game's CPU timing rules do not measure frame pacing. An unrun stage contributes no evidence. An asset verification failure after a successful gates command blocks the release check. Imported data can only report work in progress or a hold. Reinspect the complete logs and assets before a separate engineering review. No private path, video, browser payload, exception text or attestation is imported into the desk.
