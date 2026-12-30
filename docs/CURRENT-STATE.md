@@ -1,5 +1,9 @@
 # FRWF2 current-state and gap ledger
 
+## December 30 · Project Renaissance
+
+The [execution ledger](renaissance/EXECUTION-LEDGER.md) follows the December 30 reconciliation. The [candidate guide](renaissance/README.md) distinguishes the current match desk from optional rendering, synthetic motion, physics and learning studies. The [supplemental gates](renaissance/QUALIFICATION-MATRIX.md) leave existing stabilization, full user testing, release and served-byte decisions independent.
+
 ## December 29 combat fidelity, playable Motion Lab and local learning
 
 Qualified source candidate `b8ebab16f1823352dbeca01439f74001553055e4` integrates the combat presentation corrections, a playable Motion Lab counter drill, retained-bout Motion Lab review and bounded local CPU outcome learning. The [detailed receipt](evidence/combat-gameplay-integration-2026-12-29.md) records exact scope, original failures and limits. Runtime bytes are identical to `f8e3e8c5bcd21c7923f093959b0fd1c4a6e56c04`; the last source change only completes an isolated test-runner fixture. Current main's concurrent render-lab, private-link and replay-capture repairs are preserved.

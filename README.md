@@ -1,5 +1,9 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Project Renaissance · engineering candidate
+
+The [Renaissance guide](docs/renaissance/README.md) covers the current combat and room checks, GPU Arena and Film Studio, paired synthetic Motion Lab, offline learning and the private evidence desk. See the [execution ledger](docs/renaissance/EXECUTION-LEDGER.md) for exact source and qualification status. Michael retains deployment control.
+
 ## Current state — December 29, 2026
 
 - **Production is the owner's own deploy.** Production version `e29baa62` at 100% (deployment `cafdd238`, December 29, 2026, 17:59:47Z) was deployed by Michael himself; Michael deploys FRWF2 himself, through his own route. Its source correspondence to `ea6db56d` is inferred from timing in the estate deployment-currency record, not byte-proven. Package 0.5.3 / rules 39.

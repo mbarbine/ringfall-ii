@@ -2,6 +2,8 @@
 
 ## Current modernization entry points
 
+- [Project Renaissance](renaissance/README.md) connects the [execution ledger](renaissance/EXECUTION-LEDGER.md), working paths, research decisions, offline measurements and R00–R13 evidence requirements.
+
 - [December 29 reconciliation and Dockyard regression gate](CURRENT-STATE.md#december-29-main-reconciliation-and-dockyard-test-gate): latest main integration, mandatory lab discovery and exact component evidence.
 - [Player-informed AI refinement and schedule engineering](AI-REFINEMENT-AND-SCHEDULING.md): implemented offline cohort analysis, resumable ledger, native runner, provider architecture and privacy boundaries.
 - [Cloudflare headroom and nested settings](CLOUDFLARE-HEADROOM.md): scoped infrastructure audit, cache/media/SQL candidates and actual verification.

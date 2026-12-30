@@ -1,5 +1,9 @@
 # Ringfall II production roadmap
 
+## Project Renaissance · December 30 engineering cycle
+
+Follow the [implementation ledger](docs/renaissance/EXECUTION-LEDGER.md) and [R00–R13 checks](docs/renaissance/QUALIFICATION-MATRIX.md) alongside the original F00–F10 gates. The capture route uses fresh synthetic footage. Renderer, physical tracking and learned policy changes require independent qualification before any default changes.
+
 ## Current state — December 29, 2026
 
 - **Production:** version `e29baa62` at 100% (deployment `cafdd238`, December 29, 2026, 17:59:47Z), deployed by Michael himself; Michael deploys FRWF2 himself, through his own route, outside the estate sequencing gate's deploy mechanics. Production source correspondence to `ea6db56d` is inferred from timing, not byte-proven.

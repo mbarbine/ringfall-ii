@@ -1,5 +1,9 @@
 # Testing, Playwright and release evidence
 
+## Project Renaissance
+
+Use the [qualification matrix](renaissance/QUALIFICATION-MATRIX.md) with the original qualification plan. The additional local commands and scope limits are documented for [combat and rooms](renaissance/COMBAT.md), [graphics](renaissance/GRAPHICS.md), [motion and retention](renaissance/MOTION-PIPELINE.md), [physics](renaissance/PHYSICS-CONTRACT.md), [training and inference](renaissance/LEARNING.md) and [performance](renaissance/PERFORMANCE-BASELINE.md). Run `npm run test:renaissance` for a focused component pass. A local observation cannot supply an F receipt or a human decision.
+
 ## Dockyard regression gate — December 29
 
 The mandatory `npm test` runner now includes `tests/dockyard/*.test.mjs` alongside the existing root tests and required tool suites, under the same checkout lock and serial Node execution. It checks that the episode, native, response and decision suites exist before starting. Additional Dockyard `.test.mjs` files are discovered automatically. Any failure prevents the downstream fight card; nested deployment runs preserve their caller's lock.
