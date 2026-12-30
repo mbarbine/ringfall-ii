@@ -7,10 +7,15 @@ const travelArc=(age,duration)=>Number.isFinite(age)&&Number.isFinite(duration)?
   Math.sin(Math.PI*clamp(age/Math.max(1,duration))):0;
 const gripping=mode=>mode==='grip'||mode==='held'||mode==='trapped'||mode==='carrier'||mode==='carried';
 const lifting=mode=>mode==='throw'||mode==='thrown';
+// Fixed cue vocabulary: avoid constructing membership arrays in the live camera path.
+const reversing=type=>type==='reversal'||type==='switch'||type==='escape';
+const missed=outcome=>outcome==='miss'||outcome==='short'||outcome==='evade';
+const travelLens=kind=>kind!=='slam'&&kind!=='miss'&&kind!=='reversal';
+const closeLens=kind=>kind==='neutral'||kind==='uppercut'||kind==='sweep'||kind==='near-ko';
 const travelling=(f,mode)=>mode==='jump'||mode==='whipped'||mode==='attack'&&(f.flight||f.airFrom||f.runTicks>=9);
 export function exchangeCinema(m,live,phone=false,venue=null){
   if(m.version<39||live.length!==2||m.pin||m.lock||m.result||live[0].outside!==live[1].outside)return null;
-  const [a,b]=live,scale=phone?.55:1;
+  const [a,b]=live;
   const range=Math.hypot(a.x-b.x,a.z-b.z);
   if(!Number.isFinite(range))return null;
   // Authority appends events in tick order. Locate the displayed prefix on
@@ -33,7 +38,7 @@ export function exchangeCinema(m,live,phone=false,venue=null){
     // newest record twice. Rewinds still use the bounded prefix search.
     const e=i===newestIndex?newest:events[i];
     if(tick-e.t>=30)break;
-    const isLatest=!latest&&(typeof e.outcome==='string'||e.type==='reversal'||e.type==='switch'||e.type==='escape'||e.type==='throw');
+    const isLatest=!latest&&(typeof e.outcome==='string'||reversing(e.type)||e.type==='throw');
     const isContact=!contactEvent&&e.contact;
     if(!(isLatest||isContact)||!(e.t<=tick&&tick-e.t<30))continue;
     if(isLatest)latest=e;
@@ -68,9 +73,9 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   }
   else if(contactEvent?.contact.kind==='splash'&&contactEvent.contact.outcome==='hit'){cue.kind='slam';cue.dolly=-.12*contactBeat;cue.focusY=.10*contactBeat;}
   else if(contactEvent?.contact.kind==='splash'){cue.kind='miss';cue.dolly=-.09*contactBeat;}
-  else if(['reversal','switch','escape'].includes(latest?.type)){cue.kind='reversal';cue.dolly=-.07*beat;}
+  else if(reversing(latest?.type)){cue.kind='reversal';cue.dolly=-.07*beat;}
   else if(grip){cue.kind='grapple';cue.dolly=.065*clamp((1.8-range)/1.1);}
-  else if(['miss','short','evade'].includes(latest?.outcome)){cue.kind='miss';cue.dolly=-.09*beat;}
+  else if(missed(latest?.outcome)){cue.kind='miss';cue.dolly=-.09*beat;}
   else if(latest?.outcome==='hit'&&/uppercut/.test(latest.move??'')){cue.kind='uppercut';cue.focusY=.24*beat;cue.eyeY=.15*beat;}
   else if(latest?.outcome==='hit'&&(latest.zone==='leg'||/sweep|reap/.test(latest.move??''))){cue.kind='sweep';cue.focusY=-.18*beat;cue.eyeY=-.20*beat;}
   else if(strike&&(strike.flight||strike.runTicks>=9||strike.rebound>0)&&Number.isFinite(strike.angle)){
@@ -82,11 +87,11 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   // Keep simultaneous attacks and fast strings on one stable lens.
   if(!rapid && !lift && !grip && !perch){
     const travel=travelling(a,am)?a:travelling(b,bm)?b:undefined;
-    if(travel && !['slam','miss','reversal'].includes(cue.kind)){
+    if(travel && travelLens(cue.kind)){
       const duration=travel.duration==null||travel.duration===0?36:travel.duration;
       cue.dolly=-.135*travelArc(travel.age??0,duration);
     }else if(latest?.outcome==='hit' && range<1.95 &&
-      ['neutral','uppercut','sweep','near-ko'].includes(cue.kind) &&
+      closeLens(cue.kind) &&
       !(aAttack&&bAttack)){
       const strength=cue.kind==='uppercut'||cue.kind==='near-ko' ? .095 : .055;
       cue.dolly=strength*beat*clamp((1.95-range)/.72);
@@ -105,6 +110,7 @@ export function exchangeCinema(m,live,phone=false,venue=null){
     cue.dolly=Math.min(cue.dolly,-.10);
     cue.stable=true;
   }
-  for(const k of ['focusY','eyeY','dolly','trackX','trackZ'])cue[k]*=scale;
+  // Desktop coefficients are already in authored units; mobile retains .55.
+  if(phone){cue.focusY*=.55;cue.eyeY*=.55;cue.dolly*=.55;cue.trackX*=.55;cue.trackZ*=.55;}
   return cue;
 }
