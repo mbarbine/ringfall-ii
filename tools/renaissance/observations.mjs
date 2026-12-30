@@ -10,7 +10,12 @@ const details=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!=null));
 const finite=a=>a.filter(Number.isFinite);
 const peak=a=>finite(a).length?n(Math.max(...finite(a))):null;
 const mean=a=>finite(a).length?n(finite(a).reduce((x,y)=>x+y,0)/finite(a).length):null;
-const label=v=>typeof v==='string'&&/^[\w .+(/),:_-]{1,180}$/.test(v)?v:null;
+// Only narrow, non-path display fields cross the private report boundary.
+// The ordinary user-agent string uses product/version tokens, so extract the
+// browser product instead of retaining the entire (possibly identifying) UA.
+const label=v=>typeof v==='string'&&/^[\w .+(),_-]{1,180}$/.test(v)&&!v.includes('..')?v:null;
+const browser=v=>typeof v==='string'&&v.length<1024?
+  v.match(/(?:Chrome|Chromium|Firefox|Version)\/[\d.]+/)?.[0]??label(v):null;
 const ms=(key,value)=>value==null?{}:{[key+' · ms']:n(value)};
 const short=h=>digest(h)?h.slice(0,16):null;
 
@@ -46,7 +51,7 @@ export function observations(input,revision,artifact,now=Date.now()){
     add('Performance',x.mode+' · '+(code(x.quality)??'unknown'),x.passed!==true||x.errors?.length||
       fps==null||fps<60||latency==null||latency>100,{
       Venue:code(x.venue),Wrestlers:pair(x.ids),Mode:code(x.format),Device:label(x.input),
-      Browser:label(x.graphics?.browser),GPU:label(x.graphics?.renderer),
+      Browser:browser(x.graphics?.browser),GPU:label(x.graphics?.renderer),
       Width:n(x.graphics?.width),Height:n(x.graphics?.height),Rematches:n(x.rematches),
       'Mean card FPS':fps,'Observed ticks':n(x.authorityTicks),'Active seconds':n(x.activeMs/1000),
       ...ms('Worst rolling P95',peak(x.cards.map(c=>c.worstRollingP95Ms))),
@@ -132,7 +137,7 @@ export function observations(input,revision,artifact,now=Date.now()){
      x.canPublish===false&&now<Date.parse(x.expiresAt)&&digest(x.sha256)){
     add('Motion Lab',short(x.sha256),!Array.isArray(x.holds)||x.holds.length||x.unresolved?.handoffs?.length||
       Object.keys(x.unresolved?.crossingPairs??{}).length,{
-      Detector:label(x.detector),Compiler:code(x.compiler),Cameras:count(x.cameras),
+      Detector:x.detector==='rgb markers'?x.detector:null,Compiler:code(x.compiler),Cameras:count(x.cameras),
       'Held frames':x.cameras?.reduce((a,c)=>a+c.held.length,0),Confidence:n(x.summary?.confidence),
       Stereo:n(x.summary?.stereo),Corrections:n(x.summary?.manual),Paired:n(x.summary?.paired),
       'Engine RMS · px':n(x.engineRmsPx),'Fit RMS · px':n(x.retargetRmsPx),'Carry gap · m':n(x.peakGripGapM),
