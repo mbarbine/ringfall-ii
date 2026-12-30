@@ -48,6 +48,21 @@ export function movingStrikePaint(match,replay,network,now,painting,credit,dt,se
  return localMovingStrike(match,replay,network,seat)?paintOnce(match,now,painting,credit,dt):null;
 }
 
+// A player can earn a strike exactly one tick before an opponent connects.
+// In that case there may never be an age-one pose. Preserve the actual first
+// pose during a contested start. Never manufacture the missed extension or
+// wait on behalf of another player, a room, a replay or a passive CPU.
+export function contestedStrikePaint(match,replay,network,now,painting,credit,dt,seat=0){
+ if(!match||match.version!==39||match.phase!=="live"||replay||network)return null;
+ const f=match.players?.[seat];
+ if(f?.mode!=="attack"||f.age!==0||f.actionStartedAt!==match.tick||
+    !Number.isSafeInteger(f.actionPressId)||f.actionPressId<0||
+    (f.strikeKey!=="P"&&f.strikeKey!=="K"))return null;
+ const incoming=match.players.some(p=>p!==f&&!p.eliminated&&p.mode==="attack"&&
+   p.target===f.slot&&p.outside===f.outside&&!p.hit);
+ return incoming?paintOnce(match,now,painting,credit,dt):null;
+}
+
 // A slow local paint can skip the entire strike-extension pose between the
 // wind-up and recovery. Submit the actual resolved attempt, or the authored
 // apex on a miss. A resolver keeps the live rules' timing aligned with the

@@ -193,6 +193,16 @@ export function createCombatTrace(limit=128){
         row.end={tick:next?.tick??m.tick,atMs,mode:code(to.mode),instance:to.actionInstance,
           reason:to.mode==="ready"?"ready":to.actionPressId!=null&&to.actionPressId!==pressId?"new-press":"transition",
           exact:next?.actionInstance===start.instance+1||f.actionStartedAt===m.tick&&f.actionInstance===start.instance+1};
+        // A missing extension is only explained by an actual opposing hit
+        // during windup, never by low HP, a missing frame or a guessed state.
+        if(!room&&row.end.exact&&start.mode==="attack"&&!row.results.length&&
+           (to.mode==="down"||to.mode==="stun")){
+          const wind=Math.ceil(moveAt(start.move,m.version)?.anticipationDuration*60);
+          const hit=m.events?.find(e=>e.t===row.end.tick&&e.outcome==="hit"&&e.defender===slot&&
+            index(e.n)&&index(e.attacker)&&e.attacker!==slot&&m.players[e.attacker]?.slot===e.attacker);
+          if(hit&&hit.t>=start.tick&&hit.t<=start.tick+wind)
+            row.end.interruption={tick:hit.t,event:hit.n,attacker:hit.attacker,move:code(hit.move)};
+        }
         active.delete(pressId);continue;
       }
       if(m.phase==="result"){

@@ -160,3 +160,23 @@ test('ordinary input and current simulation supply compatible authority identiti
   assert.equal(r.counts.missingSubmissions,1);
   assert.deepEqual(r.issues,['F01-eligiblePressSamples','missing-submission']);
 });
+
+test('a next-tick interruption stays in the eligible count and cannot excuse an absent submission',()=>{
+  const r=batch(120,i=>({change(row){
+    if(i!==20&&i!==35)return;
+    row.end={tick:row.start.tick+1,exact:true,mode:'down',
+      interruption:{tick:row.start.tick+1,event:i,attacker:1,move:'yard_thrust_kick'}};
+    if(i===20)delete row.presentation;
+    else Object.assign(row.presentation,{frames:1,motionM:0});
+  }})).report();
+  assert.equal(r.metrics.eligiblePressSamples,120);
+  assert.equal(r.counts.interruptedStarts,2);assert.equal(r.counts.nextTickInterruptions,2);
+  assert.equal(r.counts.missingMotion,1);assert.equal(r.counts.missingSubmissions,1);
+  assert(r.issues.includes('missing-submission'));
+});
+test('another action and a non-opponent cannot explain an unseen pose',()=>{
+  const r=batch(100,()=>({change(row){
+    row.end.interruption={tick:row.start.tick-1,attacker:0,move:'jab',event:1};
+  }})).report();
+  assert(r.issues.includes('invalid-interruption'));assert.equal(r.counts.interruptedStarts,0);
+});

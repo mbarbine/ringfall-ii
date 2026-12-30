@@ -113,6 +113,7 @@ export function createLatencyLedger(hz,dt){
     }
     if(latest.eligible&&!eligible)issues.add('changed-eligibility');
     latest.instance=start.instance;latest.startTick=start.tick;latest.startedAtMs=start.atMs;
+    latest.move=start.move??null;
     latest.queueTicks=start.queueTicks;
     latest.eligible=eligible;
     latest.latencyMs=start.observedLatencyMs;
@@ -125,6 +126,16 @@ export function createLatencyLedger(hz,dt){
         motionM:presentation.motionM});
     }else if(latest.submittedAtMs!=null)issues.add('lost-submission');
     latest.settled=!!row.end;
+    if(row.end){
+      latest.endTick=row.end.tick;latest.endMode=row.end.mode??null;
+      const stop=row.end.interruption;
+      if(stop){
+        if(!row.end.exact||!['stun','down'].includes(row.end.mode)||stop.tick!==row.end.tick||
+           !index(stop.tick)||stop.tick<start.tick||stop.tick>tick||stop.attacker!==1||
+           !index(stop.event)||row.results?.length)issues.add('invalid-interruption');
+        else latest.interruption={tick:stop.tick,move:stop.move,event:stop.event};
+      }
+    }
   }
   function report(){
     checkClocks();finished=true;
@@ -138,6 +149,8 @@ export function createLatencyLedger(hz,dt){
       missingDispatches:count(r=>r.captured&&!r.dispatched),missingRecoveries:count(r=>r.status==='started'&&!r.settled),
       eligiblePunches:eligible.filter(r=>r.act==='punch').length,eligibleKicks:eligible.filter(r=>r.act==='kick').length,
       eligibleSubmissions:submitted.length,
+      interruptedStarts:eligible.filter(r=>r.interruption).length,
+      nextTickInterruptions:eligible.filter(r=>r.interruption?.tick===r.startTick+1).length,
       missingSubmissions:eligible.length-submitted.length,clockGaps:gaps.size,
       missingMotion:submitted.filter(r=>r.frames<2||r.motionM<=.001).length};
     // Never drop a slow start just because its presentation is missing.

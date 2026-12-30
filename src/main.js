@@ -48,7 +48,7 @@ import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
 import {installDeskNavigation,revealDeskSection,syncDeskPwa} from "./desk-navigation.js";
 import {surfaceImpactPolicy} from "./surface-impact.js";
 import {floorStrikePolicy} from "./strike-context.js";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint,exchangePaint} from "./combat-clock.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint,contestedStrikePaint,exchangePaint} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -2056,7 +2056,11 @@ function paintHud(m = match) {
   if(windup){
     if(padRoot.dataset.windup!==windup)padRoot.dataset.windup=windup;
   }else if(padRoot.hasAttribute("data-windup"))padRoot.removeAttribute("data-windup");
-  if(floor?.cue&&!gym&&!timing)label(coach,floor.cue);
+  if(floor?.cue&&!gym&&!timing){
+    const interrupted=p.mode==="down"&&!m.pin&&!m.lock&&!m.standCount&&floor.buttons.action==="Get up"?
+      interruptedStrike(m,p):"";
+    label(coach,interrupted?interrupted+" · "+floor.cue:floor.cue);
+  }
   if(floor&&!m.pin&&!m.standCount)label($("guard-cue"),floor.cue??floor.buttons.guard??"");
   const watching=Boolean(p.eliminated && m.options.mode==="royale" && !replay);
   $("game").classList.toggle("eliminated-seat",watching);
@@ -2684,6 +2688,7 @@ function groundPrompt(venue) {
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
 function preserveMovingStrike(now,painting,seat=0) {
   const pose=movingStrikePaint(match,replay,ws,now,painting,credit,DT,seat) ??
+    contestedStrikePaint(match,replay,ws,now,painting,credit,DT,seat) ??
     exchangePaint(match,replay,ws,moveAt,now,painting,credit,DT,seat);
   if(pose?.resetInterpolation)localPrevious=null;
   if(pose?.hold)pendingImpact=pose.hold;

@@ -75,6 +75,7 @@ export function observations(input,revision,artifact,now=Date.now()){
         Canceled:n(c.canceled),Expired:n(c.expired),Punches:n(c.eligiblePunches),Kicks:n(c.eligibleKicks),
         'Missing captures':n(c.missingCaptures),'Missing submissions':n(c.missingSubmissions),
         'Missing recovery':n(c.missingRecoveries),'Clock gaps':n(c.clockGaps),'Missing motion':n(c.missingMotion),
+        'Hit during windup':n(c.interruptedStarts),'Hit on next tick':n(c.nextTickInterruptions),
         ...ms('Press to start P95',p),...ms('Press to submission P95',x.latency.eligiblePressToSubmissionP95Ms),
         ...ms('Start to submission P95',x.latency.startToSubmissionP95Ms)
       },'R01');

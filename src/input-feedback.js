@@ -55,7 +55,7 @@ export function inputCaption(f,tick,lastEventTick=-1) {
 // still has its own feed line. Never infer an interruption from HP alone.
 export function interruptedStrike(m,f) {
   const press=f.inputFeedback;
-  if(m.version<39 || m.phase!=="live" || f.mode!=="stun" || press?.status!=="started" ||
+  if(m.version<39 || m.phase!=="live" || (f.mode!=="stun" && f.mode!=="down") || press?.status!=="started" ||
     !["kick","punch","kung","smack","headbutt"].includes(press.act) ||
     press.tick>m.tick || m.tick-press.tick>42)return "";
   const move=moves[press.move];
@@ -67,5 +67,5 @@ export function interruptedStrike(m,f) {
     if(event.attacker===f.slot && event.move===press.move)return "";
     if(event.defender===f.slot && event.outcome==="hit" && event.t<=deadline)stopped=true;
   }
-  return stopped?names[press.act]+" interrupted · Guard, then counter":"";
+  return stopped?names[press.act]+" interrupted"+(f.mode==="stun"?" · Guard, then counter":""):"";
 }
