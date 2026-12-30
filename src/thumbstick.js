@@ -85,13 +85,12 @@ export function bindStick(el, active, onAim, onFlick) {
     if(pointer!=null && e.pointerId===pointer &&
        (pointerType==="mouse" || pointerType==="pen") && (e.buttons & 1)===0) reset();
   },true);
-  // A new primary down for the same mouse/pen implies the old press ended.
-  // Retire a missed release before a different control can inherit steering.
+  // Pointer IDs identify active contacts, not their lifetime or device type.
+  // A new primary down for the owned ID proves the previous contact ended.
+  // Retire a missed release before another control records its modifiers.
   window.addEventListener("pointerdown",e=>{
-    // Retire an unavailable owner before another control records its modifiers.
     if(retireDetached())return;
-    if(pointer!=null && e.pointerId===pointer && e.pointerType===pointerType &&
-       (pointerType==="mouse" || pointerType==="pen") && e.button===0 && e.buttons===1) reset();
+    if(pointer!=null && e.pointerId===pointer && e.button===0 && e.buttons===1) reset();
   },true);
   const release = e => {
     if(retireDetached())return;

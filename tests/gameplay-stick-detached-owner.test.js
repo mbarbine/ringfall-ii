@@ -18,9 +18,9 @@ function fixture(run){
  try{
   Object.defineProperties(globalThis,{window:{configurable:true,value:win},document:{configurable:true,value:doc}});
   const binding=bindStick(pad,()=>true,()=>aims++,flick=>flicks.push(flick));
-  function fire(type,{dest=pad,id=1,kind='touch',buttons=1,x=99,stamp=10,touches=[]}={}){
+  function fire(type,{dest=pad,id=1,kind='touch',buttons=1,button=0,x=99,stamp=10,touches=[]}={}){
    const path=dest===pad?[pad,win]:dest===other?[other,win]:[win];
-   const e={type,pointerId:id,pointerType:kind,buttons,button:0,clientX:x,clientY:50,timeStamp:stamp,touches,preventDefault(){this.defaultPrevented=true;}};
+   const e={type,pointerId:id,pointerType:kind,buttons,button,clientX:x,clientY:50,timeStamp:stamp,touches,preventDefault(){this.defaultPrevented=true;}};
    for(const t of [...path].reverse())for(const l of t.listeners.get(type)??[])if(l.capture)l.fn(e);
    for(const t of path)for(const l of t.listeners.get(type)??[])if(!l.capture)l.fn(e);
    return e;
@@ -63,4 +63,33 @@ test('connected touch ownership survives another control and releases as a genui
 for(const event of ['pointermove','pointerover','pointerup','touchcancel'])test(`detached owner is retired on unrelated ${event}`,()=>fixture(f=>{
  f.fire('pointerdown');const before=f.aims();f.detach();f.fire(event,{dest:f.other,id:2,touches:[{target:f.pad}]});
  f.clean();assert.equal(f.aims(),before+1);f.fire('lostpointercapture',{dest:f.other});assert.equal(f.aims(),before+1);
+}));
+
+// A primary down with a recycled ID cannot belong to the previous contact.
+// Model a missed release, not an actual browser or device match.
+for(const [oldKind,newKind] of [['touch','touch'],['touch','mouse'],['pen','touch']]){
+ test(`${oldKind} to ${newKind}: recycled pointer cannot lend old steering to another control`,()=>fixture(f=>{
+  f.fire('pointerdown',{kind:oldKind,stamp:10});assert.equal(f.binding.stick.run,true);
+  const before=f.aims();
+  f.fire('pointerdown',{dest:f.other,kind:newKind,stamp:40});
+  f.clean();assert.equal(f.aims(),before+1);
+  f.fire('pointerup',{dest:f.other,kind:newKind,buttons:0,stamp:50});
+  f.clean();assert.equal(f.aims(),before+1);
+ }));
+ test(`${oldKind} to ${newKind}: recycled pointer may begin fresh steering on the pad`,()=>fixture(f=>{
+  f.fire('pointerdown',{kind:oldKind,stamp:10});assert.ok(f.binding.stick.x>0);
+  const before=f.aims();
+  const e=f.fire('pointerdown',{kind:newKind,x:10,stamp:40});
+  assert.equal(e.defaultPrevented,true);assert.ok(f.binding.stick.x<0);
+  assert.equal(f.captureCalls(),2);assert.equal(f.aims(),before+2);assert.equal(f.flicks.at(-1),null);
+  f.fire('pointerup',{kind:newKind,buttons:0,stamp:60});assert.deepEqual(f.binding.stick,neutral);
+  if(newKind==='touch')assert.ok(f.flicks.at(-1)?.x<0);else assert.equal(f.flicks.at(-1),null);
+ }));
+}
+test('an unrelated or nonprimary down cannot retire an attached touch owner',()=>fixture(f=>{
+ f.fire('pointerdown');const before=f.aims();
+ f.fire('pointerdown',{dest:f.other,id:2,kind:'touch'});
+ f.fire('pointerdown',{dest:f.other,kind:'mouse',button:2,buttons:2});
+ assert.equal(f.aims(),before);assert.equal(f.binding.stick.run,true);
+ f.fire('pointerup',{buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
 }));
