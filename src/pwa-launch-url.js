@@ -7,6 +7,8 @@ export function safeLaunchURL(value,origin) {
   try {
     // URL parsing strips some raw controls; reject them before route interpretation.
     if(typeof value!=="string"||value.length>2048||/[\u0000-\u001f]/.test(value))return null;
+    // URL converts isolated UTF-16 surrogates to replacement characters.
+    if(/[\ud800-\udfff]/u.test(value))return null;
     const url=new URL(value,origin);
     if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
     // URLSearchParams tolerates malformed escapes and replaces invalid UTF-8.
