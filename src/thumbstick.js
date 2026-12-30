@@ -94,7 +94,11 @@ export function bindStick(el, active, onAim, onFlick) {
   },true);
   const release = e => {
     if(retireUnavailable())return;
-    if (e.pointerId === pointer) reset(e.type==="pointerup"?e.timeStamp:undefined);
+    if (e.pointerId !== pointer) return;
+    // Capture transfer notifies the previous target before the new target.
+    // Ignore that notification if this pad still owns pending capture.
+    if (e.type==="lostpointercapture" && el.hasPointerCapture(pointer)) return;
+    reset(e.type==="pointerup"?e.timeStamp:undefined);
   };
   // Capture is best-effort. A disconnected pad may lose capture at document.
   // Observe the retargeted release before descendants can swallow it.
