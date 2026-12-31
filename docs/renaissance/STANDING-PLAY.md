@@ -69,6 +69,18 @@ Each legal unguarded and guarded script produces a standard command recording. T
 
 `firstCrossEngine` and `decisionCrossEngine` count branches with a different full state or decision clock. `nodeChanged` and `browserChanged` compare each engine with its own original path. `nodeDecision` and `browserDecision` use ordinary Node as the decision reference. `browserDecisionChanged` compares with the original browser. Each branch records the first differing tick and full sequence digests. Timing covers stepping and serialization, excluding hashing, IPC and rendering. A valid negative result exits successfully. No comparison grants permission to reinterpret existing tapes, change an online match or revise the original browser observation.
 
+## Compare with a fixed Node recording
+
+The [arm-reference-v1 calculation](../../tools/renaissance/reference-angle.mjs) targets the observed 64-bit Apple Silicon Node 24.24.0 results. It uses fixed quadrant reduction, compensated products and the [documented coefficients](RESEARCH-REGISTER.md#delivery-drawing-and-tools). It does not call either engine's arctangent for finite, nonzero coordinate pairs. It keeps the standard signed-axis conventions. Compatibility is an empirical question on each execution platform.
+
+```sh
+node tools/renaissance/replay-comparison.mjs --scope extended --reference --out "$PRIVATE/reference-replay"
+```
+
+The reference comparison runs the ordinary forecast first. Each unmodified packet sequence goes through both engines twice, once with their own headings and once with the pinned calculation. Without `--reference` the original three-method study is unchanged. With it, `matchesSource` requires the fixed profile to agree across both engines **and** retain every state and decision from the original Node forecast. An ordinary Node bundle that fails to reproduce the source stops the run. A reference difference leaves the report intact and returns 1. A hold can therefore distinguish an unchanged reference recording from a new result shared by two engines. Compare the ordinary browser differences too. Even a perfect reference result would change some prior browser outputs.
+
+The build uses current simulation sources and the actual rule 39 step. It does not modify globals, room code, deployed authority, recordings or archives. It cannot show that a player's input reached the browser or was displayed. Any live proposal requires a versioned compatibility decision, recording and room migration tests, qualified device measurements and owner review.
+
 ## Isolated keyboard authority
 
 The experimental `direction-v1` profile runs only in the local paired page. Its [entry point](../../tools/renaissance/direction-match.mjs) accepts fresh, current-rule, two-person Singles or local Exhibition openings. It cannot step a restored state. Its isolated build binds the geometric direction directly. Both Node and the page open two independent matches, step them with the actual packet stream and check every tick. The page verifies the exact module digest before import. Credentials, rooms, imported tapes and the game desk are outside this path. No production entry or default replay is changed.

@@ -2,11 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {geometricAngle,nearAxis,compareDirection,withDirections} from '../tools/renaissance/replay-angle.mjs';
 import {directions,compareBranches} from '../tools/renaissance/replay-comparison.mjs';
+import {referenceAngle} from '../tools/renaissance/reference-angle.mjs';
 import {integrate} from '../tools/renaissance/replay-integrator.mjs';
 import {playScripts,planPlay,forecast} from '../tools/renaissance/standing-play-plan.mjs';
 
 test('preserve signed quadrants on the axes and the original nonfinite conventions',()=>{
-  for(const fun of [geometricAngle,nearAxis])for(const y of [Infinity,1,0,-0,-1,-Infinity,NaN])
+  for(const fun of [geometricAngle,nearAxis,referenceAngle])for(const y of [Infinity,1,0,-0,-1,-Infinity,NaN])
     for(const x of [Infinity,1,0,-0,-1,-Infinity,NaN])
       if(!x||!y||!Number.isFinite(x)||!Number.isFinite(y))assert.ok(Object.is(fun(y,x),Math.atan2(y,x)));
 });
@@ -71,4 +72,51 @@ test('unmodified full states, decision clocks and recorded inputs stay independe
   assert.equal(compared.angle.firstCrossEngine,null);
   native.states.shift();
   assert.throws(()=>compareBranches(record,values),/incomplete/);
+});
+
+test('the detached arm64 Node 24 reference keeps the measured last bit through quadrant changes',()=>{
+  // Numeric fixtures from an unmodified arm64 Node 24.24.0 process.
+  // Deliberately independent of the test host's trigonometric library.
+  const vectors=[
+    [.08626125450246036,.25071868067607284,.3313696714115995],
+    [.4242139393463731,-.05654150550253689,1.7033007185133362],
+    [1,-1e-16,1.5707963267948968],
+    [.7300000000000001,-2.265596578422604e-17,1.5707963267948968],
+    [1,-(2**-61),1.5707963267948966],[1,-(2**-60),1.5707963267948968],
+    [7,16,.4124104415973873],[11,16,.6022873461349642],
+    [19,16,.870903457075653],[39,16,1.1814796049617557],
+    [-3.5,-1.6,-1.9995743542409132],[1/1024,1.3,.0007512017817748051],
+    [Number.MIN_VALUE,2,0]
+  ];
+  const original=Math.atan2;
+  for(const [y,x,expected] of vectors)for(const sign of [-1,1]){
+    assert.equal(referenceAngle(sign*y,x),sign*expected);
+    assert.equal(withDirections('reference',()=>compareDirection(sign*y,x)),sign*expected);
+  }
+  assert.equal(Math.atan2,original);
+  assert.equal(compareDirection(1,-1e-17),original(1,-1e-17));
+  for(const t of [2**-29,7/16,11/16,19/16,39/16,2**61])
+    for(const scale of [1-Number.EPSILON,1,1+Number.EPSILON])for(const x of [-1,1]){
+      const y=t*scale;
+      assert.ok(Math.abs(referenceAngle(y,x)-geometricAngle(y,x))<1e-15);
+    }
+});
+
+test('the reference comparison distinguishes two matching engines from an unchanged source recording',()=>{
+  const record={states:['2'.repeat(64)],decisions:['3'.repeat(64)]};
+  const pair=r=>({node:structuredClone(r),browser:structuredClone(r)});
+  const a=pair(record),b=pair(record);
+  assert.throws(()=>compareBranches(record,{native:a},true),/missing reference/);
+  const changed={states:['4'.repeat(64)],decisions:['5'.repeat(64)]};
+  const observed=compareBranches(record,{native:a,reference:pair(changed)},true);
+  assert.deepEqual(Object.keys(observed),['native','reference']);
+  assert.equal(observed.reference.firstCrossEngine,null);
+  assert.equal(observed.reference.decisionCrossEngine,null);
+  assert.equal(observed.reference.nodeChanged,1);
+  assert.equal(observed.reference.nodeDecision,1);
+  b.browser.states[0]='6'.repeat(64);
+  const drift=compareBranches(record,{native:a,reference:b},true);
+  assert.equal(drift.reference.firstCrossEngine,1);
+  assert.equal(drift.reference.nodeChanged,null);
+  assert.throws(()=>compareBranches(record,{native:pair(changed),reference:b},true),/ordinary Node/);
 });

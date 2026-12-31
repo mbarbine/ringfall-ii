@@ -1,5 +1,7 @@
+import {referenceAngle} from './reference-angle.mjs';
+
 // Local replay experiment only. No Math member, original source, archive,
-// result, angle field or saved command is patched. Both paths take the
+// result, angle field or saved command is patched. All paths take the
 // unrounded inputs to the actual direction calculation.
 const half=Math.PI/2,quarter=Math.PI/4;
 // Residuals of the exact constants after rounding their high part to binary64.
@@ -47,7 +49,8 @@ export function compareDirection(y,x){
   return selected?selected(y,x):Math.atan2(y,x);
 }
 export function withDirections(method,run){
-  if(selected||!['native','axis','angle'].includes(method))throw Error('Invalid direction comparison');
-  selected=method==='axis'?nearAxis:method==='angle'?geometricAngle:Math.atan2;
+  if(selected||!['native','axis','angle','reference'].includes(method))throw Error('Invalid direction comparison');
+  selected=method==='axis'?nearAxis:method==='angle'?geometricAngle:
+    method==='reference'?referenceAngle:Math.atan2;
   try{return run();}finally{selected=null;}
 }

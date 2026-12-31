@@ -14,6 +14,7 @@ import {playScripts,planPlay,forecast} from './standing-play-plan.mjs';
 
 const home=fileURLToPath(new URL('../../',import.meta.url));
 const methods=['native','axis','angle'];
+const referenceMethods=['native','reference'];
 const origin='http://127.0.0.1:4211';
 const need=(ok,why)=>{if(!ok)throw Error('Paired replay: '+why);};
 const mismatch=(a,b)=>{
@@ -71,13 +72,14 @@ export async function pairedModule(root,profile='comparison'){
   return {code,sha256:hash(code),modules:Object.fromEntries([...touched].sort())};
 }
 
-export function compareBranches(record,measurements){
+export function compareBranches(record,measurements,reference=false){
   const {states,decisions}=record;
   const out={};
-  for(const method of methods){
-    const {node,browser}=measurements[method];
+  for(const method of reference?referenceMethods:methods){
+    const {node,browser}=measurements[method]??{};
+    need(node&&browser,'missing '+method+' pair');
     for(const r of [node,browser]){
-      for(const field of ['states','decisions'])need(r[field].length===states.length&&
+      for(const field of ['states','decisions'])need(Array.isArray(r[field])&&r[field].length===states.length&&
         r[field].every(s=>/^[a-f0-9]{64}$/.test(s)),'incomplete observation');
     }
     if(method==='native')need(!mismatch(states,node.states)&&!mismatch(decisions,node.decisions),
@@ -133,7 +135,8 @@ async function both(code,use,selected=methods){
   }
 }
 
-export async function compareRun({scope='smoke',out}){
+export async function compareRun({scope='smoke',out,reference=false}){
+  const selected=reference?referenceMethods:methods;
   need(['smoke','direct','all','extended'].includes(scope),'unknown scope');
   const root=await realpath(home),git=(...args)=>execFileSync('git',['--no-replace-objects',...args],{
     encoding:'utf8',cwd:root}).trim();
@@ -144,39 +147,45 @@ export async function compareRun({scope='smoke',out}){
   const target=await fresh(out),seeds=['all','extended'].includes(scope)?256:0;
   const plan=planPlay(scope,seeds),scripts=playScripts(scope,seeds);
   const {code,sha256,modules}=await pairedModule(root);
-  const rows=[],profile=Object.fromEntries(methods.map(m=>[m,{nodeMs:0,browserMs:0}]));
+  const rows=[],profile=Object.fromEntries(selected.map(m=>[m,{nodeMs:0,browserMs:0}]));
   const browser=await both(code,async(version,run)=>{
     for(const c of plan.cases.filter(c=>c.host==='harness'))for(const guard of [false,true]){
       const record=forecast(scripts[c.trial],c.beat,guard);
       const {options,local,tape}=record;
       const values=await run({options,local,tape});
-      for(const m of methods){
+      for(const m of selected){
         profile[m].nodeMs+=values[m].node.elapsedMs;
         profile[m].browserMs+=values[m].browser.elapsedMs;
       }
       rows.push({key:c.key,guard,local,ticks:record.ticks,commandSha256:hash(json(tape)),
-        observations:compareBranches(record,values)});
+        observations:compareBranches(record,values,reference)});
       if(rows.length%50===0)console.log('Completed',rows.length,'replays');
     }
     return version;
-  });
+  },selected);
   clean();
   need(rows.length&&rows.length===2*plan.cases.filter(c=>c.host==='harness').length,'missing replays');
   const counts={};
-  for(const m of methods){
+  for(const m of selected){
     const fields=['firstCrossEngine','decisionCrossEngine','nodeChanged','browserChanged',
       'nodeDecision','browserDecision','browserDecisionChanged'];
     counts[m]=Object.fromEntries(fields.map(f=>[f,rows.filter(r=>r.observations[m][f]!==null).length]));
   }
-  const result={kind:'paired-numeric-replay',schema:1,revision,node:process.version,browser,
+  const identical=reference&&rows.every(({observations:{reference:r}})=>
+    [r.firstCrossEngine,r.decisionCrossEngine,r.nodeChanged,r.nodeDecision].every(n=>n===null));
+  const result={kind:reference?'paired-reference-replay':'paired-numeric-replay',schema:1,revision,node:process.version,browser,
+    ...(reference?{reference:'arm-reference-v1',matchesSource:identical,platform:process.platform,architecture:process.arch}:{}),
     bundleSha256:sha256,modules,scope,seeds,scheduleSha256:hash(json(plan)),branches:rows.length,
     ticks:rows.reduce((n,r)=>n+r.ticks,0),counts,rows,activationAllowed:false};
   const digest=hash(json(result));
   await save(join(target,'replay.json'),json({result,digest,profile}));
-  return {revision,scope,digest,branches:rows.length,ticks:result.ticks,counts,profile};
+  return {revision,scope,digest,branches:rows.length,ticks:result.ticks,counts,profile,
+    ...(reference?{matchesSource:identical}:{})};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const {values}=parseArgs({options:{out:{type:'string'},scope:{type:'string'}}});
-  console.log(json(await compareRun(values)).trim());
+  const {values}=parseArgs({options:{out:{type:'string'},scope:{type:'string'},reference:{type:'boolean'}}});
+  const report=await compareRun(values);
+  console.log(json(report).trim());
+  if(values.reference&&!report.matchesSource)process.exitCode=1;
 }
