@@ -37,6 +37,12 @@ Choose **Compare engine fit** in the [paired viewer](motion.html#exploder_suplex
 
 The old fitted comparison already failed on the baseline. Command, seat, actor and timing data matched, but 108 of 162 fitted rows and 150 of 158 ringside rows differed in joint positions. The largest changes were 909 mm and 733 mm respectively. An independent replay on `e47cfa6312e2b9567978b23bda860d16cf0cac38` reproduced both baseline outputs byte for byte. The cause of the historical differences remains open. The [comparison file](fitted-comparison.js) stores only changed integer coordinates. The [verifier](../../../tools/combat-fit-reference.mjs) requires the full original and replayed file hashes plus the exact comparison file, with no tolerance for further drift.
 
+### Locating new coordinate differences
+
+Run `node tools/combat-fitted-review.mjs --diagnose` on a clean checkout. It restores both fixed engine recordings from the checked-in deltas, verifies their complete hashes and reruns all 320 command probes. Keep stdout as a private two-line JSON record alongside the source revision and runtime version. Each record lists changed samples by action, seat, actor, tick relative to contact, joint, before and after XYZ millimetres and signed displacement. `peakAxis.mm` is the largest absolute component. `largest.squared` is the largest sum of squared components for one joint at one sampled tick in mm².
+
+Drift makes the command exit 1. Missing rows, corrupt patches or changes to command, cast or timing stop collection. No coordinates are written back. Review the full-speed and slow replay from both sides before considering any fit change. The ordinary `--check` and `--write` paths still require the exact engine digests.
+
 ## Baseline cards without ringside-v1
 
 [Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The baseline probes use rules 39 on the [0c571dad baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/0c571dade487240cf82b579182fe208a219443ee) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.

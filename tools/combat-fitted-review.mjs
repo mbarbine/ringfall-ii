@@ -10,10 +10,10 @@ import {probeRoutes,probeMatDefenses} from './combat-route-probes.mjs';
 import {routes,route,resolution,describe} from './ringside-routes.mjs';
 import {packSample} from './combat-motion-review.mjs';
 import {collections,compareCollection,sidecar} from './combat-fit-reference.mjs';
+import {jointOrder,restoreComparisons,diagnoseFit} from './combat-fit-audit.mjs';
 
 const directory=new URL('../docs/research/combat-atlas/',import.meta.url);
-const bones=['head','chest','pelvis',...['left','right'].flatMap(side=>
-  ['UpperArm','Forearm','Hand','Thigh','Shin','Foot'].map(bone=>side+bone))];
+const bones=jointOrder;
 const position=new Vector3();
 const joints=actor=>bones.map(key=>actor.bones[key].getWorldPosition(position)
   .toArray().map(v=>Math.round(v*1000)));
@@ -88,15 +88,25 @@ async function collect(runs){
 }
 
 const args=process.argv.slice(2);
-assert.ok(args.length===1 && ['--check','--write'].includes(args[0]),'Use --check or --write');
+assert.ok(args.length===1 && ['--check','--write','--diagnose'].includes(args[0]),'Use --check, --write or --diagnose');
+const path=new URL('fitted-comparison.js',directory);
+const archives=await Promise.all(collections.map(pin=>readFile(new URL(pin.file,directory),'utf8')));
+const referenceRows=args[0]==='--diagnose'?restoreComparisons(await readFile(path,'utf8'),archives):null;
 const groups=[];
 for(const [i,source] of [baselineRuns,ringsideRuns].entries()){
-  const pin=collections[i],path=new URL(pin.file,directory);
-  const rows=await collect(source());
-  groups.push(compareCollection(pin,await readFile(path,'utf8'),rows));
+  const pin=collections[i],rows=await collect(source());
+  if(referenceRows){
+    const diagnosis=diagnoseFit(pin,referenceRows[i],rows);
+    console.log(JSON.stringify(diagnosis));
+    if(diagnosis.changedRows)process.exitCode=1;
+    continue;
+  }
+  groups.push(compareCollection(pin,archives[i],rows));
   console.log('Fitted runs',rows.length,'IDs',new Set(rows.map(r=>r.id)).size,'paired samples',rows.reduce((n,r)=>n+r.size,0));
 }
-const path=new URL('fitted-comparison.js',directory),content=sidecar(groups);
-if(args[0]==='--check'){
-  if(await readFile(path,'utf8')!==content)throw Error('Fitted comparison drift. Inspect the changed joint data.');
-}else await writeFile(path,content);
+if(!referenceRows){
+  const content=sidecar(groups);
+  if(args[0]==='--check'){
+    if(await readFile(path,'utf8')!==content)throw Error('Fitted comparison drift. Inspect the changed joint data.');
+  }else await writeFile(path,content);
+}
