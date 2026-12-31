@@ -284,3 +284,65 @@ I measured all 158 input paths through at least twelve ticks after resolution an
 Two clean worktrees at `26dc438e4ff93cbff80a3e82c6c22400ab5ef7a5` ran the earlier collector and the current diagnostic separately. Both exited 1 relative to the historical playback. Both two-line JSON outputs hashed to `b5938b0c08a7eb48ca03ead034bc39dec2038be94f814aba8cec45738638e3b6`. The 162 fitted rows still matched the old engine exactly. The full ringside playback SHA-256 became `729b783c86c8cf7336ce79f987637b2fe83683c06dd5099f0789ddac59ec2608`. Against the old engine, changes in 158 rows cover 2,114 samples and 13,422 components. Against the raised guard, 128 rows differ in 360 samples and 1,998 components. All 727 changed joint samples are forearms at or after contact. The recovered hand positions, all other joints and all pre-contact positions match the raised guard at `f848cfeaf0c61cd5f41ae58fad0e4fd71dcc86c66a04e684dcb7e84eccde27b2`. The complete recovery-only change ledger, serialized with `JSON.stringify` on the nonempty results of `locateChange`, hashed to `d90b36d23aa72ba5787d1226923ba35c24291944bf69c88fff75480af52e8436`.
 
 The [comparison procedure](../research/combat-atlas/README.md#checking-the-return-to-guard) retains all historical bytes and checks the full new playback and exact coordinate report separately. A changed tick, actor, command, coordinate or reference must still fail. Matching these pins alone does not qualify the motion for release.
+
+## Guard references, controls and concurrent changes
+
+`3379054ee5e824792d305ba92d268b955a159f18` checks both the archived playback and the entire measured new playback. It separately requires the exact recovery-only coordinate record from the independent engine. A test originally assumed every recorded interval sampled a contact tick. The first run passed 115 of 116 assertions. `cedf3fae85ec6fff1d4d6f6a0476c58d8356768b` checked the actual before, at and after boundaries instead. No old recording, historical SVG, reference or qualification threshold was replaced.
+
+On the latter revision, the confined run completed 116 of 116 assertions and both fitted collections, then the operating system refused browser launch. The full local `npm run test:combat-review` rerun with Chrome 159.0.8154.113 exited 0 at 1366 and 390 pixels. It verified the 67 SVG sheets and 26,720 scenario panels. The first collection covered 162 runs, 57 IDs and 3,236 samples. The second covered 158 runs, 79 IDs and 3,090 samples. All 158 ringside keyboard trials matched the event tick and recovery. Six reconnect cases stayed inactive through release. All 50 touch, keyboard and virtual controller fixtures passed. Sixty focused guard checks and the contact, timing and build commands also passed. The earlier failed supplement at `987ceb3` remains a failure on that source.
+
+`f91a9bac60a7af6783e375cd33a85c5a1f609953` integrated `c863d453356d2cce6190ec10600dada06e0caf8a`, which rejects conflicting film-frame and replay-tick launch selectors. All 523 selected checks and the build passed. The guard work and integration supplied no new training labels, release approval or production evidence.
+
+## Browser lifetime, contact view and local controls
+
+`2360368911609b5c331d660b280ca5a40b526d09` retires a finished page's render resources before closing its context, starts a fresh browser after at most 24 finished surfaces, and checks the replacement engine version. This applies to the keyboard study. A game in progress is never recycled. The focused Node suite passed 60 checks with six browser cases inactive. Keep the interrupted session which motivated the change in the record.
+
+`34a6235c26a6eade95dd1d9431f884784f34200e` added the paused hand inspector to Motion Lab. The view measures the game rigs at a source tick and at its three intermediate quarters. The original event and target times stay on the source tick. The build, 131 Node checks and synthetic browser round trip passed. A 320-pixel inspection exposed 389 pixels of content width and overlapping labels. `64ed9c2a5b275cf47f8a40e3cf52b0cad2447ca7` corrected the layout. Repeat browser runs passed there and on the next integration. On `6bd3840a9fb7f199379736315e820f695dfa900b` the scripted transfer at 60¾ showed both wrists and palms inside. The opposite holder at 62¼ had the same fault. The instrument panel had zero overflowing labels at 320, 390, 621, 700 and 1,440 CSS pixels and in the 1,344-pixel reverse view. This is Chrome emulation. The warning remains visible. There is no contact approval.
+
+`7fd35635edcc3a4cdde850e07716959c3d207394` incorporated controller and refinement changes from `8326e3070d8a69ee427c172a6a4964dd48a34b83`. The focused group passed 168 tests. Python passed 149 after a sandbox refusal to open local sockets. The larger controls run passed 3,277 of 3,285. A timer fixture extracted a reference to `pageRetired` without its declaration. `5b9bce5767419c5a177fb1b91dc37fbaa39ed8ef` fixes the final-unload path and its fixture. It stops the eight-millisecond input timer and ignores a late callback on permanent exit. A persisted page keeps one timer. The 79 focused checks, all 3,287 controls, six Chrome graphics and motion cases, build and both local room integrations passed. These include five input cases, stale rematch rejection and four-seat resume.
+
+## Synthetic lift approaches
+
+The Dockyard suite passed 72 checks in 654.827 seconds at `8a5034286ac70ee4f8a657e8a5ad8b090f992f2d`. Two private `motion:compile -- --demo --stereo` jobs produced 7,798 and 7,854 observations at mean confidence 0.97216 and 0.97285. The synthetic take digests were `0a4ed8b96d15906622e2953326d74d6c8083275996f9acf967f69f0b4899129c` and `8b9f35d0f3abe3b286b90af4c7aff5b292a7ca9c928a13a7b4f5d66e379b0727`. No performer file was used.
+
+Compare `motion:compare -- --gate` and the [early approach](SUPPORT-STUDY.md) with `--support --early-entry` for each seat. All four jobs exited 1 on review holds. All eight pairs completed and each transfer matched its ordinary counterpart byte for byte. The offline arm study took 910 and 964 seconds on two simultaneous local jobs. It compares the identical thirteen free poses and 42 interior samples per hand. Each count is an occupied sample and can span several successive instants.
+
+| Pair in booking order | Attacking slot | Whole frames before → trial | Interior samples before → trial | Largest goal change |
+| --- | ---: | ---: | ---: | ---: |
+| Chad, Dale | 0 | 14 → 5 | 48 → 19 | 207.5 mm |
+| Chelsea, Wrecking Ball | 0 | 15 → 8 | 50 → 34 | 192.9 mm |
+| Wrecking Ball, Chad | 0 | 13 → 4 | 49 → 20 | 219.1 mm |
+| Dale, Chelsea | 0 | 10 → 4 | 38 → 21 | 172.3 mm |
+| Chad, Dale | 1 | 11 → 1 | 35 → 11 | 237.4 mm |
+| Chelsea, Wrecking Ball | 1 | 8 → 2 | 27 → 13 | 235.4 mm |
+| Wrecking Ball, Chad | 1 | 15 → 13 | 51 → 46 | 249.7 mm |
+| Dale, Chelsea | 1 | 14 → 10 | 49 → 39 | 166.0 mm |
+
+Fifteen of sixteen entry paths improved. One remained unchanged. Across all entries, occupied whole samples went from 100 to 47 and interior samples from 347 to 203. Including exits there were still 210 occupied interior transition samples. The proposed load measured 112 native and 288 intermediate observations with no loaded failure and no added swept overlap. These alternatives required different targets, up to 249.7 mm from the original. They fail the original requirements. Hand jerk, wrist fit and some carry contacts remain open. No move was shortened, no transfer promoted and no training data added.
+
+The comparison report digests in slot order are `4d9b81b06df58b806c12f5b3222496195de6fef852a9e923a2e4eea3f8170c0f` and `25b7576282ea57ac86d568c0294d48fe5ba639555048579250b2377ce1c79abf` for ordinary, `cbf50566a5c666e64cadd071a8c23767118873f1464e0eaabcacfcd235ce942f` and `b98c2946ce3a0f5616a21c66a406bee89f41156628dca3a63b4dd0eaddbcc263` for early. The retention tool verified and retired the six sealed temporary job inventories. No raw footage, private outputs or credentials were added here.
+
+## Refusals during the Irish whip
+
+On `6bd3840a9fb7f199379736315e820f695dfa900b` the private `paired-queue-v2` comparison and its independent `--whip --verify` both exited 0. In addition to the earlier guard correction the candidate consumes an unavailable repeated Run and Grab during the eleven early outgoing stun ticks before target selection. The ordinary legal return stays intact. A later legal press can still miss. Across 954 ordinary branches all 211,653 ticks matched. Among 478 included pressure rows, 470 remained unchanged, six improved their guard queue and two now rejected immediately. The comparison visited 24,210 original and 24,124 trial pressure ticks. It excluded 94 cases and found no regression in the measured set. An independent set of 76 variants ran 4,180 ticks per side of the comparison and prevented 176 cancellations. The focused tests passed 58 with two optional browser cases skipped. The experiment is incompatible with current recordings, disabled in the game and excluded from release. The native cases remain open.
+
+`8cad60674dc8204f8dd0ce0364bc71c0b567548e` incorporated `7db7a4fb4a2a299ff4cdd74d074b4f8caef2ffaa` for inactive-controller baselines and reuse of presentation distances. All 137 focused checks, 3,287 controls and six browser graphics and controller cases passed.
+
+## Room delivery and wire cost
+
+The [delayed browser exercise](ROOM-CLOCK.md) at `bfa9734f5f900c0bacc217740dbe3327b4d26a91` failed both seat orders. The first guest jab had 26 and 27 submitted frames respectively, returned to ready, and lacked its outcome. Neither clock rewound. A discarded one-interval delta lost its only copy of the event.
+
+`e9781237ebb58a8b000c731ba3a3a7555a5cea2c` sent the two preceding intervals of changes as well as the current one on request. It passed 374 Node checks, both original browser cases and six repeats. On the two active CPU bookings that raised message bytes by 18.0% and 15.0%. `0f57c043b3fbfe01075bcec20fa8c324353a771b` packs projected rows, poses and receipts for consenting current clients. It retains the original sender for older peers. The [wire comparison](../../tools/renaissance/room-window.mjs) exercised two and four seats for 1,800 ticks each, seed 424. Each of the two alternative decoders compared all fields against uninterrupted original views at 24,246 seat and base combinations. All matched.
+
+| Seats and input | Original bytes per seat per second | Three intervals | With packing | Peak original → packed message bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 2 idle | 14,596 | 14,652 | 7,107 | 1,804 → 1,304 |
+| 2 CPU | 37,265 | 43,960 | 34,861 | 6,806 → 6,104 |
+| 2 with 47 presses | 37,281 | 42,542 | 34,057 | 5,520 → 4,517 |
+| 4 idle | 27,942 | 27,998 | 12,743 | 2,689 → 1,677 |
+| 4 CPU | 65,125 | 74,867 | 57,606 | 7,888 → 6,835 |
+| 4 with 135 presses | 73,852 | 85,830 | 67,905 | 9,355 → 7,887 |
+
+Counts exclude transport overhead. All 380 focused checks, 3,287 controls and 14 Chrome runs passed with packing. Four delayed runs exercised 24 attacks. The eight page traces counted 68 skipped and 82 duplicated callbacks and 135 late arrivals. No clock rewind or acceptance mismatch was recorded. The longest measured delayed callback was about 418 ms. These are real local rooms with scheduled callbacks. There is no guarantee beyond two consecutive lost samples or the existing history caps. The edge dry-run bundle was 5,734.64 KiB and 1,293.54 KiB compressed. Both local room integration commands passed, including five ingress cases. No infrastructure change or upload occurred.
+
+`c804435f2740a35bc22bbaed1010291ec4acf286` integrated `374408e3300a58439c0c79cdd24e47b2996d7426` and passed 408 launch and film checks plus the 380 room checks and build. No physical device or wide-area result follows from these passes. Deployment remains blocked. The next requirement is a same-source program run and independent hard-case review.
