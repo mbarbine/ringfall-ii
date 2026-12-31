@@ -174,20 +174,44 @@ def inventory(root: Path, *, exclude: set[str] | None = None) -> dict[str, dict]
     # rglob can silently omit unreadable subtrees. A receipt must cover every
     # accessible regular artifact, and unexpected filesystem types fail closed.
     try:
-        if not stat.S_ISDIR(root.lstat().st_mode):
+        root_info = root.lstat()
+        if not stat.S_ISDIR(root_info.st_mode):
             raise ValueError("Artifact inventory requires a real directory.")
-        pending = [root]
+
+        def require_directory(path: Path, expected: os.stat_result) -> None:
+            current = path.lstat()
+            if not stat.S_ISDIR(current.st_mode) or _file_identity(current) != _file_identity(expected):
+                raise ValueError("Artifact inventory directory changed during inspection.")
+
+        pending = [(root, root_info)]
+        inspected = []
+        hashed_files = []
         while pending:
-            for path in pending.pop().iterdir():
+            directory, expected = pending.pop()
+            require_directory(directory, expected)
+            children = list(directory.iterdir())
+            require_directory(directory, expected)
+            inspected.append((directory, expected))
+            for path in children:
                 info = path.lstat()
                 if stat.S_ISLNK(info.st_mode):
                     raise ValueError("Generated output must not contain symbolic links.")
                 if stat.S_ISDIR(info.st_mode):
-                    pending.append(path)
+                    pending.append((path, info))
                 elif not stat.S_ISREG(info.st_mode):
                     raise ValueError("Artifact inventory contains a non-regular filesystem entry.")
                 elif path.name not in excluded:
                     entries[str(path.relative_to(root))] = {"bytes": info.st_size, "sha256": _digest(path, expected=info)}
+                    hashed_files.append((path, info))
+        # Detect observed membership changes even in directories already scanned.
+        # This is a consistency check, not a filesystem snapshot or dirfd walk.
+        for directory, expected in inspected:
+            require_directory(directory, expected)
+        # In-place file writes do not update directory membership metadata.
+        for path, expected in hashed_files:
+            current = path.lstat()
+            if not stat.S_ISREG(current.st_mode) or _file_identity(current) != _file_identity(expected):
+                raise ValueError("Artifact inventory file changed after hashing.")
     except OSError as error:
         raise ValueError("Artifact inventory could not inspect the complete directory.") from error
     return dict(sorted(entries.items(), key=lambda item: Path(item[0])))
