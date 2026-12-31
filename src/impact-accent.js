@@ -14,17 +14,26 @@ export function impactAccent(m,f){
  // Native event history is tick ordered. Keep the short live-tail scan,
  // but locate the last eligible event logarithmically on a long rewind.
  let end=events.length;
- if(end>16 && authorityTick(events[end-16]?.t) && events[end-16].t>tick){
-  let low=0,high=end-16;
-  while(low<high){
-   const mid=low+Math.floor((high-low)/2);
-   const clock=events[mid]?.t;
-   // Malformed probes cannot establish a seek boundary; retain the full tail.
-   if(!authorityTick(clock)){low=end;break;}
-   if(clock<=tick)low=mid+1;
-   else high=mid;
+ if(end>16){
+  let boundary=end-16,clock=events[boundary]?.t;
+  // A sparse malformed boundary should not turn a rewind into a full scan.
+  while(!authorityTick(clock)&&++boundary<end)clock=events[boundary]?.t;
+  if(boundary<end&&clock>tick){
+   let low=0,high=boundary;
+   while(low<high){
+    const mid=low+Math.floor((high-low)/2),limit=Math.min(high,mid+16);
+    let probe=mid;
+    clock=events[probe]?.t;
+    while(!authorityTick(clock)&&++probe<limit)clock=events[probe]?.t;
+    if(probe===limit){
+     // An exhausted search window is not proof of a time boundary.
+     if(limit<high){low=end;break;}
+     high=mid;
+    }else if(clock<=tick)low=probe+1;
+    else high=mid;
+   }
+   end=low;
   }
-  end=low;
  }
  for(let i=end-1;i>=0;i--){
   const e=events[i];
