@@ -1,6 +1,7 @@
 // Context-only presentation measurements on submitted browser frames.
 // The observer reads a visual copy. It has no input or authority adapter.
 import {support,contactSample} from './context-landmarks.mjs';
+import {submittedStrike,submittedLift,submittedLanding} from './context-surfaces.mjs';
 import {thumbnail} from './standing-play-frame.mjs';
 
 export function contextFrames(request,seat){
@@ -11,7 +12,7 @@ export function contextFrames(request,seat){
        !/^(approach|grip|start|contact|response|ready|next|load|apex|descent)$/.test(phase)))
     throw Error('Invalid context observation times.');
   const frames=[],images=[],inputs=[];
-  let contact=null;
+  let contact=null,lift=null;
   function capture(slot,entry,device,tick){
     if(device===undefined||entry?.status==='dispatched')return;
     if(device!=='keyboard'||entry?.status!=='captured'||inputs.length>=128)
@@ -30,7 +31,7 @@ export function contextFrames(request,seat){
       throw Error('Unmatched keyboard dispatch.');
     inputs.push({slot,tick,device:previous.device,at:e.at,act:e.act,status:e.status,pressId:e.pressId});
   }
-  function inspect(canvas,actors,visual,bodies,ndc,index){
+  function inspect(canvas,actors,visual,bodies,ndc,index,projected){
     const {tick,players}=visual;
     if(tick<first)return;
     if(tick!==first+frames.length)throw Error('Context render clock discontinuity.');
@@ -40,10 +41,15 @@ export function contextFrames(request,seat){
       support:support(owner,receiver,f)});
     const mark=shots.find(s=>s.tick===tick);
     if(mark)images.push(thumbnail(canvas,mark.phase,tick));
+    if(mark?.phase==='load'&&f.mode==='throw'&&f.action===card.id&&frames.at(-1).support?.length===2)
+      lift={tick,instance:f.actionInstance,...submittedLift(owner,receiver,card.id,tick,projected)};
     if(tick===at){
       const event=visual.events.find(e=>e.t===tick&&e.n===serial);
-      if(event)contact={event,landmark:contactSample(card,owner,receiver,f,event),hp:players.map(p=>p.hp)};
+      if(event)contact={event,landmark:contactSample(card,owner,receiver,f,event),hp:players.map(p=>p.hp),
+        strike:submittedStrike(card,owner,receiver,f,event,tick,projected),
+        landing:event.type==='throw'&&event.outcome==='hit'?
+          submittedLanding(receiver,players[1-seat],tick,projected):null};
     }
   }
-  return {first,capture,dispatch,inspect,read:()=>({frames,shots:images,contact,inputs})};
+  return {first,capture,dispatch,inspect,read:()=>({frames,shots:images,contact,lift,inputs})};
 }

@@ -48,7 +48,8 @@ export function keyboardPlan(card,result,audit){
     }
     if(state.tick===audit.contact.tick){
       const event=state.events.find(e=>e.n===audit.contact.n&&e.t===state.tick);
-      if(event)actual={event:JSON.parse(JSON.stringify(event)),hp:state.players.map(p=>p.hp)};
+      if(event)actual={event:JSON.parse(JSON.stringify(event)),hp:state.players.map(p=>p.hp),
+        ...(event.type==='throw'?{floor:state.players[1-card.seat].outside?-.67:0}:{})};
     }
   });
   if(!actual)return held('missing-event');

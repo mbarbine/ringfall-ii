@@ -183,3 +183,12 @@ The report digest was `eaca67c8380b794a9087f46929befab58e6e166e21b162c8bdeee5044
 `ec2a1658e4628c773500957d17f4413dc72256d2` regenerated 478 clean schedules, including the two intentional misses, at 60 Hz in Node. Both passes covered 954 branches and 211,653 ticks without an opening, command, state or decision difference against the original Node forecasts. The other 94 schedules were excluded (80 arranged and 14 comparison). This measures the private calculation in Node. The full trusted-input browser run is separate.
 
 The first focused run exposed a movement packet shared with the source command. Independent copies fixed that test. All 34 focused checks passed with the six local browser cases enabled. `3a4ba03c261682b89f9a304ed61cd8f22e4cef7b` integrated `470f354be83168386556bfa68c3c95af9158c4f2`, including upstream chapter selection and private inventory changes. The selected 26 Node and 141 Python tests passed. These changes added no motion dataset or training run and conferred no release approval.
+
+## Repeated input after a paired start
+
+`f49ff18a71bb9acc8990adfe3fe3a8edda25289f` completed the [ordinary refusal study](CONTEXT-ROUTES.md#check-repeated-commands-against-an-omission-control) and an independent byte verification. Both commands returned 1 for the same eight holds. Of 572 scheduled seats, 478 had an ordinary start and 94 were excluded. The 470 observed trials comprised 374 busy, 94 queue-full and two unavailable refusals. The 8 held trials had genuine rejection receipts.
+
+* In both seats, `clinching_knee`, `collar_slap` and `tie_headbutt` overflowed on the tenth repeated command. On tick 79 only, the issuer's `guardHeld` differed from the control. Grip translation in `src/continuations.js` sets Guard on the named action. Queue rejection strips the buffered action and preserves that translated button. The following move agreed after convergence. The difference remains open under the original rules.
+* In both seats, `whip` started on tick 26. The repeated command reached a new instance before the busy rejection at tick 39. It cannot establish refusal on the original whip.
+
+`68b1c2da4caf4f41fa69f529e5877714b706e721` incorporated GitHub main `375b83bfec1a33bb2c1e5d86d591ff1dbed7e19e`. Five upstream tests for the audience sightline check passed. No deployment, learning or motion data changes resulted from this study.

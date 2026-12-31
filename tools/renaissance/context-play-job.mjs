@@ -72,6 +72,9 @@ export function contextPlaySummary(job,rows){
   const branches=rows.flatMap(r=>r.rows);
   return {...job,kind:job.arithmetic?'context-reference-summary':'context-play-summary',attempted:rows.filter(r=>r.rows.length).length,
     observedPairs:observed.length,bothSeats:both.length,branches:branches.length,observedBoth:both,
+    surfaceObserved:branches.filter(r=>r.surface?.status==='observed').length,
+    surfaceHolds:branches.filter(r=>r.surface?.status==='held').length,
+    denials:branches.filter(r=>r.surface?.status==='denied').length,
     fullStateHolds:branches.filter(r=>!r.crossEngine.identical).length,
     unplanned:rows.filter(r=>!r.rows.length).length,rows,
     alternateAttempts:rows.filter(r=>r.alternate).length,pointerAttempts:rows.filter(r=>r.pointer).length,

@@ -14,6 +14,7 @@ import {graphics,thumbnail} from './standing-play-frame.mjs';
 import {decisionClock} from './standing-play-clock.mjs';
 import {openBookTrial} from './standing-book.mjs';
 
+import {skinDistance} from './skin-patches.mjs';
 import {contextFrames} from './context-play-frame.mjs';
 import {actionKeys} from './context-keys.mjs';
 
@@ -80,41 +81,7 @@ const inputs=[0,1].map(slot=>{
   return input;
 });
 
-// Read the same majority-weight patches as the standing fit study on the
-// actual meshes submitted to this camera, including fingers and toes.
-function patch(actor,joint){
-  const mesh=actor.surfaces[0]?.mesh,bone=actor.bones[joint],selected=new Set([bone]);
-  check(mesh?.isSkinnedMesh&&mesh.visible&&bone,'Missing contact surface.');
-  if(/Hand$|Foot$/.test(joint))bone.traverse(b=>{if(b.isBone)selected.add(b);});
-  const use=mesh.skeleton.bones.map(b=>selected.has(b)),points=[];
-  const {skinWeight:w,skinIndex:j}=mesh.geometry.attributes;
-  mesh.skeleton.update();
-  for(let i=0;i<j.count;i++){
-    let sum=0;
-    for(let k=0;k<4;k++)if(use[j.getComponent(i,k)])sum+=w.getComponent(i,k);
-    if(sum<=.5)continue;
-    const v=mesh.getVertexPosition(i,new Vector3()).applyMatrix4(mesh.matrixWorld);
-    check(v.toArray().every(Number.isFinite),'Invalid fitted skin.');
-    points.push({i,v});
-  }
-  return points.sort((a,b)=>a.v.x-b.v.x);
-}
 const projected=p=>p.clone().project(arena.camera).toArray();
-function contact({from,to}){
-  const a=patch(arena.actors[seat],from),b=patch(arena.actors[1-seat],to);
-  let best=null,min=Infinity,left=0;
-  for(const p of a){
-    while(left<b.length&&b[left].v.x<p.v.x-min)left++;
-    for(let j=left;j<b.length&&b[j].v.x<=p.v.x+min;j++){
-      const d=p.v.distanceTo(b[j].v);
-      if(d>=min)continue;
-      min=d;
-      best={tick:m.tick,from,to,vertices:[a.length,b.length],indices:[p.i,b[j].i],gapM:d,
-        worldM:[p.v.toArray(),b[j].v.toArray()],ndc:[projected(p.v),projected(b[j].v)]};
-    }
-  }
-  return best;
-}
 const names=['pelvis','chest','head','leftHand','rightHand','leftFoot','rightFoot'];
 function observe(){
   if(context){
@@ -147,13 +114,13 @@ function draw(){
     return Object.fromEntries(names.map(k=>[k,actor.bones[k].matrixWorld.elements.slice(12,15)]));
   });
   const ndc=bodies.map(b=>['head','chest','pelvis'].map(k=>projected(new Vector3(...b[k]))));
-  if(context)return context.inspect(canvas,arena.actors,visual,bodies,ndc,v.renderFrame);
+  if(context)return context.inspect(canvas,arena.actors,visual,bodies,ndc,v.renderFrame,projected);
   frames.push({tick:m.tick,poseTick:v.poseTick,index:v.renderFrame,bodies,ndc,
     modes:visual.players.map(p=>p.mode),move:f.action??null,instance:f.actionInstance});
   const row=trace.report().rows.find(r=>r.start?.tick===start);
   if(!row)return;
   const result=row.results[0],tick=m.tick;
-  if(result?.pose?.geometry&&result.tick===tick)skin=contact(result.pose.geometry);
+  if(result?.pose?.geometry&&result.tick===tick)skin=skinDistance(arena.actors[seat],arena.actors[1-seat],result.pose.geometry,tick,projected);
   const phase=result?.tick===tick?'contact':!result&&f.age>=1?'entry':
     tick===result?.tick+3?'response':row.end&&visual.players.every(p=>p.mode==='ready')?'ready':
     row.end&&f.mode==='attack'&&f.actionInstance>row.start.instance?'next':null;

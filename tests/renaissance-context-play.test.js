@@ -99,6 +99,16 @@ test('trusted keys, reversal and paired WebGL recovery on the actual submitted f
       assert.equal(result.rows[0].early,false);
       assert.equal(result.rows[1].early,true);
       assert.ok(result.rows[0].supportSamples>0);
+      assert.equal(result.rows[0].surface.status,'observed',JSON.stringify(result.rows[0].surface));
+      assert.equal(result.rows[1].surface.status,'denied');
+      for(const alter of [
+        r=>r.lift=null,r=>r.lift.patches.reverse(),r=>r.lift.patches[0][0].tick--,
+        r=>r.contact.landing.samples.pop(),r=>r.contact.landing.floor=-.67
+      ]){
+        const copy=structuredClone(receipts);
+        alter(copy[0]);
+        assert.equal(compareContextPlay(sample,plans,copy).rows[0].surface.status,'held');
+      }
       for(const alter of [
         r=>r.opening.state='other',r=>r.events[0].trusted=false,r=>r.inputs.pop(),
         r=>r.contact.event.n++,r=>r.contact.hp[0]--,r=>r.frames.pop(),

@@ -1,6 +1,7 @@
 import {isDeepStrictEqual as same} from 'node:util';
 import {hash} from '../dockyard/workspace.mjs';
 import {articulationFrom} from '../standing-strike-audit.mjs';
+import {contextSurface} from './context-surface-audit.mjs';
 import {actionKeys} from './context-keys.mjs';
 import {contextDelivery} from './context-play-plan.mjs';
 import {digest} from './standing-play-plan.mjs';
@@ -99,7 +100,7 @@ export function assessContextPlay(card,source,audit,p,r){
   return {reply:p.reply,...(p.comparison?{comparison:p.comparison}:{}),status:issues.length?'held':'observed',issues,early,start:p.start,contact:p.at,
     event:p.actual.event.n,outcome:audit.contact.outcome,loss:audit.loss,ready:p.ready,next:p.next,
     frames:frames.length,images:r.shots.length,attackM,responseM,outside:outside.length,gapMm:gap??null,
-    supportSamples:support.length,peakSupportMm:support.length?Math.max(...support):null,
+    surface:contextSurface(card,p,r),supportSamples:support.length,peakSupportMm:support.length?Math.max(...support):null,
     crossEngine:{identical:same(r.states,p.states),firstDifference:mismatch<0?null:mismatch+1,
       node:digest(p.states),browser:digest(r.states)},sha256:digest(r)};
 }

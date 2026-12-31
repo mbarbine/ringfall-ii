@@ -15,9 +15,12 @@ export function support(owner,receiver,a){
   const stage=throwStage(a);
   if(stage<.32||stage>.49)return;
   const hands=[];
+  // supportGrip records its center on a contact for palm orientation.
+  // Never let a readout overwrite a contact on the submitted actors.
+  const proxy={...owner,contacts:owner.contacts.map(c=>({...c,gripCenter:new Vector3()}))};
   for(const i of [0,1]){
     const target=new Vector3();
-    if(supportGrip(target,owner,receiver,a,i))
+    if(supportGrip(target,proxy,receiver,a,i))
       hands.push(mm(target.distanceTo(point(owner.contacts[i].arm.tip))));
   }
   if(hands.length)return hands;
