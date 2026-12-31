@@ -2,6 +2,7 @@
 // Exercise the public controls and inspect receipts from the real render loop.
 import {test,expect} from '@playwright/test';
 import {openDeskSection} from './desk-navigation.mjs';
+import {pinQuickOpeningSeed} from './quick-opening-booking.mjs';
 import {strikeBaseline,freshStrike} from './fresh-strike.mjs';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
@@ -72,8 +73,10 @@ for(const fighter of ['chad','holly_claw'])test(`${fighter} local singles expose
   await page.locator('#opponent').selectOption('dale');
   await page.locator('#venue').selectOption('dome');
   await highDetail(page);
-  // Quick match starts at its first visible frame. Submit the punch as
-  // soon as the controls open, before doing optional metadata reads.
+  // Ask a reproducible question about rendered strikes. An unseeded
+  // opponent can legally land a kick and grab during the first press.
+  // The original interrupting booking has its own authority regression.
+  await page.evaluate(pinQuickOpeningSeed,17);
   await page.locator('#quick').click();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
   const before=strikeBaseline((await evidence(page)).visual);
@@ -84,6 +87,7 @@ for(const fighter of ['chad','holly_claw'])test(`${fighter} local singles expose
     {timeout:15000,intervals:[16,32,50]}).toBeDefined();
   await expect.poll(async()=>(await evidence(page)).gameplay.latest?.tick??0,{timeout:15000}).toBeGreaterThan(30);
   const seen=await evidence(page);
+  expect(seen.gameplay.metadata.seed).toBe(17);
   expect(seen.gameplay.latest.players[0].id).toBe(fighter);
   const started=freshStrike(seen.visual,before,'punch');
   const row=seen.trace.rows.find(r=>r.pressId===started.pressId);

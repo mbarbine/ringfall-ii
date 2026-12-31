@@ -16,8 +16,8 @@ import {floorStrikePolicy} from '../src/strike-context.js';
 import {surfaceImpactPolicy} from '../src/surface-impact.js';
 import {gripPolicy} from '../src/grip-policy.js';
 
-function quick(seed){
-  return createMatch({...quickMatchOptions({...openingCard,seed,adrenaline:adrenalineDefaults}),
+function quick(seed,fighter='chad'){
+  return createMatch({...quickMatchOptions({...openingCard,ids:[fighter,'dale'],seed,adrenaline:adrenalineDefaults}),
     equipmentPolicy,traversal:meshPolicy,holdCorner:true,kineticPolicy,portableStrikes:portableStrikePolicy,
     guardPolicy,groundStrikes:groundStrikePolicy,ringside:ringsidePolicy,strikeFalls:true,
     strikeContact:floorStrikePolicy,impactPolicy:surfaceImpactPolicy,spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy});
@@ -70,4 +70,47 @@ test('the focus booking starts a real Punch at every opening tick through 147 wi
   }
   step(m,{0:idle});
   assert.ok(m.events.some(e=>e.t===148&&e.slot===1&&e.outcome==='hit'));
+});
+
+test('the live learning card cancels a recovery press once when the next grip takes ownership',()=>{
+  const m=quick(1736210956),f=m.players[0];
+  for(let i=1;i<=155;i++){
+    step(m,{0:i===33?punch(1):idle});
+    if(i===30){
+      assert.ok(m.events.some(e=>e.t===30&&e.slot===1&&e.move==='curb_low_kick'&&e.outcome==='hit'));
+      assert.equal(f.mode,'stun');
+    }
+    if(i===33){
+      assert.equal(inputCaption(f,i,m.events.at(-1)?.t),'Punch queued');
+      assert.equal(f.pendingPresses.length,1);
+    }
+    if(i===35){
+      assert.ok(m.events.some(e=>e.t===35&&e.slot===1&&e.type==='grip'));
+      assert.equal(f.mode,'held');
+      assert.equal(f.pendingPresses.length,0);
+    }
+    if(i>35)assert.notEqual(f.actionPressId,1);
+  }
+  assert.deepEqual(f.inputReceipts.map(e=>[e.pressId,e.act,e.pressedAt,e.tick,e.status,e.reason]),[
+    [1,'punch',33,33,'queued','recovery'],
+    [1,'punch',33,35,'canceled','interrupted']
+  ]);
+});
+
+test('both learning cards keep the original strike instance long enough for a visual check',()=>{
+  for(const fighter of ['chad','holly_claw']){
+    const m=quick(17,fighter);
+    for(let i=1;i<=120;i++){
+      const trial=structuredClone(m),f=trial.players[0];
+      step(trial,{0:punch(1)});
+      const instance=f.actionInstance;
+      assert.equal(f.inputReceipts[0]?.status,'started');
+      for(let tick=0;tick<6;tick++){
+        step(trial,{0:idle});
+        assert.equal(f.mode,'attack');
+        assert.equal(f.actionInstance,instance);
+      }
+      step(m,{0:idle});
+    }
+  }
 });
