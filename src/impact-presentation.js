@@ -14,18 +14,33 @@ export function selectImpactWash(events, tick, players) {
   // Native receipts are tick ordered. Seek to the displayed prefix before
   // applying the existing 64-event budget; live frames keep the fast path.
   let end = events.length;
-  const lastClock = events[end - 1]?.t;
-  let seekFallback = end > 0 && !authorityTick(lastClock);
-  if (!seekFallback && lastClock > tick) {
-    let low = 0, high = end;
-    while (low < high) {
-      const mid = low + Math.floor((high - low) / 2);
-      const clock = events[mid]?.t;
-      if (!authorityTick(clock)) { seekFallback = true; break; }
-      if (clock <= tick) low = mid + 1;
-      else high = mid;
+  let boundary = end, clock = events[boundary - 1]?.t;
+  const tailLimit = Math.max(0, end - 16);
+  // Sparse malformed tail receipts do not justify scanning the whole tape.
+  while (boundary > tailLimit && !authorityTick(clock)) {
+    boundary--;
+    if (boundary > tailLimit) clock = events[boundary - 1]?.t;
+  }
+  let seekFallback = end > 0 && boundary === tailLimit;
+  if (!seekFallback && boundary > 0) {
+    if (clock <= tick) end = boundary;
+    else {
+      let low = 0, high = boundary;
+      while (low < high) {
+        const mid = low + Math.floor((high - low) / 2);
+        const limit = Math.min(high, mid + 16);
+        let probe = mid;
+        clock = events[probe]?.t;
+        while (!authorityTick(clock) && ++probe < limit) clock = events[probe]?.t;
+        if (probe === limit) {
+          // No valid receipt in the bounded window: retain the exact fallback.
+          if (limit < high) { seekFallback = true; break; }
+          high = mid;
+        } else if (clock <= tick) low = probe + 1;
+        else high = mid;
+      }
+      if (!seekFallback) end = low;
     }
-    if (!seekFallback) end = low;
   }
   // An invalid boundary cannot establish an observed prefix. Find the last
   // eligible integer receipt before applying the unchanged presentation budget.
