@@ -50,6 +50,10 @@ function dispatch(m,entry){
 }
 export function releaseRopeFollowup(m,f,p,command,note){
  let entry=held.get(m);
+ // Quiet a retry before any cancellation can discard its press watermark.
+ // A canceled reservation must never return the old edge as a fresh action.
+ // Preserve continuous controls and do not compare IDs across owners.
+ if(entry?.owner===f.slot&&command.act&&identified(command)&&command.pressId<=entry.lastPressId)command=idle(command);
  const allowed=m.version>=39&&m.phase==="live"&&m.options.mode==="singles"&&!m.pin&&!m.lock&&
    !m.standCount&&!m.intermission&&!m.result&&!f.eliminated&&!!p&&!p.eliminated;
  if(!allowed||command.guard||command.neutral){
@@ -68,9 +72,6 @@ export function releaseRopeFollowup(m,f,p,command,note){
      close(m,expired?'expired':'canceled',expired?'crossing-expired':invalidTarget||invalidTail?'target-changed':'interrupted');
      entry=null;
    }else{
-     // A repeated physical edge cannot replace or rebook an existing reservation.
-     // Keep its continuous controls, and continue draining on the legal floor.
-     if(command.act&&identified(command)&&command.pressId<=entry.lastPressId)command=idle(command);
      const pair=ordinary(command)&&entry.queue.every(row=>ordinary(row.command))&&upright.has(p.mode);
      if(command.act&&!pair){
        close(m,'canceled','replaced');entry=null;
