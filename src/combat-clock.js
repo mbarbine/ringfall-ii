@@ -18,6 +18,9 @@ export function impactPaintGate(pending,match,network,now,singleStep,realTime,pa
  // deadline passed. Timer-only service can expire it so input never waits
  // indefinitely for frames. Match/tick identity above rejects stale poses.
  if(pending.strikePose)return (painting || elapsed<impactPaintDeadline)?"wait":"clear";
+ // A modern contact already due for a draw must not advance past its exact
+ // tick merely because the animation callback arrived after the timer deadline.
+ if(painting&&realTime&&match.version===39&&match.phase==="live")return "wait";
  if(realTime&&elapsed>=impactPaintDeadline)return "clear";
  return elapsed<impactPaintDeadline||!singleStep?"wait":"clear";
 }
