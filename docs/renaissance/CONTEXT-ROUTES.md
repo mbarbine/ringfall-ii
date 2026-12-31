@@ -58,3 +58,20 @@ The immutable `<id>-<seat>.json` payload contains the selected card, primary run
 These headless runs use tick-derived input timing. They cannot establish device behavior, rendered latency, sound, camera visibility, every matchup or refusal, human review or the [F00–F10 engineering receipts](../TESTING.md#engineering-acceptance-before-user-testing). The measured snapshot and review status stay separate from production.
 
 Run the focused checks with `node --test --test-concurrency=1 tests/renaissance-routes-context.test.js`.
+
+## Local keyboard and WebGL observations
+
+The [keyboard job](../../tools/renaissance/context-play-job.mjs) regenerates the ordinary route on a clean checkout. It requires the exact command at a real keyboard edge, including the Guard and Run modifiers, and replays the full authority state at every tick before scheduling Chromium. A direction between keys, missing binding, simultaneous movement on both controllers, comparison label or arranged prop opening receives no keyboard observation. The planner preserves the prior analog record.
+
+```sh
+node tools/renaissance/context-play-job.mjs --out "$PRIVATE/paired" --pick dockyard_powerslam --pick yard_upper
+node tools/renaissance/context-play-job.mjs --resume "$PRIVATE/paired" --pick dockyard_powerslam --pick yard_upper --verify
+node tools/renaissance/context-play-job.mjs --resume "$PRIVATE/paired"
+node tools/renaissance/context-play-job.mjs --resume "$PRIVATE/paired" --verify
+```
+
+Use a private output parent outside the checkout and the same Node and Chromium versions on resume. A pick covers both seats. `--shard 1/4` selects one part of the ID inventory. Only the full schedule writes `summary.json`. Every attempted branch gets its own immutable checkpoint. The key binds the exact source, control case, outcome, opening and planned command sequence. The separate verifier rereads the job and compares the recomputed observations against the original summary. To run the targeted browser test use `FRWF_CONTEXT_PLAY_BROWSER=1 node --test tests/renaissance-context-play.test.js`.
+
+The page accepts a native opening, input owner and observation times. The browser [samples](../../tools/renaissance/context-play-frame.mjs) the same actors and [landmarks](../../tools/renaissance/context-landmarks.mjs) used by the fitted replay. A cast can show approach, grip, start, load, apex, descent, contact, reaction, both wrestlers ready and the next accepted Punch. An earlier reversal can deny the throw before its start. That branch has no throw to measure. A deliberate Grab miss has no paired defense.
+
+The [checks](../../tools/renaissance/context-play-evidence.mjs) require the actual trusted key events, capture and dispatch IDs, matching translated commands, event and HP, exact decision clock, continuous WebGL submissions and exact in-browser replay. Both branches must agree until the detected intervention. Full-state differences across engines remain visible separately. A projected landmark still in frame may be hidden by an object. Neither a wrist target nor a landmark separation proves surface contact. Results are local diagnostics and supply no release, physical device, latency, desktop menu or F acceptance.

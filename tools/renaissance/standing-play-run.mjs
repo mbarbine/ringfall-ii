@@ -4,15 +4,17 @@ import {openDeskSection} from '../../tests/browser/desk-navigation.mjs';
 import {tapPrimary} from '../../tests/browser/native-touch-observer.mjs';
 import {openingCard,pinQuickOpeningSeed,readQuickOpeningBooking} from '../../tests/browser/quick-opening-booking.mjs';
 import {delivery} from './standing-play-plan.mjs';
+import {actionKeys} from './context-keys.mjs';
 
 const origin='http://127.0.0.1:4206';
 const host='/tools/renaissance/standing-play-';
 async function harness(page,request,plan){
   await page.goto(origin+host+'page.html');
   await page.waitForFunction(()=>!!window.standingPlay);
+  const context=request.host==='context'?request.observer:undefined;
   await page.evaluate(r=>window.standingPlay.begin(r),{options:plan.options,seat:request.seat,
-    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,pointer:request.pointer,book:request.book});
-  for(const r of delivery(plan.strokes).rows){
+    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,pointer:request.pointer,book:request.book,context});
+  for(const r of delivery(plan.strokes,context?actionKeys:undefined).rows){
     if(r.type==='owner')await page.locator('#owner-'+r.slot).click();
     else if(r.type==='pointerdown'){
       const bounds=await page.locator('#stick').boundingBox();
@@ -114,7 +116,7 @@ export async function withPlayBrowser(use,bundle=null){
         const receipt=await Promise.race([timeout,request.host==='desk'?desk(page,request):harness(page,request,plan)]);
         // Drop GPU resources after the evidence is copied, before opening
         // the next full arena. Never replace a failed frame or attempt.
-        if(request.host==='harness')await Promise.race([timeout,page.evaluate(()=>window.standingPlay.release())]);
+        if(request.host!=='desk')await Promise.race([timeout,page.evaluate(()=>window.standingPlay.release())]);
         return {...receipt,browser:browser.version(),errors:[...errors]};
       }finally{clearTimeout(timer);await context.close();}
     }

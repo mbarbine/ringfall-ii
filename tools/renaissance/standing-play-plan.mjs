@@ -95,7 +95,7 @@ export function appendRun(list,tick,entry){
 
 // Keep directional modifiers down across adjacent samples. Release all
 // held keys before changing owner. Actions always use a complete tap.
-export function delivery(strokes){
+export function delivery(strokes,actions=keyFor){
   const rows=[],edges=[],held=new Set();
   let slot=null,tick=0,stick=0;
   const edge=(type,code)=>{const e={type,slot,tick,code};rows.push(e);edges.push(e);};
@@ -116,7 +116,7 @@ export function delivery(strokes){
     }
     for(const code of keys)if(!held.has(code)){
       edge('keydown',code);
-      if(Object.values(keyFor).includes(code)){
+      if(Object.values(actions).includes(code)){
         if(r.count!==1)throw Error('Repeated standing action.');
         edge('keyup',code);
       }else held.add(code);

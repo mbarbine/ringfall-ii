@@ -1,52 +1,16 @@
 // Pose only after reconstructing the original match, including all setup.
 // World-space body samples and family landmarks are not pixel or collision proof.
-import {Vector3,Line3} from 'three';
 import {preload,fittedActor} from '../grip-continuity.mjs';
 import {poseCard} from '../../src/ensemble.js';
-import {throwStage} from '../../src/performance.js';
-import {supportGrip} from '../../src/grip-fit.js';
-import {arcs} from '../../src/infighting.js';
 import {articulationFrom,rigSample} from '../standing-strike-audit.mjs';
-import {flightLandmarks} from '../flight-landmarks.js';
-import {airLandmarks} from '../aerial-landmarks.js';
-import {landmarks as groundLandmarks} from '../ground-landmarks.js';
 import {digestFile} from '../dockyard/workspace.mjs';
 import art from '../../src/data/visuals.json' with {type:'json'};
 import {verifyContext} from './routes-context-drive.mjs';
 import {openContext} from './routes-context-cards.mjs';
+import {support,contactSample} from './context-landmarks.mjs';
 
-const point=bone=>bone.getWorldPosition(new Vector3());
 const mm=v=>Math.round(v*1000);
-const coords=v=>v.toArray().map(mm);
 const raw=(body)=>Object.fromEntries(Object.entries(body).map(([key,v])=>[key,v.map(mm)]));
-function support(owner,receiver,a){
-  if(a.mode!=='throw'||a.rear||a.rack)return;
-  const stage=throwStage(a);
-  if(stage<.32||stage>.49)return;
-  const hands=[];
-  for(const i of [0,1]){
-    const target=new Vector3();
-    if(supportGrip(target,owner,receiver,a,i))
-      hands.push(mm(target.distanceTo(point(owner.contacts[i].arm.tip))));
-  }
-  if(hands.length)return hands;
-}
-function contactSample(card,a,b,f,event){
-  if(!['hit','block'].includes(event.outcome))return null;
-  if(card.kind==='inside'&&f.inside?.id===card.id){
-    const arc=arcs[card.id],side=f.inside.side<0?0:1,limb=a.contacts[side];
-    const tip=point(card.id==='tie_headbutt'?a.bones.head:arc.knee?limb.leg.lower:limb.arm.tip);
-    const goal=event.outcome==='block'?point(b.contacts[1-side].arm.tip):arc.zone==='head'?point(b.bones.head):
-      new Line3(point(b.bones.pelvis),point(b.bones.chest)).closestPointToPoint(tip,true,new Vector3());
-    return {kind:'clinch',gap:mm(tip.distanceTo(goal)),tip:coords(tip),target:coords(goal)};
-  }
-  if(event.outcome!=='hit')return null;
-  if(card.kind==='perch')return {kind:'aerial',...airLandmarks(a,b,card.id)};
-  if(card.kind==='mat')return {kind:'ground',...groundLandmarks(a,b,card.id)};
-  if(card.category==='flight'&&card.role!=='transfer')
-    return {kind:'flight',...flightLandmarks(a,b,card.id)};
-  return null;
-}
 
 export async function fitContext(card,result,audit){
   const early=result.reply==='grip-counter'?result.grip:result.reply==='carry-escape'?result.carry:null;

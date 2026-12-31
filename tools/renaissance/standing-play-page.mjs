@@ -14,6 +14,10 @@ import {graphics,thumbnail} from './standing-play-frame.mjs';
 import {decisionClock} from './standing-play-clock.mjs';
 import {openBookTrial} from './standing-book.mjs';
 
+import {contextFrames} from './context-play-frame.mjs';
+import {actionKeys} from './context-keys.mjs';
+
+let context=null;
 const canvas=document.querySelector('#arena'),clock=document.querySelector('#clock');
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const trace=createCombatTrace(32),audit=createVisualActionAudit(32);
@@ -28,7 +32,8 @@ const sha=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',ne
 
 function trusted(e){
   if(!ready)return;
-  if(events.length>=512||!e.isTrusted||e.repeat||!/^Key[WASDIJKBVHL]$|^ShiftLeft$/.test(e.code)){
+  const mapped=/^Key[WASDIJKBVHL]$|^ShiftLeft$/.test(e.code)||context&&Object.values(actionKeys).includes(e.code);
+  if(events.length>=512||!e.isTrusted||e.repeat||!mapped){
     failed=true;return;
   }
   events.push({type:e.type,slot:active,tick:m.tick,code:e.code,at:e.timeStamp,trusted:e.isTrusted});
@@ -62,7 +67,8 @@ const inputs=[0,1].map(slot=>{
   });
   const input=new Input(()=>ready&&(sampling||active===slot),null,null,()=>currentRules);
   input.onTrace=(entry,device)=>{
-    if(slot===seat)trace.capture(entry,device,slot,m.tick,performance.now(),m.players[slot].mode);
+    if(context)context.capture(slot,entry,device,m.tick);
+    else if(slot===seat)trace.capture(entry,device,slot,m.tick,performance.now(),m.players[slot].mode);
     else failed=true;
   };
   return input;
@@ -105,6 +111,10 @@ function contact({from,to}){
 }
 const names=['pelvis','chest','head','leftHand','rightHand','leftFoot','rightFoot'];
 function observe(){
+  if(context){
+    inputs.forEach((input,i)=>input.observeAuthority(m.players[i]));
+    return;
+  }
   const f=m.players[seat];
   inputs[seat].observeAuthority(f);
   audit.receipts(f);
@@ -120,15 +130,18 @@ function draw(){
       'context lost':JSON.stringify({presented,owner:v.owner,current:v.current,pose:v.poseTick,
       submitted:v.tick,frame:v.renderFrame,before:v.renderBefore,quality:arena.quality}))+').');
   const f=visual.players[seat],at=performance.now();
-  const sample=audit.frame(f,arena.actors[seat],at);
-  trace.frame(visual,arena.actors,sample,at);
-  if(m.tick<start-4)return;
-  check(frames.length<192,'Standing observation exceeds its window.');
+  if(!context){
+    const sample=audit.frame(f,arena.actors[seat],at);
+    trace.frame(visual,arena.actors,sample,at);
+    check(frames.length<192,'Standing observation exceeds its window.');
+  }
+  if(m.tick<(context?.first??start-4))return;
   const bodies=arena.actors.map(actor=>{
     check(actor.root.visible,'Hidden actor.');
     return Object.fromEntries(names.map(k=>[k,actor.bones[k].matrixWorld.elements.slice(12,15)]));
   });
   const ndc=bodies.map(b=>['head','chest','pelvis'].map(k=>projected(new Vector3(...b[k]))));
+  if(context)return context.inspect(canvas,arena.actors,visual,bodies,ndc,v.renderFrame);
   frames.push({tick:m.tick,poseTick:v.poseTick,index:v.renderFrame,bodies,ndc,
     modes:visual.players.map(p=>p.mode),move:f.action??null,instance:f.actionInstance});
   const row=trace.report().rows.find(r=>r.start?.tick===start);
@@ -149,9 +162,14 @@ async function tick(){
   sampling=true;
   try{raw=Object.fromEntries(inputs.map((input,i)=>[i,input.sample(m.players[i],m.version)]));}
   finally{sampling=false;}
-  const sent=direction?direction.send(m,seat,raw[seat]):localCombatCommand(m,m.players[seat],m.players[1-seat],raw[seat],venues.dome,rushRoute,canCover,legalLocalSenton);
-  inputs[seat].noteTranslation(raw[seat],sent);
-  const packet={...raw,[seat]:sent},value={raw,packet};
+  const packet={...raw},value={raw,packet};
+  for(const i of context?[0,1]:[seat]){
+    if(context&&!raw[i].act)continue;
+    const sent=direction?direction.send(m,i,raw[i]):localCombatCommand(m,m.players[i],m.players[1-i],raw[i],
+      venues[m.options.venue],rushRoute,canCover,legalLocalSenton);
+    inputs[i].noteTranslation(raw[i],sent);
+    packet[i]=sent;
+  }
   const old=tape.at(-1);
   if(old&&JSON.stringify(value)===JSON.stringify(old.value))old.count++;
   else tape.push({tick:m.tick+1,count:1,value:structuredClone(value)});
@@ -172,10 +190,16 @@ async function tick(){
 window.standingPlay={
   async begin(request){
     const {options,local}=request;
-    check(!m&&options.rules===currentRules&&currentRules===39&&options.mode==='singles'&&options.venue==='dome'&&
+    check(!m&&options.rules===currentRules&&currentRules===39&&options.mode==='singles'&&
+      (options.venue==='dome'||request.context&&options.venue==='yard')&&
       options.ids.length===2&&HZ===60&&DT===1/60&&[0,1].includes(request.seat)&&
       Number.isSafeInteger(request.start)&&request.start>0&&request.start<=1024,'Invalid opening.');
     seat=request.seat;start=request.start;
+    if(request.context){
+      check(!request.book&&!request.arithmetic&&!request.pointer,'Unexpected context modifier.');
+      context=contextFrames(request.context,seat);
+      document.querySelector('nav strong').textContent='Paired play';
+    }
     if(request.pointer===true){
       pad.hidden=false;
       document.body.classList.add('with-stick');
@@ -228,6 +252,7 @@ window.standingPlay={
     check(ready&&!failed&&pointer===null&&inputs.every(i=>!i.held.size&&!i.edges.length&&!i.stick.x&&!i.stick.z),
       'Unreleased input.');
     ready=false;
+    if(context)return {opening,graphics:graphics(canvas),events,tape,states,replayed,decisions,ticks:m.tick,...context.read()};
     return {opening,graphics:graphics(canvas),events,tape,states,replayed,decisions,frames,shots,skin,
       ...(bookTrial?{books:bookTrial.report()}:{}),
       trace:trace.report(),audit:audit.report(),ticks:m.tick};
