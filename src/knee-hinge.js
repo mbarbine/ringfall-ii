@@ -68,6 +68,42 @@ export function chamberMinimum(first,rise){
   return first*(-.32+.99*smooth((rise+.35)/.65));
 }
 
+// Signed distance the solved knee sits in front of the hip-to-ankle
+// line, measured along the pelvis facing. A knee folds backward from
+// that line, never forward past it, so a reading beyond a centimetre
+// behind the line is a knee bent the wrong way, however it got there.
+// Returns null when the leg is too straight or the facing is too
+// aligned with the leg to judge a side.
+export function kneeSide(actor,foot){
+  const leg=foot?.leg;
+  if(!leg)return null;
+  leg.upper.getWorldPosition(origin);
+  leg.lower.getWorldPosition(knee);
+  leg.tip.getWorldPosition(ankle);
+  line.subVectors(ankle,origin);
+  const span=line.length();
+  if(span<1e-5)return null;
+  line.divideScalar(span);
+  across.subVectors(knee,origin).addScaledVector(line,-across.dot(line));
+  if(across.length()<1e-4)return null;
+  front.set(0,0,1).applyQuaternion(actor.pivot.getWorldQuaternion(world));
+  front.addScaledVector(line,-front.dot(line));
+  if(front.lengthSq()<1e-6)return null;
+  return across.dot(front.normalize());
+}
+
+// Poses outside an attack place the knee by inherited pole, with no
+// anatomical side check: a knee that crosses behind the hip-to-ankle
+// line while nearly straight keeps that side through every later
+// solve. Refit a clearly wrong-side knee on the same pelvis-frame
+// plane fitKnee solves for strikes, leaving correct knees untouched.
+export function correctKneeSide(actor,foot,tick){
+  const side=kneeSide(actor,foot);
+  if(side===null||side>=-0.01)return false;
+  fitKnee(actor,foot,tick,null);
+  return true;
+}
+
 // On the long front kick, swivelling away from the opposite leg also
 // changes how high the thigh sits. Checking only the starting rise can
 // send the knee to the far side of the circle on consecutive frames.

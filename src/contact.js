@@ -1,6 +1,6 @@
 import {strikeApproach} from "./strike-approach.js";
 import {fitForearm} from "./forearm-roll.js";
-import {fitKnee,freightHinge} from "./knee-hinge.js";
+import {correctKneeSide,fitKnee,freightHinge} from "./knee-hinge.js";
 import {sparringHand} from "./sparring.js";
 import {guardFoot} from "./combat-entry.js";
 import {defensiveStep} from "./defensive-step.js";
@@ -2258,6 +2258,9 @@ export function finishContacts(actor,tick,f,soleWeight=0) {
       (f.flight && !f.flight.finish || actor.kickingSide===foot.side && !f.airFrom))
       fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock ||
         drivesKnee(actor,foot) || profile);
+    // Any other pose inherits its knee side from the incoming pose.
+    // A knee left behind the hip-to-ankle line is refit anatomically.
+    else if(foot.leg)correctKneeSide(actor,foot,tick);
     // The fitted hinge sets the instep relative to the shin. Level the
     // returning sole in its final frame, preserving the solved ankle.
     if(soleWeight && freightHinge(actor,foot)){
