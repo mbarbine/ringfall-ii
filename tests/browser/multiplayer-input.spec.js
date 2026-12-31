@@ -74,10 +74,21 @@ async function quality(page,profile='cinema') {
   await page.getByRole('button',{name:'Back',exact:true}).click();
 }
 
-async function attack(page,observation,{touch=false,act='punch'}={}) {
-  await page.bringToFront();
+function installRoomPad(){
+  const pad={id:'Local controller',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],
+    buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+}
+
+async function attack(page,observation,{touch=false,act='punch',gamepad=false,concurrent=false}={}) {
+  if(!concurrent)await page.bringToFront();
   const before=observation.sent.length;
-  if(touch)await page.getByRole('button',{name:act==='punch'?'Punch':'Kick',exact:true}).tap();
+  if(gamepad)await page.evaluate(button=>new Promise(resolve=>{
+    const b=navigator.getGamepads()[0].buttons[button];
+    b.pressed=true;b.value=1;
+    setTimeout(()=>{b.pressed=false;b.value=0;resolve();},85);
+  }),act==='punch'?0:1);
+  else if(touch)await page.getByRole('button',{name:act==='punch'?'Punch':'Kick',exact:true}).tap();
   else await page.keyboard.press(act==='punch'?'j':'k');
   await expect.poll(()=>observation.sent.length,{timeout:10000}).toBeGreaterThan(before);
   const edge=observation.sent[before];
@@ -95,7 +106,7 @@ async function attack(page,observation,{touch=false,act='punch'}={}) {
       return presented?.end?.mode;
     },{timeout:15000}).toBe('ready');
     expect(presented.seat).toBe(observation.seat);
-    expect(presented.input.device).toBe(touch?'touch':'keyboard');
+    expect(presented.input.device).toBe(gamepad?'gamepad':touch?'touch':'keyboard');
     expect(presented.start.instance).toBe(decision.actionInstance);
     expect(presented.start.tick).toBe(decision.tick);
     expect(presented.presentation?.frames).toBeGreaterThanOrEqual(2);
@@ -116,10 +127,11 @@ const seatReport=page=>page.evaluate(()=>({
   trace:window.frwfCombatTrace?.(),liveness:window.frwfGameplayEvidence?.(true)?.liveness,
   arenaAvailable:window.frwfArenaEvidence?.()!=null
 })).catch(()=>null);
-async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides,delayed=false}) {
+async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides,delayed=false,padSeat=null}) {
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
-  const guestContext=await browser.newContext({baseURL,viewport:mobileHost?{width:1280,height:800}:{width:390,height:844},
-    deviceScaleFactor:1,isMobile:!mobileHost,hasTouch:!mobileHost,reducedMotion:'no-preference'});
+  const mixed=padSeat!==null,mobileGuest=!mixed&&!mobileHost;
+  const guestContext=await browser.newContext({baseURL,viewport:mobileGuest?{width:390,height:844}:{width:1280,height:800},
+    deviceScaleFactor:1,isMobile:mobileGuest,hasTouch:mobileGuest,reducedMotion:'no-preference'});
   const guest=await guestContext.newPage(),hostRoom=observeRoom(host),guestRoom=observeRoom(guest);
   const results=[];
   const focusBackend={browser:browser.browserType().name(),requireLobbyBlur,forcedFocusDisabledFor:[],
@@ -127,6 +139,7 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
   const both=fn=>Promise.all([host,guest].map(fn));
   try {
     if(delayed)await both(p=>p.addInitScript(installDeliveryProbe));
+    if(mixed)await [host,guest][padSeat].addInitScript(installRoomPad);
     await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
     await quality(host);
     await host.locator('#player').selectOption(mobileHost?'holly_claw':'chad');
@@ -173,24 +186,48 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
       await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
       await both(p=>p.evaluate(()=>window.roomDelivery.begin()));
     }
-    // A ready host must retain the first edge while the phone is still loading.
-    const firstHost=await attack(host,hostRoom,{touch:mobileHost});
-    results.push({cycle:0,seat:0,input:mobileHost?'touch':'keyboard',decision:firstHost});
-    expect(firstHost.status,JSON.stringify(firstHost)).toBe('started');
-    expect(hostRoom.inputOrder.every((row,index,rows)=>!index||row.seq>rows[index-1].seq)).toBe(true);
-    await guest.bringToFront();
-    await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
-    expect(guestRoom.seat).toBe(1);expect(guestRoom.protocol).toBe('4');
-    const firstGuest=await attack(guest,guestRoom,{touch:!mobileHost});
-    results.push({cycle:0,seat:1,input:mobileHost?'keyboard':'touch',decision:firstGuest});
-    expect(firstGuest.status,JSON.stringify(firstGuest)).toBe('started');
-    // Standing at the opening distance still starts a complete, honest miss.
-    for(let cycle=1;cycle<3;cycle++) {
-      for(const [page,room,touch] of [[host,hostRoom,mobileHost],[guest,guestRoom,!mobileHost]]) {
-        await expect.poll(()=>room.latest?.players[room.seat]?.mode,{timeout:10000}).toBe('ready');
-        const decision=await attack(page,room,{touch,act:cycle===1?'kick':'punch'});
-        results.push({cycle,seat:room.seat,input:touch?'touch':'keyboard',decision});
-        expect(decision.status,JSON.stringify(decision)).toBe('started');
+    if(mixed){
+      await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
+      expect(guestRoom.seat).toBe(1);expect(guestRoom.protocol).toBe('4');
+      // Each context owns an independent controller sample or keyboard edge.
+      // Only the real server decides whether and when the two actions overlap.
+      for(let cycle=0;cycle<3;cycle++){
+        const act=cycle===1?'kick':'punch';
+        const outcomes=await Promise.allSettled([host,guest].map((page,i)=>
+          attack(page,[hostRoom,guestRoom][i],{act,gamepad:i===padSeat,concurrent:true})));
+        const failed=outcomes.find(o=>o.status==='rejected');
+        if(failed)throw failed.reason;
+        const [a,b]=outcomes.map(({value:decision},seat)=>{
+          results.push({cycle,seat,input:seat===padSeat?'gamepad':'keyboard',decision});
+          expect(decision.status).toBe('started');
+          return decision;
+        });
+        const traces=await both(seatReport);
+        const ends=traces.map((r,i)=>r.trace.rows.find(x=>x.pressId===[a,b][i].pressId).end.tick);
+        expect(Math.max(a.tick,b.tick)).toBeLessThan(Math.min(...ends));
+      }
+      for(const observation of [hostRoom,guestRoom])
+        expect(observation.inputOrder.every((row,i,rows)=>!i||row.seq>rows[i-1].seq)).toBe(true);
+    }else{
+      // A ready host must retain the first edge while the phone is still loading.
+      const firstHost=await attack(host,hostRoom,{touch:mobileHost});
+      results.push({cycle:0,seat:0,input:mobileHost?'touch':'keyboard',decision:firstHost});
+      expect(firstHost.status,JSON.stringify(firstHost)).toBe('started');
+      expect(hostRoom.inputOrder.every((row,index,rows)=>!index||row.seq>rows[index-1].seq)).toBe(true);
+      await guest.bringToFront();
+      await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
+      expect(guestRoom.seat).toBe(1);expect(guestRoom.protocol).toBe('4');
+      const firstGuest=await attack(guest,guestRoom,{touch:!mobileHost});
+      results.push({cycle:0,seat:1,input:mobileHost?'keyboard':'touch',decision:firstGuest});
+      expect(firstGuest.status,JSON.stringify(firstGuest)).toBe('started');
+      // Standing at the opening distance still starts a complete, honest miss.
+      for(let cycle=1;cycle<3;cycle++) {
+        for(const [page,room,touch] of [[host,hostRoom,mobileHost],[guest,guestRoom,!mobileHost]]) {
+          await expect.poll(()=>room.latest?.players[room.seat]?.mode,{timeout:10000}).toBe('ready');
+          const decision=await attack(page,room,{touch,act:cycle===1?'kick':'punch'});
+          results.push({cycle,seat:room.seat,input:touch?'touch':'keyboard',decision});
+          expect(decision.status,JSON.stringify(decision)).toBe('started');
+        }
       }
     }
     if(delayed){
@@ -226,9 +263,10 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
       mobileHost,hostEvidence:await seatReport(host),guestEvidence:await seatReport(guest),
-      scenario:delayed?'delayed-sample-callbacks':requireLobbyBlur?'lobby-focus-loss':'immediate-join',
+      scenario:mixed?'overlapping-controller-'+padSeat:delayed?'delayed-sample-callbacks':requireLobbyBlur?'lobby-focus-loss':'immediate-join',
       ...(delayed?{delivery:await both(p=>p.evaluate(()=>window.roomDelivery?.read()).catch(()=>null))}:{}),
-      scope:delayed?'Local Worker, delayed, dropped, duplicated and out-of-order compact sample callbacks. Commands unchanged. Browser touch emulation.':
+      scope:mixed?'Local Worker, virtual standard gamepad and Chromium keyboard in independent desktop contexts.':
+        delayed?'Local Worker, delayed, dropped, duplicated and out-of-order compact sample callbacks. Commands unchanged. Browser touch emulation.':
         requireLobbyBlur
         ?'Real local Worker with genuine lobby focus loss and a new neutral release, independent keyboard/touch browser contexts. No native GPU or physical phone claim.'
         :'Real local Worker immediate join with independent keyboard/touch browser contexts. No prior-blur, neutral-release recovery, native GPU or physical phone acceptance claim.',
@@ -256,6 +294,10 @@ test('desktop host and mobile guest can both attack immediately after joining',a
 
 test('desktop host and touch guest paint through delayed and reordered room samples',async({page,browser,baseURL},info)=>{
   await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,delayed:true});
+});
+
+for(const padSeat of [0,1])test('overlapping keyboard and gamepad in room seat '+padSeat,async({page,browser,baseURL},info)=>{
+  await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,padSeat});
 });
 
 test.describe('touch host',()=>{
