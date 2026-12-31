@@ -28,6 +28,24 @@ export function feedContact(m,seat){
 }
 
 const standing=f=>f?.mode==="attack"&&(f.strikeKey==="P"||f.strikeKey==="K");
+// The socket can stay responsive during a gap in animation callbacks.
+// Let a new four-tick packet request one ordinary draw of this seat's
+// standing attempt. Do not queue work, extrapolate or submit while the
+// preceding draw itself is expensive. The caller owns page visibility.
+export function roomStrikeDue(a,b,seat,now,frameAt,submittedAt){
+  if(!Number.isFinite(now)||!Number.isFinite(frameAt)||!Number.isFinite(submittedAt)||
+      now-frameAt<interval*1000/60 || now-submittedAt<1000/30)return false;
+  if(!a||!b||a.version!==currentRules||b.version!==currentRules||
+     a.phase!=="live"||b.phase!=="live"||a.options?.seed!==b.options?.seed||
+     !Number.isSafeInteger(seat)||seat<0||a.viewer!==seat||b.viewer!==seat||
+     !Number.isSafeInteger(a.tick)||!Number.isSafeInteger(b.tick)||
+     b.tick<=a.tick||b.tick-a.tick>interval)return false;
+  const f=b.players?.[seat],previous=a.players?.[seat];
+  // The last packet can straddle recovery. It may still interpolate
+  // the end of the attack, but a subsequent ready pair needs no draw.
+  return f?.slot===seat && previous?.slot===seat && (standing(f)||standing(previous));
+}
+
 export function createRoomPresentation(){
   let pending=null;
   function reset(){pending=null;}

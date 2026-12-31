@@ -83,8 +83,9 @@ import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTim
 import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
 import {roomReceiptView,roomMotionView} from "./room-input-readout.js";
-import {createRoomPresentation,feedContact} from "./room-presentation.js";
+import {createRoomPresentation,feedContact,roomStrikeDue} from "./room-presentation.js";
 const roomPresentation=createRoomPresentation();
+let roomSubmittedAt=0;
 import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
@@ -3298,7 +3299,7 @@ function entrancePose(){
   if(intro.royal)stage.royalArrival=Math.min(1,intro.time/3.25);
   return stage;
 }
-function drawFrame() {
+function drawFrame(roomSample=false) {
   // rAF's timestamp can predate the input microtask by a full GPU queue.
   // Sample the same monotonic clock on the input and rendering paths.
   const now = performance.now();
@@ -3356,7 +3357,9 @@ function drawFrame() {
     }else closeImpact();
   }
   if (screen === "game" && !paused) {
-    advancePlay(now,false,true);
+    // A late room draw only presents an already received sample. The
+    // normal frame and input timer retain exclusive command ownership.
+    if(!roomSample)advancePlay(now,false,true);
     if (ground) runtimeBoundary.stage("render",()=>drawArena(ground.m, dt));
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
@@ -3370,6 +3373,7 @@ function drawFrame() {
       timing?.begin(drawAt);
       runtimeBoundary.stage("render",()=>timing?drawArena(visual,dt,null,null,timing):drawArena(visual, dt));
       if(graphicsLost())return;
+      if(ws)roomSubmittedAt=performance.now();
       if(slowCard)slowFrames.submitted(slowCard,elapsed);
       if(combatLiveness && !replay && visual.phase==="live"){
         const done=performance.now();
@@ -3614,7 +3618,18 @@ async function online(existing,pass){
         // Keep admitted-seat decisions even when a slow paint misses a receipt page.
         observeRoomFrame(latest);
         highlights.record(latest);
-        if(active){match=latest;if(match.result)finish();}
+        if(active){
+          match=latest;
+          if(match.result)finish();
+          else if(msg.type==="sample" && ws && screen==="game" && !pageRetired &&
+              !paused && !graphicsBlocked && !document.hidden && !replay && !showing &&
+              !intro && !celebration && !ground &&
+              roomStrikeDue(netPrevious,match,seat,netArrival,frameAt,roomSubmittedAt)){
+            runtimeBoundary.run("room-paint",()=>match,()=>{
+              if(!runtimeBoundary.stage("graphics-check",graphicsLost))drawFrame(true);
+            });
+          }
+        }
       }
     }
     ws=joinRoom({code,host,onMessage:msg=>handle(msg).catch(e=>problem(e,token)),onLost});

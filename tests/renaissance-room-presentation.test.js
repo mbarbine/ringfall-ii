@@ -1,7 +1,7 @@
 // Simulate the real four-tick compact cadence through the published decoder.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createRoomPresentation,feedContact} from "../src/room-presentation.js";
+import {createRoomPresentation,feedContact,roomStrikeDue} from "../src/room-presentation.js";
 import {exchangeLabel} from "../src/exchange.js";
 import {createMatch,step,currentRules} from "../src/simulation.js";
 import {publicFrame,packFrame,readFrame,sampleFrame} from "../src/broadcast.js";
@@ -23,6 +23,30 @@ function packets(seat,act,outcome,viewer=seat){
   }
   return frames;
 }
+
+for(const seat of [0,1])test("a fresh strike packet can wake a stalled display once for seat "+seat,()=>{
+  const frames=packets(seat,"kick","short"),[a,b,c]=frames;
+  const due=(from,to,viewer=seat,now=200,frame=100,paint=125)=>
+    roomStrikeDue(from,to,viewer,now,frame,paint);
+  const original=structuredClone(frames);
+  assert.equal(due(a,b),true);
+  assert.equal(due(b,c),true);
+  assert.equal(due(a,b,seat,200,150),false,"normal frame cadence");
+  assert.equal(due(a,b,seat,200,100,186),false,"preceding draw just returned");
+  assert.equal(due(a,b,seat,201,200,200),false,"no immediate burst");
+  assert.equal(due(frames.at(-2),frames.at(-1)),false,"no active local attack");
+  assert.equal(due(a,b,1-seat),false);
+  for(const from of [null,b,c,{...a,viewer:1-seat},{...a,version:38},{...a,phase:"result"},
+      {...a,tick:NaN},{...a,options:{...a.options,seed:78}}])
+    assert.equal(due(from,b),false);
+  assert.equal(due(a,c),false,"no catch-up after loss");
+  for(const bad of [NaN,Infinity,-Infinity]){
+    assert.equal(due(a,b,seat,bad),false);
+    assert.equal(due(a,b,seat,200,bad),false);
+    assert.equal(due(a,b,seat,200,100,bad),false);
+  }
+  assert.deepEqual(frames,original);
+});
 
 for(const seat of [0,1])for(const act of ["punch","kick"])for(const outcome of ["hit","block","short"])
 test("seat "+seat+" "+act+" preserves the first movement and "+outcome+" extension during sparse room draws",()=>{
