@@ -9,8 +9,9 @@ import os
 import stat
 import tempfile
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from time import monotonic_ns
 from typing import Any
 
 
@@ -118,61 +119,117 @@ def require_live(deadline: str, *, now: datetime | None = None) -> datetime:
     return expiry
 
 
-def _reference_artifact(root: Path, relative: str, *, optional: bool = False) -> Path | None:
+def _reference_artifact(root: Path, relative: str, *, optional: bool = False, observe_directory=None) -> Path | None:
     # Validate lexical components before opening any evidence. Resolving a path
     # first would hide links, and exists() would hide a dangling optional link.
     path = Path(relative)
     if path.is_absolute() or not path.parts or ".." in path.parts:
         raise ValueError("Reference artifact path must stay within its declared root.")
     try:
-        if not stat.S_ISDIR(root.lstat().st_mode):
+        root_info = root.lstat()
+        if not stat.S_ISDIR(root_info.st_mode):
             raise ValueError("Reference root must be a real directory.")
+        if observe_directory is not None:
+            observe_directory(root, root_info)
         current = root
         for index, part in enumerate(path.parts):
             current = current / part
             final = index == len(path.parts) - 1
             try:
-                mode = current.lstat().st_mode
+                info = current.lstat()
+                mode = info.st_mode
             except FileNotFoundError:
                 if optional and final:
                     return None
                 raise
             if not (stat.S_ISREG(mode) if final else stat.S_ISDIR(mode)):
                 raise ValueError("Reference artifacts must be regular files in real directories.")
+            if not final and observe_directory is not None:
+                observe_directory(current, info)
         return current
     except OSError as error:
         raise ValueError("Reference artifact could not be inspected.") from error
 
 
 def verify_reference(reference: Path, source: Path) -> dict:
-    manifest = load_json(_reference_artifact(reference, "manifest.json"))
+    # Keep an elapsed-time floor for this verification. A wall-clock correction
+    # must not restore time already consumed against the original deadline.
+    anchor_tick = monotonic_ns()
+    anchor_wall = datetime.now(timezone.utc)
+
+    def check_deadline(deadline: str) -> None:
+        nonlocal anchor_tick, anchor_wall
+        tick = monotonic_ns()
+        if tick < anchor_tick:
+            raise ValueError("Reference verification monotonic clock moved backwards.")
+        projected = anchor_wall + timedelta(microseconds=(tick - anchor_tick) // 1000)
+        wall = datetime.now(timezone.utc)
+        if wall > projected:
+            anchor_wall, anchor_tick = wall, tick
+        require_live(deadline, now=max(wall, projected))
+
+    inspected: dict[Path, tuple[int, int, int, int, int]] = {}
+
+    def observe(path: Path) -> Path:
+        try:
+            info = path.lstat()
+        except OSError as error:
+            raise ValueError("Reference artifact changed during verification.") from error
+        identity = _file_identity(info)
+        if not stat.S_ISREG(info.st_mode) or inspected.setdefault(path, identity) != identity:
+            raise ValueError("Reference artifact changed during verification.")
+        return path
+
+    directories: dict[Path, tuple[int, int, int, int, int]] = {}
+
+    def observe_directory(path: Path, info: os.stat_result) -> None:
+        identity = _file_identity(info)
+        if not stat.S_ISDIR(info.st_mode) or directories.setdefault(path, identity) != identity:
+            raise ValueError("Reference directory changed during verification.")
+
+    def artifact(relative: str, *, optional: bool = False) -> Path | None:
+        return _reference_artifact(reference, relative, optional=optional, observe_directory=observe_directory)
+
+    manifest = load_json(observe(artifact("manifest.json")))
     if manifest.get("schema") != "frwf2.motion-reference.bundle.v1":
         raise ValueError("Unsupported reference bundle schema.")
     deadline = manifest["private_raw_reference_delete_no_later_than_utc"]
-    require_live(deadline)
-    if digest(source) != manifest["source"]["sha256"]:
+    check_deadline(deadline)
+    if digest(observe(source)) != manifest["source"]["sha256"]:
         raise ValueError("The selected source does not match the reference landmarks.")
     # A long hash or parse may cross the original private-data deadline.
     # Recheck between reads and before returning; never renew that deadline.
     for item in manifest["clips"]:
-        require_live(deadline)
-        clip = load_json(_reference_artifact(reference, item["clip_path"]))
+        check_deadline(deadline)
+        clip = load_json(observe(artifact(item["clip_path"])))
         if clip.get("training_eligible") is not False:
             raise ValueError("Reference-only processing requires explicit training_eligible=false.")
-    require_live(deadline)
-    checksum_file = _reference_artifact(reference, "SHA256SUMS", optional=True)
+    check_deadline(deadline)
+    checksum_file = artifact("SHA256SUMS", optional=True)
     if checksum_file is not None:
-        require_live(deadline)
-        with _regular_reader(checksum_file, "r", encoding="utf-8") as reader:
+        check_deadline(deadline)
+        with _regular_reader(observe(checksum_file), "r", encoding="utf-8") as reader:
             lines = reader.read().splitlines()
         for line in lines:
             if not line.strip():
                 continue
-            require_live(deadline)
+            check_deadline(deadline)
             expected, name = line.split(maxsplit=1)
-            if digest(_reference_artifact(reference, name.lstrip("*"))) != expected:
+            if digest(observe(artifact(name.lstrip("*")))) != expected:
                 raise ValueError(f"Reference checksum mismatch: {name}")
-    require_live(deadline)
+    # Bind success to every observed artifact, including optional checksums.
+    # This detects observed changes, not an atomic multi-file snapshot.
+    check_deadline(deadline)
+    for path in inspected:
+        observe(path)
+    # Directory identity also binds observed absence of optional checksums.
+    # A path can still resolve to the same inode through a substituted parent.
+    try:
+        for path in directories:
+            observe_directory(path, path.lstat())
+    except OSError as error:
+        raise ValueError("Reference directory changed during verification.") from error
+    check_deadline(deadline)
     return manifest
 
 
