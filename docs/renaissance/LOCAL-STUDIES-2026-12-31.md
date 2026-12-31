@@ -467,3 +467,20 @@ The original and fitted replay poses, full simulated match and non-inventory bin
 ## Separate support approach
 
 The two `--support --early-entry --gate` runs on `103428faf7d36b8768468b09ad2e57e82f9aad03` returned 1. The eight original transfer packets still matched the control job, and the review retained all 2,250 reverse ticks. The fitted loaded hands did not add sampled transition overlaps. There were still 49 native and 209 quarter-step overlaps. Two native and seven intermediate failures were on release in the Chelsea to Wrecking Ball run and the rest were before the load. The hand jerk measure increased in every row. Both camera jobs and all six analysis directories were retired after the eight inventories were sealed and checked.
+
+## Quick Match and the practice corner
+
+The full program on `dbcbc9d2ed7d39b2fe9777a5c6091080dbfc95e1` passed 3,287 control checks and the main Node step (12,623 passes, six skips), legacy, timing, contact and rooms. Three early browser stops exposed different problems.
+
+* Seed 2895473889 ended in a submission at 1,813 after 31,425 ms. The last active observation was 29,508 ms at tick 1,805, after 1,778 ticks of progress. There was no recorded authority stall and the largest sampled frame gap was 134.6 ms. A hold needs separate escape taps. The journey now sends native taps when actually caught, retains a random run and repeats the captured opening. Both still require 30 active seconds, at least 600 ticks, advancing draws, no gap of five seconds and a fresh strike. Only DOM snapshots in the liveness trace were turned off.
+* The Spear hit at tick 27 on seed 1292722793. A delayed Punch at 61 was already eligible for a spring uppercut. `8dbc0b85028d9f7b90efde970c24fb96ae3c5b3a` first failed Playwright discovery due to trace configuration. `c08571529a66fb54dc1735facdcab940c38bc6cd` restored the shared trace and passed six of seven. The first press at tick 38 now found the refusal, but the new Punch at 222 started an underhook uppercut. Replaying the two real press ticks through the ordinary engine, including the ongoing CPU approach, distinguishes that result from a meteor high punch at 218. The case checks the exact move, instance and visible frames.
+* The first visible Dodge cue could miss the window and the Queen won. `08cbfb5c094ccd1ea66efb89cb71c1fd156b2641` passed 63 focused checks. The displayed window accounts for the age on the next legal press, including seat order during a train. The drill still requires a slip into the pad crash, zero reversals and completion. No authority window changed.
+
+`cdb88a2ed5b9cecc2f995d939a138a91ab850aa0` included shared main `ed6a86b39205d30e80f7cde0f837cd469936fb12`. The combined run passed 508 of 510. The archive VM lacked the feedback close method. `f9843b127b75319ab31004ebbfdeb24a38c7c8d5` checks the method remains untouched on a blocked navigation and closes on admission. On that tree 20 recovery and PWA checks, 515 combined checks and nine Chromium journeys passed. The Spear case saw busy at tick 40 with zero motion and a fresh underhook uppercut at 222, instance 5, with 14 rendered frames.
+
+| Full-speed case | Observed ms | Ticks | Escape taps | Sampled gap p95 / peak ms | Sampled draw p95 / peak ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| New opening | 30,254 | 1,760 | 10 | 201.3 / 379.6 | 194.8 / 376.7 |
+| 2895473889 | 30,805 | 1,813 | 7 | 97.3 / 176.1 | 93.1 / 175.0 |
+
+Other browser and rig jobs were running. This proves continued play under the observed load. Frame pacing under load remains a concern. No user or release result was entered.
