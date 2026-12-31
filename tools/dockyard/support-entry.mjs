@@ -74,8 +74,8 @@ export function addEntryChoices({actors,path,layers,j,short,rotationRad,inspect,
         layers[j].some(p=>angle(p.q,q)<1e-6))return;
       const a=inspect();
       if(newOverlap(a,old)||newOverlap(a,previous))return;
-      const cost=actual.length()**2+.02*angle(q)**2+(a.inside?1:0)+(a.handM?0:.4)+(a.armM?0:.2);
-      layers[j].push({i,k,name:'carry',q,offset:actual,cost,occupied:a.inside||!a.handM||!a.armM});
+      const cost=actual.length()**2+.02*angle(q)**2+(a.inside?1:0)+(a.handHit ? .4 : 0)+(a.armHit ? .2 : 0);
+      layers[j].push({i,k,name:'carry',q,offset:actual,cost,occupied:a.inside||a.handHit||a.armHit});
     }
     directions(actor.root,path,j,short,offer);
   }finally{setPose(rest);}

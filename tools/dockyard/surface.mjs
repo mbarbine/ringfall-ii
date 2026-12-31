@@ -60,9 +60,19 @@ function bound(a,b){
 }
 
 export function surfaceDistance(hand,body){
+  return searchPair(hand,body,false);
+}
+
+// A trial path only asks if two finite surfaces intersect. Skip separated
+// bounds in that case and test the remaining edges with the same kernel.
+// The small padding only adds comparisons. Only exact zero denotes contact.
+function searchPair(hand,body,overlapOnly){
+  if(overlapOnly&&[hand.box,body.box].some(box=>box.isEmpty()||
+     ![...box.min,...box.max].every(Number.isFinite)))throw Error('Invalid contact bounds');
   // Witness arrays are copied before the next edge reuses the probe.
   const probe=segmentProbe();
   let gap=Infinity,witness=null;
+  const skip=d2=>overlapOnly?d2>1e-18:d2>=gap*gap;
   function test(a,b,reverse){
     for(const [p,q] of [[a.a,a.b],[a.b,a.c],[a.c,a.a]]){
       const hit=probe(p,q,b);
@@ -75,10 +85,10 @@ export function surfaceDistance(hand,body){
     }
   }
   function search(a,b){
-    if(bound(a.box,b.box)>=gap*gap)return;
+    if(skip(bound(a.box,b.box)))return;
     if(a.items&&b.items){
       for(const A of a.items)for(const B of b.items){
-        if(bound(A.bounds,B.bounds)>=gap*gap)continue;
+        if(skip(bound(A.bounds,B.bounds)))continue;
         test(A.tri,B.tri,false);
         if(gap===0)return;
         test(B.tri,A.tri,true);
@@ -92,6 +102,7 @@ export function surfaceDistance(hand,body){
     else {search(a2,b2);search(a1,b1);}
   }
   search(hand,body);
+  if(overlapOnly)return gap===0;
   if(!Number.isFinite(gap))throw Error('Unresolved surface pair');
   return {...witness,gap,intersection:gap===0};
 }
@@ -118,6 +129,11 @@ export function supportQuery(probes,i,k){
   }
   return {
     witnesses,
+    crossings(){
+      a.update();
+      return {handHit:searchPair(indexedTree(a.armSkin(k,false)),full,true),
+        armHit:searchPair(indexedTree(a.armSkin(k,true)),full,true)};
+    },
     gap(){
       a.update();
       return surfaceDistance(tree(a,k?'rightHand':'leftHand'),target).gap;

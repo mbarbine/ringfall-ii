@@ -154,7 +154,7 @@ function choices(base,i,k,u,counts,route='direct',separation=.0025){
   return out;
 }
 
-const occupied=h=>h.inside||!h.handM||!h.armM;
+const occupied=h=>h.inside||h.handHit||h.armHit;
 
 // Index fingers and joints by the exact bind rig. Interpolate the edited
 // local endpoint rotations themselves. Interpolating corrections separately
@@ -194,7 +194,7 @@ function traceLinks(base,track,layers,tick,d,loaded,budget=8,{record,limit}={}){
         const gap=query.gap();
         if(!(gap>=clearM-1e-7&&gap<=gapM))return false;
         const after=inspect();
-        if(!after.handM||!after.armM||after.inside)return false;
+        if(occupied(after))return false;
       }else{
         const hand=inspect();
         record?.set(key,hand);
@@ -279,11 +279,11 @@ function rampPath(base,track,edge,tick,end,d,direct=false){
       const a=inspect();
       if(newOverlap(a,b))continue;
       p.occupied=occupied(a);
-      p.cost=sq(p.offset.length())+(a.inside?1:0)+(a.handM?0:.4)+(a.armM?0:.2);
+      p.cost=sq(p.offset.length())+(a.inside?1:0)+(a.handHit ? .4 : 0)+(a.armHit ? .2 : 0);
       layer.push(p);
     }
     if(!lowEntry&&!direct&&layers.at(-1).some(prev=>prev.offset.length()<=shiftM&&angle(prev.q)<=stepRad)){
-      layer.push({i,k,name:'carry',occupied:occupied(b),cost:(b.inside?1:0)+(b.handM?0:.4)+(b.armM?0:.2),
+      layer.push({i,k,name:'carry',occupied:occupied(b),cost:(b.inside?1:0)+(b.handHit ? .4 : 0)+(b.armHit ? .2 : 0),
         offset:new Vector3(),q:edge.q.map(()=>identity)});
     }
     accepted.push(layer.length);
@@ -306,7 +306,7 @@ function earlyApproach(base,track,ramp,tick,span){
   for(let j=short;j<span;j++){
     restore(base,track.frames[tick-j]);
     const b=interference(supportQuery(probes,i,k),probes[1-i].skin,arm);
-    path.push({...neutral(),occupied:occupied(b),cost:(b.inside?1:0)+(b.handM?0:.4)+(b.armM?0:.2)});
+    path.push({...neutral(),occupied:occupied(b),cost:(b.inside?1:0)+(b.handHit ? .4 : 0)+(b.armHit ? .2 : 0)});
   }
   path.push(neutral());
   const observations=new Map();
@@ -330,15 +330,16 @@ function earlyApproach(base,track,ramp,tick,span){
       candidates:layers.slice(1,-1).map(layer=>({total:layer.length,clear:layer.filter(p=>!p.occupied).length}))}};
 }
 
-function interference(sample,skin,arm){
-  const {handM,armM}=sample.check();
+function interference(sample,skin,arm,measure=false){
+  const distances=measure?sample.check():null;
+  const flags=measure?{handHit:distances.handM===0,armHit:distances.armM===0}:sample.crossings();
   const {wrist,palm}=inspectHandVolume(skin,arm);
   const wristHeld=wrist.state!=='outside',palmHeld=palm.state!=='outside';
-  return {handM,armM,wristHeld,palmHeld,inside:wristHeld||palmHeld};
+  return {...distances,...flags,wristHeld,palmHeld,inside:wristHeld||palmHeld};
 }
 
 function newOverlap(a,b){
-  return (!a.handM&&b.handM>0)||(!a.armM&&b.armM>0)||
+  return (a.handHit&&!b.handHit)||(a.armHit&&!b.armHit)||
     (a.wristHeld&&!b.wristHeld)||(a.palmHeld&&!b.palmHeld);
 }
 
@@ -490,7 +491,7 @@ export function supportPlan(ep,base,track,{earlyEntry=false}={}){
 function supportHands(base,i){
   return [0,1].map(k=>{
     const {arm}=base.actors[i].contacts[k],sample=supportQuery(base.probes,i,k);
-    return {...interference(sample,base.probes[1-i].skin,arm),gap:sample.gap(),wrist:pos(arm.tip),
+    return {...interference(sample,base.probes[1-i].skin,arm,true),gap:sample.gap(),wrist:pos(arm.tip),
       q:[arm.upper,arm.lower,arm.tip].map(b=>b.quaternion.clone())};
   });
 }
