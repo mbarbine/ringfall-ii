@@ -36,6 +36,13 @@ def fingerprint(inputs: dict) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def reference_qualification(native_fixture: bool) -> dict[str, str]:
+    return {"image_measurement": "complete", "motion_candidate_timeline": "complete",
+            "source_movement_fidelity": "not-established", "native_authority_fixture": "passed" if native_fixture else "not-run",
+            "native_rendered_retargeting": "not-run", "live_animation_replacement": "not-qualified",
+            "browser_media_playback": "not-run", "physical_deletion_service": "not-installed"}
+
+
 def validate_job_receipt(job: dict, *, completed: bool = False, check_deadline=None) -> set[str]:
     if not isinstance(job, dict) or job.get("schema") != SCHEMA:
         raise ValueError("Unknown job schema.")
@@ -87,6 +94,11 @@ def validate_job_receipt(job: dict, *, completed: bool = False, check_deadline=N
         if name in stages and not predecessor_complete:
             raise ValueError("Job stage dependency is missing or incomplete.")
         predecessor_complete = name in stages and stages[name]["status"] == "complete"
+    # A receipt can describe only the qualification this reference pipeline
+    # emits; the optional native path is an authority fixture, not gameplay.
+    # Missing legacy qualification remains structural evidence only.
+    if "qualification" in job and job["qualification"] != reference_qualification(native_identity is not None):
+        raise ValueError("Job qualification exceeds or contradicts reference-only scope.")
     return expected
 
 
@@ -282,10 +294,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             job["last_resumed_at"] = finished
         if "failure" in job:
             job["last_recovered_failure"] = job.pop("failure")
-        job["qualification"] = {"image_measurement": "complete", "motion_candidate_timeline": "complete",
-            "source_movement_fidelity": "not-established", "native_authority_fixture": "passed" if native_repo else "not-run",
-            "native_rendered_retargeting": "not-run", "live_animation_replacement": "not-qualified",
-            "browser_media_playback": "not-run", "physical_deletion_service": "not-installed"}
+        job["qualification"] = reference_qualification(native_repo is not None)
         write_json(path, job)
         check_stage_evidence()
         return job
