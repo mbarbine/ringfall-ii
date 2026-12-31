@@ -161,6 +161,7 @@ function hostContext() {
     closeLocalReservations: noop, closeGym: noop, suspendCombatLiveness: noop,
     runtimeBoundary: { clear: noop }, optionalFeedback: { reset: noop }, visualAudit: null,
     gameplayEvidence: null, combatLiveness: null, openingPreparation: null,
+    drawTiming: { resets: 0, reset() { this.resets++; } },
     music: { pause: noop }, crowd: { pause: noop }, muteEffects: noop, audioCtx: null,
     stopPresentation: noop, excursion: null, campaign: null, ws: null,
     saveGroundPosition: noop, ground: null, groundOwner: null, arenaWalk: null, arenaWalkCard: null,
@@ -190,6 +191,7 @@ test("accepted navigation and leave retire old learning and clear its visible ba
     assert.equal(h.indicator.hidden, false);
     assert.equal(h.learning.status(h.match).active, true);
     vm.runInContext(call, h.context);
+    assert.equal(h.context.drawTiming.resets, call === "beginView()" ? 1 : 0);
     assert.equal(h.indicator.hidden, true);
     assert.equal(h.indicator.textContent, "");
     assert.equal(h.learning.status(h.match).active, false);
@@ -201,6 +203,7 @@ test("refused navigation keeps the current learning card intact", () => {
   const h = hostContext();
   h.context.pwa.canNavigate = () => false;
   assert.equal(vm.runInContext("beginView()", h.context), null);
+  assert.equal(h.context.drawTiming.resets, 0);
   assert.equal(h.learning.status(h.match).active, true);
   assert.equal(h.indicator.hidden, false);
 });
@@ -219,6 +222,7 @@ test("current startup failure retires the badge; a stale failure cannot retire a
 
 test("an online transition cannot retain or display the former local learning card", () => {
   const h = hostContext();
+  h.context.drawTiming = null;
   vm.runInContext("beginView()", h.context);
   h.context.ws = { readyState: 1 };
   h.context.match = createMatch({ ...card, mode: "online" });
