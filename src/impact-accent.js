@@ -1,5 +1,6 @@
 // src/impact-accent.js
 const authorityTick=t=>Number.isSafeInteger(t)&&t>=0;
+const confirmedLoss=e=>e?.outcome==='hit'&&Number.isFinite(e.loss)&&e.loss>0;
 
 // Recorded hits only. Never infer a hit from an animation or a move's nominal damage.
 export function impactAccent(m,f){
@@ -9,6 +10,7 @@ export function impactAccent(m,f){
  const age=m.tick-tick;
  if(!(age>=0 && age<36))return null;
  const events=m.events;
+ if(!Array.isArray(events))return null;
  // Native event history is tick ordered. Keep the short live-tail scan,
  // but locate the last eligible event logarithmically on a long rewind.
  let end=events.length;
@@ -28,7 +30,7 @@ export function impactAccent(m,f){
   const e=events[i];
   if(!authorityTick(e?.t))continue;
   if(e.t<tick)break;
-  if(e.t!==tick || e.defender!==f.slot || e.outcome!=='hit' || !(e.loss>0))continue;
+  if(e.t!==tick || e.defender!==f.slot || !confirmedLoss(e))continue;
   const zone=e.zone==='leg'?'leg':e.zone==='head'?'head':'body';
   // A malformed optional force must not send NaN into the visual accent.
   const recordedForce=Number.isFinite(e.landingForce)?e.landingForce:
@@ -43,7 +45,7 @@ export function impactAccent(m,f){
 // A heavier landing displaces the canvas further. Limit the extra deflection
 // so the active contacts can follow it. Never add a deck event on a miss.
 export function deckGain(e,players){
- if(!players || e.outcome!=='hit' || !(e.loss>0) || !Number.isFinite(e.landingForce))return 1;
+ if(!players || !confirmedLoss(e) || !Number.isFinite(e.landingForce))return 1;
  const mass=players[e.defender]?.mass;
  return Number.isFinite(mass)?Math.max(.86,Math.min(1.16,1+.15*(mass/105-1)+.12*(e.landingForce-1))):1;
 }
