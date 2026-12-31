@@ -113,7 +113,12 @@ export function referenceContextPlan(p,bundle){
   if(p.status!=='planned'||p.arithmetic!==undefined||bundle?.pin.profile!=='arm-reference-v1'||
      !/^[a-f0-9]{64}$/.test(bundle.pin.sha256)||bundle.engine.arithmetic!==bundle.pin.profile)
     throw Error('Expected an unmodified context plan and fixed reference bundle.');
-  const {open,advance,send}=bundle.engine,m=open(p.options,p.local);
+  const comparison=compareForecast(p,bundle.engine);
+  return {...p,arithmetic:bundle.pin.sha256,comparison};
+}
+
+export function compareForecast(p,engine){
+  const {open,advance,send}=engine,m=open(p.options,p.local);
   const comparison={origin:digest(m)===p.origin,command:null,state:null,decision:null};
   for(const {tick,count,value} of p.tape){
     if(m.tick!==tick-1||!Number.isSafeInteger(count)||count<=0||m.tick+count>p.next)
@@ -132,5 +137,5 @@ export function referenceContextPlan(p,bundle){
   }
   if(m.tick!==p.next||p.states.length!==m.tick||p.decisions.length!==m.tick)
     throw Error('Incomplete reference commands.');
-  return {...p,arithmetic:bundle.pin.sha256,comparison};
+  return comparison;
 }

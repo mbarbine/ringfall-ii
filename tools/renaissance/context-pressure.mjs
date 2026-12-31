@@ -11,14 +11,15 @@ const feedbackFields=new Set(['inputReceipts','inputReceiptSeq','inputFeedback',
 const snapshot=(m,seat)=>({...m,players:m.players.map((f,i)=>i!==seat?f:
   Object.fromEntries(Object.entries(f).filter(([field])=>!feedbackFields.has(field))))});
 
-function origin(sample,plan){
+function origin(sample,plan,engine){
   const {card,clean,analysis}=sample,{seat}=card;
   const start=analysis.main.start;
   ensure(same(card,contextCard(card.id,seat))&&card.origin==='native'&&card.role!=='comparison'&&plan.status==='planned'&&!plan.arithmetic&&
     !plan.reply&&plan.seat===seat&&same(plan.options,card.opts)&&clean.origin&&
     !analysis.issues.length&&start?.authorized&&start.selected&&start.tick===plan.start&&
     start.pressId===clean.pressId&&start.sent.act&&start.sent.pressId===start.pressId,'native clean start required');
-  const {m,advance}=openContext(card),f=m.players[seat];
+  const {m,advance}=engine?{m:engine.open(plan.options,plan.local),advance:engine.advance}:openContext(card);
+  const f=m.players[seat];
   let edge;
   ensure(m.version===39&&digest(m)===plan.origin,'opening');
   for(const {tick,count,value} of plan.tape){
@@ -53,19 +54,42 @@ function contrast(a,b,seat){
 }
 
 export function contextPressure(sample,plan){
-  const first=origin(sample,plan),second=origin(sample,plan);
+  return pressureTrial(sample,plan);
+}
+
+// The comparison runner can observe a private candidate separately. Only
+// contextPressure above feeds the ordinary evidence and receipt writers.
+export function comparePressure(sample,plan,engine,buttons=null){
+  const trace=[];
+  const result=pressureTrial(sample,plan,engine,(m,control)=>{
+    const player=m.players[sample.card.seat];
+    const rest={...m,players:m.players.map(p=>p!==player?p:{...p,guardHeld:null})};
+    trace.push({tick:m.tick,state:digest(m),omitted:digest(control),
+      withoutGuard:digest(rest),guard:player.guardHeld});
+  },buttons);
+  return {result,trace};
+}
+
+function pressureTrial(sample,plan,engine,inspect,buttons){
+  const first=origin(sample,plan,engine),second=origin(sample,plan,engine);
   const {m,f,edge,advance}=first,{seat,id}=sample.card;
   const result={id,seat,start:m.tick,instance:f.actionInstance,edge,burst:[],status:'held'};
   for(let attempt=1;attempt<=30&&m.phase==='live'&&m.tick<1024;attempt++){
     const instanceBefore=f.actionInstance;
     const pressId=edge.pressId+attempt,mode=f.mode,prior=f.pendingPresses?.length??0;
     const packet={[seat]:{...edge,pressId},[1-seat]:neutral()};
+    if(buttons&&attempt===buttons.attempt){
+      ensure(typeof buttons.run==='boolean'&&typeof buttons.guard==='boolean','physical buttons');
+      packet[seat].run=buttons.run;
+      packet[seat].guard=buttons.guard;
+    }
     advance(m,structuredClone(packet));
     ensure(m.tick===plan.start+attempt,'burst clock');
     const receipts=f.inputReceipts.filter(r=>r.pressId===pressId),outcome=receipts.at(-1);
     result.burst.push({tick:m.tick,pressId,mode,prior,instance:instanceBefore,receipts});
     if(outcome?.status!=='rejected'){
       second.advance(second.m,packet);
+      inspect?.(m,second.m);
       ensure(same(m,second.m),'burst diverged');
       continue;
     }
@@ -73,6 +97,7 @@ export function contextPressure(sample,plan){
     packet[seat].act=null;
     delete packet[seat].pressId;
     second.advance(second.m,packet);
+    inspect?.(m,second.m);
     const refused=receipts.length===1&&outcome.pressedAt===m.tick&&outcome.tick===m.tick&&
       outcome.act===(edge.requestedAct??edge.act)&&typeof outcome.reason==='string'&&!!outcome.reason&&
       f.lastInputPressId===pressId&&f.actionPressId!==pressId&&!f.pendingPresses?.some(e=>e.command.pressId===pressId);
@@ -92,6 +117,7 @@ export function contextPressure(sample,plan){
       const rest={0:neutral(),1:neutral()};
       advance(m,structuredClone(rest));
       second.advance(second.m,rest);
+      inspect?.(m,second.m);
       ensure(m.tick===result.at+n+1&&m.tick===second.m.tick,'recovery clock');
       if(!same(snapshot(m,seat),snapshot(second.m,seat))||f.actionPressId===pressId||
          f.inputReceipts.some(r=>r.pressId===pressId&&r.seq!==outcome.seq)){

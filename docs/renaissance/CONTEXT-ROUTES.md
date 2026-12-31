@@ -143,3 +143,14 @@ node tools/renaissance/stabilization-review.mjs --revision "$REV" --run "$RUN" -
 A complete named action requires both seats, a real input adapter start, a fitted contact on the submitted result, a common prefix through the defensive choice, a block or verified early reversal, the actual loss and response, every captured frame in view, exact state agreement, recovery and a new accepted action. Both refusal controls must remain unchanged through recovery. The independent stabilization checker decides which records count. Open cases and separate-route roles remain in the private index, including deliberate misses, comparison rows and arranged props. `context.json` gives counts by issue. A move can have multiple issues.
 
 This does not grant approval for a batch, device, deployment or user handoff.
+
+## Compare rejected grip modifiers
+
+The [private overflow trial](../../tools/renaissance/grip-overflow.mjs) builds one detached `grip-overflow-v1` candidate. Only a queue-full rejection during the named grip path can restore the original physical Guard and Run buttons. The trial uses the native angle calculation, ordinary seeds and fixed 60 Hz. It has no entry in the release build, room, saved-state loader, replay decoder or receipt importer.
+
+```sh
+node tools/renaissance/grip-overflow.mjs --out "$PRIVATE/overflow"
+node tools/renaissance/grip-overflow.mjs --verify "$PRIVATE/overflow"
+```
+
+The second run reconstructs the bundle and both simulations and compares the bytes of `comparison.json`. Both commands return 1 on a regression or an unresolved refusal trial. The original declarations, repeated press IDs, receipt order, omitted-edge states and next action must stay intact. A correction requires exactly one changed tick at rejection, from held to released Guard, with every other state field identical. Changes to a clean branch, its defense, another move or any other tick are regressions. An uncorrected later-instance refusal stays held. These results cannot authorize a silent migration of older tapes.
