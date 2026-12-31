@@ -9,19 +9,26 @@ import math
 from pathlib import Path
 import re
 
-from integrity import decode_json
+from integrity import _regular_reader, decode_json
 
 
 def from_catalog(path: Path, revision: str) -> dict:
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Provide the exact source revision; the catalogue bytes remain independently identified.")
-    raw = path.read_bytes()
+    with _regular_reader(path, "rb") as reader:
+        raw = reader.read()
     catalog = decode_json(raw)
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("roster"), list):
+        raise ValueError("Catalogue must contain a roster array.")
     roster, seen = [], set()
     for entry in catalog["roster"]:
-        key, physics = entry["id"], entry["physics"]
-        if key in seen or not re.fullmatch(r"[a-z][a-z0-9_]*", key):
+        if not isinstance(entry, dict):
+            raise ValueError("Roster entries must be objects.")
+        key, physics, name = entry.get("id"), entry.get("physics"), entry.get("name")
+        if not isinstance(key, str) or key in seen or not re.fullmatch(r"[a-z][a-z0-9_]*", key):
             raise ValueError("Invalid or duplicate roster ID.")
+        if not isinstance(name, str) or not name.strip() or not isinstance(physics, dict):
+            raise ValueError(f"Invalid roster name or physics object: {key}")
         seen.add(key)
         required = ("standingHeightM", "shoulderWidthM", "hipWidthM", "reachM")
         optional = ("armLength", "legLength", "torsoLength")
@@ -34,7 +41,7 @@ def from_catalog(path: Path, revision: str) -> dict:
                 valid = False
             if not valid:
                 raise ValueError(f"Missing explicit finite positive sizing baseline: {key}.{field}")
-        roster.append({"id": key, "name": entry["name"], "physics": physics})
+        roster.append({"id": key, "name": name, "physics": physics})
     if not {"chad", "dale"}.issubset(seen):
         raise ValueError("Default pair is absent; use a reviewed roster baseline.")
     return {"schema": "frwf2.roster-sizing-baseline.v1", "revision": revision,
