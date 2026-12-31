@@ -513,15 +513,18 @@ export class Input {
     this.padUsed=null;
     if(this.guardSource==="pad")this.guardTap=0;
   }
-  // An observed release rearms only the selected device. Auxiliary reads
-  // never reserve a press or treat missing button records as releases.
+  // An observed release rearms only the selected device. While inactive,
+  // baseline observed presses too so menu input cannot become combat input.
+  // Auxiliary reads never reserve a press or infer a missing button state.
   observePadReleases(pad) {
     if((this.rules?.()??currentRules)<39 || !pad || pad===unavailablePad || !samePad(this.padOwner,pad))return;
+    const inactive=this.active && !this.active();
     for(let i=0;i<(pad.buttons?.length??0);i++){
-      if(pad.buttons[i]?.pressed===false){
-        this.padButtons[i]=false;
+      const pressed=pad.buttons[i]?.pressed;
+      if(pressed===false || inactive && pressed===true){
+        this.padButtons[i]=pressed;
         // A real bumper release ends chord consumption even between polls.
-        if(i===5)this.chordHeld=false;
+        if(i===5 && !pressed)this.chordHeld=false;
       }
     }
   }

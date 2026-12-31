@@ -8,7 +8,7 @@ const pad=(pressed=[],axes=[0,0])=>({index:0,id:'selected',connected:true,axes,b
 const neutral={x:0,z:0,guard:false,run:false,act:null};
 function fixture(run,rules=39){
  const prior=new Map(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
- const listeners=new Map();let snapshot=[];
+ const listeners=new Map();let snapshot=[],active=true;
  const node={hidden:true,dataset:{},style:{setProperty(){},removeProperty(){}},classList:{toggle(){},add(){},remove(){}},setAttribute(){},addEventListener(){}};
  const fire=(type,fields={})=>{const e={type,timeStamp:performance.now(),preventDefault(){},...fields};for(const fn of listeners.get(type)??[])fn(e);};
  try{
@@ -17,8 +17,8 @@ function fixture(run,rules=39){
    document:{configurable:true,value:{addEventListener(){},getElementById:()=>node,querySelector:()=>node,querySelectorAll:()=>[]}},
    navigator:{configurable:true,value:{getGamepads(){if(snapshot instanceof Error)throw snapshot;return snapshot;}}},
   });
-  const input=new Input(()=>true,undefined,undefined,()=>rules);
-  return run({input,pads:value=>{snapshot=value;},sample:()=>input.sample(null,rules),poll:()=>input.pollGamepad(true),key:code=>{fire('keydown',{code});fire('keyup',{code});},connect:gamepad=>fire('gamepadconnected',{gamepad}),disconnect:gamepad=>fire('gamepaddisconnected',{gamepad})});
+  const input=new Input(()=>active,undefined,undefined,()=>rules);
+  return run({input,active:value=>{active=value;},pads:value=>{snapshot=value;},sample:()=>input.sample(null,rules),poll:()=>input.pollGamepad(true),key:code=>{fire('keydown',{code});fire('keyup',{code});},connect:gamepad=>fire('gamepadconnected',{gamepad}),disconnect:gamepad=>fire('gamepaddisconnected',{gamepad})});
  }finally{for(const [k,d] of prior)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
 }
 const failure=()=>new Error('temporarily unavailable');
@@ -191,4 +191,32 @@ test('archived reset retains its missing-bumper chord behavior',()=>fixture(f=>{
  f.pads([pad()]);f.sample();f.pads([pad([5,12])]);assert.equal(f.sample().act,'kung');
  const p=pad();p.buttons.length=5;f.pads([p]);f.input.clear();
  f.pads([pad([5])]);assert.equal(f.input.aim.guard,true);
+},38));
+
+// An observed inactive press belongs to the menu, not the next combat tick.
+for(const [name,establish] of [['first',false],['known',true]])test(`${name} inactive aim snapshot cannot arm a held kick`,()=>fixture(f=>{
+ if(establish){f.pads([pad()]);f.poll();}
+ f.active(false);f.pads([pad([1])]);assert.deepEqual(f.input.aim,neutral);
+ f.active(true);f.key('KeyE');
+ assert.deepEqual(f.sample(),edge('action',1));assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',2));
+ assert.deepEqual(f.input.recentCaptures().map(r=>[r.pressId,r.status]),[[1,'dispatched'],[2,'dispatched']]);
+}));
+test('unrelated connect observation while inactive cannot arm a held kick',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.active(false);f.pads([pad([1]),otherPad]);f.connect(otherPad);
+ f.active(true);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad(),otherPad]);f.poll();f.pads([pad([1]),otherPad]);assert.deepEqual(f.sample(),edge('kick',1));
+}));
+test('inactive unknown button record cannot manufacture a release',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+ f.active(false);f.pads([partialPad([1])]);assert.deepEqual(f.input.aim,neutral);
+ f.active(true);f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+}));
+test('inactive observed idle leaves the next active kick eligible',()=>fixture(f=>{
+ f.active(false);f.pads([pad()]);assert.deepEqual(f.input.aim,neutral);
+ f.active(true);f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+}));
+test('archived inactive auxiliary observations preserve prior behavior',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.active(false);f.pads([pad([1])]);assert.deepEqual(f.input.aim,neutral);
+ f.active(true);assert.equal(f.sample().act,'kick');
 },38));
