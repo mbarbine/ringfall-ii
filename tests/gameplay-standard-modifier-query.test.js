@@ -220,3 +220,27 @@ test('archived inactive auxiliary observations preserve prior behavior',()=>fixt
  f.pads([pad()]);f.poll();f.active(false);f.pads([pad([1])]);assert.deepEqual(f.input.aim,neutral);
  f.active(true);assert.equal(f.sample().act,'kick');
 },38));
+
+// Steering follows the same physical-observation boundary as button edges.
+test('inactive aim observation cannot arm an already held stick on resume',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.active(false);f.pads([pad([],[1,0])]);assert.equal(f.input.aim.x,1);
+ f.active(true);f.poll();f.pads([pad()]);assert.deepEqual(f.sample(),neutral);
+}));
+test('an active auxiliary neutral observation rearms the next physical flick',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.pads([pad([],[1,0])]);assert.equal(f.sample().x,1);
+ f.pads([pad()]);assert.deepEqual(f.input.aim,neutral);
+ f.pads([pad([],[-1,0])]);f.poll();f.pads([pad()]);assert.deepEqual(f.sample(),{...neutral,x:-1});
+ assert.deepEqual(f.sample(),neutral);
+}));
+test('an incomplete polling axis snapshot cannot rearm a continuously held stick',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.pads([pad([],[1,0])]);assert.equal(f.sample().x,1);
+ f.pads([pad([],[])]);f.poll();f.pads([pad([],[1,0])]);f.poll();f.pads([pad()]);
+ assert.deepEqual(f.sample(),neutral);
+}));
+test('active auxiliary deflection must not consume a fresh movement flick',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.pads([pad([],[0,-1])]);assert.equal(f.input.aim.z,-1);
+ f.poll();f.pads([pad()]);assert.deepEqual(f.sample(),{...neutral,z:-1});assert.deepEqual(f.sample(),neutral);
+}));
+test('archived rules retain no queued stick flick across polls',()=>fixture(f=>{
+ f.pads([pad()]);f.poll();f.pads([pad([],[1,0])]);f.poll();f.pads([pad()]);assert.deepEqual(f.sample(),neutral);
+},38));
