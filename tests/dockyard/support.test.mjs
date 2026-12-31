@@ -5,7 +5,7 @@ import {preload,fittedActor} from '../../tools/grip-continuity.mjs';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {finish,bakeBase,fitTrack} from '../../tools/dockyard/native.js';
 import {verifyPlayback} from '../../tools/dockyard/review.mjs';
-import {connectedPath,preferRamp} from '../../tools/dockyard/support-path.mjs';
+import {connectedPath,measuredRamp,preferRamp} from '../../tools/dockyard/support-path.mjs';
 import {supportPath,supportPlan,studySupport} from '../../tools/dockyard/support.mjs';
 
 test('a clear link still has to reduce overlap without trading away intermediate poses',()=>{
@@ -28,6 +28,47 @@ test('a clear link still has to reduce overlap without trading away intermediate
 
 const sample=(x,cost=0,angle=0)=>({i:0,k:1,offset:new Vector3(x,0,0),cost,
   q:[new Quaternion().setFromAxisAngle(new Vector3(0,1,0),angle)]});
+
+test('a clean connection at native ticks can still improve between ticks',()=>{
+  const a=sample(.01),b={...sample(.02),occupied:false},c={...sample(.03,.01),occupied:false};
+  const d=sample(.015),e=sample(.025);
+  const calls=[];
+  const choice=measuredRamp([[a],[b,c],[{...d,occupied:false}],[e]],(p,q,t)=>{
+    calls.push([p,q,t]);
+    return p===b?2:0;
+  });
+  assert.deepEqual(choice.initialOverlaps,{native:0,between:2});
+  assert.deepEqual(choice.overlaps,{native:0,between:0});
+  assert.deepEqual(choice.linkOverlaps,[0,0,0]);
+  assert.equal(choice.path[1],c);
+  assert.equal(choice.misses,0);
+  assert.equal(choice.attempts,2);
+  assert.equal(choice.probes,5);
+  assert.equal(calls.filter(([,q])=>q===e).length,1);
+});
+
+test('rejecting a new crossing never spends an inherited overlap as credit',()=>{
+  const a=sample(.015),b={...sample(.017),occupied:true},c={...sample(.018,.01),occupied:false};
+  const d=sample(.025),layers=[[a],[b,c],[d]];
+  const blocked=measuredRamp(layers,(p,q)=>p===c?null:p===a&&q===b?1:0);
+  assert.equal(blocked.path[1],b);
+  assert.deepEqual(blocked.overlaps,{native:1,between:1});
+  const trade=measuredRamp(layers,(p,q)=>q===c?2:p===b?1:0);
+  assert.equal(trade.path[1],b);
+  assert.deepEqual(trade.overlaps,{native:1,between:1});
+  const better=measuredRamp(layers,p=>p===b?1:0);
+  assert.equal(better.path[1],c);
+  assert.deepEqual(better.overlaps,{native:0,between:0});
+  const bounded=measuredRamp(layers,p=>p===b?1:0,1);
+  assert.equal(bounded.path[1],b);
+  assert.equal(bounded.attempts,1);
+  assert.deepEqual(bounded.linkOverlaps,[0,1]);
+  const held=measuredRamp(layers,()=>null);
+  assert.equal(held.misses,2);
+  assert.equal(held.overlaps,undefined);
+  assert.throws(()=>measuredRamp([[a],[d],[b]],()=>0),/Missing native occupancy/);
+  for(const missing of [-1,true,{},undefined,1.5,4,NaN])assert.throws(()=>measuredRamp(layers,()=>missing),/Missing link/);
+});
 
 test('a bad intermediate contact removes only that link and keeps the other endpoints',()=>{
   const a=sample(.03),b=sample(.032),c=sample(.034),d=sample(.033),alternate=sample(.04,.012);
@@ -107,6 +148,14 @@ test('replacement support clears the loaded skin and charges the displaced origi
     assert.equal(report.applied,true);
     assert.equal(report.entryConnected,true);
     assert.equal(report.entryCandidates.length,8);
+    const ramps=[report.entryLinks,...report.transitions];
+    for(const r of ramps){
+      assert.ok(r.overlaps.native<=r.initialOverlaps.native&&r.overlaps.between<=r.initialOverlaps.between);
+      assert.equal(r.linkOverlaps.reduce((x,y)=>x+y,0),r.overlaps.between);
+    }
+    assert.equal(ramps.reduce((n,r)=>n+r.overlaps.between,0),report.sweep.transitionOverlaps);
+    assert.equal(ramps.reduce((n,r)=>n+r.overlaps.native,0),report.unresolvedTransitions);
+    assert.ok(ramps.some(r=>r.overlaps.between<r.initialOverlaps.between));
     assert.deepEqual(report.transitions.map(r=>[r.direction,r.side,r.connected]),[[-1,1,true],[1,-1,true],[1,1,true]]);
     assert.equal(report.sweep.loaded,36);
     assert.equal(report.sweep.transitions,144);

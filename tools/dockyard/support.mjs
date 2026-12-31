@@ -13,7 +13,7 @@ import {inspectHandVolume} from './skin-volume.js';
 import {audit} from './fit.js';
 import {summarize,compareMotion} from './quality.js';
 import {betweenPoses,sweepGrip} from './support-sweep.mjs';
-import {connectedPath,preferRamp,moveM,shiftM,stepRad,angle} from './support-path.mjs';
+import {connectedPath,measuredRamp,preferRamp,moveM,shiftM,stepRad,angle} from './support-path.mjs';
 export {supportPath} from './support-path.mjs';
 
 const pos=b=>b.getWorldPosition(new Vector3());
@@ -153,16 +153,6 @@ function choices(base,i,k,u,counts,route='direct',separation=.0025){
 }
 
 const occupied=h=>h.inside||!h.handM||!h.armM;
-function rampScore(path,layers,measured){
-  if(!path)return null;
-  let between=0;
-  for(let j=0;j<layers.length-1;j++){
-    const count=measured[j].get(path[j])?.get(path[j+1]);
-    if(!Number.isInteger(count))throw Error('Incomplete transition measurement');
-    between+=count;
-  }
-  return {native:path.filter(p=>p.occupied).length,between};
-}
 
 // Index fingers and joints by the exact bind rig. Interpolate the edited
 // local endpoint rotations themselves. Interpolating corrections separately
@@ -174,7 +164,7 @@ function traceLinks(base,track,layers,tick,d,loaded,budget=8){
   const {i,k}=first,actor=actors[i],arm=actor.contacts[k].arm;
   const indices=gripNodes(actor,k,true).map(b=>rigs[i].order.findIndex(n=>actor.bones[n]===b));
   if(indices.includes(-1)||new Set(indices).size!==indices.length)throw Error('Unknown grip bone');
-  const samples=new Map(),measured=loaded?null:layers.map(()=>new Map());
+  const samples=new Map();
   function endpoint(frame,p){
     const {bones}=frame.local[i];
     return indices.map((index,j)=>new Quaternion(...bones[index]).multiply(p.q[j]).normalize());
@@ -205,19 +195,13 @@ function traceLinks(base,track,layers,tick,d,loaded,budget=8){
         if(!after.handM||!after.armM||after.inside)return false;
       }else{
         const hand=inspect();
-        if(newOverlap(hand,sample.before))return false;
+        if(newOverlap(hand,sample.before))return null;
         if(occupied(hand))overlaps++;
       }
     }
-    if(!loaded){
-      if(!measured[j].has(a))measured[j].set(a,new Map());
-      measured[j].get(a).set(b,overlaps);
-    }
-    return true;
+    return loaded?true:overlaps;
   }
-  const result=connectedPath(layers,accept,budget);
-  if(!loaded&&result.path&&!result.misses)result.overlaps=rampScore(result.path,layers,measured);
-  return result;
+  return loaded?connectedPath(layers,accept,budget):measuredRamp(layers,accept,budget);
 }
 
 // An arm that simply fades its local rotations can swing the wrist back
@@ -412,7 +396,8 @@ export function supportPlan(ep,base,track){
       }
     }
   }
-  const measured=({attempts,probes,misses,overlaps})=>({attempts,probes,misses,overlaps});
+  const measured=({attempts,probes,misses,overlaps,initialOverlaps,linkOverlaps})=>
+    ({attempts,probes,misses,overlaps,initialOverlaps,linkOverlaps});
   report.bearingLinks=search.map(measured);
   report.entryLinks=measured(entry);
   report.entryCandidates=entry.accepted;
