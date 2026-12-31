@@ -59,31 +59,34 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   const panel=$("panel"),status=$("status"),tags=$("tags"),strip=$("views");
   const choices=[];
   let session=null;
-  // The viewer's own words belong to the viewer, not to the capture
-  // session. A retired session (drift, expiry, a closed panel) must not
-  // silently take the typed note, score and selections with it, so they
-  // are kept as a page-memory draft and restored on the next open. The
-  // draft is scoped to the frame it was typed on: a different replay
-  // never inherits it, navigation (pagehide) discards it with the rest
-  // of the private feedback, and a delivered report clears it. Nothing
-  // is written to storage.
-  const draft={note:"",rating:"",tags:new Set(),key:null};
-  const keyOf=s=>JSON.stringify([s.meta.build,s.meta.tick,s.meta.impact,s.meta.angle,s.meta.scene,s.context.start,s.context.end]);
+  // Keep an unsent observation only for the same replay and frame, and
+  // never past its original deadline. Weak references do not retain tapes.
+  let draft=null;
+  const keyOf=s=>JSON.stringify([s.meta.build,s.meta.tick,s.meta.impact,s.meta.angle,s.meta.scene,s.context.start,s.context.end,s.meta.online]);
+  function discardDraft(){
+    if(draft)clearTimeout(draft.timeout);
+    draft=null;
+  }
   function snapshotDraft(s){
-    draft.key=keyOf(s);
-    draft.note=$("note").value;draft.rating=$("rating").value;
-    draft.tags=new Set(choices.filter(b=>b.getAttribute("aria-pressed")==="true").map(b=>b.dataset.tag));
+    discardDraft();
+    if(s.meta.expires<=Date.now())return;
+    const note=$("note").value,rating=$("rating").value;
+    const tags=new Set(choices.filter(b=>b.getAttribute("aria-pressed")==="true").map(b=>b.dataset.tag));
+    if(!note&&!rating&&!tags.size)return;
+    const saved=draft={note,rating,tags,key:keyOf(s),shot:new WeakRef(s.shot),clip:new WeakRef(s.clip),expires:s.meta.expires};
+    saved.timeout=setTimeout(()=>{if(draft===saved)discardDraft();},saved.expires-Date.now());
   }
-  function scopeDraft(s){
-    if(draft.key===keyOf(s))return;
-    draft.key=keyOf(s);draft.note="";draft.rating="";draft.tags=new Set();
-  }
-  function restoreDraft(){
-    $("note").value=draft.note;$("rating").value=draft.rating;
-    for(const b of choices)b.setAttribute("aria-pressed",String(draft.tags.has(b.dataset.tag)));
+  function restoreDraft(s){
+    const saved=draft;
+    discardDraft();
+    if(!saved||saved.expires<=Date.now()||saved.key!==keyOf(s)||
+      saved.shot.deref()!==s.shot||saved.clip.deref()!==s.clip)return;
+    s.meta.expires=Math.min(s.meta.expires,saved.expires);
+    $("note").value=saved.note;$("rating").value=saved.rating;
+    for(const b of choices)b.setAttribute("aria-pressed",String(saved.tags.has(b.dataset.tag)));
   }
   function resetDraft(){
-    draft.note="";draft.rating="";draft.tags=new Set();draft.key=null;
+    discardDraft();
     $("note").value="";$("rating").value="";
     for(const b of choices)b.setAttribute("aria-pressed","false");
   }
@@ -110,7 +113,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   }
   function clear(preserve=true){
     if(preserve&&session)snapshotDraft(session);
-    if(!preserve){draft.note="";draft.rating="";draft.tags=new Set();draft.key=null;}
+    if(!preserve)discardDraft();
     if(session){
       clearTimeout(session.timeout);
       const retired=session;session=null;
@@ -133,7 +136,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   $("close").onclick=close;
   // A back/forward-cached page can suspend expiry timers. Retire private
   // feedback before navigation, without discarding the underlying replay.
-  window.addEventListener?.("pagehide",()=>{if(session)close(false);});
+  window.addEventListener?.("pagehide",()=>{if(session)close(false);else discardDraft();});
 
   function active(s){
     if(!s||s!==session||!panel.open)return false;
@@ -154,7 +157,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   }
   // Background tabs may suspend expiry timers; validate before showing a
   // resumed report, without discarding valid observations on a tab switch.
-  document.addEventListener?.("visibilitychange",()=>{if(session)admit(session);});
+  document.addEventListener?.("visibilitychange",()=>{if(session)admit(session);else if(draft&&draft.expires<=Date.now())discardDraft();});
   function display(s){
     strip.replaceChildren();
     for(const v of s.views){
@@ -194,6 +197,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   async function open(source,expanded){
     // Native close dispatch is deferred; retire the old session before reopening.
     if(session&&admit(session))return;
+    if(draft&&draft.expires<=Date.now())discardDraft();
     if(!current())return;
     freeze();
     const c=current();
@@ -204,13 +208,12 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     const {scene,angle,impact,start,end}=c.shot;
     const context={scene,angle,impact,start,end,deadline:c.deadline,quality:c.quality};
     const s=session={meta,context,shot:c.shot,clip:c.clip,views:[],downloads:new Map(),plan:capturePlan(c.shot,true),abort:new AbortController()};
-    s.timeout=setTimeout(()=>{if(session===s)close();},meta.expires-Date.now());
+    restoreDraft(s);
+    s.timeout=setTimeout(()=>{if(session===s)close(false);},meta.expires-Date.now());
     $("context").textContent=meta.highlight+" · F "+meta.tick+" · "+meta.angle+
       (meta.scene==="recorded"?"":" · "+(meta.tick-meta.impact>=0?"+":"")+(meta.tick-meta.impact)+" from highlight")+
       " · Recorded here: "+(meta.outcome==="unknown"?"no outcome":meta.outcome);
     $("edit").disabled=false;$("send").textContent="Send feedback";
-    scopeDraft(s);
-    restoreDraft();
     panel.showModal();panel.scrollTop=0;
     await collect(s,expanded);
     return s;

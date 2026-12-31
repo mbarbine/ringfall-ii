@@ -39,7 +39,7 @@ function host(t,measure){
       quaternion:{toArray:()=>[0,0,0,1]},fov:50},renderer:{getContext:()=>({isContextLost:()=>false})}};
   }});
   t.after(()=>{
-    controller.close();
+    controller.close(false);
     for(const [k,old] of previous)if(old===undefined)delete globalThis[k];else globalThis[k]=old;
   });
   return {$,tap,close:controller.close,retire:()=>{current=null;},replace:()=>{current=makeCurrent();},
@@ -319,4 +319,34 @@ test("online capture never invokes local rig measurement",async t=>{
   });
   await h.tap("open");h.select();await h.tap("send");
   assert.equal(calls,0);assert.equal(sent.length,1);assert.deepEqual(sent[0].views[0].landmarks,[]);
+});
+
+// The page-memory draft is private feedback, not an indefinitely reusable note.
+function typeDraft(h){h.select();h.$("note").value="synthetic observation";h.$("rating").value="4";}
+function emptyDraft(h){assert.equal(h.$("note").value,"");assert.equal(h.$("rating").value,"");assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"false");}
+test("ordinary close and reopen preserves same-frame unsent observations",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);h.close();await h.tap("open");
+  assert.equal(h.$("note").value,"synthetic observation");assert.equal(h.$("rating").value,"4");assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"true");
+});
+test("a different replay with identical frame metadata never inherits a draft",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);h.close();h.replace();await h.tap("open");emptyDraft(h);
+});
+test("pagehide clears the draft even after the dialog was closed",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);h.close();window.emit("pagehide");await h.tap("open");emptyDraft(h);
+});
+test("closed draft cannot survive its original deadline even if timers were suspended",async t=>{
+  const {h}=downloadHost(t);h.mutate(c=>{c.deadline=Date.now()+200;});
+  await h.tap("open");typeDraft(h);h.close();t.mock.timers.setTime(Date.now()+201);
+  h.mutate(c=>{c.deadline=Date.now()+60000;});await h.tap("open");emptyDraft(h);
+});
+test("an expired active session does not preserve its private draft",async t=>{
+  const {h}=downloadHost(t);h.mutate(c=>{c.deadline=Date.now()+200;});
+  await h.tap("open");typeDraft(h);t.mock.timers.tick(200);cleared(h);
+  h.mutate(c=>{c.deadline=Date.now()+60000;});await h.tap("open");emptyDraft(h);
+});
+test("restored draft cannot extend the initial deadline when no replay deadline was supplied",async t=>{
+  const {h,created}=downloadHost(t);h.mutate(c=>{c.deadline=undefined;});
+  await h.tap("open");typeDraft(h);h.tap("save");const first=JSON.parse(await created[0].blob.text());
+  h.close();t.mock.timers.tick(1000);await h.tap("open");h.tap("save");const second=JSON.parse(await created[1].blob.text());
+  assert.equal(second.expires,first.expires);assert.equal(second.note,first.note);
 });
