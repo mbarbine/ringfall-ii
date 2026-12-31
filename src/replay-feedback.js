@@ -70,10 +70,18 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     (["fake","miss","phantom"].includes(key)?tags:$("other")).append(b);
   }
   const say=message=>{status.textContent=message;};
+  // Object URLs are application-owned copies; saved files belong to the viewer.
+  function releaseDownload(s,url){
+    if(!s.downloads.has(url))return;
+    clearTimeout(s.downloads.get(url));
+    s.downloads.delete(url);
+    URL.revokeObjectURL(url);
+  }
   function clear(){
     if(session){
       clearTimeout(session.timeout);
       const retired=session;session=null;
+      for(const url of retired.downloads.keys())releaseDownload(retired,url);
       retired.views.length=0;
       retired.abort.abort();
     }
@@ -150,7 +158,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     // The transport mutates shot properties in place; pin the capture context.
     const {scene,angle,impact,start,end}=c.shot;
     const context={scene,angle,impact,start,end,deadline:c.deadline};
-    const s=session={meta,context,shot:c.shot,clip:c.clip,views:[],plan:capturePlan(c.shot,true),abort:new AbortController()};
+    const s=session={meta,context,shot:c.shot,clip:c.clip,views:[],downloads:new Map(),plan:capturePlan(c.shot,true),abort:new AbortController()};
     s.timeout=setTimeout(()=>{if(session===s)close();},meta.expires-Date.now());
     $("context").textContent=meta.highlight+" · F "+meta.tick+" · "+meta.angle+
       (meta.scene==="recorded"?"":" · "+(meta.tick-meta.impact>=0?"+":"")+(meta.tick-meta.impact)+" from highlight")+
@@ -175,13 +183,20 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   $("open").onclick=()=>open("human",false).catch(close);
   $("more").onclick=()=>collect(session,!!session?.views.length);
   $("save").onclick=()=>{
-    const data=report(session);
+    const s=session,data=report(s);
     if(!data)return;
-    const a=document.createElement("a");
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
-    a.download="frwf-report-"+data.tick+"-"+data.created+".json";a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-    say("Download requested. This does not send feedback.");
+    let url;
+    try{
+      const a=document.createElement("a");
+      url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+      s.downloads.set(url,setTimeout(()=>releaseDownload(s,url),Math.max(0,Math.min(10000,data.expires-Date.now()))));
+      if(!admit(s))return;
+      a.href=url;a.download="frwf-report-"+data.tick+"-"+data.created+".json";a.click();
+      say("Download requested. This does not send feedback.");
+    }catch{
+      if(url)releaseDownload(s,url);
+      if(admit(s))say("Download could not start. Retry or return to replay.");
+    }
   };
   $("send").onclick=async()=>{
     const s=session,data=report(s);

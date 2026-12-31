@@ -16,6 +16,7 @@ class Element {
   showModal(){this.open=true;}
   close(){this.open=false;}
   checkValidity(){return true;}
+  click(){}
   getContext(){return {drawImage(){},getImageData:()=>({data:[88,45,60,255]})};}
   toDataURL(){return "data:image/jpeg;base64,/9j/"+"A".repeat(160)+"/9k=";}
 }
@@ -114,3 +115,47 @@ for(const [name,mutate] of [
     assert.equal(sends,0);assert.equal(h.draws(),1);cleared(h);
   });
 }
+
+// Download URLs are application-owned private report copies, unlike files the
+// viewer has already saved. Their grace period must not extend the deadline.
+function downloadHost(t){
+  t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.now()});
+  const h=host(t),created=[],revoked=[];
+  t.mock.method(URL,"createObjectURL",blob=>{
+    const url="blob:fixture/"+created.length;created.push({url,blob});return url;
+  });
+  t.mock.method(URL,"revokeObjectURL",url=>{revoked.push(url);});
+  return {h,created,revoked};
+}
+test("closing feedback releases every pending private download URL",async t=>{
+  const {h,created,revoked}=downloadHost(t);
+  await h.tap("open");h.select();h.tap("save");h.tap("save");
+  assert.equal(created.length,2);assert.equal(revoked.length,0);
+  h.close();assert.deepEqual(revoked,created.map(x=>x.url));
+  t.mock.timers.tick(10000);assert.equal(revoked.length,2);
+});
+test("a report download URL cannot outlive the original replay deadline",async t=>{
+  const {h,created,revoked}=downloadHost(t);
+  h.mutate(c=>{c.deadline=Date.now()+200;});
+  await h.tap("open");h.select();h.tap("save");
+  assert.equal(created.length,1);t.mock.timers.tick(199);assert.equal(revoked.length,0);
+  t.mock.timers.tick(1);assert.deepEqual(revoked,[created[0].url]);cleared(h);
+});
+test("normal download grace releases the URL once without sending feedback",async t=>{
+  const {h,created,revoked}=downloadHost(t);let sends=0;
+  t.mock.method(globalThis,"fetch",async()=>{sends++;throw Error("unexpected fetch");});
+  await h.tap("open");h.select();h.tap("save");
+  const report=JSON.parse(await created[0].blob.text());
+  assert.ok(validReport(report));assert.equal(report.expires,h.deadline());
+  t.mock.timers.tick(9999);assert.equal(revoked.length,0);
+  t.mock.timers.tick(1);assert.deepEqual(revoked,[created[0].url]);
+  h.close();assert.equal(revoked.length,1);assert.equal(sends,0);
+});
+test("a failed download click releases its URL and allows retry",async t=>{
+  const {h,created,revoked}=downloadHost(t);
+  const click=t.mock.method(Element.prototype,"click",()=>{throw Error("download blocked");});
+  await h.tap("open");h.select();assert.doesNotThrow(()=>h.tap("save"));
+  assert.deepEqual(revoked,[created[0].url]);assert.match(h.$("status").textContent,/download/i);
+  click.mock.restore();h.tap("save");assert.equal(created.length,2);
+  assert.match(h.$("status").textContent,/Download requested/);
+});
