@@ -13,10 +13,10 @@ const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,max
 const freshStages=()=>Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
 export function createCombatLiveness({now=()=>performance.now()}={}){
- let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,epoch=0,admittedAuthority=null,observedAuthority=null;
+ let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,openingChannels,openingSince=null,span=null,stageEnd=null,epoch=0,admittedAuthority=null,observedAuthority=null;
  const readClock=()=>{try{const value=now();return Number.isFinite(value)?value:NaN;}catch{return NaN;}};
  function reset(){
-  active=opening=false;since=lastAt=openingSince=null;span=null;admittedAuthority=observedAuthority=null;epoch++;
+  active=opening=false;since=lastAt=openingSince=null;span=null;stageEnd=null;admittedAuthority=observedAuthority=null;epoch++;
   channels=Object.fromEntries(names.map(name=>[name,fresh()]));
   stages=freshStages();openingStages=freshStages();
   openingChannels=Object.fromEntries(openingNames.map(name=>[name,openingChannel()]));
@@ -38,7 +38,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   }
   if(opening)for(const c of Object.values(openingChannels))
    c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??openingSince));
-  active=nextActive;opening=nextOpening;since=active?at:null;openingSince=opening?at:null;epoch++;
+  active=nextActive;opening=nextOpening;since=active?at:null;openingSince=opening?at:null;stageEnd=null;epoch++;
   for(const c of Object.values(openingChannels))c.lastAt=null;
   for(const c of Object.values(channels)){
    c.lastAt=c.progressAt=null;
@@ -109,8 +109,10 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   const started=readClock();
   // Inherit admission, not accumulated validity: an impossible enclosing
   // start cannot authenticate descendants, but a later ordered sibling can.
-  const admitted=Number.isFinite(started)&&(parent?.epoch!==epoch||
-   (parent.admitted&&started>=parent.lastChildEnd));
+  const nested=parent?.epoch===epoch;
+  const admitted=Number.isFinite(started)&&(nested
+   ?parent.admitted&&started>=parent.lastChildEnd
+   :stageEnd===null||started>=stageEnd);
   const current={epoch,childMs:0,lastChildEnd:started,recordedEnd:null,admitted,valid:admitted};
   span=current;
   try{return operation();}
@@ -131,6 +133,10 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
        parent.recordedEnd=parent.lastChildEnd;
       }
      }
+    }else if(valid||current.recordedEnd!==null){
+     // Independent root intervals share the epoch watermark. An invalid
+     // root retains only the end of a successfully recorded descendant.
+     stageEnd=valid?ended:current.recordedEnd;
     }
     if(valid){
      const bucket=(opening?openingStages:stages)[stageNames.includes(name)?name:'other'];
