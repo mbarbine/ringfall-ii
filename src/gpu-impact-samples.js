@@ -11,10 +11,13 @@ export function impactKind(event){
  if(event.outcome)return null;
  return null;
 }
+// A recorded string ID alone may select a specialized ground effect.
+export const impactGroundFeedback=event=>typeof event?.move==="string"?groundEventFeedback(event):null;
 export function impactSamples(packet,tick,blood=true,reduced=false){
+ if(!packet)return [];
  const {event,origin,floor}=packet,kind=impactKind(event);
  if(!kind||!origin||![origin.x,origin.y,origin.z,floor,tick].every(Number.isFinite)||reduced)return [];
- const ground=groundEventFeedback(event);
+ const ground=impactGroundFeedback(event);
  const t=(tick-event.t)/60,life=ground?.life??(kind==="guard"?.19:kind==="mat"?.46:.38);
  if(t<0||t>=life)return [];
  const strength=clamp(Number.isFinite(event.impulse)?event.impulse:.8,.25,1.6);

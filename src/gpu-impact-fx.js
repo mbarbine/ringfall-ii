@@ -1,8 +1,7 @@
 // src/gpu-impact-fx.js
 // Stock instanced materials for both WebGPU and WebGL. One bounded draw pool.
 import * as T from "three";
-import {impactKind,impactSamples} from "./gpu-impact-samples.js";
-import {groundEventFeedback} from "./ground-move-catalog.js";
+import {impactKind,impactSamples,impactGroundFeedback} from "./gpu-impact-samples.js";
 const CAP=144;
 export function gpuImpactFX(scene){
  const geometry=new T.SphereGeometry(1,5,4),material=new T.MeshBasicMaterial({color:0xffffff});
@@ -14,17 +13,20 @@ export function gpuImpactFX(scene){
  scene.add(mesh);
  let previous=-1;
  return {draw(match,actors,blood,reduced){
+  if(!Number.isFinite(match.tick)){mesh.count=0;mesh.visible=false;return;}
   if(match.tick<previous)packets.clear();
   previous=match.tick;
   for(const [id,p] of packets)if(match.tick-p.event.t>=30)packets.delete(id);
   for(const event of match.events){
-   const kind=impactKind(event),age=match.tick-event.t;
-   if(!kind||age<0||age>5||packets.has(event.n))continue;
+   const kind=impactKind(event);
+   if(!kind)continue;
+   const age=match.tick-event.t;
+   if(age<0||age>5||packets.has(event.n))continue;
    const slot=event.defender??event.target,victim=actors[slot],fighter=match.players[slot];
    if(!victim||!fighter)continue;
    const floor=fighter.outside?-.67:0;
    const bone=event.zone==="leg"?(event.legSide>0?"rightShin":"leftShin"):event.zone==="body"?"chest":"head";
-   const ground=groundEventFeedback(event);
+   const ground=impactGroundFeedback(event);
    (victim.bones[kind==="mat"&&!ground?"pelvis":bone]??victim.root).getWorldPosition(point);
    if(kind==="mat")point.y=ground?Math.max(floor+.055,point.y):floor+.055;
    const axis=event.axis??0;
