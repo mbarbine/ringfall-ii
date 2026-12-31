@@ -947,8 +947,12 @@ export function lockHands(actor, f, partner) {
     // lifter. Blend toward the reachable solution, including its elbow
     // plane. A wrist-only blend can still snap the elbow around the hand.
     const grip=receiving && actor.transition?.receiveGrip?.[i];
-    if(grip && f.age<6){
-      const remain=1-ease(f.age/6);
+    // Both sides enter on the same recorded tick. The actor visited
+    // before the lifter still has age zero on that first display sample.
+    const loadAge=grip && Number.isFinite(f.actionStartedAt) ?
+      actor.transition.tick-f.actionStartedAt+1 : f.age;
+    if(grip && loadAge>=0 && loadAge<6){
+      const remain=1-ease(loadAge/6);
       arm.tip.getWorldPosition(palm).lerp(grip.hand,remain);
       arm.upper.getWorldPosition(shoulder);
       arm.lower.getWorldPosition(pole).lerp(grip.elbow,remain).sub(shoulder);

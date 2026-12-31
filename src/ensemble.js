@@ -52,6 +52,15 @@ import { nearest, throwFamily } from "./simulation.js";
 import { heldPiece } from "./environment.js";
 import {combatPresentationFrame} from './combat-presentation.js';
 
+// Both front pickups brace against the loaded arms. In the reverse
+// booking the receiver is visited first, when those elbows are still
+// following the unpaired animation. Always fit the lifter first, even
+// on a seek where no previous grip was sampled.
+function braceAfterLoad(f){
+  return f.mode==="thrown" && !f.rear && !f.rack && !f.fromCarry &&
+    (f.action==="dockyard_powerslam" || f.action==="foundry_spinebuster");
+}
+
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
 export function poseCard(actors, m, blood = true, reduced = false) {
@@ -163,7 +172,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if (f?.target == null) continue;
     const partner = actors[f.target];
     if (actor.press?.owner) bracePress(actor, partner);
-    lockHands(actor, f, partner);
+    if(m.version<39 || !braceAfterLoad(f))lockHands(actor,f,partner);
     gripAnkle(actor, f, partner);
     const receiver=m.players[f.target];
     // A clean strike can put a standing rival down in this very tick.
@@ -181,7 +190,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(m.version>=21)lariatContact(actor,f,partner);
   }
   for (const f of m.players) {
-    if(m.version>=39 && f.mode==="thrown")braceLiftReceiver(actors[f.slot],actors[f.target],f);
+    if(m.version>=39 && f.mode==="thrown"){
+      if(braceAfterLoad(f))lockHands(actors[f.slot],f,actors[f.target]);
+      braceLiftReceiver(actors[f.slot],actors[f.target],f);
+    }
     if(m.version>=26 && f.mode==="trapped" && m.players[f.target]?.mode==="lock")
       poseClutch(actors[f.target],actors[f.slot],f,m.tick);
     if(m.version>=21 && f.mode==="grip" && m.players[f.target]?.mode==="held")
