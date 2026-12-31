@@ -104,11 +104,19 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+_STRICT_JSON_OPTIONS = dict(parse_constant=_reject_constant, parse_float=_finite_float,
+                            object_pairs_hook=_unique_object)
+
+
+def decode_json(raw: str | bytes) -> Any:
+    """Decode one unambiguous JSON value, rejecting duplicate keys and nonfinite numbers."""
+    return json.loads(raw, **_STRICT_JSON_OPTIONS)
+
+
 def load_json(path: Path) -> Any:
     # Receipts must have one interpretation; parse_constant alone misses overflow.
     with _regular_reader(path, "r", encoding="utf-8") as f:
-        return json.load(f, parse_constant=_reject_constant, parse_float=_finite_float,
-                         object_pairs_hook=_unique_object)
+        return json.load(f, **_STRICT_JSON_OPTIONS)
 
 
 def contained(root: Path, relative: str) -> Path:

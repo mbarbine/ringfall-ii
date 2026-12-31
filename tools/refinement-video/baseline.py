@@ -9,22 +9,31 @@ import math
 from pathlib import Path
 import re
 
+from integrity import decode_json
+
 
 def from_catalog(path: Path, revision: str) -> dict:
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Provide the exact source revision; the catalogue bytes remain independently identified.")
     raw = path.read_bytes()
-    catalog = json.loads(raw)
+    catalog = decode_json(raw)
     roster, seen = [], set()
     for entry in catalog["roster"]:
         key, physics = entry["id"], entry["physics"]
         if key in seen or not re.fullmatch(r"[a-z][a-z0-9_]*", key):
             raise ValueError("Invalid or duplicate roster ID.")
         seen.add(key)
-        for field in ["standingHeightM", "shoulderWidthM", "hipWidthM", "reachM"]:
+        required = ("standingHeightM", "shoulderWidthM", "hipWidthM", "reachM")
+        optional = ("armLength", "legLength", "torsoLength")
+        for field in required + tuple(name for name in optional if name in physics):
             value = physics.get(field)
-            if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-                raise ValueError(f"Missing explicit positive metre baseline: {key}.{field}")
+            # Booleans compare as integers in Python; they are not measurements.
+            try:
+                valid = type(value) in (int, float) and math.isfinite(value) and value > 0
+            except OverflowError:
+                valid = False
+            if not valid:
+                raise ValueError(f"Missing explicit finite positive sizing baseline: {key}.{field}")
         roster.append({"id": key, "name": entry["name"], "physics": physics})
     if not {"chad", "dale"}.issubset(seen):
         raise ValueError("Default pair is absent; use a reviewed roster baseline.")
