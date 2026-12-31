@@ -67,6 +67,12 @@ export function arenaControls(root,active,onPress=null){
   observePad(pad);
   return aim(padAim(pad));
  };
+ // A trusted non-repeating down starts a new physical lifetime even if the
+ // prior release was lost. Retire the old hold before widgets can consume
+ // the new down; the bubble handler alone admits an attack.
+ on(window,"keydown",e=>{
+  if(accepting()&&e.isTrusted===true&&e.repeat===false)held.delete(e.code);
+ },{capture:true});
  on(window,"keydown",e=>{
   // Keep browser shortcuts, text composition and native widget activation outside combat.
   if(!accepting()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
