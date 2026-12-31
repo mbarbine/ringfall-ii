@@ -12,7 +12,7 @@ Renaissance extends the existing Ringfall II simulation. Every match still has o
 | Train and compare a challenger | Run a private `refine:study`, `refine:learn` and `refine:infer` sequence | [Learning and evaluation](LEARNING.md) |
 | Search results, holds and action IDs | Run `npm run renaissance:report` in a clean checkout and open its private HTML locally | [Qualification matrix](QUALIFICATION-MATRIX.md) |
 
-See the [measured results and open issues](MEASUREMENTS-2026-12-30.md), [execution ledger](EXECUTION-LEDGER.md), [technology decisions](RESEARCH-REGISTER.md), [existing engineering gates](../TESTING.md), [deployment policy](../CURRENT-STATE.md) and [owner testing contract](../USER-TESTING-EXPECTATIONS.md). Local routes refer to the candidate build. Source integration, release qualification, served code, user acceptance and owner approval have separate records.
+See the [December 31 engineering record](LOCAL-STUDIES-2026-12-31.md), [measured results and open issues](MEASUREMENTS-2026-12-30.md), [execution ledger](EXECUTION-LEDGER.md), [technology decisions](RESEARCH-REGISTER.md), [existing engineering gates](../TESTING.md), [deployment policy](../CURRENT-STATE.md) and [owner testing contract](../USER-TESTING-EXPECTATIONS.md). Local routes refer to the candidate build. Source integration, release qualification, served code, user acceptance and owner approval have separate records.
 
 ## Architecture and reversibility
 
@@ -30,6 +30,6 @@ The default play route retains its renderer. Render Lab uses the shared Arena an
 
 ## Infrastructure and cost
 
-The [existing Cloudflare boundary](../CLOUDFLARE-HEADROOM.md) remains in place. Browser assets stay public and versioned. Durable Objects own admission and matches. Development runs use local Wrangler and isolated Chromium. [Provider dispatch](../../tools/refinement-provider-dispatch.mjs), [outbox](../../tools/refinement-provider-outbox.mjs) and [cost controls](../../tools/refinement-provider-budget.mjs) remain independent of the new [private study queue](../../tools/refinement-study-queue.mjs). Do not point a private registry at a public binding.
+The [existing Cloudflare boundary](../CLOUDFLARE-HEADROOM.md) remains in place. Browser assets stay public and versioned. Durable Objects own admission and matches. Development runs use local Wrangler and isolated Chromium. [Provider dispatch](../../tools/refinement-provider-dispatch.mjs), [scheduled delivery](../../tools/refinement-provider-scheduler.mjs) and [cost controls](../../tools/refinement-provider-budget.mjs) remain independent of the new [private study queue](../../tools/refinement-study-queue.mjs). Do not point a private registry at a public binding.
 
 The local queue suffices for these small runs. An R2 artifact lane would need immutable restricted objects and withdrawal across copies before use. A managed queue or Workflow would need a durable receipt, retry and dead-letter budget, safe replay of each stage and a measured throughput need. D1 would require a metadata ownership and deletion contract. Vector search adds little to a bounded library of sixteen eligible clips. No Workers AI call, new binding, migration, paid compute, public media endpoint or background schedule is part of this implementation. Each change of boundary requires the original privacy, cost, rollback and owner review.
