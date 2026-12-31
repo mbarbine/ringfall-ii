@@ -13,7 +13,7 @@ import {inspectHandVolume} from './skin-volume.js';
 import {audit} from './fit.js';
 import {summarize,compareMotion} from './quality.js';
 import {betweenPoses,sweepGrip} from './support-sweep.mjs';
-import {connectedPath,moveM,shiftM,stepRad,angle} from './support-path.mjs';
+import {connectedPath,preferRamp,moveM,shiftM,stepRad,angle} from './support-path.mjs';
 export {supportPath} from './support-path.mjs';
 
 const pos=b=>b.getWorldPosition(new Vector3());
@@ -152,6 +152,18 @@ function choices(base,i,k,u,counts,route='direct',separation=.0025){
   return out;
 }
 
+const occupied=h=>h.inside||!h.handM||!h.armM;
+function rampScore(path,layers,measured){
+  if(!path)return null;
+  let between=0;
+  for(let j=0;j<layers.length-1;j++){
+    const count=measured[j].get(path[j])?.get(path[j+1]);
+    if(!Number.isInteger(count))throw Error('Incomplete transition measurement');
+    between+=count;
+  }
+  return {native:path.filter(p=>p.occupied).length,between};
+}
+
 // Index fingers and joints by the exact bind rig. Interpolate the edited
 // local endpoint rotations themselves. Interpolating corrections separately
 // from their underlying poses would sample a different trajectory.
@@ -162,13 +174,14 @@ function traceLinks(base,track,layers,tick,d,loaded,budget=8){
   const {i,k}=first,actor=actors[i],arm=actor.contacts[k].arm;
   const indices=gripNodes(actor,k,true).map(b=>rigs[i].order.findIndex(n=>actor.bones[n]===b));
   if(indices.includes(-1)||new Set(indices).size!==indices.length)throw Error('Unknown grip bone');
-  const samples=new Map();
+  const samples=new Map(),measured=loaded?null:layers.map(()=>new Map());
   function endpoint(frame,p){
     const {bones}=frame.local[i];
     return indices.map((index,j)=>new Quaternion(...bones[index]).multiply(p.q[j]).normalize());
   }
   function accept(a,b,j){
     const t=tick+d*j+(d<0?-1:0);
+    let overlaps=0;
     const left=track.frames[t],right=track.frames[t+1];
     if(left?.tick!==t||right?.tick!==t+1)throw Error('Incomplete grip join');
     const from=endpoint(left,d>0?a:b),to=endpoint(right,d>0?b:a);
@@ -190,11 +203,21 @@ function traceLinks(base,track,layers,tick,d,loaded,budget=8){
         if(!(gap>=clearM-1e-7&&gap<=gapM))return false;
         const after=inspect();
         if(!after.handM||!after.armM||after.inside)return false;
-      }else if(newOverlap(inspect(),sample.before))return false;
+      }else{
+        const hand=inspect();
+        if(newOverlap(hand,sample.before))return false;
+        if(occupied(hand))overlaps++;
+      }
+    }
+    if(!loaded){
+      if(!measured[j].has(a))measured[j].set(a,new Map());
+      measured[j].get(a).set(b,overlaps);
     }
     return true;
   }
-  return connectedPath(layers,accept,budget);
+  const result=connectedPath(layers,accept,budget);
+  if(!loaded&&result.path&&!result.misses)result.overlaps=rampScore(result.path,layers,measured);
+  return result;
 }
 
 // An arm that simply fades its local rotations can swing the wrist back
@@ -250,6 +273,7 @@ function rampPath(base,track,edge,tick,end,d,direct=false){
   const arcs=lowEntry?[]:direct?[[0,0,0]]:shoulderRoutes();
   if(lowEntry)for(const x of [.2,.3,.4,.5,.6])for(const y of [-.1,0,.1])
     for(const z of [-.45,-.55,-.65,-.75,-.85])arcs.push([x,y,z]);
+  if(k&&d<0&&!direct)for(const z of [-.16,-.20,-.24])for(const x of [0,.05,-.05])arcs.push([x,0,z]);
   const layers=[[edge]],accepted=[];
   for(let j=1;j<end;j++){
     const row=track.frames[tick+d*j];
@@ -267,11 +291,12 @@ function rampPath(base,track,edge,tick,end,d,direct=false){
           angle(prev.q,p.q)<=stepRad))continue;
       const a=inspect();
       if(newOverlap(a,b))continue;
+      p.occupied=occupied(a);
       p.cost=sq(p.offset.length())+(a.inside?1:0)+(a.handM?0:.4)+(a.armM?0:.2);
       layer.push(p);
     }
     if(!lowEntry&&!direct&&layers.at(-1).some(prev=>prev.offset.length()<=shiftM&&angle(prev.q)<=stepRad)){
-      layer.push({i,k,name:'carry',cost:(b.inside?1:0)+(b.handM?0:.4)+(b.armM?0:.2),
+      layer.push({i,k,name:'carry',occupied:occupied(b),cost:(b.inside?1:0)+(b.handM?0:.4)+(b.armM?0:.2),
         offset:new Vector3(),q:edge.q.map(()=>identity)});
     }
     accepted.push(layer.length);
@@ -387,7 +412,7 @@ export function supportPlan(ep,base,track){
       }
     }
   }
-  const measured=({attempts,probes,misses})=>({attempts,probes,misses});
+  const measured=({attempts,probes,misses,overlaps})=>({attempts,probes,misses,overlaps});
   report.bearingLinks=search.map(measured);
   report.entryLinks=measured(entry);
   report.entryCandidates=entry.accepted;
@@ -396,17 +421,18 @@ export function supportPlan(ep,base,track){
   for(const [j,{tick:t}] of window.entries()){
     for(const hand of paths)plan[t].push(hand[j]);
   }
-  // Preserve a connected direct release or approach. Only search the
-  // larger set when the straight correction cannot reach both ends.
+  // A connected direct release can still pass through the other body.
+  // Retain it unless a wider arc improves measured clearance.
   function seek(edge,d,end,k){
     const arm=plan[edge][k];
     let ramp=rampPath(base,track,arm,edge,end,d,true);
-    const search=!ramp.path||!!ramp.misses;
+    const initial=measured(ramp);
+    const search=!ramp.path||!!ramp.misses||!!ramp.overlaps?.native||!!ramp.overlaps?.between;
     if(search){
       const retry=rampPath(base,track,arm,edge,end,d);
-      if(!ramp.path||retry.path&&retry.misses<ramp.misses)ramp=retry;
+      if(preferRamp(ramp,retry))ramp=retry;
     }
-    report.transitions.push({direction:d,side:2*k-1,search,connected:!!ramp.path,candidates:ramp.accepted,...measured(ramp)});
+    report.transitions.push({direction:d,side:2*k-1,search,initial,connected:!!ramp.path,candidates:ramp.accepted,...measured(ramp)});
     return ramp;
   }
   report.transitions=[];

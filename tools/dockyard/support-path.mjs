@@ -6,6 +6,21 @@ const identity=new Quaternion(),sq=x=>x*x;
 export const moveM=.25,shiftM=.06,stepRad=.32;
 export const angle=(a,b)=>Math.max(...a.map((q,j)=>q.angleTo(b?.[j]??identity)));
 
+// Rank only fully measured paths over the same ticks. Prefer keeping a
+// valid original to trading a native overlap for a hidden subframe one.
+export function preferRamp(original,alternate){
+  if(!alternate.path)return false;
+  if(!original.path)return true;
+  if(alternate.path.length!==original.path.length)throw Error('Different grip timing');
+  if(alternate.misses!==original.misses)return alternate.misses<original.misses;
+  if(alternate.misses)return false;
+  const a=alternate.overlaps,b=original.overlaps;
+  for(const count of [a,b])if(!count||!Number.isSafeInteger(count.native)||count.native<0||
+    count.native>original.path.length-2||!Number.isSafeInteger(count.between)||count.between<0||
+    count.between>3*(original.path.length-1))throw Error('Incomplete grip sweep');
+  return a.native<=b.native&&a.between<=b.between&&(a.native<b.native||a.between<b.between);
+}
+
 // One shortest path through *all* bearing ticks. A single missing hand
 // invalidates the two-hand proposal. Never patch a hole by interpolating
 // between two unrelated contacts.

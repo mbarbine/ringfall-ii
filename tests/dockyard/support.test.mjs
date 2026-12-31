@@ -5,8 +5,26 @@ import {preload,fittedActor} from '../../tools/grip-continuity.mjs';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {finish,bakeBase,fitTrack} from '../../tools/dockyard/native.js';
 import {verifyPlayback} from '../../tools/dockyard/review.mjs';
-import {connectedPath} from '../../tools/dockyard/support-path.mjs';
+import {connectedPath,preferRamp} from '../../tools/dockyard/support-path.mjs';
 import {supportPath,supportPlan,studySupport} from '../../tools/dockyard/support.mjs';
+
+test('a clear link still has to reduce overlap without trading away intermediate poses',()=>{
+  const route=(native,between,misses=0)=>({path:Array(10),misses,overlaps:{native,between}});
+  const original=route(7,19);
+  assert.equal(preferRamp(original,route(7,19)),false);
+  assert.equal(preferRamp(original,route(2,19)),true);
+  assert.equal(preferRamp(original,route(7,11)),true);
+  assert.equal(preferRamp(original,route(2,20)),false);
+  assert.equal(preferRamp(original,route(8,11)),false);
+  assert.equal(preferRamp(original,route(0,0,1)),false);
+  assert.equal(preferRamp(route(0,0,1),original),true);
+  assert.equal(preferRamp(original,{path:null}),false);
+  assert.throws(()=>preferRamp(original,{...original,path:Array(9)}),/timing/);
+  assert.throws(()=>preferRamp(original,route(1,NaN)),/Incomplete/);
+  assert.throws(()=>preferRamp(original,route(9,0)),/Incomplete/);
+  assert.throws(()=>preferRamp(original,route(0,28)),/Incomplete/);
+  assert.throws(()=>preferRamp(original,{...original,overlaps:null}),/Incomplete/);
+});
 
 const sample=(x,cost=0,angle=0)=>({i:0,k:1,offset:new Vector3(x,0,0),cost,
   q:[new Quaternion().setFromAxisAngle(new Vector3(0,1,0),angle)]});
@@ -140,6 +158,11 @@ test('a reversed size mismatch can clear both hands without exporting a new targ
     assert.ok(report.extended.includes(1));
     assert.deepEqual(report.paths,[true,true]);
     assert.equal(report.entryConnected,true);
+    for(const t of report.transitions){
+      assert.ok(t.overlaps);
+      const {overlaps:a,initial:{overlaps:b}}=t;
+      if(b)assert.ok(a.native<=b.native&&a.between<=b.between);
+    }
     assert.equal(report.applied,true);
     assert.equal(report.candidate.pairs,14);
     assert.equal(report.candidate.afterIntersections,0);
