@@ -95,6 +95,11 @@ for(const seat of [0,1])test('only a live, available grip escape gets the openin
  assert.equal(gripTap(m,p,{...cue,last:m.tick-2}),'opening');
  assert.equal(gripTap(m,p,{...cue,last:m.tick-2},true),'release');
  assert.equal(gripTap(m,p,{...cue,last:m.tick-5},true),'opening');
+ for(const last of [null,NaN,undefined,Infinity,.5])assert.equal(gripTap(m,p,{...cue,last}),'');
+ const partial={...m,tick:m.tick+.9};
+ assert.equal(gripTap(partial,p,{...cue,last:m.tick-1}),'release');
+ assert.equal(gripTap(partial,p,{...cue,last:m.tick-4},true),'release');
+ assert.equal(gripTap(m,{...p,breakout:{...cue,last:m.tick}},cue),'release');
  for(const patch of [{version:38},{phase:'result'},{pin:{}},{lock:{}},{result:{}},{intermission:true}])
    assert.equal(gripTap({...m,...patch},p,cue),'');
  assert.equal(gripTap(m,p,{...cue,out:true}),'');

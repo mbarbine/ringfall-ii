@@ -40,7 +40,11 @@ export function gripTap(m,f,battle,paced=false){
      f.mode!=="held"||battle?.kind!=="grip"||battle.out)return "";
   const defense=gripDefense(m,f);
   if(!defense.tap)return "";
-  if(!defense.escape||paced&&m.tick+1-battle.last<6)return "release";
+  // Check both the fighter's escape and the meter being shown. The
+  // next whole tick must satisfy the ordinary or paced tap interval.
+  if(!Number.isSafeInteger(battle.last))return "";
+  const elapsed=Math.floor(m.tick)+1-battle.last;
+  if(!defense.escape||elapsed<(paced?6:3))return "release";
   const remaining=battle.remaining;
   return Number.isFinite(remaining)&&remaining<=gripTicks(m)&&remaining>gripTicks(m)-10?"opening":"tap";
 }
