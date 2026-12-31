@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chord,delivery,forecast,planPlay,playScripts} from '../tools/renaissance/standing-play-plan.mjs';
 import {assessPlay,comparePlay,sealPlay} from '../tools/renaissance/standing-play-evidence.mjs';
 import {playSummary} from '../tools/renaissance/standing-play-job.mjs';
-import {studyBrowser,withPlayBrowser} from '../tools/renaissance/standing-play-run.mjs';
+import {playObserver,studyBrowser,withPlayBrowser} from '../tools/renaissance/standing-play-run.mjs';
 
 test('keyboard plans use legal default modifiers and release all inputs before the defensive fork',()=>{
   assert.deepEqual(chord({act:'kick',x:.36,z:-.42,run:true,guard:true}),['KeyD','KeyW','ShiftLeft','KeyI','KeyK']);
@@ -153,4 +153,30 @@ test('a changed browser version after retirement cannot contribute a branch',asy
   await assert.rejects(study.observe(()=>assert.fail("changed browser was used")),/version changed/);
   await study.close();
   assert.equal(retired,2);
+});
+
+test('an authority mismatch opens no page and cannot poison the next eligible observation',async()=>{
+  for(const profile of [null,'direction-v1','arm-reference-v1']){
+    let launches=0,visits=0,closes=0;
+    const study=studyBrowser(async()=>{
+      launches++;
+      return {version:()=>"fixed",close:async()=>{closes++;}};
+    });
+    const pin={profile,sha256:"a".repeat(64)};
+    const submit=playObserver(study,profile?{pin}:null,async (_browser,request)=>{
+      visits++;
+      if(request.fail)throw Error('render failed');
+      return visits;
+    });
+    const request={host:'harness'},plan=profile?{arithmetic:pin.sha256}:{};
+    await assert.rejects(submit(request,{arithmetic:'b'.repeat(64)}),/Unmatched/);
+    if(profile)await assert.rejects(submit({host:'desk'},plan),/Unmatched/);
+    if(profile==='direction-v1')await assert.rejects(submit({host:'context'},plan),/Unmatched/);
+    assert.deepEqual([launches,visits,closes],[0,0,0]);
+    assert.equal(await submit(request,plan),1);
+    await assert.rejects(submit({...request,fail:true},plan),/render failed/);
+    await assert.rejects(submit(request,plan),/not available/);
+    await study.close();
+    assert.deepEqual([launches,visits,closes],[1,2,1]);
+  }
 });

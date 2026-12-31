@@ -120,6 +120,17 @@ export function studyBrowser(launch){
   };
 }
 
+// Refuse an unowned plan before launching a browser or consuming an attempt.
+// Once admitted, every failure still retires the entire collection session.
+export function playObserver(sessions,bundle,collect){
+  return async (request,plan)=>{
+    const permitted=request.host==='harness'||request.host==='context'&&bundle?.pin.profile==='arm-reference-v1';
+    if(bundle?!permitted||plan?.arithmetic!==bundle.pin.sha256:plan?.arithmetic!==undefined)
+      throw Error('Unmatched private standing authority.');
+    return sessions.observe(browser=>collect(browser,request,plan));
+  };
+}
+
 export async function withPlayBrowser(use,bundle=null){
   let sessions,server;
   try{
@@ -130,9 +141,6 @@ export async function withPlayBrowser(use,bundle=null){
     sessions=studyBrowser(()=>chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,
       args:metal?['--enable-gpu','--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}));
     async function collect(browser,request,plan){
-      const permitted=request.host==='harness'||request.host==='context'&&bundle?.pin.profile==='arm-reference-v1';
-      if(bundle?!permitted||plan?.arithmetic!==bundle.pin.sha256:plan?.arithmetic!==undefined)
-        throw Error('Unmatched private standing authority.');
       const touch=request.device==='touch',errors=new Set();
       const context=await browser.newContext({hasTouch:touch,isMobile:touch,reducedMotion:'no-preference',
         viewport:touch?{width:390,height:844}:{width:960,height:request.pointer?688:594},deviceScaleFactor:1,serviceWorkers:'block'});
@@ -161,7 +169,7 @@ export async function withPlayBrowser(use,bundle=null){
         return {...receipt,browser:browser.version(),errors:[...errors]};
       }finally{clearTimeout(timer);await context.close();}
     }
-    return await use((request,plan)=>sessions.observe(browser=>collect(browser,request,plan)));
+    return await use(playObserver(sessions,bundle,collect));
   }finally{
     try{await sessions?.close();}finally{await server?.close();}
   }

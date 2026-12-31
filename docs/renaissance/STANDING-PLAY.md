@@ -152,3 +152,5 @@ Each complete move has one private file with its scripts, command schedules, fou
 ### Browser lifetime
 
 The full local input schedule uses one isolated page per branch. After the measurement is copied, the page retires the actors, decoration, probes, materials, renderer and WebGL surface. The host closes the browser process after each group of 24 completed pages before opening another. A version change or a failed attempt stops collection. Resume explicitly with the same revision and job so existing receipts keep their hashes. A restart does not repair a failed measurement. This limit is specific to detached branch studies. The endurance, room and rematch runs still keep their continuous sessions.
+
+The host checks the requested authority and the forecast pin before it opens a page. A mismatched plan has no observation, no browser launch and no receipt. Once a plan is admitted, any launch, measurement or teardown error still stops the current session. Rejections during admission cannot reopen a failed session.
