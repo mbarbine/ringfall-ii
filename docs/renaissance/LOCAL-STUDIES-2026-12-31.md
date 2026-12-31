@@ -63,3 +63,32 @@ In a full-detail Adrenaline replay the desktop call crossed the control stick. C
 `51290645814edaf3383c2225582d640de8e51c7b` now checks the expiration on the first displayed frame at the deadline between HUD updates. Short landscape viewports share one row when possible. All 442 selected Node tests, build, original art, archives, boundary and legacy passed. All 25 local Wrangler browser cases passed, including three [replays](../../tests/browser/ringside-caption.spec.js), first Kick on both input paths, Adrenaline, graphics recovery, canvas dimensions and control clearance. On 1280 × 800 keyboard, 390 × 844 touch and 844 × 390 touch, the Dale Damage call appeared alongside Hit taken at tick 81, remained at 195, and was gone at 196. No measured call overlap with controls or feed was seen. The desktop Adrenaline image now leaves the stick clear. On the short replay the referee's head still crosses the row, so an additional placement check is needed. The setup uses simulated touch in Chromium.
 
 The next two pairs of temporary synthetic camera captures, exports, cached results and fit jobs were retired using their checked inventories before their expiration. Associated temporary analysis logs were also removed. No live roster, video transfer, training or release change resulted.
+
+## Landscape scores and media handling
+
+`f09661f31dff292c3ad41a3c973173f0b74d3c37` incorporated upstream `4f094e0751b6fd115425a60e7cdb36c4bd92d3ad` through gamepad release observation, replay highlight bounds and light placement with empty slots. The Node 24 selection passed 593/593. `83eea6ef9515ea8a0293f2c320ddac51efbb3f9c` and `bada13e61eb78ebea55ab363861f48a488f660a7` each passed 594/594. All three passed the production build, art and archive checks, modern import boundary and legacy verification. The first layout change passed six of seven browser cases. A fractional position put a landscape call at y = 106.45. Matching the actual score and shortcut bounds in the second change passed all seven. In the 844 × 390 replay the call fit between y = 66 and y = 85.906 with both faces clear. Live touch operation was checked separately from replay geometry.
+
+## Native and intermediate lift samples
+
+At `1deeea01cfacc02a8bd10b1e1b0a358cc56d77bc` the detached [support study](SUPPORT-STUDY.md) passed 15 automated checks. Two new stereo synthetic takes from the game rigs reproduced their cached results. The left and right take digests were `ed9dbe4462342c81087b1763191a3593cc27c3c0343043773e60783955e74546` and `7df0a9f446fa4c0aea8d9a9feba38004db5817e83b445e45229762b0ddde408e`. Reprojection RMS in pixels moved from 15.8445 to 16.2349 and from 15.2037 to 14.9330, respectively. The first angle regressed. Neither take entered a training set.
+
+Both alternate arms connected in all eight pair and seat combinations. The original transfers had 98 buried patches among 112 loaded observations. All 112 alternate observations cleared the whole-tick checks. Independent sampling at each quarter of a tick found 14 failures among 288 loaded observations, two on Chelsea and Wrecking Ball in the first seat and three for each pair in the opposite seat. Three of eight paths cleared both checks. No sampled transition introduced an overlap. Inherited overlap remained at 68 native and 272 intermediate observations. The new support points displaced recorded targets by up to 172–241 mm across the eight trials.
+
+Each ordinary and alternate comparison returned 1 at the promotion gate. All eight ordinary exports were byte-identical with the alternate solver enabled or disabled. The two four-file aggregate digests were `665404cadfa6e7176a208575ec4a9f4b1e67f98b218d7224b3b60074354dc172` and `e881d58a2a39e3f72cc74e3c3a669ee16f8d0099e7cf61b5e478f715edbd7175`. No new carry pose was selected for play.
+
+## Centered strike replay and shared main
+
+`f31c8e56557c19c1b2ecc0e89aacc0e4cdbade83` passed 10/10 centered strike tests on Node 24 and 26, legacy and modern boundary checks and archive verification. The [independent study](STANDING-PLAY.md#compare-centered-strikes-across-runtimes) on Node 26 and Chromium ran all 1,008 hit and guard branches. The generated input and packet schedules first diverged on the unguarded Collar High Cross in seat zero at tick 205, Esquiva Hook in seat one at tick 314 and Return High Palm in seat zero at tick 193. Running both versions of those three schedules gave 1,011 recordings and 173,906 ticks per policy. Report digest `529c371030914f4f271c3266714e11e27ae25a642375a2cddc9a1f2945a151d6`.
+
+| Angle and wear | State differences across engines | Decision differences | Control differences | Control differences from ordinary Node in Node |
+| --- | ---: | ---: | ---: | ---: |
+| Native, current | 974 | 353 | 15 | 0 |
+| Native, tie to one | 974 | 0 | 0 | 8 |
+| Native, symmetric | 974 | 0 | 0 | 5 |
+| Isolated, current | 0 | 0 | 0 | 15 |
+| Isolated, tie to one | 0 | 0 | 0 | 8 |
+| Isolated, symmetric | 0 | 0 | 0 | 5 |
+
+For the first case the Step Kick at tick 40 had lateral projections of approximately −1.54 × 10⁻¹⁶ and +5.44 × 10⁻¹⁷. The strict sign test read opposite sides of existing wear. That affected a later poise threshold at tick 186. The measured values were 35.873 and 36.476, giving 21 and 14 ticks of stun. A fixed tie to side one recovered the 21-tick result in this example. No alternate preserved all ordinary Node control histories. None entered match, room or archive code.
+
+`65c1f76079939e9f2334d1511843343638722647` integrated `ccb00a2bd7728a61142d77c4cc6d9111c8d8ff37` including private evidence reader changes. All 344 Node 24 Renaissance tests passed. The initial restricted run could not bind a temporary socket in the file inventory test. With that local fixture allowed, 138 refinement video tests and 22 Dockyard Python tests passed. Local main advanced to the merge. This did not start a deployment.

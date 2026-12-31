@@ -105,3 +105,16 @@ node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/lead" --book lea
 ```
 
 For each seat the keyboard must complete Punch, Punch, Kick, Punch before requesting Punch again. The fifth action has to start before the defense changes. Its clean hit alone should complete the extended recipe. A sixth Punch checks recovery. Each runtime also feeds exact copies of its sampled packets to default Exhibition and normal Singles in separate new matches. Both controls must remain free of the Lead Cross start and completion. The expected button receipts, combo records and control histories are checked independently alongside all standing contact, frame, decision and replay checks. The book never travels in a match option or input recording. A comparison that reports a hold is still valid evidence.
+
+## Compare centered strikes across runtimes
+
+Run the [private comparison](../../tools/renaissance/strike-side-study.mjs) on a clean, fully committed checkout with local Chromium. It never adds an option to the game. Use a new output directory per run.
+
+```sh
+node tools/renaissance/strike-side-study.mjs --scope extended --pick collar_high_cross-0 --out "$PRIVATE/cross"
+node tools/renaissance/strike-side-study.mjs --scope extended --out "$PRIVATE/centered"
+```
+
+Node discovers the ordinary and alternate direction schedules separately. Whenever the delivered packets differ, the study preserves both and replays each unmodified in Node and Chromium. The report counts input and packet differences per branch and comparisons per recording. It separates full state history, decision history and the narrower control trace of player actions, receipts and events. Counts refer to recordings containing at least one difference. A single changed command can affect many subsequent frames.
+
+The [wear observation](../../tools/renaissance/strike-side.mjs) keeps leg targets intact. For a non-leg strike within eight floating-point epsilons of the center line, it compares the current strict sign check, a tie resolved to side one and equal weighting. The ordinary and isolated angle arithmetic each run all three policies. Resolving a tie can change how much existing wear contributes to contact, which can affect stun and when a follow-up command is legal. Zero cross-runtime differences alone cannot authorize a rule change. Check `fromNative` for the cost to ordinary recordings. The study grants no keyboard, rendering, performance or qualification credit.
