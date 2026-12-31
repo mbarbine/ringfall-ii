@@ -174,3 +174,34 @@ test('successful empty keyboard snapshot still invalidates ownership and baselin
  assert.deepEqual(f.controls.sample(),attack('action',1));assert.deepEqual(f.controls.sample(),neutral);
  f.pads([idle]);f.controls.sample();f.pads([pad('current',0,[1])]);assert.deepEqual(f.controls.sample(),attack('kick',2));
 });
+
+// A successful auxiliary snapshot can observe a release between samples.
+for(const boundary of ['keyboard','connect','disconnect'])test(`${boundary} observation of a released kick rearms the selected pad before the next poll`,t=>{
+ const f=fixture(t),idle=pad('current',0),held=pad('current',0,[1]),other=pad('other',3);
+ f.pads([idle]);f.controls.sample();f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+ f.pads([idle]);
+ if(boundary==='keyboard')f.key('KeyE');else if(boundary==='connect')f.connect(other);else f.disconnect(other);
+ f.pads([held]);
+ if(boundary==='keyboard')assert.deepEqual(f.controls.sample(),attack('action',2));
+ assert.deepEqual(f.controls.sample(),attack('kick',boundary==='keyboard'?3:2));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('ten action/kick edges survive releases observed only by keyboard modifier reads',t=>{
+ const f=fixture(t),idle=pad('current',0),held=pad('current',0,[1]);f.pads([idle]);f.controls.sample();
+ f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));const got=[];
+ for(let i=0;i<5;i++){
+  f.pads([idle]);f.key('KeyE');f.pads([held]);got.push(f.controls.sample(),f.controls.sample());
+ }
+ assert.deepEqual(got,Array.from({length:10},(_,i)=>attack(i%2?'kick':'action',i+2)));assert.equal(f.controls.dropped,0);
+});
+test('auxiliary snapshots neither reserve newly held attacks nor replay a still-held kick',t=>{
+ const f=fixture(t),idle=pad('current',0),held=pad('current',0,[1]),other=pad('other',3);
+ f.pads([idle]);f.controls.sample();f.pads([held]);f.connect(other);f.key('KeyE');f.disconnect(other);
+ assert.deepEqual(f.controls.sample(),attack('action',1));assert.deepEqual(f.controls.sample(),attack('kick',2));
+ f.connect(other);f.key('KeyE');f.disconnect(other);assert.deepEqual(f.controls.sample(),attack('action',3));assert.deepEqual(f.controls.sample(),neutral);
+});
+test('incomplete auxiliary button snapshot does not invent a physical release',t=>{
+ const f=fixture(t),idle=pad('current',0),held=pad('current',0,[1]);f.pads([idle]);f.controls.sample();
+ f.pads([held]);assert.deepEqual(f.controls.sample(),attack('kick',1));
+ f.pads([{...idle,buttons:[]}]);f.key('KeyE');f.pads([held]);
+ assert.deepEqual(f.controls.sample(),attack('action',2));assert.deepEqual(f.controls.sample(),neutral);
+});
