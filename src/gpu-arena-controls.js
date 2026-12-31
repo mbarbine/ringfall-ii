@@ -37,21 +37,23 @@ export function arenaControls(root,active,onPress=null){
   // Match standard input fallback; polling still rearms the controller on recovery.
   catch(error){return error?.name==="SecurityError"?null:undefined;}
  };
- const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
- const padAim=pad=>({x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(pad,10),guard:pressed(pad,5)});
+ const buttonState=(pad,i)=>pad.buttons?.[i]?.pressed;
+ const pressed=(pad,i)=>buttonState(pad,i)===true;
+ const padAim=pad=>({x:stickAxis(pad.axes?.[0]),z:stickAxis(pad.axes?.[1]),run:pressed(pad,10),guard:pressed(pad,5)});
  // Establish a held-button baseline at the first observation of an ownership
  // epoch, without booking any controller action. Only poll claims fresh edges.
  const adoptPad=pad=>{
   if(lastPad?.index===pad.index&&lastPad?.id===pad.id)return false;
   lastPad={index:pad.index,id:pad.id};padHeld.clear();
-  for(const i of Object.keys(padActions))if(pressed(pad,i))padHeld.add(i);
+  // An unobserved button has no release baseline in this selection.
+  for(const i of Object.keys(padActions))if(buttonState(pad,i)!==false)padHeld.add(i);
   return true;
  };
  // A successful auxiliary observation can rearm a released button without
  // reserving newly pressed buttons. Only poll books controller attacks.
  const observePad=pad=>{
   if(adoptPad(pad))return;
-  for(const i of padHeld)if(pad.buttons[i]?.pressed===false)padHeld.delete(i);
+  for(const i of padHeld)if(buttonState(pad,i)===false)padHeld.delete(i);
  };
  // Capture continuous modifiers at the physical edge, not the previous frame.
  // An observed replacement must not defer its baseline until the next poll:
@@ -133,6 +135,11 @@ export function arenaControls(root,active,onPress=null){
   // observed owner on an unrelated notification with no usable snapshot.
   if(selected&&(selected.index!==departed?.index||selected.id!==departed?.id))observePad(selected);
  });
+ // A new primary down proves an earlier lifetime of the same pointer ended.
+ // Release only its continuous hold; already captured attacks stay queued.
+ on(window,"pointerdown",e=>{
+  if(accepting()&&e.button===0&&e.buttons===1)touch.delete(e.pointerId);
+ },{capture:true});
  on(root,"pointerdown",e=>{
   if(!accepting())return;
   const btn=e.target?.closest?.("button[data-control]");
@@ -164,7 +171,13 @@ export function arenaControls(root,active,onPress=null){
   if(!btn||!ownsButton(btn)||!Object.hasOwn(actions,btn.dataset.control))return;
   reserve(actions[btn.dataset.control],captureAim());
  });
- const releasePointer=e=>{if(accepting())touch.delete(e.pointerId);};
+ const releasePointer=e=>{
+  if(!accepting())return;
+  const owner=touch.get(e.pointerId);
+  // A delayed loss from an earlier target cannot revoke current capture.
+  if(e.type==="lostpointercapture"&&owner?.button.hasPointerCapture?.(e.pointerId))return;
+  touch.delete(e.pointerId);
+ };
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
  // Release before descendants consume the event, including capture loss retargeted after removal.
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(window,event,releasePointer,{capture:true});
@@ -186,7 +199,8 @@ export function arenaControls(root,active,onPress=null){
   if(adoptPad(pad))return;
   for(const [i,act] of Object.entries(padActions)){
    if(pressed(pad,i)){if(!padHeld.has(i))reserve(act,aim());padHeld.add(i);}
-   else padHeld.delete(i);
+   // Missing button evidence is not a physical release.
+   else if(buttonState(pad,i)===false)padHeld.delete(i);
   }
  }
  // A closed gate must be neutral at the sampling boundary, not just the DOM handlers.
