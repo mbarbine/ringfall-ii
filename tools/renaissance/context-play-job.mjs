@@ -90,9 +90,51 @@ async function immutable(path,value,verify){
   }
 }
 
+export function contextStudy(revision,extended=false,bundle=null){
+  return {kind:'context-play',schema:1,revision,node:process.version,inventory:digest(contextIds),
+    rules:39,hz:60,port:4206,graphics:'performance',releaseAuthorized:false,
+    ...(extended?{kind:'context-controls',schema:2,controls:'keyboard-v1'}:{}),
+    ...(bundle?{kind:'context-reference',schema:3,arithmetic:bundle.pin,activationAllowed:false}:{})};
+}
+
+export function refusalFor(id,seat,planned){
+  const {held,sample,plans,originalHold}=planned;
+  return held?{id,seat,unplanned:held}:{...pressureRow(sample,plans[0]),originalHold};
+}
+
+// Both the job verifier and the evidence reader exercise the same
+// checkpoint path. A missing file can only be created by the collector.
+export async function examineContextPair({dir,job,id,seat,planned,collect,clean}){
+  const {held,sample,plans,originalHold}=planned;
+  const receipts=[];
+  let row;
+  if(held)row={id,seat,status:'held',reason:held,rows:[]};
+  else{
+    for(const [branch,p] of plans.entries()){
+      const path=join(dir,id+'-'+seat+'-'+branch+'.json');
+      const key=digest([job,digest(sample),branch,digest(p)]);
+      let r=await recover(path,key);
+      const existing=!!r;
+      if(!r){
+        if(!collect)throw Error('Missing context receipt for '+id+' '+seat+' '+branch);
+        r=JSON.parse(json(sealPlay(await collect(contextRequest(sample.card,p),p))));
+        r.observedAt=new Date().toISOString();
+        clean();
+      }
+      await immutable(join(dir,'engine.json'),{browser:r.browser,renderer:r.graphics.renderer,
+        version:r.graphics.version,deviceScaleFactor:r.graphics.dpr},existing);
+      if(!existing)await checkpoint(path,key,r);
+      receipts.push(r);
+    }
+    row=compareContextPlay(sample,plans,receipts);
+  }
+  if(originalHold)Object.assign(row,{originalHold,alternate:true,pointer:!!plans?.some(p=>p.pointer)});
+  return {row,receipts};
+}
+
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},pick:{type:'string',multiple:true},
-    shard:{type:'string'},verify:{type:'boolean'},extended:{type:'boolean'},arithmetic:{type:'string'},forecast:{type:'boolean'},refusals:{type:'boolean'}}});
+    shard:{type:'string'},verify:{type:'boolean'},summary:{type:'boolean'},extended:{type:'boolean'},arithmetic:{type:'string'},forecast:{type:'boolean'},refusals:{type:'boolean'}}});
   if(!!v.out===!!v.resume||v.out&&v.verify||v.shard&&v.pick||
     v.pick&&(v.pick.some(id=>!contextIds.includes(id))||new Set(v.pick).size!==v.pick.length))
     throw Error('Choose one output or resume directory and at most one selection method.');
@@ -104,15 +146,14 @@ async function main(){
   const clean=()=>assertCandidate(revision,git('rev-parse','HEAD'),git('status','--porcelain'));
   clean();
   if(v.arithmetic!==undefined&&v.arithmetic!==referenceProfile)throw Error('Unknown private context profile.');
+  if(v.summary&&(!v.resume||v.verify||v.refusals||v.forecast||v.pick||v.shard))
+    throw Error('Summarize one complete existing browser schedule.');
   if(v.refusals&&(v.forecast||v.pick||v.shard||v.arithmetic))
     throw Error('Use a complete ordinary context job for refusal evidence.');
   if(v.forecast&&(!v.arithmetic||v.pick||v.shard))
     throw Error('Forecast the complete fixed reference profile without a selection.');
   const bundle=v.arithmetic?await directionBundle(referenceProfile):null;
-  const job={kind:'context-play',schema:1,revision,node:process.version,inventory:digest(contextIds),
-    rules:39,hz:60,port:4206,graphics:'performance',releaseAuthorized:false,
-    ...(v.extended?{kind:'context-controls',schema:2,controls:'keyboard-v1'}:{}),
-    ...(bundle?{kind:'context-reference',schema:3,arithmetic:bundle.pin,activationAllowed:false}:{})};
+  const job=contextStudy(revision,!!v.extended,bundle);
   const shard=v.shard&&shardOf(v.shard);
   const ids=contextIds.filter((id,i)=>v.pick?v.pick.includes(id):!shard||shard(i));
   const dir=v.resume?await privateJob(v.resume):await fresh(v.out);
@@ -123,7 +164,7 @@ async function main(){
       const {held,sample,plans:original,originalHold}=planContextPair(id,seat,!!v.extended);
       const plans=bundle?original?.map(p=>referenceContextPlan(p,bundle)):original;
       if(v.refusals){
-        rows.push(held?{id,seat,unplanned:held}:{...pressureRow(sample,plans[0]),originalHold});
+        rows.push(refusalFor(id,seat,{held,sample,plans,originalHold}));
         if(rows.length%50===0)console.log('Checked',rows.length,'seats');
         continue;
       }
@@ -133,34 +174,12 @@ async function main(){
         if(rows.length%50===0)console.log('Replayed',rows.length,'seats');
         continue;
       }
-      let row;
-      if(held)row={id,seat,status:'held',reason:held,rows:[]};
-      else{
-        const receipts=[];
-        for(const [branch,p] of plans.entries()){
-          const path=join(dir,id+'-'+seat+'-'+branch+'.json');
-          const key=digest([job,digest(sample),branch,digest(p)]);
-          let r=await recover(path,key);
-          const existing=!!r;
-          if(!r){
-            if(!collect)throw Error('Missing context receipt for '+id+' '+seat+' '+branch);
-            r=JSON.parse(json(sealPlay(await collect(contextRequest(sample.card,p),p))));
-            r.observedAt=new Date().toISOString();
-            clean();
-          }
-          await immutable(join(dir,'engine.json'),{browser:r.browser,renderer:r.graphics.renderer,
-            version:r.graphics.version,deviceScaleFactor:r.graphics.dpr},existing);
-          if(!existing)await checkpoint(path,key,r);
-          receipts.push(r);
-        }
-        row=compareContextPlay(sample,plans,receipts);
-      }
-      if(originalHold)Object.assign(row,{originalHold,alternate:true,pointer:!!plans?.some(p=>p.pointer)});
+      const {row}=await examineContextPair({dir,job,id,seat,collect,clean,planned:{held,sample,plans,originalHold}});
       rows.push(row);
       console.log(json(row).trim());
     }
   }
-  if(v.verify||v.forecast||v.refusals)await run(null);
+  if(v.verify||v.forecast||v.refusals||v.summary)await run(null);
   else await withPlayBrowser(run,bundle);
   clean();
   if(v.forecast||v.refusals){

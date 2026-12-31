@@ -192,3 +192,11 @@ The first focused run exposed a movement packet shared with the source command. 
 * In both seats, `whip` started on tick 26. The repeated command reached a new instance before the busy rejection at tick 39. It cannot establish refusal on the original whip.
 
 `68b1c2da4caf4f41fa69f529e5877714b706e721` incorporated GitHub main `375b83bfec1a33bb2c1e5d86d591ff1dbed7e19e`. Five upstream tests for the audience sightline check passed. No deployment, learning or motion data changes resulted from this study.
+
+## Contact geometry and repeatable opening cases
+
+At `05fa9d5876ed4b96cb11339f1ce1b711b7a87d93` eleven tests passed with three browser cases inactive. The first offline rack load incorrectly read a 585 mm patch gap while both wrists met their targets. The receiver's inverse bind matrix was stale after the final constraint. Updating both world matrices before the offline sample reproduced the transform step of WebGL submission. In both seats Dockyard Powerslam then measured 2 mm for the worse hand on tick 82, with the lowest sampled body patch 56 mm above the floor on tick 116. The browser observer uses the submitted mesh. A synthetic camera is only a regression aid.
+
+In the program run on `987ceb3ddf1f6679a381de4e225a525ab714a73d` the held-Escape test stopped before the first Escape. Booking 1292722793 produced Dale's Spear on tick 27. The only Punch arrived on tick 39 and received a busy rejection. The page remained live through tick 940. At `ee3fceed1168e5f54537c43daa6d2700238391ae` a new regression reproduced the exact denial and recovery caption and started a fresh Meteor High Punch on tick 218. The focus checks now use booking 17, which admitted an opening Punch at each tick from 1 to 147. The original booking has its own keyboard check.
+
+The same program run first read 41 HP and 62 Hype for the Gauntlet sprint. The saved corner with 43 HP and 30 Hype supplied 51 HP and 62 Hype exactly once in simulation. A new observer captures the first visible HUD before comparing either value. Nineteen Node checks passed and six affected browser checks were discovered. Browser reruns were pending at this point. No match logic changed.

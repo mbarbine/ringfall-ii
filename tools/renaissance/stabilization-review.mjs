@@ -1,4 +1,4 @@
-// Build machine-observed stage evidence, plus optional native standing cases.
+// Build machine-observed stage evidence, plus optional native standing and paired cases.
 // The independent checker is the sole source of the resulting counts.
 import {spawnSync} from 'node:child_process';
 import {lstat,realpath,mkdtemp} from 'node:fs/promises';
@@ -128,7 +128,7 @@ export function assemble(source,now,identity,rows){
       testGuide:'docs/USER-TESTING-EXPECTATIONS.md'}};
 }
 
-export async function review({revision,run,supplement,standing,out,root=base}){
+export async function review({revision,run,supplement,standing,context,out,root=base}){
   const {record,source:sha256,cwd,verify}=await readStageFiles({revision,run,root});
   const source=candidateSource(cwd,revision);
   const now=new Date().toISOString();
@@ -153,15 +153,19 @@ export async function review({revision,run,supplement,standing,out,root=base}){
   verify();
   await save(ref,identity);
   const receipt=assemble(source,now,{reference:relative(cwd,ref),sha256:hash(identity)},rows);
-  if(standing){
-    ensure(await realpath(base)===cwd&&record.node===process.version,'use the pinned runner and Node for standing cases');
-    const {standingReceipts}=await import('./standing-receipts.mjs');
-    const fragment=await standingReceipts(standing,source);
+  for(const [group,path] of [['standing',standing],['context',context]]){
+    if(!path)continue;
+    ensure(await realpath(base)===cwd&&record.node===process.version,'use the pinned runner and Node for move evidence');
+    const read=group==='standing'?(await import('./standing-receipts.mjs')).standingReceipts:
+      (await import('./context-receipts.mjs')).contextReceipts;
+    const fragment=await read(path,source);
+    ensure(fragment.revision===revision&&!fragment.moves.some(move=>receipt.moves.some(old=>old.id===move.id)),
+      'overlapping move evidence');
     receipt.moves.push(...fragment.moves);
     receipt.evidence.push(...fragment.evidence);
     receipt.blockers.push(...fragment.blockers);
     receipt.createdAt=new Date().toISOString();
-    await save(join(target,'standing.json'),json(fragment.summary));
+    await save(join(target,group+'.json'),json(fragment.summary));
   }
   const path=join(target,'stabilization.json');
   await save(path,json(receipt));
@@ -178,7 +182,7 @@ export async function review({revision,run,supplement,standing,out,root=base}){
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   try{
     const {values}=parseArgs({options:{revision:{type:'string'},root:{type:'string'},run:{type:'string'},
-      supplement:{type:'string'},standing:{type:'string'},out:{type:'string'}}});
+      supplement:{type:'string'},standing:{type:'string'},context:{type:'string'},out:{type:'string'}}});
     const result=await review(values);
     console.log(json(result).trimEnd());
     process.exitCode=1;

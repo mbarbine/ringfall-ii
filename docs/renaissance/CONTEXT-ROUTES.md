@@ -127,3 +127,19 @@ Two independent openings must reproduce every state through the original start r
 A measured strike requires a visible pair within 100 mm for **each** declared limb. A measured throw needs both loaded hand patches at the original load tick, the active instance, both grip targets, and the receiver's ring or ringside landing on the actual throw event. The checker takes the lowest visible sample from the pelvis, chest and both upper arms. It holds a clearance above 100 mm or a penetration deeper than 50 mm in any sampled region. These are review thresholds. A small distance does not prove a convincing response, correct normals, no mesh intersection or freedom from occlusion. Unsupported grips, props, raised surfaces or separate outcomes need their own checks. An early reversal records a denial and cannot count as a landed strike.
 
 The [offline regression](../../tests/helpers/renaissance-surface.mjs) uses the original roster rigs, a fixed synthetic camera and the ordinary authority tape. It refreshes the world matrices after the last constraint to reproduce the transform work done by the renderer. The browser sampler runs **after** actual submission. Node results carry no browser or release credit.
+
+## Record ordinary paired evidence
+
+Use the exact revision and Node build from the ordinary qualification run. First complete the ordinary `--refusals` pass and all eight `--shard N/8` browser collections on the **same** private directory. Do not mix the base, extended and fixed arithmetic jobs. Repeating a completed shard reuses its immutable captures. Then run the following from the clean checkout.
+
+```sh
+node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/paired" --summary
+node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/paired" --verify
+node tools/renaissance/stabilization-review.mjs --revision "$REV" --run "$RUN" --supplement "$EXTRA" --standing "$PRIVATE/standing" --context "$PRIVATE/paired" --out "$PRIVATE/engineering"
+```
+
+`--summary` reads an existing complete browser schedule without launching a browser. A missing or changed checkpoint stops it. The [reader](../../tools/renaissance/context-receipts.mjs) regenerates the native plans, replays all refusal controls and checks each capture against the selected plan, original time, browser identity and digests. It writes bounded, owner-only artifacts to ignored test output and compares the order, counts and bytes of both summaries. A spot check, fixture or reference job is ineligible.
+
+A complete named action requires both seats, a real input adapter start, a fitted contact on the submitted result, a common prefix through the defensive choice, a block or verified early reversal, the actual loss and response, every captured frame in view, exact state agreement, recovery and a new accepted action. Both refusal controls must remain unchanged through recovery. The independent stabilization checker decides which records count. Open cases and separate-route roles remain in the private index, including deliberate misses, comparison rows and arranged props. `context.json` gives counts by issue. A move can have multiple issues.
+
+This does not grant approval for a batch, device, deployment or user handoff.

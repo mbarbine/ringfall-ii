@@ -1,9 +1,11 @@
 // Read real, completed native captures only. No CSV totals, screenshots
 // alone, isolated arithmetic or optional books can supply a move record.
-import {lstat,mkdir,mkdtemp,realpath} from 'node:fs/promises';
-import {join,relative} from 'node:path';
+import {checkObservation,resultFolder,write} from './move-evidence.mjs';
+export {checkObservation};
+import {realpath} from 'node:fs/promises';
+import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {hash,json,limited,privateJob,save} from '../dockyard/workspace.mjs';
+import {json,limited,privateJob} from '../dockyard/workspace.mjs';
 import {readStabilizationContract} from '../check-stabilization-batches.mjs';
 import {candidateSource} from './stabilization-stages.mjs';
 import {standing} from './routes-input.mjs';
@@ -14,7 +16,6 @@ import {pressure} from './standing-pressure.mjs';
 const home=fileURLToPath(new URL('../../',import.meta.url));
 const contract=readStabilizationContract();
 const ensure=(ok,label)=>{if(!ok)throw Error('Standing evidence: '+label);};
-const iso=t=>typeof t==='string'&&Number.isFinite(Date.parse(t))&&new Date(t).toISOString()===t;
 const sources={
   authority:['src/simulation.js','src/command-queue.js','tools/renaissance/standing-pressure.mjs',
     'tools/renaissance/standing-play-plan.mjs','tools/renaissance/routes-input.mjs'],
@@ -28,11 +29,6 @@ const summaries={
   browser:'Trusted input edges started both branches from a common prefix in each seat and accepted the following Punch.',
   rendered:'Both rigs articulated on submitted frames through result and recovery. Contact patches were in frame within 100 mm.'
 };
-
-export function checkObservation(r,source,now){
-  ensure(iso(source.committedAt)&&iso(now)&&iso(r?.observedAt)&&r.observedAt>=source.committedAt&&
-    r.observedAt<=now,'missing or stale observation time');
-}
 
 export function nativeJob(job,source){
   ensure(job?.revision===source.revision&&job.kind==='standing-play'&&job.schema===1&&
@@ -87,20 +83,6 @@ function addMove(fragment,id,cases,artifact,now){
   fragment.moves.push({id,kind:'action',route,criteria:map});
 }
 
-async function resultFolder(cwd){
-  const parent=join(cwd,'test-results');
-  await mkdir(parent,{recursive:true});
-  ensure(await realpath(parent)===parent&&(await lstat(parent)).isDirectory(),'unexpected results path');
-  return mkdtemp(join(parent,'standing-'));
-}
-
-async function write(cwd,path,value){
-  const bytes=json(value);
-  ensure(Buffer.byteLength(bytes)<=8*1024*1024,'oversized move evidence');
-  await save(path,bytes);
-  return {reference:relative(cwd,path),artifactSha256:hash(bytes)};
-}
-
 // The original job stays detached. The checker only accepts relative
 // artifact references. Copy the actual verified bytes into private,
 // ignored test output for its independent hash checks.
@@ -116,7 +98,7 @@ export async function standingReceipts(path,source){
   const job=studyFor({revision,scope,seeds,plan});
   await match('job',job);
   await match('plan',plan);
-  const folder=await resultFolder(cwd);
+  const folder=await resultFolder(cwd,'standing');
   const rows=[],desk=[],entries=[],fragment={revision,moves:[],blockers:[],evidence:[]};
   const capture=async card=>{
     const {receipts,row,plans}=await examinePlay({card,dir,job,scripts});
