@@ -1,0 +1,136 @@
+# tests/refinement-video-pipeline/test_stage_expiry_boundary.py — Enforce the original deadline at stage boundaries.
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/refinement-video'))
+import integrity
+import run
+
+
+class StageExpiryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.source = root / 'source'; self.source.write_bytes(b'synthetic source')
+        self.reference = root / 'reference'; self.reference.mkdir()
+        self.baseline = root / 'baseline.json'
+        self.out = root / 'out'
+        self.deadline = datetime(2050, 1, 1, tzinfo=timezone.utc)
+        self.now = self.deadline - timedelta(seconds=1)
+        integrity.write_json(self.baseline, {'revision': 'a' * 40})
+        integrity.write_json(self.reference / 'clip.json', {'training_eligible': False})
+        integrity.write_json(self.reference / 'manifest.json', {
+            'schema': 'frwf2.motion-reference.bundle.v1',
+            'private_raw_reference_delete_no_later_than_utc': self.deadline.isoformat(),
+            'source': {'sha256': integrity.digest(self.source)},
+            'clips': [{'clip_path': 'clip.json'}],
+        })
+        self.actions = []
+        self.activate(patch.object(run, 'require_live', lambda deadline: integrity.require_live(deadline, now=self.now)))
+        self.activate(patch.object(run, 'tool_versions', return_value={'fixture': True}))
+        self.activate(patch.dict(sys.modules, {
+            'video': SimpleNamespace(run_video=lambda s, r, p: self.action(p)),
+            'motion': SimpleNamespace(run_motion=lambda r, b, p, *a: self.action(p)),
+            'render': SimpleNamespace(run_review=lambda r, m, v, p, **k: self.action(p)),
+        }))
+
+    def activate(self, patcher):
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def action(self, path):
+        self.actions.append(path.name)
+        path.mkdir()
+        integrity.write_json(path / 'result.json', {'fixture': True})
+        return {'fixture': True}
+
+    def execute(self, **kwargs):
+        return run.pipeline(self.source, self.reference, self.baseline, self.out, **kwargs)
+
+    def expire_after_inventory(self, name):
+        def inventory(path):
+            result = integrity.inventory(path)
+            if path == self.out / name:
+                self.now = self.deadline
+            return result
+        return patch.object(run, 'inventory', inventory)
+
+    def test_first_stage_expiry_during_inventory_is_not_published_complete(self):
+        with self.expire_after_inventory('video'), self.assertRaisesRegex(ValueError, 'expired'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['stages']['video']['status'], 'failed')
+        self.assertEqual(self.actions, ['video'])
+        self.assertFalse((self.out / '.running').exists())
+
+    def test_final_stage_expiry_during_inventory_cannot_complete_job(self):
+        with self.expire_after_inventory('review'), self.assertRaisesRegex(ValueError, 'expired'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertEqual(receipt['stages']['review']['status'], 'failed')
+        self.assertNotIn('completed_at', receipt)
+
+    def test_expired_resume_does_not_publish_reuse(self):
+        self.execute()
+        self.actions.clear()
+        def verify(path, entries):
+            integrity.verify_inventory(path, entries)
+            if path == self.out / 'review':
+                self.now = self.deadline
+        with patch.object(run, 'verify_inventory', verify), self.assertRaisesRegex(ValueError, 'expired'):
+            self.execute(resume=True)
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertNotIn('last_access', receipt['stages']['review'])
+        self.assertNotIn('last_resumed_at', receipt)
+        self.assertEqual(self.actions, [])
+
+    def test_verify_stops_before_next_stage_after_expiry(self):
+        self.execute()
+        visited = []
+        def verify(path, entries):
+            visited.append(path.name)
+            integrity.verify_inventory(path, entries)
+            self.now = self.deadline
+        with patch.object(run, 'verify_inventory', verify), self.assertRaisesRegex(ValueError, 'expired'):
+            run.verify_job(self.out)
+        self.assertEqual(visited, ['video'])
+
+    def test_stage_receipt_write_crossing_deadline_prevents_action(self):
+        def write(path, value):
+            integrity.write_json(path, value)
+            if value.get('stages', {}).get('video', {}).get('status') == 'running':
+                self.now = self.deadline
+        with patch.object(run, 'write_json', write), self.assertRaisesRegex(ValueError, 'expired'):
+            self.execute()
+        self.assertEqual(self.actions, [])
+
+    def test_last_stage_receipt_crossing_deadline_prevents_job_completion(self):
+        def write(path, value):
+            integrity.write_json(path, value)
+            if value.get('stages', {}).get('review', {}).get('status') == 'complete':
+                self.now = self.deadline
+        with patch.object(run, 'write_json', write), self.assertRaisesRegex(ValueError, 'expired'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertNotIn('completed_at', receipt)
+
+    def test_live_pipeline_and_resume_preserve_original_deadline(self):
+        first = self.execute()
+        resumed = self.execute(resume=True)
+        self.assertEqual(first['expires_at'], self.deadline.isoformat())
+        self.assertEqual(resumed['completed_at'], first['completed_at'])
+        self.assertEqual(self.actions, ['video', 'motion', 'review'])
+        self.assertEqual(run.verify_job(self.out)['status'], 'verified')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -152,6 +152,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         target = out / name
         if previous and previous.get("status") == "complete":
             verify_inventory(target, previous["artifacts"])
+            require_live(expires)
             previous["last_access"] = "reused_after_checksum_verification"
             write_json(path, job)
             return previous["result"]
@@ -161,11 +162,15 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             shutil.rmtree(target)
         job["stages"][name] = {"status": "running", "started_at": datetime.now(timezone.utc).isoformat()}
         write_json(path, job)
+        require_live(expires)
         start = time.monotonic()
         result = action(target)
         require_live(expires)
-        job["stages"][name].update({"status": "complete", "elapsed_s": round(time.monotonic()-start, 3),
-                                    "artifacts": inventory(target), "result": result})
+        elapsed = round(time.monotonic()-start, 3)
+        artifacts = inventory(target)
+        require_live(expires)
+        job["stages"][name].update({"status": "complete", "elapsed_s": elapsed,
+                                    "artifacts": artifacts, "result": result})
         write_json(path, job)
         print(json.dumps({"stage": name, "status": "complete", "elapsed_s": job["stages"][name]["elapsed_s"]}), flush=True)
         return result
@@ -189,6 +194,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             stage("comparison", lambda p: run_compare(out/"motion/clips"/f"{comparison['reference_clip_id']}.json",
                                                        out/"native", p, comparison["binding"]))
         stage("review", lambda p: run_review(reference, out/"motion", out/"video", p, render_media=render_media))
+        require_live(expires)
         job["status"] = "complete"
         finished = datetime.now(timezone.utc).isoformat()
         job.setdefault("completed_at", finished)
@@ -220,6 +226,7 @@ def verify_job(out: Path) -> dict:
     if (out/".running").exists():
         raise ValueError("A running job cannot be verified as a finished artifact.")
     for name, stage in job["stages"].items():
+        require_live(job["expires_at"])
         verify_inventory(out/name, stage["artifacts"])
     require_live(job["expires_at"])
     return {"status": "verified", "stages": len(job["stages"]), "input_fingerprint": job["input_fingerprint"],
