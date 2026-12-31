@@ -72,7 +72,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { groundedDefenseCue } from "./grounded-defense-cue.js";
-import { bindPrimaryContext, inputCaption, interruptedStrike, visibleWindup } from "./input-feedback.js";
+import { bindPrimaryContext, gripTap, inputCaption, interruptedStrike, visibleWindup } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
 import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
@@ -686,6 +686,10 @@ function updatePresentation(m,p,heat,clutch){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
   const battle=breakoutCue(m,p);
   const counter=m.version>=5&&p.mode==="held";
+  const grip=replay?"":gripTap(m,p,battle,settings.paced);
+  if(grip){
+    if(meter.dataset.gripTap!==grip)meter.dataset.gripTap=grip;
+  }else if(meter.hasAttribute("data-grip-tap"))meter.removeAttribute("data-grip-tap");
   meter.classList.toggle("struggle",!!battle);
   meter.classList.toggle("spent",!!battle?.out);
   const involved=pin && (pin.defender===seat || pin.attacker===seat);
@@ -722,7 +726,7 @@ function updatePresentation(m,p,heat,clutch){
         const progress=lock?"Pressure "+lock.score+"%":early && battle.remaining?
           "Release in "+(battle.remaining/60).toFixed(1)+"s":battle.beat?"Bonus beat":"";
         const readyForTap=m.tick+1-last>=(settings.paced?6:3);
-        const cue=settings.paced?(readyForTap?"Tap now":"Release"):kind==="pin"&&!readyForTap?"Release":"Tap to escape";
+        const cue=grip==="opening"?"Tap now":grip==="release"?"Release between taps":settings.paced?(readyForTap?"Tap now":"Release"):kind==="pin"&&!readyForTap?"Release":"Tap to escape";
         label($("pin-note"),[cue,progress].filter(Boolean).join(" · "));
       }
       $("needle").parentElement.hidden=early || out;
@@ -1404,6 +1408,13 @@ function paintCombatLearning(m=match) {
   indicator.hidden=!state.active;
   if(state.active){label(indicator,state.label);indicator.title=state.detail;}
 }
+function paintGuardWarning(m,p,floor) {
+  const padRoot=$("game");
+  const windup=ws||replay||floor||!mobile.matches?"":visibleWindup(m,p);
+  if(windup){
+    if(padRoot.dataset.windup!==windup)padRoot.dataset.windup=windup;
+  }else if(padRoot.hasAttribute("data-windup"))padRoot.removeAttribute("data-windup");
+}
 function paintHud(m = match) {
   if (!m) return;
   paintCombatLearning(m);
@@ -2057,11 +2068,7 @@ function paintHud(m = match) {
   // Apply the defender's context last, after standing, object and chase cues.
   showFloorPad(floor);
   showPrimaryContext(m,p,floor);
-  const windup=ws||replay||floor||!mobile.matches?"":visibleWindup(m,p);
-  const padRoot=$("game");
-  if(windup){
-    if(padRoot.dataset.windup!==windup)padRoot.dataset.windup=windup;
-  }else if(padRoot.hasAttribute("data-windup"))padRoot.removeAttribute("data-windup");
+  paintGuardWarning(m,p,floor);
   if(floor?.cue&&!gym&&!timing){
     const interrupted=p.mode==="down"&&!m.pin&&!m.lock&&!m.standCount&&floor.buttons.action==="Get up"?
       interruptedStrike(m,p):"";
@@ -3349,6 +3356,11 @@ function drawFrame() {
       if (hudState.events.at(-1)?.n > eventsSeen || hudState.tick>=captionUntil || now-lastHudAt >= 1000/30) {
         lastHudAt=now;
         frameStage("hud",()=>paintHud(hudState));
+      }else if(!ws&&!replay&&mobile.matches&&hudState.phase==="live"){
+        // A short windup can start between two full HUD paints. Draw the
+        // Guard rim with that frame without repainting the entire score.
+        frameStage("hud",()=>paintGuardWarning(hudState,hudState.players[seat]??hudState.players[0],
+          $("game").hasAttribute("data-floor")));
       }
     }
   }

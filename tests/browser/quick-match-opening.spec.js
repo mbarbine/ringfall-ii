@@ -4,7 +4,7 @@ import {test,expect} from "@playwright/test";
 import {appendFile,writeFile} from 'node:fs/promises';
 import {readSourceIdentity} from './source-identity.mjs';
 import {openingCard,pinQuickOpeningSeed,readQuickOpeningBooking} from './quick-opening-booking.mjs';
-import {observeNativeTouch,readNativeTouch,withinTouchDeadline,tapPrimary} from './native-touch-observer.mjs';
+import {observeNativeTouch,readNativeTouch,withinTouchDeadline,primaryWindow,tapPrimary} from './native-touch-observer.mjs';
 
 // Native timing evidence must not include per-action capture load.
 test.use({trace:{mode:'on',screenshots:false,snapshots:false,sources:true,attachments:true}});
@@ -104,16 +104,10 @@ for(const device of ["keyboard","touch"]){
         const batchRecord={batch,before,inputs:[],after:null};progress.push(batchRecord);
         for(let i=0;i<8;i++){
           stage=`batch ${batch} input ${i}`;
-          // A lift, grip or painted strike can retire both standing targets
-          // between the center read and OS delivery. Breakfalls and escape
-          // taps have their own controls. Do not retry an off-button tap.
-          // Driver polling backs off to hundreds of milliseconds. Observe
-          // the first painted opening without missing short recovery windows.
-          if(touch)await page.waitForFunction(()=>{
-            if(!document.getElementById('overlay').hidden)throw Error('Match overlay before the next native touch');
-            const game=document.getElementById('game');
-            return !game.hidden&&!game.matches('[data-floor],[data-windup],[data-pair]');
-          },null,{polling:'raf',timeout:18000});
+          // Press the same alternating controls as soon as they are
+          // available, including a painted escape or release choice. Never
+          // chase a retired button, repeat a tap or substitute a different act.
+          if(touch)await page.waitForFunction(primaryWindow,null,{polling:'raf',timeout:18000});
           const requestedAtMs=performance.now()-began,action=i%2?'punch':'kick';
           pendingInput={batch,index:i,action,requestedAtMs};
           // Record the attempt before reading the target, even on an early result screen.

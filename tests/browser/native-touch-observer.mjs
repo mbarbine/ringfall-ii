@@ -20,7 +20,9 @@ export function observeNativeTouch() {
       if(!action)return;
       if(type==='pointerdown')active.set(event.pointerId,action);
       if(type==='pointerup'||type==='pointercancel')active.delete(event.pointerId);
+      const game=document.getElementById('game');
       append(events,{type,action,trusted:event.isTrusted,at:performance.now(),timeStamp:event.timeStamp,
+        pair:game?.dataset.pair??null,floor:game?.hasAttribute('data-floor')??false,
         pointerId:pointer?event.pointerId:null,touches:event.touches?.length??null});
     },{capture:true,passive:true});
   }
@@ -66,6 +68,20 @@ export async function withinTouchDeadline(operation,label,timeoutMs=3000){
 
 export const readNativeTouch=page=>withinTouchDeadline(
   ()=>page.evaluate(()=>window.frwfNativeTouchEvidence?.()??null),'Native-touch observation');
+
+// Only read presentation state here. All identity, visibility, hit and
+// timing checks still run once, after the attempt is written to disk.
+export function primaryWindow(){
+  if(!document.getElementById('overlay').hidden)throw Error('Match overlay before the next native touch');
+  const game=document.getElementById('game');
+  if(game.hidden||game.matches('[data-floor],[data-windup]'))return false;
+  switch(game.dataset.pair){
+    case undefined:case 'grip':case 'carrier':return true;
+    case 'held':return !!game.querySelector('#match-meter[data-grip-tap=opening]:not([hidden])');
+    case 'thrown':case 'throw':return !!game.querySelector('.buttons .lift-call');
+    default:return false;
+  }
+}
 
 // Read the actual hit target on every press. A locator tap can spend the
 // deadline on scrolling and compositor round trips after trusted delivery.

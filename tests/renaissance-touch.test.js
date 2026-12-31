@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,step} from '../src/simulation.js';
 import {moveAt} from '../src/league.js';
-import {bindPrimaryContext,visibleWindup} from '../src/input-feedback.js';
+import {bindPrimaryContext,gripTap,visibleWindup} from '../src/input-feedback.js';
 import {kineticPolicy} from '../src/kinetic-recovery.js';
-import {observeNativeTouch} from './browser/native-touch-observer.mjs';
+import {observeNativeTouch,primaryWindow} from './browser/native-touch-observer.mjs';
 
 const fresh=()=>createMatch({rules:39,mode:'singles',ids:['chad','dale'],closeStart:true,seed:424,kineticPolicy});
 for(const seat of [0,1])test('a live windup can warn the defending thumb until contact · seat '+seat,()=>{
@@ -81,4 +81,50 @@ for(const seat of [0,1])test('each visible pair names its own actions and releas
   show(m,p,{});assert.equal(label,'Ground actions');
   show({...m,phase:'result'},p);assert.equal(label,base);
  }
+});
+
+for(const seat of [0,1])test('only a live, available grip escape gets the opening cue · seat '+seat,()=>{
+ const m=fresh(),p=m.players[seat],r=m.players[1-seat];
+ Object.assign(p,{mode:'held',target:r.slot,age:0});
+ Object.assign(r,{mode:'grip',target:p.slot,gripReadyAt:m.tick+23,claspAt:m.tick});
+ const cue={kind:'grip',remaining:23,last:-99,points:0,need:4},state=structuredClone(m);
+ assert.equal(gripTap(m,p,cue),'opening');
+ assert.equal(gripTap(m,p,{...cue,remaining:14}),'opening');
+ for(const remaining of [13,0,null,undefined,Infinity,24])assert.equal(gripTap(m,p,{...cue,remaining}),'tap');
+ assert.equal(gripTap(m,p,{...cue,last:m.tick-1}),'release');
+ assert.equal(gripTap(m,p,{...cue,last:m.tick-2}),'opening');
+ assert.equal(gripTap(m,p,{...cue,last:m.tick-2},true),'release');
+ assert.equal(gripTap(m,p,{...cue,last:m.tick-5},true),'opening');
+ for(const patch of [{version:38},{phase:'result'},{pin:{}},{lock:{}},{result:{}},{intermission:true}])
+   assert.equal(gripTap({...m,...patch},p,cue),'');
+ assert.equal(gripTap(m,p,{...cue,out:true}),'');
+ assert.equal(gripTap(m,p,{...cue,kind:'pin'}),'');
+ assert.equal(gripTap(m,r,cue),'');
+ assert.equal(gripTap(m,{...p,target:seat},cue),'');
+ assert.deepEqual(m,state);
+});
+
+test('the native preflight respects paired choices and never waits out a result',t=>{
+ const saved=Object.getOwnPropertyDescriptor(globalThis,'document');
+ t.after(()=>{
+  if(saved)Object.defineProperty(globalThis,'document',saved);
+  else delete globalThis.document;
+ });
+ let blocked=false,opening=false,lift=false;
+ const overlay={hidden:true},game={dataset:{},matches:()=>blocked,
+   querySelector:s=>s.includes('grip-tap')?opening:s.includes('lift-call')?lift:null};
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:k=>k==='game'?game:overlay}});
+ assert(primaryWindow());
+ for(const pair of ['grip','carrier','held','thrown','throw','carried','stale']){
+  game.dataset.pair=pair;
+  opening=lift=false;
+  assert.equal(primaryWindow(),['grip','carrier'].includes(pair));
+  opening=true;
+  assert.equal(primaryWindow(),['grip','carrier','held'].includes(pair));
+  lift=true;
+  assert.equal(primaryWindow(),!['carried','stale'].includes(pair));
+  blocked=true;assert.equal(primaryWindow(),false);blocked=false;
+ }
+ overlay.hidden=false;
+ assert.throws(()=>primaryWindow(),/Match overlay/);
 });

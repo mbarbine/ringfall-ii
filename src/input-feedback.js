@@ -2,6 +2,8 @@
 import {moves,moveAt} from "./league.js";
 import {canGuard} from "./kinetic-recovery.js";
 import {inputEffect} from "./input-effect.js";
+import {gripDefense} from "./grip-defense.js";
+import {gripTicks} from "./chain.js";
 
 // Label the visible command group without changing individual controls.
 // A grip can become a submission on the next tick, and a lift can turn
@@ -28,6 +30,19 @@ export function bindPrimaryContext(game,buttons){
     }else if(game.hasAttribute("data-pair"))game.removeAttribute("data-pair");
     if(buttons.getAttribute("aria-label")!==name)buttons.setAttribute("aria-label",name);
   };
+}
+
+// A new tie settles over the first ten ticks. The defender can begin
+// fighting it immediately. Keep the initial cue separate from a late
+// counter, and never paint a paced bonus as a disabled physical button.
+export function gripTap(m,f,battle,paced=false){
+  if(m.version!==39||m.phase!=="live"||m.result||m.intermission||m.lock||m.pin||m.standCount||
+     f.mode!=="held"||battle?.kind!=="grip"||battle.out)return "";
+  const defense=gripDefense(m,f);
+  if(!defense.tap)return "";
+  if(!defense.escape||paced&&m.tick+1-battle.last<6)return "release";
+  const remaining=battle.remaining;
+  return Number.isFinite(remaining)&&remaining<=gripTicks(m)&&remaining>gripTicks(m)-10?"opening":"tap";
 }
 
 // Show pressure only for an attack already being performed in local Singles.

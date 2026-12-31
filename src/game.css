@@ -1281,6 +1281,12 @@ dialog p {
 #match-meter.struggle #pressure {height:9px;background:linear-gradient(90deg,#db5838,#ffce69);transition:width 55ms linear}
 #match-meter.struggle.on-beat #pressure {background:#70e1c9}
 #match-meter.struggle.spent {border-color:#ed6240}
+#match-meter[data-grip-tap=opening] #pin-note {color:#96ffe3;font-weight:800}
+#match-meter[data-grip-tap=release] #pin-note {color:#ffda99}
+#game[data-pair=held]:has(#match-meter[data-grip-tap=opening]:not([hidden]))
+  .buttons :is([data-control=kick],[data-control=punch]).on-target:not(.held) {
+  outline:2px solid #96ffe3;outline-offset:1px
+}
 #match-meter.struggle.spent #meter-name {color:#ff936e}
 #match-meter.struggle .window {margin:5px 0}
 @media (max-height:510px) {
