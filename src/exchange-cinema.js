@@ -14,33 +14,40 @@ const travelLens=kind=>kind!=='slam'&&kind!=='miss'&&kind!=='reversal';
 const closeLens=kind=>kind==='neutral'||kind==='uppercut'||kind==='sweep'||kind==='near-ko';
 const travelling=(f,mode)=>mode==='jump'||mode==='whipped'||mode==='attack'&&(f.flight||f.airFrom||f.runTicks>=9);
 export function exchangeCinema(m,live,phone=false,venue=null){
-  if(m.version<39||live.length!==2||m.pin||m.lock||m.result||live[0].outside!==live[1].outside)return null;
+  const tick=m.tick;
+  if(!Number.isFinite(tick)||m.version<39||live.length!==2||m.pin||m.lock||m.result||live[0].outside!==live[1].outside)return null;
   const [a,b]=live;
   const range=Math.hypot(a.x-b.x,a.z-b.z);
   if(!Number.isFinite(range))return null;
   // Authority appends events in tick order. Locate the displayed prefix on
   // a rewind, then stop at the original 30-tick window's lower boundary.
   let latest,contactEvent;
-  const events=m.events,tick=m.tick;
+  const events=m.events;
   let end=events.length;
   const newestIndex=end-1,newest=end?events[newestIndex]:null;
-  if(newest&&newest.t>tick){
+  if(Number.isFinite(newest?.t)&&newest.t>tick){
     let low=0,high=newestIndex;
     while(low<high){
       const mid=low+Math.floor((high-low)/2);
-      if(events[mid].t<=tick)low=mid+1;
+      const clock=events[mid]?.t;
+      // A missing clock cannot establish the rewind boundary. Retain the
+      // original end for a conservative reverse scan of finite receipts.
+      if(!Number.isFinite(clock))break;
+      if(clock<=tick)low=mid+1;
       else high=mid;
     }
-    end=low;
+    if(low===high)end=low;
   }
   for(let i=end-1;i>=0;i--){
     // Reuse the boundary probe on the live path instead of visiting the
     // newest record twice. Rewinds still use the bounded prefix search.
     const e=i===newestIndex?newest:events[i];
-    if(tick-e.t>=30)break;
+    const clock=e?.t;
+    if(!Number.isFinite(clock))continue;
+    if(tick-clock>=30)break;
     const isLatest=!latest&&(typeof e.outcome==='string'||reversing(e.type)||e.type==='throw');
     const isContact=!contactEvent&&e.contact;
-    if(!(isLatest||isContact)||!(e.t<=tick&&tick-e.t<30))continue;
+    if(!(isLatest||isContact)||!(clock<=tick&&tick-clock<30))continue;
     if(isLatest)latest=e;
     if(isContact)contactEvent=e;
     if(latest&&contactEvent)break;
