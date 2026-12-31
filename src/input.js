@@ -33,10 +33,15 @@ const controlAvailable=el=>!!el && el.isConnected!==false && !el.disabled &&
 const touchOwner=({control,element})=>controlAvailable(element) &&
   (element.dataset.command || element.dataset.control)===control;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
-function currentPad() {
+const unavailablePad=Symbol("unavailable-pad");
+function currentPad(auxiliary=false) {
   let pads;
   try { pads = navigator.getGamepads?.(); }
-  catch { return; } // A permissions policy can deny gamepads while keyboard and touch still work.
+  catch(error) {
+    // A transient auxiliary query is not evidence that the selected pad left.
+    // Polling and permission denial still invalidate its physical baseline.
+    return auxiliary && error?.name!=="SecurityError" ? unavailablePad : undefined;
+  }
   if (!pads) return;
   for (let i = 0; i < pads.length; i++) {
     if (pads[i] && pads[i].connected!==false) return pads[i];
@@ -171,13 +176,22 @@ export class Input {
     // Observe the idle replacement now. Its first attack after connection
     // may arrive before the next poll and must not become its held baseline.
     window.addEventListener("gamepadconnected", e => {
-      const selected=currentPad();
+      const modern=(this.rules?.()??currentRules)>=39;
+      const selected=currentPad(modern);
       if(!active())this.padSeen=true;
+      if(selected===unavailablePad){
+        if(samePad(this.padOwner,e.gamepad))this.syncPadOwnership(null);
+        return;
+      }
       if(samePad(this.padOwner,e.gamepad) && samePad(e.gamepad,selected))this.syncPadOwnership(null);
       this.syncPadOwnership(selected);
+      this.observePadReleases(selected);
     });
     window.addEventListener("gamepaddisconnected", e => {
-      if(!samePad(this.padOwner,e.gamepad))return;
+      if(!samePad(this.padOwner,e.gamepad)){
+        if((this.rules?.()??currentRules)>=39)this.observePadReleases(currentPad(true));
+        return;
+      }
       this.syncPadOwnership(null);
       // The browser may still expose the disconnected device. Only a
       // distinguishable fallback can safely establish a new baseline here.
@@ -333,7 +347,7 @@ export class Input {
   }
   captureMovement(at) {
     if((this.rules?.()??currentRules)<39)return false;
-    const {x,z,run}=this.controls(currentPad());
+    const {x,z,run}=this.controls(currentPad(true));
     this.moveCapture=x||z?{x,z,run,at}:null;
     return !!this.moveCapture;
   }
@@ -357,7 +371,7 @@ export class Input {
   push(act, at, controls, source=controls?"gamepad":"keyboard") {
     if(this.active && !this.active())return;
     if(act==="action")act=this.climbShortcut?.()??act;
-    const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
+    const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad((this.rules?.()??currentRules)>=39))),act};
     if(!command){
       // Use a local-only ID so an unavailable special never renumbers accepted presses.
       const pressId=this.unavailableCaptureId=(this.unavailableCaptureId??0)-1;
@@ -448,12 +462,16 @@ export class Input {
   // Preview the same direction as a press, without consuming a queued
   // command or counting down a Guard tap.
   get aim() {
-    return this.controls(currentPad());
+    return this.controls(currentPad((this.rules?.()??currentRules)>=39));
   }
-  controls(p) {
+  controls(p,observeReleases=true) {
     // The first observation may be a keyboard, touch or aim read between
     // polling callbacks. Adopt a replacement without consuming its next edge.
-    this.syncPadOwnership(p);
+    if(p===unavailablePad)p=undefined;
+    else {
+      this.syncPadOwnership(p);
+      if(observeReleases)this.observePadReleases(p);
+    }
     if(this.touches.size)this.pruneTouches?.();
     const h = this.held,
       t = this.touches.size ? new Set(Array.from(this.touches.values(),touch=>touch.control)) : null;
@@ -490,6 +508,14 @@ export class Input {
     this.padUsed=null;
     if(this.guardSource==="pad")this.guardTap=0;
   }
+  // An observed release rearms only the selected device. Auxiliary reads
+  // never reserve a press or treat missing button records as releases.
+  observePadReleases(pad) {
+    if((this.rules?.()??currentRules)<39 || !pad || pad===unavailablePad || !samePad(this.padOwner,pad))return;
+    for(let i=0;i<this.padButtons.length;i++){
+      if(pad.buttons?.[i]?.pressed===false)this.padButtons[i]=false;
+    }
+  }
   // Timers can capture a controller edge while the renderer is stalled,
   // without spending a gameplay tick or consuming a queued command.
   pollGamepad(timerOnly=false) {
@@ -513,7 +539,7 @@ export class Input {
       this.padButtons.length=0;
       if(timerOnly)return;
     }
-    const controls = enabled ? this.controls(pad) : {x:0,z:0,guard:false,run:false,act:null};
+    const controls = enabled ? this.controls(pad,false) : {x:0,z:0,guard:false,run:false,act:null};
     // Only arm on a fresh deflection. Repeated polls of a held stick must
     // never synthesize another step after the player returns to neutral.
     const x=stickAxis(pad?.axes?.[0]),z=stickAxis(pad?.axes?.[1]);

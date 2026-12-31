@@ -2,9 +2,20 @@
 // A portable edit decision list for recorded exhibition highlights, not a video file.
 import {makeHighlightClip,highlightFrame,highlightTickCost,exhibitionLink,resolveSharedHighlight} from "./highlight-desk.js";
 const round=n=>Math.round(n*1000)/1000;
+const cardText=value=>typeof value==="string" && value.trim().length>0;
+const cardId=value=>cardText(value) || (Number.isSafeInteger(value) && value>=0);
+// An incomplete card would be reconstructed using defaults, not the recorded bout.
+function validRecordedCard(card){
+  return card && Array.isArray(card.ids) && card.ids.length===2 &&
+    cardId(card.ids[0]) && cardId(card.ids[1]) &&
+    Number.isSafeInteger(card.rules) && card.rules>=7 &&
+    Number.isInteger(card.seed) && card.seed>=0 && card.seed<=0xffffffff &&
+    cardText(card.venue) && cardText(card.format) &&
+    (card.strategy==null || cardText(card.strategy));
+}
 export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
   if(!Number.isSafeInteger(recordedThrough)||recordedThrough<0||recordedThrough>21600||
-     !Array.isArray(marks)||!card||!Array.isArray(card.ids)||card.ids.length!==2)
+     !Array.isArray(marks)||!validRecordedCard(card))
     throw new TypeError("Invalid recorded exhibition");
   const recordedCard={ids:[...card.ids],rules:card.rules,seed:card.seed,venue:card.venue,format:card.format,
     strategy:card.strategy??"classic"};

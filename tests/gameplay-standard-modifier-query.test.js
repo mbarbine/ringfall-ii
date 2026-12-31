@@ -1,0 +1,104 @@
+// tests/gameplay-standard-modifier-query.test.js
+// Auxiliary modifier failure must not retire an observed controller baseline.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Input} from '../src/input.js';
+
+const pad=(pressed=[],axes=[0,0])=>({index:0,id:'selected',connected:true,axes,buttons:Array.from({length:16},(_,i)=>({pressed:pressed.includes(i)}))});
+const neutral={x:0,z:0,guard:false,run:false,act:null};
+function fixture(run,rules=39){
+ const prior=new Map(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const listeners=new Map();let snapshot=[];
+ const node={hidden:true,dataset:{},style:{setProperty(){},removeProperty(){}},classList:{toggle(){},add(){},remove(){}},setAttribute(){},addEventListener(){}};
+ const fire=(type,fields={})=>{const e={type,timeStamp:performance.now(),preventDefault(){},...fields};for(const fn of listeners.get(type)??[])fn(e);};
+ try{
+  Object.defineProperties(globalThis,{
+   window:{configurable:true,value:{addEventListener(type,fn){const list=listeners.get(type)??[];list.push(fn);listeners.set(type,list);}}},
+   document:{configurable:true,value:{addEventListener(){},getElementById:()=>node,querySelector:()=>node,querySelectorAll:()=>[]}},
+   navigator:{configurable:true,value:{getGamepads(){if(snapshot instanceof Error)throw snapshot;return snapshot;}}},
+  });
+  const input=new Input(()=>true,undefined,undefined,()=>rules);
+  return run({input,pads:value=>{snapshot=value;},sample:()=>input.sample(null,rules),poll:()=>input.pollGamepad(true),key:code=>{fire('keydown',{code});fire('keyup',{code});},connect:gamepad=>fire('gamepadconnected',{gamepad}),disconnect:gamepad=>fire('gamepaddisconnected',{gamepad})});
+ }finally{for(const [k,d] of prior)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+}
+const failure=()=>new Error('temporarily unavailable');
+const actions=rows=>rows.map(r=>[r.act,r.pressId]);
+const edge=(act,pressId)=>({...neutral,act,pressId});
+
+test('keyboard Action does not swallow the next controller kick after a transient modifier query',()=>fixture(f=>{
+ f.pads([pad()]);assert.deepEqual(f.sample(),neutral);
+ f.pads(failure());f.key('KeyE');f.pads([pad([1])]);
+ assert.deepEqual(f.sample(),edge('action',1));assert.deepEqual(f.sample(),edge('kick',2));assert.deepEqual(f.sample(),neutral);
+}));
+test('ten alternating Action and kick edges retain their original order and receipt IDs',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();const rows=[];
+ for(let i=0;i<5;i++){
+  f.pads([pad()]);assert.deepEqual(f.sample(),neutral);
+  f.pads(failure());f.key('KeyE');f.pads([pad([1])]);rows.push(f.sample(),f.sample());
+ }
+ assert.deepEqual(actions(rows),Array.from({length:10},(_,i)=>[i%2?'kick':'action',i+1]));
+ assert.deepEqual(f.input.recentCaptures().map(r=>[r.pressId,r.status]),Array.from({length:10},(_,i)=>[i+1,'dispatched']));
+ assert.deepEqual(f.sample(),neutral);
+}));
+test('an unavailable aim preview does not discard the idle baseline or leak stale modifiers',()=>fixture(f=>{
+ f.pads([pad([5,10],[1,0])]);f.sample();f.pads([pad()]);f.poll();
+ f.pads(failure());assert.deepEqual(f.input.aim,neutral);
+ f.pads([pad([1])]);assert.equal(f.sample().act,'kick');assert.deepEqual(f.sample(),neutral);
+}));
+test('a transient movement modifier read leaves the next controller attack eligible',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads(failure());f.key('KeyD');
+ f.pads([pad([1])]);assert.equal(f.sample().act,'kick');assert.equal(f.sample().act,null);
+}));
+test('held kick is not duplicated by transient query failure',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1,5,10],[1,0])]);assert.equal(f.sample().act,'kick');
+ f.pads(failure());f.key('KeyE');f.pads([pad([1,5,10],[1,0])]);
+ assert.deepEqual(f.sample(),edge('action',2));assert.equal(f.sample().act,null);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',3));
+}));
+for(const [name,read] of [['permission denial',f=>{f.pads(new DOMException('denied','SecurityError'));f.key('KeyE');}],['successful absence',f=>{f.pads([]);f.key('KeyE');}],['unavailable poll',f=>{f.pads(failure());f.poll();f.key('KeyE');}],['explicit clear',f=>{f.pads(failure());f.input.clear();f.key('KeyE');}]])test(`${name} still rearms conservatively`,()=>fixture(f=>{
+ f.pads([pad()]);f.sample();read(f);f.pads([pad([1])]);
+ assert.deepEqual(f.sample(),edge('action',1));assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',2));
+}));
+test('archived rules retain their existing local query behavior',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads(failure());f.key('KeyE');f.pads([pad([1])]);
+ assert.equal(f.sample().act,'action');assert.equal(f.sample().act,null);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.equal(f.sample().act,'kick');
+},38));
+
+const otherPad={...pad(),index:1,id:'other'};
+for(const [name,observe] of [['keyboard',f=>f.key('KeyE')],['aim',f=>assert.deepEqual(f.input.aim,neutral)],['connect',f=>f.connect(otherPad)],['disconnect',f=>f.disconnect(otherPad)]])test(`observed ${name} release rearms the next selected controller kick`,()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+ f.pads([pad()]);observe(f);f.pads([pad([1])]);
+ if(name==='keyboard')assert.deepEqual(f.sample(),edge('action',2));
+ assert.deepEqual(f.sample(),edge('kick',name==='keyboard'?3:2));assert.deepEqual(f.sample(),neutral);
+}));
+test('ten alternating observed releases preserve all selected controller kick edges',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.equal(f.sample().act,'kick');const rows=[];
+ for(let i=0;i<5;i++){
+  f.pads([pad()]);f.key('KeyE');f.pads([pad([1])]);rows.push(f.sample(),f.sample());
+ }
+ assert.deepEqual(actions(rows),Array.from({length:10},(_,i)=>[i%2?'kick':'action',i+2]));assert.deepEqual(f.sample(),neutral);
+}));
+test('an absent auxiliary button record does not rearm a held kick',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.equal(f.sample().act,'kick');
+ const incomplete=pad([1]);delete incomplete.buttons[1];f.pads([incomplete]);assert.deepEqual(f.input.aim,neutral);
+ f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+}));
+test('a pressed auxiliary observation does not consume a new controller edge',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.deepEqual(f.input.aim,neutral);
+ assert.deepEqual(f.sample(),edge('kick',1));assert.deepEqual(f.sample(),neutral);
+}));
+test('an unavailable unrelated connect snapshot does not retire the selected controller',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads(failure());f.connect(otherPad);
+ f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));assert.deepEqual(f.sample(),neutral);
+}));
+test('same selected device connection with unavailable snapshot still invalidates the old baseline',()=>fixture(f=>{
+ const first=pad();f.pads([first]);f.sample();f.pads(failure());f.connect(first);
+ f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+}));
+test('archived rules do not rearm a held controller from an auxiliary release',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.equal(f.sample().act,'kick');
+ f.pads([pad()]);assert.deepEqual(f.input.aim,neutral);f.pads([pad([1])]);assert.equal(f.sample().act,null);
+},38));
