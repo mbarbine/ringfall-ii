@@ -29,7 +29,7 @@ const makeCurrent=()=>({shot:{tick:20,angle:2,impact:20,start:10,end:30,playing:
 function host(t){
   const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   const $=name=>get("feedback-"+name),tap=name=>$(name).onclick();
-  const globals={document:{getElementById:get,createElement:()=>new Element(),body:{insertAdjacentHTML(){}}},
+  const globals={document:Object.assign(new Element(),{getElementById:get,createElement:()=>new Element(),body:{insertAdjacentHTML(){}}}),
     window:new Element(),Image:Element,requestAnimationFrame:fn=>queueMicrotask(fn)};
   const previous=Object.entries(globals).map(([k,v])=>{const old=globalThis[k];globalThis[k]=v;return [k,old];});
   let current=makeCurrent(),draws=0;
@@ -225,4 +225,32 @@ test("pagehide retirement allows a fresh report without inheriting observations"
   assert.equal(retired,true);assert.equal(h.draws(),2);
   assert.equal(h.$("panel").open,true);assert.equal(h.$("note").value,"");
   assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"false");
+});
+
+// Background tabs can suspend timer delivery. Recheck the original deadline
+// and replay identity synchronously on visibility transitions.
+test("visibility resumption retires expired private feedback before delayed timers",async t=>{
+  const {h,created,revoked}=downloadHost(t);
+  h.mutate(c=>{c.deadline=Date.now()+200;});
+  await h.tap("open");h.select();h.tap("save");
+  document.visibilityState="hidden";document.emit("visibilitychange");
+  assert.equal(h.$("panel").open,true);
+  t.mock.timers.setTime(Date.now()+201);
+  document.visibilityState="visible";document.emit("visibilitychange");
+  assert.deepEqual(revoked,created.map(x=>x.url));cleared(h);
+});
+test("visibility resumption retires changed replay context without submitting",async t=>{
+  const h=host(t);await h.tap("open");h.select();
+  document.visibilityState="hidden";document.emit("visibilitychange");
+  h.mutate(c=>{c.shot.scene="another-scene";});
+  document.visibilityState="visible";document.emit("visibilitychange");
+  cleared(h);assert.equal(h.draws(),1);
+});
+test("visibility transitions preserve valid observations and original expiry",async t=>{
+  const h=host(t);await h.tap("open");h.select();h.$("note").value="keep observation";
+  document.visibilityState="hidden";document.emit("visibilitychange");
+  document.visibilityState="visible";document.emit("visibilitychange");
+  assert.equal(h.$("panel").open,true);assert.equal(h.draws(),1);
+  assert.equal(h.$("note").value,"keep observation");
+  assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"true");
 });

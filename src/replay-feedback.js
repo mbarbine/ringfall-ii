@@ -118,6 +118,9 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     if(active(s))return true;
     close();return false;
   }
+  // Background tabs may suspend expiry timers; validate before showing a
+  // resumed report, without discarding valid observations on a tab switch.
+  document.addEventListener?.("visibilitychange",()=>{if(session)admit(session);});
   function display(s){
     strip.replaceChildren();
     for(const v of s.views){
