@@ -109,7 +109,8 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
       s.meta.expires>Date.now()&&s.shot.tick===s.meta.tick&&!s.shot.playing&&
       s.shot.scene===s.context.scene&&s.shot.angle===s.context.angle&&
       s.shot.impact===s.context.impact&&s.shot.start===s.context.start&&s.shot.end===s.context.end&&
-      c.online===s.meta.online&&c.deadline===s.context.deadline;
+      c.online===s.meta.online&&c.deadline===s.context.deadline&&
+      c.quality===s.context.quality&&c.reduced===s.meta.reduced&&c.blood===s.meta.blood;
   }
   // Retire only the session that failed admission. Late callbacks from an
   // older dialog must never clear a newly opened report.
@@ -168,7 +169,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     if(meta.expires<=Date.now())return;
     // The transport mutates shot properties in place; pin the capture context.
     const {scene,angle,impact,start,end}=c.shot;
-    const context={scene,angle,impact,start,end,deadline:c.deadline};
+    const context={scene,angle,impact,start,end,deadline:c.deadline,quality:c.quality};
     const s=session={meta,context,shot:c.shot,clip:c.clip,views:[],downloads:new Map(),plan:capturePlan(c.shot,true),abort:new AbortController()};
     s.timeout=setTimeout(()=>{if(session===s)close();},meta.expires-Date.now());
     $("context").textContent=meta.highlight+" · F "+meta.tick+" · "+meta.angle+

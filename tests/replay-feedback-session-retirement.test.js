@@ -272,3 +272,19 @@ test("repeated open retires expired downloads even before timers fire",async t=>
   t.mock.timers.setTime(Date.now()+201);await h.tap("open");
   assert.deepEqual(revoked,created.map(x=>x.url));assert.equal(h.draws(),1);cleared(h);
 });
+
+// Render settings are part of the evidence projection. Do not mix views from
+// changed quality, motion or blood settings with the original report metadata.
+for(const [name,mutate] of [
+  ["quality",c=>{c.quality="low";}],
+  ["reduced motion",c=>{c.reduced=true;}],
+  ["blood setting",c=>{c.blood=false;}]
+]){
+  test(`changed ${name} retires feedback before adding views or sending`,async t=>{
+    const h=host(t);let sends=0;
+    t.mock.method(globalThis,"fetch",async()=>{sends++;throw Error("unexpected fetch");});
+    await h.tap("open");h.select();h.mutate(mutate);
+    await h.tap("more");await h.tap("send");
+    assert.equal(sends,0);assert.equal(h.draws(),1);cleared(h);
+  });
+}
