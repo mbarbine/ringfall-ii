@@ -356,16 +356,30 @@ test("a player can call a turnbuckle whip, land the rush and cover through norma
 test("the defensive practice partner can be slipped on the visible dodge cue", async ({
   page,
 }) => {
-  await training(page, "slip");
-  await expect(page.locator("#coach")).toContainText("DODGE NOW", {
-    timeout: 30000,
-  });
+  await training(page, "slip", "/?gameplayEvidence=1");
+  // Long assertion polling intervals can land at the very end of the cue.
+  // React to the painted coach, and preserve when it was seen and acted on.
+  const cue=await page.waitForFunction(()=>{
+    const coach=document.querySelector("#coach");
+    if(!coach?.textContent.includes("DODGE NOW")||!coach.getClientRects().length||
+       getComputedStyle(coach).visibility!=="visible")return false;
+    const live=window.frwfGameplayEvidence("poll").latest;
+    return {text:coach.textContent,tick:live.tick,mode:live.players[0].mode};
+  },null,{polling:"raf",timeout:30000});
   await page.keyboard.press("q");
+  const seen=await cue.jsonValue();
+  expect(seen.text).toContain("DODGE NOW");
+  expect(seen.mode).toBe("cornered");
   // The pad impact plays out after the tap. Use the same wall-clock
   // allowance as the incoming rush on software-rendered Chromium.
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
     timeout: 30000,
   });
+  const events=await page.evaluate(()=>window.frwfGameplayEvidence("poll").events);
+  const reversal=events.find(e=>e.type==="reversal"&&e.slot===0&&e.t>seen.tick);
+  const crash=events.find(e=>e.type==="pad-crash"&&e.slot===1&&e.contact?.outcome==="slip");
+  expect(reversal?.t).toBeGreaterThan(seen.tick);
+  expect(crash?.t).toBeGreaterThanOrEqual(reversal.t);
 });
 
 test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books its real sprint", async ({

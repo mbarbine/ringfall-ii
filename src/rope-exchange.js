@@ -27,6 +27,17 @@ export function canCheckRush(rusher) {
   if (rusher?.mode !== "rush" || rusher.rush?.check && rusher.rush.direct) return false;
   return rusher.age >= 7 && rusher.duration - rusher.age >= 23;
 }
+// A press on the displayed frame arrives on the following authority tick.
+// Current singles owns one rush clock. Training and the older cards still
+// observe the rusher before or after its turn, in player order.
+export function slipOnPress(m,f,p=m.players[f.target]){
+ if(f.mode!=='cornered'||p?.slot!==f.target||p?.mode!=='rush'||p.rush?.check)return false;
+ const age=ropeControl(m)?p.age+1:p.age+Number(p.slot<f.slot);
+ return canSlip({...p,age},m.options?.mode==='training'?m.options.drill:null);
+}
+export function checkOnPress(m,f){
+ return m.version>=39&&f.mode==='rush'&&!!f.rush&&!f.rush.check&&canCheckRush({...f,age:f.age+1});
+}
 // In a corner the two rope runs are the only open lanes. The receiver
 // exits across the rush and the attacker plants along the other rope.
 export function cornerLanes(f,angle){
@@ -47,11 +58,11 @@ export function ropeAdvice(m,f,p){
  }
  if(f.mode==='rush'){
   if(f.rush?.check)return {cue:'Stopping short of the pads'};
-  if(canCheckRush({...f,age:f.age+1}))return {cue:'Dodge to stop short',name:'Stop short',act:'dodge'};
+  if(checkOnPress(m,f))return {cue:'Dodge to stop short',name:'Stop short',act:'dodge'};
   return {cue:'Corner splash'};
  }
  if(f.mode==='cornered'){
-  if(p.slot===f.target && p.mode==='rush' && !p.rush?.check && canSlip({...p,age:p.age+1}))
+  if(slipOnPress(m,f,p))
    return {cue:'Dodge now · Slip the splash',name:'Slip',act:'dodge'};
   return {cue:'Cornered · Watch the rush'};
  }

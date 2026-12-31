@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {ropeSequence as play} from '../tools/rope-sequence.js';
 import {cases,qualify} from '../tools/rope-matrix.mjs';
 import {canCover} from '../src/simulation.js';
-import {ropeAdvice} from '../src/rope-exchange.js';
+import {ropeAdvice,checkOnPress,slipOnPress} from '../src/rope-exchange.js';
 
 for(const slot of [0,1]){
  test('Whip and splash resolve once with the correct initiator, seat '+slot,()=>{
@@ -21,7 +21,10 @@ for(const slot of [0,1]){
    for(const t of [first-1,first,last,last+1]){
     let offer;
     const run=play({slot,corner:true,[key]:t,observe(m,b,a){
-     if(m.tick===t-1)offer=(key==='check'?ropeAdvice(m,a,b):ropeAdvice(m,b,a))?.name;
+     if(m.tick===t-1){
+      offer=(key==='check'?ropeAdvice(m,a,b):ropeAdvice(m,b,a))?.name;
+      assert.equal(key==='check'?checkOnPress(m,a):slipOnPress(m,b),offer===name);
+     }
     }});
     const legal=t>=first&&t<=last;
     assert.equal(offer===name,legal);
@@ -67,4 +70,20 @@ test('Previous singles policy keeps its original rope clock and early miss',()=>
  assert.equal(r.events.at(-1).type,'miss');
  assert.equal(r.ownerLoss,0);
  assert.equal(r.target.length,0);
+});
+
+test('the practice cue respects the longer lesson and the defender seat',()=>{
+ for(const slot of [0,1]){
+  const attacker={slot:1-slot,mode:'rush',rush:{},age:0,duration:80};
+  const defender={slot,mode:'cornered',target:1-slot};
+  const m={version:39,players:slot?[attacker,defender]:[defender,attacker],options:{mode:'training',drill:'slip'}};
+  for(const left of [38,37,23,22,3,2]){
+   attacker.age=80-left-slot;
+   assert.equal(slipOnPress(m,defender),left>=3&&left<=37);
+   assert.equal(slipOnPress({...m,options:{mode:'training',drill:'timing'}},defender),left>=3&&left<=22);
+  }
+  attacker.rush.check={};
+  attacker.age=65;
+  assert.equal(slipOnPress(m,defender),false);
+ }
 });

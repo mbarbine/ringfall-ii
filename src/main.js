@@ -106,7 +106,8 @@ import {
   finishBooking,
 } from "./house.js";
 import { createMatch, enableOpenRulesExhibition, currentRules, step, stepMountPractice,
-  stepOpenRulesExhibition, DT, cleanInput, canSlip, canCheckRush, canCover, nearest } from "./simulation.js";
+  stepOpenRulesExhibition, DT, cleanInput, canCover, nearest } from "./simulation.js";
+import {checkOnPress, slipOnPress} from "./rope-exchange.js";
 import { equipment, landingAt, heldPiece, loosePiece } from "./environment.js";
 import { canWriggle, apronWindow, partnerSpot } from "./simulation.js";
 import {
@@ -1641,14 +1642,9 @@ function paintHud(m = match) {
                           : m.standCount
                             ? standingPrompt(m, seat)
                             : p.mode === "rush" && m.version>=39
-                              ? p.rush?.check ? "Pulling up" : canCheckRush(p) ? "Dodge · Stop short of the pads" : "Corner splash"
+                              ? p.rush?.check ? "Pulling up" : checkOnPress(m,p) ? "Dodge · Stop short of the pads" : "Corner splash"
                             : p.mode === "cornered"
-                                ? canSlip(
-                                    m.players[p.target],
-                                    m.options.mode === "training"
-                                      ? m.options.drill
-                                      : null,
-                                  )
+                                ? slipOnPress(m,p)
                                   ? "DODGE NOW · Slip the splash"
                                   : "Cornered · Watch the incoming rush"
                                 : m.players.some(
