@@ -6,23 +6,40 @@ const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-
 const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
 const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
 const authorityTick = t => Number.isSafeInteger(t) && t >= 0;
+const seekProbeLimit = 16;
 
 export function selectImpactWash(events, tick, players) {
   // Only a finite recorded presentation clock can authorize a visual contact.
   if (!Number.isFinite(tick)) return null;
   let wash = null;
-  // Native receipts are tick ordered. Seek to the displayed prefix before
+  // Valid native receipt clocks are nondecreasing; malformed slots retain
+  // their physical positions. Seek to the displayed prefix before
   // applying the existing 64-event budget; live frames keep the fast path.
   let end = events.length;
-  const lastClock = events[end - 1]?.t;
-  let seekFallback = end > 0 && !authorityTick(lastClock);
-  if (!seekFallback && lastClock > tick) {
-    let low = 0, high = end;
+  if (end === 0) return null;
+  let boundary = end, clock = events[boundary - 1]?.t;
+  const tailLimit = Math.max(0, end - seekProbeLimit);
+  // Sparse malformed tail receipts do not justify scanning the whole tape.
+  while (boundary > tailLimit && !authorityTick(clock)) {
+    boundary--;
+    if (boundary > tailLimit) clock = events[boundary - 1]?.t;
+  }
+  let seekFallback = boundary === tailLimit;
+  // Already examined invalid suffix slots cannot establish the prefix.
+  end = boundary;
+  if (!seekFallback && clock > tick) {
+    let low = 0, high = boundary;
     while (low < high) {
       const mid = low + Math.floor((high - low) / 2);
-      const clock = events[mid]?.t;
-      if (!authorityTick(clock)) { seekFallback = true; break; }
-      if (clock <= tick) low = mid + 1;
+      const limit = Math.min(high, mid + seekProbeLimit);
+      let probe = mid;
+      clock = events[probe]?.t;
+      while (!authorityTick(clock) && ++probe < limit) clock = events[probe]?.t;
+      if (probe === limit) {
+        // No valid receipt in the bounded window: retain the exact fallback.
+        if (limit < high) { seekFallback = true; break; }
+        high = mid;
+      } else if (clock <= tick) low = probe + 1;
       else high = mid;
     }
     if (!seekFallback) end = low;
