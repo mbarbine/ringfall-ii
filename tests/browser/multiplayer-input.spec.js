@@ -7,6 +7,7 @@ import {readSourceIdentity} from './source-identity.mjs';
 import {fresh,save,json} from '../../tools/dockyard/workspace.mjs';
 import {join} from 'node:path';
 import {nativeFocus} from './native-focus.mjs';
+import {watchGraphics,registerGraphicsEvents,captureGraphics} from './room-graphics-observer.mjs';
 import {socketCadence} from '../../tools/renaissance/room-cadence.mjs';
 import {watchRoomClient} from '../../tools/renaissance/room-client-clock.mjs';
 
@@ -352,7 +353,9 @@ test('room authority and neutral input survive a local Performance canvas replac
   const peer=await browser.newContext({baseURL,viewport:{width:960,height:540},deviceScaleFactor:1});
   const guest=await peer.newPage(),first=observeRoom(host),second=observeRoom(guest);
   const read=()=>host.evaluate(()=>window.frwfGameplayEvidence(true).graphics);
+  const graphics=[watchGraphics(host),watchGraphics(guest)];
   try{
+    await Promise.all([host,guest].map(p=>p.addInitScript(registerGraphicsEvents)));
     await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
     await quality(host,'performance');
     await host.locator('#player').selectOption('chad');
@@ -414,5 +417,10 @@ test('room authority and neutral input survive a local Performance canvas replac
     expect([first,second].map(r=>r.errors.length)).toEqual([0,0]);
     await info.attach('room-recovery',{contentType:'application/json',
       body:JSON.stringify({held,resumed,result:result.status,observations:[first.samples,second.samples]})});
-  }finally{await peer.close();}
+  }finally{
+    try{
+      const reports=await Promise.all([captureGraphics(host,graphics[0],first),captureGraphics(guest,graphics[1],second)]);
+      await info.attach('room-graphics-counts',{contentType:'application/json',body:JSON.stringify(reports)});
+    }finally{await peer.close();}
+  }
 });
