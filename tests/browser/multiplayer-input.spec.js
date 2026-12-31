@@ -7,6 +7,7 @@ import {readSourceIdentity} from './source-identity.mjs';
 import {fresh,save,json} from '../../tools/dockyard/workspace.mjs';
 import {join} from 'node:path';
 import {nativeFocus} from './native-focus.mjs';
+import {installDeliveryProbe} from './room-delivery.mjs';
 import {watchGraphics,registerGraphicsEvents,captureGraphics} from './room-graphics-observer.mjs';
 import {socketCadence} from '../../tools/renaissance/room-cadence.mjs';
 import {watchRoomClient} from '../../tools/renaissance/room-client-clock.mjs';
@@ -115,7 +116,7 @@ const seatReport=page=>page.evaluate(()=>({
   trace:window.frwfCombatTrace?.(),liveness:window.frwfGameplayEvidence?.(true)?.liveness,
   arenaAvailable:window.frwfArenaEvidence?.()!=null
 })).catch(()=>null);
-async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides}) {
+async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides,delayed=false}) {
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
   const guestContext=await browser.newContext({baseURL,viewport:mobileHost?{width:1280,height:800}:{width:390,height:844},
     deviceScaleFactor:1,isMobile:!mobileHost,hasTouch:!mobileHost,reducedMotion:'no-preference'});
@@ -123,7 +124,9 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
   const results=[];
   const focusBackend={browser:browser.browserType().name(),requireLobbyBlur,forcedFocusDisabledFor:[],
     before:null,after:null};
+  const both=fn=>Promise.all([host,guest].map(fn));
   try {
+    if(delayed)await both(p=>p.addInitScript(installDeliveryProbe));
     await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
     await quality(host);
     await host.locator('#player').selectOption(mobileHost?'holly_claw':'chad');
@@ -163,6 +166,13 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
     await host.bringToFront();
     await expect(host.locator('#overlay')).toBeHidden({timeout:60000});
     expect(hostRoom.seat).toBe(0);expect(hostRoom.protocol).toBe('4');
+    if(delayed){
+      // Start this separate post-admission comparison only once each
+      // displayed match owns its seat. The ordinary immediate case below
+      // continues to exercise host input during the other page's load.
+      await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
+      await both(p=>p.evaluate(()=>window.roomDelivery.begin()));
+    }
     // A ready host must retain the first edge while the phone is still loading.
     const firstHost=await attack(host,hostRoom,{touch:mobileHost});
     results.push({cycle:0,seat:0,input:mobileHost?'touch':'keyboard',decision:firstHost});
@@ -183,6 +193,23 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
         expect(decision.status,JSON.stringify(decision)).toBe('started');
       }
     }
+    if(delayed){
+      await both(p=>p.evaluate(()=>window.roomDelivery.end()));
+      for(const p of [host,guest]){
+        await p.bringToFront();
+        await p.waitForFunction(()=>{
+          const r=window.roomDelivery.read();
+          return !r.pending&&r.clean>=2&&r.through>r.latest;
+        },null,{timeout:15000});
+        const r=await p.evaluate(()=>window.roomDelivery.read());
+        expect(r).toMatchObject({rewinds:0,mismatch:0,overflow:0,pending:0});
+        expect(r.scheduled).toBe(r.received-r.dropped+r.duplicates);
+        expect(r.delivered).toBe(r.scheduled);
+        for(const key of ['advanced','dropped','duplicates','late'])expect(r[key],key).toBeGreaterThan(0);
+        expect(r.minDelayMs).toBeGreaterThanOrEqual(245);
+        expect(r.maxDelayMs).toBeGreaterThanOrEqual(370);
+      }
+    }
     expect(hostRoom.sent).toHaveLength(3);expect(guestRoom.sent).toHaveLength(3);
     expect(hostRoom.sent.map(edge=>edge.pressId)).toEqual(guestRoom.sent.map(edge=>edge.pressId));
     expect(hostRoom.errors).toEqual([]);expect(guestRoom.errors).toEqual([]);
@@ -199,8 +226,10 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
       mobileHost,hostEvidence:await seatReport(host),guestEvidence:await seatReport(guest),
-      scenario:requireLobbyBlur?'lobby-focus-loss':'immediate-join',
-      scope:requireLobbyBlur
+      scenario:delayed?'delayed-sample-callbacks':requireLobbyBlur?'lobby-focus-loss':'immediate-join',
+      ...(delayed?{delivery:await both(p=>p.evaluate(()=>window.roomDelivery?.read()).catch(()=>null))}:{}),
+      scope:delayed?'Local Worker, delayed, dropped, duplicated and out-of-order compact sample callbacks. Commands unchanged. Browser touch emulation.':
+        requireLobbyBlur
         ?'Real local Worker with genuine lobby focus loss and a new neutral release, independent keyboard/touch browser contexts. No native GPU or physical phone claim.'
         :'Real local Worker immediate join with independent keyboard/touch browser contexts. No prior-blur, neutral-release recovery, native GPU or physical phone acceptance claim.',
       focusBackend,results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,inputOrder:hostRoom.inputOrder,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
@@ -225,10 +254,17 @@ test('desktop host and mobile guest can both attack immediately after joining',a
   await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false});
 });
 
+test('desktop host and touch guest paint through delayed and reordered room samples',async({page,browser,baseURL},info)=>{
+  await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,delayed:true});
+});
+
 test.describe('touch host',()=>{
   test.use({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
   test('mobile host and desktop guest each present their own room attacks and recover',async({page,browser,baseURL},info)=>{
     await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,mobileHost:true});
+  });
+  test('touch host and desktop guest paint through delayed and reordered room samples',async({page,browser,baseURL},info)=>{
+    await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,mobileHost:true,delayed:true});
   });
 });
 
