@@ -309,10 +309,17 @@ test("a three-shot edit keeps its angles on trim, replay, export and return to t
   page.on("download",file=>late.push(file.suggestedFilename()));
   await page.locator("#frames").click();
   await expect(page.locator("#frame-progress")).toBeVisible();
-  await expect(page.locator("#edit")).toBeDisabled();
+  // The HTML fieldset is disabled through its DOM property. Check its
+  // effective descendants as well as the separate cancel control.
+  await expect(page.locator("#edit")).toHaveJSProperty("disabled",true);
+  await expect(lens).toBeDisabled();
+  await expect(field).toBeDisabled();
+  await expect(page.locator("#cancel-export")).toBeEnabled();
   await page.locator("#cancel-export").click();
   await expect(page.locator("#film-status")).toHaveText("Export cancelled");
-  await expect(page.locator("#edit")).toBeEnabled();
+  await expect(page.locator("#edit")).toHaveJSProperty("disabled",false);
+  await expect(lens).toBeEnabled();
+  await expect(field).toBeEnabled();
   await expect(page.locator("#frame-progress")).toBeHidden();
   expect(late).toEqual([]);
  }
