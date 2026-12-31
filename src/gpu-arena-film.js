@@ -93,8 +93,9 @@ function graph(renderer,arena,temporal,ambient,shutter){
 }
 
 export function nativeFilm(renderer){
- let active,key,previous=-1;
- const release=()=>{active?.dispose();active=null;previous=-1;key=null;};
+ let active,key,previous=null;
+ const resetHistory=()=>{previous=null;};
+ const release=()=>{active?.dispose();active=null;resetHistory();key=null;};
  const expose=(arena,review)=>{
   const effects=arena.presentation.effects,steady=arena.minimizeMotion.matches;
   const temporal=!!effects.temporal&&!steady&&!review;
@@ -105,9 +106,10 @@ export function nativeFilm(renderer){
    release();active=graph(renderer,arena,temporal,ambient,shutter);key=next;
   }
   const tick=arena.presentationFrame.tick;
-  active.draw(review,tick===previous+1);
+  active.draw(review,previous!==null&&tick===previous+1);
   previous=tick;
  };
  expose.releaseTarget=expose.dispose=release;
+ expose.resetHistory=resetHistory;
  return expose;
 }

@@ -64,6 +64,17 @@ meter{display:block;width:100%;height:13px;accent-color:var(--accent)}
 #edit,#orbit{grid-template-columns:repeat(3,minmax(0,1fr))}
 #orbit{display:grid;gap:.7rem}#orbit,.timeline,#edit .buttons{grid-column:1/-1}
 #edit .buttons{margin:.25rem 0}.buttons button{white-space:nowrap}
+#shot-editor,#shot-strip{grid-column:1/-1;min-width:0}
+#shot-editor{border-block:1px solid var(--line)}
+#shot-editor summary{font-weight:700;color:var(--paper)}
+#shot-count{float:right;font-size:.83rem;font-weight:650;color:var(--accent);font-variant-numeric:tabular-nums}
+#shot-editor small{display:block;margin:.46rem 0 .8rem}
+.shot-row{display:flex;flex-wrap:wrap;gap:.55rem;align-items:end}
+.shot-row label{flex:1 1 15rem;min-width:0}
+#edit .shot-row .buttons{flex:2 1 23rem;gap:.4rem;margin:0}
+#shot-strip{display:flex;gap:2px;height:7px;margin:-.36rem 0 0;overflow:hidden;border-radius:3px}
+#shot-strip span{flex-basis:0;background:#556979;min-width:1px}
+#shot-strip span.current{background:var(--accent);border-bottom:2px solid #fff}
 pre{overflow:auto;max-height:350px;font-size:12px;white-space:pre-wrap}
 footer{font-size:.87rem;padding:.9rem 0;border-top:1px solid var(--line);margin-top:1rem}
 [hidden]{display:none!important}

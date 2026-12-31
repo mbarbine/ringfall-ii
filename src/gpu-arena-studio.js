@@ -1,5 +1,57 @@
 import {recordCanvas,chooseVideoType,videoFilename} from "./clip-video.js";
 
+import {cameraTrack,maxShots,sameCamera} from "./gpu-arena-cuts.js";
+
+// Camera controls edit the shot under the playhead. Trimming or changing
+// the highlighted exchange never edits the stored sequence.
+function shotControls($,time){
+ let dirty=true,selected=null,visible=[];
+ const picker=$("shot-list"),strip=$("shot-strip"),lens=$("lens");
+ const name=angle=>Array.from(lens.options).find(o=>o.value===angle).textContent;
+ return {
+  invalidate(){dirty=true;},
+  clear(){
+   dirty=true;visible=[];selected=null;
+   picker.replaceChildren();strip.replaceChildren();strip.hidden=true;
+   $("shot-editor").open=false;
+  },
+  update(track,cut,tick){
+   const active=track.at(tick);
+   const trimmed=!visible.length||visible[0].start!==cut.start||visible.at(-1).end!==cut.end;
+   if(dirty||trimmed){
+    visible=track.visible(cut.start,cut.end);
+    const choices=[],bars=[];
+    for(const [j,segment] of visible.entries()){
+     const option=document.createElement("option");
+     option.value=segment.start;
+     option.textContent=(j+1)+" · "+time(segment.start)+" · "+name(segment.angle);
+     choices.push(option);
+     const bar=document.createElement("span");
+     bar.style.flexGrow=segment.end-segment.start+1;
+     bars.push(bar);
+    }
+    picker.replaceChildren(...choices);strip.replaceChildren(...bars);
+    strip.hidden=visible.length===1;
+    const count=visible.length<track.size?visible.length+" of "+track.size:String(track.size);
+    $("shot-count").textContent=count+(track.size===1?" shot":" shots");
+    selected=null;dirty=false;
+   }
+   if(selected!==active){
+    selected=active;
+    lens.value=active.angle;
+    if(active.orbit)for(const [key,value] of Object.entries(active.orbit))$(key).value=value;
+    const index=visible.findIndex(c=>c.tick===active.tick);
+    picker.selectedIndex=index;
+    Array.from(strip.children).forEach((bar,i)=>bar.classList.toggle("current",i===index));
+    $("join-shot").disabled=index<1;
+    $("orbit").hidden=active.angle!=="orbit";
+   }
+   $("split-shot").disabled=track.size>=maxShots||tick<=cut.start||tick>=cut.end||tick===active.tick;
+   $("undo-shot").disabled=!track.canUndo;
+  }
+ };
+}
+
 // No second simulation loop. Playback seeks the verified, in-memory cut.
 // Live input, audio and the match clock remain suspended until Resume.
 export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
@@ -8,14 +60,15 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
  const say=text=>{$("film-status").textContent=text;};
  const allowed=()=>cut&&gate()&&!exporting;
  const time=tick=>Math.floor(tick/60)+"s "+String(tick%60).padStart(2,"0")+"f";
- function options(){
-  const free=$("lens").value==="orbit";
+ const shots=shotControls($,time);
+ let track=null,lastCamera=null,dragging=false;
+ function options(view){
+  const {angle,orbit}=view;
   // The full singles buffer still has two real camera subjects, including
   // the opening and a miss. Do not manufacture a highlight or event time.
   const subject=mark??{cameraPair:[0,1]};
-  return {review:{...subject,freeze:true,reviewAngle:free?1:Number($("lens").value)},playing,
-   orbit:free?{yaw:Number($("yaw").value),tilt:Number($("tilt").value),distance:Number($("distance").value)}:null,
-   detail:$("lens").value==="4"};
+  return {review:{...subject,freeze:true,reviewAngle:orbit?1:Number(angle)},playing,
+   orbit,detail:angle==="4",cameraCut:lastCamera!==null&&!sameCamera(lastCamera,view)};
  }
  function controls(){
   const tick=current.tick;
@@ -24,7 +77,7 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   $("timecode").textContent=time(tick)+" · "+cut.start+"–"+cut.end+" / 60";
   $("back").disabled=tick===cut.start;$("forward").disabled=tick===cut.end;
   $("in").disabled=tick>=cut.end;$("out").disabled=tick<=cut.start;
-  $("orbit").hidden=$("lens").value!=="orbit";
+  shots.update(track,cut,tick);
   $("play").textContent=playing?"Stop":"Play cut";
  }
  function freeze(){
@@ -46,10 +99,11 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   if(!cut)return;
   try{
    const discontinuous=reset||!current||tick<current.tick||tick-current.tick>6;
-   const view=options();
+   const active=track.at(tick),view=options(active);
    if(discontinuous)view.review.frames=cut.warmup(tick);
    if(!current||current.tick!==tick)current=cut.seek(tick);
    submit(current,{...view,reset});
+   lastCamera=active;
    controls();
   }catch(error){cancel();failed(error);}
  }
@@ -59,7 +113,7 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   if(active&&cut&&gate()&&!document.hidden)render();
  }
  function choose(){
-  freeze();
+  dragging=false;freeze();
   const chosen=$("highlight").value;
   mark=chosen===""?null:cut.marks.find(e=>e.n===Number(chosen))??null;
   if(mark){
@@ -70,6 +124,9 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
  }
  function open(review,live){
   cut=review.open(live);
+  track=cameraTrack(cut);shots.clear();
+  lastCamera=null;dragging=false;
+  for(const key of ["yaw","tilt","distance"])$(key).value=$(key).defaultValue;
   $("film").hidden=false;$("controls").hidden=true;
   const options=cut.marks.map(e=>{
    const o=document.createElement("option");o.value=e.n;o.textContent=time(e.t)+" · "+(e.label??e.type);return o;
@@ -84,7 +141,8 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   choose();
  }
  function close(){
-  cancel();cut=mark=current=null;
+  cancel();cut=mark=current=track=lastCamera=null;
+  shots.clear();dragging=false;
   $("film").hidden=true;$("controls").hidden=false;
   $("highlight").replaceChildren();
  }
@@ -96,7 +154,8 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   function advance(now){
    if(!playing||!gate()||document.hidden){stop();return;}
    epoch??=now;
-   const tick=Math.min(cut.end,start+Math.floor((now-epoch)*.06*speed));
+   const target=Math.min(cut.end,start+Math.floor(Math.max(0,now-epoch)*.06*speed));
+   const tick=track.advance(current.tick,Math.max(current.tick,target));
    if(tick!==current.tick)render(tick);
    if(!playing)return;
    if(tick===cut.end){
@@ -106,12 +165,44 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   }
   if(playing)handle=requestAnimationFrame(advance);
  }
- function seek(tick){if(allowed()){freeze();render(tick);}}
+ function seek(tick){if(allowed()){dragging=false;freeze();render(tick);}}
  $("play").onclick=()=>{if(allowed()){if(playing)stop();else play();}};
  $("highlight").onchange=()=>{if(allowed())choose();};
- $("lens").onchange=()=>{if(allowed()){freeze();render(current.tick,true);}};
+ function editCamera(action){
+  if(!allowed())return;
+  freeze();
+  const tick=current.tick;
+  let changed=false;
+  if(action==="split"){
+   if(tick>cut.start&&tick<cut.end)changed=track.split(tick);
+  }else if(action==="join"){
+   if(track.at(tick).tick>cut.start)changed=track.join(tick);
+  }else if(action==="undo")changed=track.undo();
+  else{
+   changed=track.set(tick,$("lens").value,
+    {yaw:Number($("yaw").value),tilt:Number($("tilt").value),distance:Number($("distance").value)},
+    action==="drag"&&dragging);
+  }
+  dragging=action==="drag"&&(dragging||changed);
+  if(changed)shots.invalidate();
+  render();
+  if(!cut||!changed)return;
+  if(action==="split"){
+   say("New shot at "+time(tick)+". Choose its replay camera.");
+   $("lens").focus();
+  }else if(action==="join"||action==="undo"){
+   say(action==="join"?"Previous shot extended.":"Camera edit undone.");
+   $("shot-list").focus();
+  }
+ }
+ $("lens").onchange=()=>editCamera("camera");
  $("rate").onchange=()=>{if(allowed())stop();};
- for(const id of ["yaw","tilt","distance"])$(id).oninput=()=>{if(allowed())seek(current.tick);};
+ $("shot-list").onchange=()=>seek(Number($("shot-list").value));
+ for(const action of ["split","join","undo"])$(action+"-shot").onclick=()=>editCamera(action);
+ for(const id of ["yaw","tilt","distance"]){
+  $(id).oninput=()=>editCamera("drag");
+  $(id).onchange=()=>{dragging=false;};
+ }
  $("scrub").oninput=()=>seek(Number($("scrub").value));
  $("back").onclick=()=>{if(allowed())seek(Math.max(cut.start,current.tick-1));};
  $("forward").onclick=()=>{if(allowed())seek(Math.min(cut.end,current.tick+1));};
@@ -160,5 +251,6 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
  $("cancel-export").onclick=()=>{if(exporting){cancel();if(cut)render();}};
  return {open,close,stop,render,get current(){return current;},get playing(){return playing;},
   evidence:()=>cut?{from:cut.start,to:cut.end,verifiedThrough:cut.through,tick:current?.tick,
-   event:mark?.n??null,angle:$("lens").value,orbit:options().orbit,rate:Number($("rate").value)}:null};
+   event:mark?.n??null,angle:lastCamera?.angle,orbit:lastCamera?.orbit,rate:Number($("rate").value),
+   shots:track.visible(cut.start,cut.end)}:null};
 }

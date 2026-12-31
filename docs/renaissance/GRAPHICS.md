@@ -10,6 +10,14 @@ The starting revision for this candidate is [36360d7c3ef2388c12bf90bdb5ee55cedfc
 4. Save a still, or use **Save silent video** where the browser exposes a supported encoder. Recording is limited to the selected cut and the existing 64 MiB canvas recorder. No microphone, upload, replay-library write or sharing route is involved. The recorded video follows browser pacing. Hidden tabs and cancellation discard an unfinished recording.
 5. **Back to bout** restores the paused match. **Resume** continues from its original tick. **End bout** retires the arena, keeps the last diagnostic report in memory and releases the PWA maintenance gate.
 
+### Edit camera cuts
+
+Open **Camera cuts** in Film Studio. Choose a camera for the first shot, move the frame slider to the start of the second shot, then choose **Add cut**. Focus returns to **Replay camera**. Select an angle or set the yaw, elevation and distance under Free camera. Each camera change applies to the entire selected shot. Use **Jump to shot** to revisit its first visible frame. The strip below the timeline marks the active shot.
+
+**Join previous** extends the preceding shot. **Undo edit** reverses up to 16 recent camera edits. Trimming and switching highlights preserve the rest of the same eight-second buffer. Even a trim that starts inside a shot retains that camera. Clear the trim to see all boundaries or join a shot to a predecessor outside the current trim. The [camera track](../../src/gpu-arena-cuts.js) holds at most 12 shots. Leaving Film Studio discards the edits.
+
+Playback and silent capture use the same tick boundaries. If a display frame would cross two cuts, the editor submits the first frame of each in order. Browsers can still drop encoded frames. A lens change resets camera tracking and the native shutter history without reallocating the whole film pipeline. Diagnostics include the visible shots and their camera values. Admission requires both renderers, trim and undo, actual export, unchanged bout and event history, layout and accessibility review. The default match desk, recorded tapes and room clocks have no dependency on this editor.
+
 ### Local bookings
 
 The Player and Opponent lists keep the original roster and the Chad versus Dale default. Both also offer the touring King of England and Queen of England from the [original card](../../src/royal-card.js). Each uses the supplied portrait and the same six-field design as the main game. These are singles bookings under the selected venue and difficulty. Choosing the touring pair does not enable the main game's special entrance or brawl format.

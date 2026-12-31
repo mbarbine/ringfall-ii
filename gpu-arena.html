@@ -118,6 +118,19 @@
 <label>Distance<input id="distance" type="range" min="2" max="14" step=".1" value="5.6"></label>
 </div>
 <label class="timeline">Frame<input id="scrub" type="range" min="0" max="1" value="0"></label>
+<div id="shot-strip" aria-hidden="true" hidden></div>
+<details id="shot-editor">
+<summary>Camera cuts <span id="shot-count"></span></summary>
+<div class="shot-row">
+<label>Jump to shot<select id="shot-list"></select></label>
+<div class="buttons">
+<button id="split-shot" aria-describedby="shot-guide">Add cut</button>
+<button id="join-shot">Join previous</button>
+<button id="undo-shot">Undo edit</button>
+</div>
+</div>
+<small id="shot-guide">Move to a frame, add a cut, then choose a replay camera. Each shot keeps its own view until you leave Film Studio.</small>
+</details>
 <div class="buttons">
 <button id="back" aria-label="Previous frame">−1</button><button id="play">Play cut</button><button id="forward" aria-label="Next frame">+1</button>
 <button id="in">Set in</button><button id="out">Set out</button><button id="uncut">Clear trim</button>

@@ -106,6 +106,11 @@ export async function createArenaView(renderer,match,{
   if(reset){
    arena.poseTick=null;arena.snap=true;arena.retreat=0;tracker.reset();
    arena.expose?.releaseTarget();
+  }else if(review&&options.cameraCut){
+   // Snap the lens and invalidate only camera history. The fitted pose,
+   // replay impact origin and render targets still belong to this cut.
+   arena.snap=true;arena.retreat=0;tracker.reset();
+   arena.expose?.resetHistory?.();
   }
   if(options.effects)Object.assign(host.effects,options.effects);
   host.orbit=options.orbit??null;
