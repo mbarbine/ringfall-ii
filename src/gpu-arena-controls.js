@@ -128,9 +128,8 @@ export function arenaControls(root,active,onPress=null){
   // Establish the observed selection baseline immediately; poll alone books
   // attacks. A later fresh edge must not become part of a deferred baseline.
   if(selected)observePad(selected);
-  // An unavailable snapshot on an unrelated slot is not evidence that the
-  // selected device departed. The next poll resolves absence or replacement.
-  else if(lastPad?.index===e.gamepad?.index)resetPad();
+  // An empty observation ends selection; a failed unrelated query does not.
+  else if(selected===null||lastPad?.index===e.gamepad?.index)resetPad();
  });
  on(window,"gamepaddisconnected",e=>{
   if(!accepting())return;
@@ -140,8 +139,9 @@ export function arenaControls(root,active,onPress=null){
   // Multiple disconnects can arrive out of order. Observe any distinguishable
   // selected replacement now, even if this notification names another pad.
   // Never adopt a stale snapshot of the disconnected device or clear a still
-  // observed owner on an unrelated notification with no usable snapshot.
+  // observed owner on an unrelated notification with a failed query.
   if(selected&&(selected.index!==departed?.index||selected.id!==departed?.id))observePad(selected);
+  else if(selected===null)resetPad();
  });
  // A new primary down proves an earlier lifetime of the same pointer ended.
  // Release only its continuous hold; already captured attacks stay queued.

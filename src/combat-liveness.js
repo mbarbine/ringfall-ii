@@ -80,7 +80,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // render service must still be observable; never demand advancing poses.
   if(opening){
    if(!Object.hasOwn(openingChannels,name)||!Number.isFinite(at)||at<lastAt||
-      (name==='render'&&!validTick(tick)))return false;
+      (name==='render'&&!validRenderTick(tick)))return false;
    lastAt=at;
    const c=openingChannels[name];
    c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??openingSince));
@@ -141,6 +141,8 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
      stageEnd=valid?ended:current.recordedEnd;
     }
     if(valid){
+     // Completed work is clock evidence, not a service or progress heartbeat.
+     lastAt=ended;
      const bucket=(opening?openingStages:stages)[stageNames.includes(name)?name:'other'];
      const self=Math.max(0,elapsed-current.childMs);
      bucket.samples++;bucket.maxElapsedMs=Math.max(bucket.maxElapsedMs,elapsed);
