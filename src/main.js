@@ -1145,7 +1145,7 @@ function openImpact(scene,shot) {
   $("replay-strip").hidden = false;
 }
 function closeImpact() {
-  replayFeedback.close();
+  replayFeedback.close(false);
   if (!showing) return;
   $("game").classList.remove("clean-feed");
   if(sound)muteEffects(audioCtx);
@@ -1253,7 +1253,7 @@ function switchPage(page) {
   screen = page;
   updateGraphicsNotice();
   if (page !== "game") {
-    replayFeedback.close();
+    replayFeedback.close(false);
     $("game").classList.remove("clean-feed");
     showing = null;
     $("replay-strip").hidden = true;

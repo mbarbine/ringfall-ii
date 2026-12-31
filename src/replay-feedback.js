@@ -62,7 +62,8 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   // Keep an unsent observation only for the same replay and frame, and
   // never past its original deadline. Weak references do not retain tapes.
   let draft=null;
-  const keyOf=s=>JSON.stringify([s.meta.build,s.meta.tick,s.meta.impact,s.meta.angle,s.meta.scene,s.context.start,s.context.end,s.meta.online]);
+  const keyOf=s=>JSON.stringify([s.meta.build,s.meta.tick,s.meta.impact,s.meta.angle,s.meta.scene,
+    s.context.start,s.context.end,s.meta.online,s.context.quality,s.meta.reduced,s.meta.blood]);
   function discardDraft(){
     if(draft)clearTimeout(draft.timeout);
     draft=null;
@@ -112,8 +113,9 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     URL.revokeObjectURL(url);
   }
   function clear(preserve=true){
-    if(preserve&&session)snapshotDraft(session);
-    if(!preserve)discardDraft();
+    // Only a deliberate close of the still-current context may retain observations.
+    if(preserve&&session&&matches(session))snapshotDraft(session);
+    else if(session||!preserve)discardDraft();
     if(session){
       clearTimeout(session.timeout);
       const retired=session;session=null;
@@ -138,8 +140,8 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   // feedback before navigation, without discarding the underlying replay.
   window.addEventListener?.("pagehide",()=>{if(session)close(false);else discardDraft();});
 
-  function active(s){
-    if(!s||s!==session||!panel.open)return false;
+  function matches(s){
+    if(!s||s!==session)return false;
     const c=current();
     return !!c&&s.shot===c.shot&&s.clip===c.clip&&
       s.meta.expires>Date.now()&&s.shot.tick===s.meta.tick&&!s.shot.playing&&
@@ -148,6 +150,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
       c.online===s.meta.online&&c.deadline===s.context.deadline&&
       c.quality===s.context.quality&&c.reduced===s.meta.reduced&&c.blood===s.meta.blood;
   }
+  const active=s=>panel.open&&matches(s);
   // Retire only the session that failed admission. Late callbacks from an
   // older dialog must never clear a newly opened report.
   function admit(s){

@@ -42,7 +42,7 @@ function host(t,measure){
     controller.close(false);
     for(const [k,old] of previous)if(old===undefined)delete globalThis[k];else globalThis[k]=old;
   });
-  return {$,tap,close:controller.close,retire:()=>{current=null;},replace:()=>{current=makeCurrent();},
+  return {$,tap,close:controller.close,retire:()=>{current=null;},replace:()=>{current=makeCurrent();},restoreCurrent:value=>{current=value;},
     draws:()=>draws,deadline:()=>current.deadline,mutate:fn=>fn(current),select:()=>$("tags").children[0].onclick()};
 }
 function cleared(h){
@@ -349,4 +349,40 @@ test("restored draft cannot extend the initial deadline when no replay deadline 
   await h.tap("open");typeDraft(h);h.tap("save");const first=JSON.parse(await created[0].blob.text());
   h.close();t.mock.timers.tick(1000);await h.tap("open");h.tap("save");const second=JSON.parse(await created[1].blob.text());
   assert.equal(second.expires,first.expires);assert.equal(second.note,first.note);
+});
+
+// A saved observation describes the original rendering, not just its tick.
+for(const [name,mutate] of [
+  ["quality",c=>{c.quality="low";}],
+  ["reduced motion",c=>{c.reduced=true;}],
+  ["blood setting",c=>{c.blood=false;}]
+]){
+  test(`closed draft cannot migrate across changed ${name}`,async t=>{
+    const h=host(t);await h.tap("open");typeDraft(h);h.close();
+    h.mutate(mutate);await h.tap("open");
+    emptyDraft(h);assert.equal(h.$("panel").open,true);
+  });
+}
+test("a retired replay cannot restore an abandoned observation if its object returns",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);
+  let original;h.mutate(c=>{original=c;});h.retire();
+  // Admission must discard private feedback, not convert it into a draft.
+  await h.tap("more");cleared(h);
+  h.restoreCurrent(original);await h.tap("open");emptyDraft(h);
+});
+
+test("explicit replay exit discards an open observation instead of drafting it",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);h.close(false);
+  await h.tap("open");emptyDraft(h);
+});
+test("explicit replay exit discards an already-closed observation draft",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);h.close();h.close(false);
+  await h.tap("open");emptyDraft(h);
+});
+test("native closure of a still-current replay preserves a valid observation draft",async t=>{
+  const h=host(t);await h.tap("open");typeDraft(h);
+  h.$("panel").close();h.$("panel").emit("close");await h.tap("open");
+  assert.equal(h.$("note").value,"synthetic observation");
+  assert.equal(h.$("rating").value,"4");
+  assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"true");
 });

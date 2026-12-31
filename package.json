@@ -36,7 +36,7 @@
     "refine:dispatch": "node tools/refinement-proxy-dispatch.mjs",
     "refine:local": "node tools/refinement-local-driver.mjs",
     "refine:compare": "node tools/refinement-holdout-compare.mjs",
-    "test:replay": "node --test --test-concurrency=1 tests/replay-tape.test.js tests/replay-analysis.test.js tests/local-replays.test.js tests/local-replay-session.test.js tests/replay-storage-lifecycle.test.js tests/replay-library-identity.test.js tests/replay-library-expiry-race.test.js",
+    "test:replay": "node --test --test-concurrency=1 tests/replay-tape.test.js tests/replay-analysis.test.js tests/local-replays.test.js tests/local-replay-session.test.js tests/replay-storage-lifecycle.test.js tests/replay-library-identity.test.js tests/replay-library-expiry-race.test.js tests/replay-feedback-panel.test.js tests/replay-feedback-session-retirement.test.js tests/replay-feedback.test.js",
     "replay:analyze": "node tools/replay-analysis.mjs",
     "test:platform-audit": "node --test tests/cloudflare-platform-audit.test.js",
     "repo:snapshot": "node tools/repo-snapshot.mjs",
