@@ -14,12 +14,12 @@ export function quarterAt(tick,quarter,delta,length){
   return {tick:Math.floor(step/4),quarter:step%4};
 }
 
-export function inspectInterval(ep,base,frames,tick,quarter){
+export function inspectInterval(ep,base,frames,tick,quarter,slot=ep.seat){
   quarterAt(tick,quarter,0,frames.length);
   const row=ep.frames[tick],before=frames[tick],after=frames[tick+1];
   const index=f=>f?.match?.tick??f?.tick;
   if(ep.frames.length!==frames.length||index(row)!==tick||index(before)!==tick||
-    quarter&&index(after)!==tick+1||![0,1].includes(ep.seat))throw Error('Unmatched fitted interval');
+    quarter&&index(after)!==tick+1||![0,1].includes(ep.seat)||![0,1].includes(slot))throw Error('Unmatched fitted interval');
   const {actors,probes,rigs,cache}=base;
   const local=quarter?before.local.map((a,i)=>betweenPoses(a,after.local[i],quarter/4)):before.local;
   const snapshot=cache.save(),fits=actors.map(a=>a.qualification);
@@ -31,7 +31,6 @@ export function inspectInterval(ep,base,frames,tick,quarter){
     });
     const players=actors.map((a,i)=>inspect(a,row.match.players[i],actors[1-i]));
     const geometry=measurePose(actors,probes,row,players);
-    const slot=ep.seat;
     const contacts=actors[slot].contacts.map(({arm},k)=>{
       const query=supportQuery(probes,slot,k),pair=query.witnesses();
       const volume=inspectHandVolume(probes[1-slot].skin,arm);
@@ -42,7 +41,7 @@ export function inspectInterval(ep,base,frames,tick,quarter){
         handM:pair.hand.gap,armM:pair.arm.gap,...pair[region]};
     });
     if(contacts.length!==2)throw Error('Missing wrist measurement');
-    return {tick,quarter,local,players,geometry,contacts};
+    return {tick,quarter,slot,local,players,geometry,contacts};
   }finally{
     cache.restore(snapshot);
     actors.forEach((a,i)=>{a.qualification=fits[i];});
@@ -60,7 +59,8 @@ export function intervalPanel({pause,seek,valid,fail}){
   const byId=id=>document.getElementById(id);
   const toggle=byId('inspectGrips'),panel=byId('interval');
   const buttons=[...byId('samples').querySelectorAll('button')];
-  let opened=false,step=0,current=null,job=0;
+  const owners=[...byId('handOwner').querySelectorAll('button')];
+  let opened=false,step=0,current=null,job=0,owner=null;
   function discard(){
     cancelAnimationFrame(job);
     current=null;
@@ -78,7 +78,8 @@ export function intervalPanel({pause,seek,valid,fail}){
   }
   function close(){
     if(opened||current)discard();
-    step=0;opened=false;panel.hidden=true;
+    step=0;opened=false;panel.hidden=true;owner=null;
+    owners.forEach(b=>b.setAttribute('aria-pressed','false'));
     toggle.setAttribute('aria-expanded','false');
     toggle.textContent='Inspect hands';
   }
@@ -98,6 +99,11 @@ export function intervalPanel({pause,seek,valid,fail}){
     const next=quarterAt(current.tick,step,delta,current.frames.length);
     seek(next.tick,next.quarter);
   }
+  owners.forEach((button,i)=>button.onclick=()=>{
+    if(!current||!valid()||current.slot===i)return;
+    owner=i;
+    seek(current.tick,step);
+  });
   buttons.forEach((button,j)=>button.onclick=()=>move(j-step));
   byId('backQuarter').onclick=()=>move(-1);
   byId('nextQuarter').onclick=()=>move(1);
@@ -105,13 +111,13 @@ export function intervalPanel({pause,seek,valid,fail}){
   function read(data,j){
     if(data.samples[j])return data.samples[j];
     const {ep,base,frames,tick}=data;
-    const result=inspectInterval(ep,base,frames,tick,j);
+    const result=inspectInterval(ep,base,frames,tick,j,data.slot);
     const button=buttons[j],states=result.contacts.map(c=>kinds[c.state]);
     button.querySelectorAll('span').forEach((cell,k)=>{
       cell.textContent=states[k];
       cell.dataset.state=result.contacts[k].state;
     });
-    button.setAttribute('aria-label','Tick '+(tick+j/4)+', left '+states[0]+', right '+states[1]);
+    button.setAttribute('aria-label',owners[data.slot].textContent+', tick '+(tick+j/4)+', left '+states[0]+', right '+states[1]);
     data.samples[j]=result;
     return result;
   }
@@ -127,9 +133,11 @@ export function intervalPanel({pause,seek,valid,fail}){
     toggle.hidden=!enabled;
     if(!enabled)close();
     if(!opened)return null;
-    if(current?.frames!==frames||current.tick!==tick){
+    const slot=owner??ep.seat;
+    if(current?.frames!==frames||current.tick!==tick||current.slot!==slot){
       discard();
-      current={ep,base,frames,tick,samples:[]};
+      owners.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===slot)));
+      current={ep,base,frames,tick,slot,samples:[]};
       const data=current;
       buttons[0].firstElementChild.textContent='T '+tick;
       buttons.forEach((b,j)=>{
@@ -143,7 +151,7 @@ export function intervalPanel({pause,seek,valid,fail}){
     byId('backQuarter').disabled=!tick&&!step;
     byId('nextQuarter').disabled=tick===frames.length-1;
     buttons.forEach((button,j)=>button.setAttribute('aria-pressed',String(j===step)));
-    const name=ep.seat?'Dale':'Chad';
+    const name=owners[slot].textContent;
     byId('sampleTitle').textContent=name+' · T '+tick+label[step]+' · '+(step?'Interpolated':'Whole tick');
     const rows=sample.contacts.map(({handM,armM,volume},k)=>{
       const div=document.createElement('div'),skin=document.createElement('span');

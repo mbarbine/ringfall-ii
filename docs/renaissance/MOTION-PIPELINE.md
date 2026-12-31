@@ -12,7 +12,7 @@
 
 ## Pause between ticks
 
-In the local exchange, select **Grip detail**, pause near the lift and choose **Inspect hands**. Pick the whole tick, ¼, ½ or ¾. The two small step buttons cross tick boundaries. The main timeline continues to select whole ticks. Try the original fit, guide, rig transfer or skin study. Switch to a different camera to see the same pose. Play, practice and the alternative landing close this view.
+In the local exchange, select **Grip detail**, pause near the lift and choose **Inspect hands**. Pick the whole tick, ¼, ½ or ¾. Select **Chad** or **Dale** to move the close-up and both measurements to that wrestler without changing the initiator, sample time or video. Closing the hand view resets the choice to the initiator. The two small step buttons cross tick boundaries. The main timeline continues to select whole ticks. Try the original fit, guide, rig transfer or skin study. Switch to a different camera to see the same pose. Play, practice and the alternative landing close this view.
 
 The two rows refer to the initiator's left and right arms. A red point marks a sampled surface crossing. Amber shows the nearest point on the other wrestler for a separated pair. **Inside** refers to the wrist or palm, **Cross** to intersecting triangles and **Check** to an uncertain or boundary result. Inspect the hand and forearm distances alongside the point tests. Rounding a very small positive distance to 0.0 mm does not imply intersection. **Clear** applies only to these skinned regions and landmarks at that instant. It cannot establish grip force or clearance throughout the interval.
 

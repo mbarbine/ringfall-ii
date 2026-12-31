@@ -234,6 +234,9 @@ kbd{font:700 13px/1.4 var(--mono);border:1px solid;border-radius:4px;padding:2px
 #interval .controls .spacer{display:none}
 #interval .controls button{min-width:44px;min-height:38px;padding:7px 10px}
 @media(pointer:coarse){#interval .controls button{min-height:44px}}
+#handOwner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+#handOwner button{min-width:0;min-height:44px}
+#handOwner [aria-pressed=true]{background:#283429;border-color:var(--acid);color:var(--acid);text-decoration:underline;text-underline-offset:3px}
 #samples{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
 #samples>*{display:grid;grid-template-rows:repeat(3,1.6em);align-items:center;padding:5px 2px;font:12px var(--mono)}
 #samples>div{color:#b5c1d1;border:1px solid transparent}

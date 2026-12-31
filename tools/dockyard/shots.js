@@ -72,8 +72,9 @@ export function cameraPath(ep,aspect,fov){
   });
 }
 
-export function detailView(mode,ep,t,players,geometry,focus){
-  const holder=mode==='face'&&focus!=null?focus:ep.reversal&&t>=ep.beat?1-ep.seat:ep.seat;
+export function detailView(mode,ep,t,players,geometry,focus,handOwner){
+  const holder=mode==='hands'&&[0,1].includes(handOwner)?handOwner:
+    mode==='face'&&focus!=null?focus:ep.reversal&&t>=ep.beat?1-ep.seat:ep.seat;
   const p=players[holder],g=geometry?.[holder];
   if(mode==='hands'){
     const sites=g?.hands?.length?g.hands.map(h=>h.from):[p.bones.leftHand,p.bones.rightHand];

@@ -161,7 +161,7 @@ export async function createStage(canvas,ids=['chad','dale'],venue=venues.dome){
       low:[.4,-.13,1],overhead:[0,1,.005]};
     let dir=v(...(dirs[angle]??dirs.ringside)),d=5.05*Math.max(1,1.45/aspect);
     if(['face','hands','boots'].includes(angle)){
-      const detail=detailView(angle,ep,row.match.tick,players,geometry,view.actor);
+      const detail=detailView(angle,ep,row.match.tick,players,geometry,view.actor,view.handOwner);
       if(angle==='face'&&portraits[view.actor]){
         const head=actors[view.actor].bones.head;
         detail.target.copy(head.localToWorld(portraits[view.actor].clone()));

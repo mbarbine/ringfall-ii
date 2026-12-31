@@ -79,6 +79,22 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await expect(page.locator('#takeDecision')).toContainText('Review the fit');
   await page.locator('#angle').selectOption('hands');
   await page.screenshot(frameOptions(info,'hand-interval.png'));
+  const owners=page.locator('#handOwner button'),initiator=await page.locator('#seat').inputValue();
+  const inspect=async i=>{
+    await expect(owners.nth(i)).toHaveAttribute('aria-pressed','true');
+    const name=await owners.nth(i).innerText();
+    await expect(page.locator('#sampleTitle')).toContainText(name+' · T 65½');
+    await expect(page.locator('#samples [data-state]')).toHaveCount(8);
+    await expect(page.locator('#samples [aria-pressed=true]')).toHaveAccessibleName(new RegExp('^'+name+', tick 65.5, left '));
+    await expect(page.locator('#seek')).toHaveValue('65');
+    await expect(page.locator('#seat')).toHaveValue(initiator);
+    await expect(page.locator('#frame')).toHaveText('T 65.5');
+    await expect(page.locator('#guideLabel')).toContainText('Source 65.00');
+    return page.locator('#distance').innerText();
+  };
+  const first=await inspect(Number(initiator));
+  await owners.nth(1-Number(initiator)).click();
+  expect(await inspect(1-Number(initiator))).not.toBe(first);
   for(const width of [621,390,320]){
     await page.setViewportSize({width,height:844});
     const bounds=await page.evaluate(()=>{
@@ -90,7 +106,12 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
         together:box('backQuarter').top===box('nextQuarter').top};
     });
     expect(bounds).toEqual({width,collision:false,together:true});
+    const targets=await owners.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+    expect(targets[0].right).toBeLessThanOrEqual(targets[1].left);
+    expect(targets.every(b=>b.height>=44&&b.width>=44)).toBe(true);
   }
+  await owners.nth(Number(initiator)).click();
+  expect(await inspect(Number(initiator))).toBe(first);
   await page.setViewportSize({width:1440,height:960});
   await page.locator('#nextQuarter').click();
   await page.locator('#nextQuarter').click();
@@ -101,6 +122,7 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await page.locator('#landingStudy').check();
   await expect(page.locator('#interval')).toBeHidden();
   await expect(page.locator('#distance')).toBeEmpty();
+  await expect(page.locator('#handOwner [aria-pressed=true]')).toHaveCount(0);
   await expect(page.locator('#landingInfo')).toContainText('substeps',{timeout:30000});
   await page.locator('#stage').screenshot(frameOptions(info,'landing-comparison.png'));
   await page.locator('#landingStudy').uncheck();

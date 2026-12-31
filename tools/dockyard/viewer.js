@@ -643,6 +643,7 @@ function draw(){
       geometry=sample.geometry;
     }
     settings.inspect=true;
+    settings.handOwner=sample.slot;
     if(reference)noteState();
   }
   const trail=rows.slice(Math.max(0,tick-30),tick+1).map(r=>r.players);
