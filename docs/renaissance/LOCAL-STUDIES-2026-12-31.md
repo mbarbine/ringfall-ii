@@ -346,3 +346,47 @@ The [delayed browser exercise](ROOM-CLOCK.md) at `bfa9734f5f900c0bacc217740dbe33
 Counts exclude transport overhead. All 380 focused checks, 3,287 controls and 14 Chrome runs passed with packing. Four delayed runs exercised 24 attacks. The eight page traces counted 68 skipped and 82 duplicated callbacks and 135 late arrivals. No clock rewind or acceptance mismatch was recorded. The longest measured delayed callback was about 418 ms. These are real local rooms with scheduled callbacks. There is no guarantee beyond two consecutive lost samples or the existing history caps. The edge dry-run bundle was 5,734.64 KiB and 1,293.54 KiB compressed. Both local room integration commands passed, including five ingress cases. No infrastructure change or upload occurred.
 
 `c804435f2740a35bc22bbaed1010291ec4acf286` integrated `374408e3300a58439c0c79cdd24e47b2996d7426` and passed 408 launch and film checks plus the 380 room checks and build. No physical device or wide-area result follows from these passes. Deployment remains blocked. The next requirement is a same-source program run and independent hard-case review.
+
+## Standing controls and browser lifetime
+
+The original standing job at `987ceb3ddf1f6679a381de4e225a525ab714a73d` finished in eight serial groups on Node 24.24.0 with desktop Chromium, Performance, 256 discovery seeds. Group four lost its WebGL context after 25 complete receipts. The resumed process preserved those receipts. The independent summary and verification exited 0. The verifier found four observed desk controls and 504 paired attempts. Of those, 310 matched the expected unguarded and guarded results and 116 moves did so on both sides. The trace contained 18 pointer attempts, five with both outcomes. Across 1,008 branches there were 971 full-state differences against Node. All 350 held branches differed on decision timing. Some also had incorrect starts (322), recovery submissions (3) or image counts (2). The other 621 full-state differences occurred despite matching visible results. Alternate arithmetic is excluded from native receipts.
+
+The independent standing manifest digest was `c33d45b7901dba24abf81cc59279e0f6e47a666db7a9a11a633d7e0c4492bab9`. All 252 attempted moves remained on hold for full-state parity, and one move lacked both attempts. After attaching this evidence the original stabilization review and consolidated report returned hold, 14 of 16 stages, 0 of 539 complete move records, 0 of 11 batches accepted and 0 of 14 Renaissance gates qualified. This counts only same-source verified receipts.
+
+On `c804435f2740a35bc22bbaed1010291ec4acf286` the opt-in input suite passed 73 of 75. Deliberate mismatches were incorrectly counted as started observations, poisoning two sessions. `2892de11f6db67059d8c67dee4c6b74f01ff8544` checks authority compatibility before launch. Failures during a real observation still end the session. With all three browser switches enabled, 76 of 76 checks passed. The separate eight-card discovery-free shard collected and re-read every selected record.
+
+## Timed transitions and simultaneous attacks
+
+The program attempt on `ad0e87a68487ffb3c3acac5473b761072d40fec1` exposed two missing timing objects in the navigation fixture. Running `tests/combat-learning-host.test.js` separately reproduced both. `8d298b0dc94e3e99b1cb3f9becacc2dc567fe77a` exercises a real reset counter on accepted and refused navigation, with the optional recorder absent on entry to a room. All nine host and 31 combined learning and timing checks passed.
+
+`41fbe27be458b8bc5744c47aee74c8f87ef03319` reproduced two local v4 failures with simultaneous keyboard and virtual standard controller input. On the first pair both jabs started at 134, missed at 149 and finished at 159. After exchanging devices both started at 120, missed at 135 and finished at 145. Both records contained the authoritative outcome. Only the second seat's result was visible.
+
+`fc42ff85e34b0c53b950e5fe910e6d2b883579bf` selects the viewer's own miss within one packet interval, retaining authority, event order, audio and impact precedence. All 28 exchange and presentation checks, 383 room checks, 3,287 controls, eight repeated mixed-input cases and the full nine-case local multiplayer browser file passed. The 24 overlapping pairs in the repeats started on the same tick 20 times and two ticks apart four times. All 48 attacks appeared in at least 21 submitted frames and had visible outcomes. No physical gamepad or remote-network claim.
+
+The additional run for the native 256-seed comparison on `2892de11f6db67059d8c67dee4c6b74f01ff8544` used group 4 of 32, with sixteen cards and 31 actual page observations. It crossed the retirement boundary and read every receipt back. Twelve outcomes were observed and four held. Twenty-nine of the thirty harness branches still had state discrepancies.
+
+`8fa948d8d96921b04735b2a287adac371056f266` incorporated `16fea986b30fb7384b53e4529aecfa4d75760691`, including the cue clock checks. All 387 selected assertions, the edge dry run and both local Worker integrations passed. The dry-run size was 5,734.64 KiB, 1,293.54 KiB compressed. No rollout was attempted.
+
+## Time spent inspecting a lift
+
+The timed section was `studySupport` with early entry, a scripted walk-in, Chad in seat zero against Dale, no external guide, 281 original frames and Node 24.24.0. The CPU profiler sampled every 2.5 ms. Times include capture and independent contact validation. Concurrent jobs were active. These are single local observations, with no performance claim for game rendering or other devices.
+
+| Kernel | Source | Elapsed |
+| --- | --- | ---: |
+| Original | `8a5034286ac70ee4f8a657e8a5ad8b090f992f2d` | 187.307 s |
+| Reusable edge probe | Tree later committed at `4ad6cf04a9d06388c647a005bbfeb2798158002a` | 117.994 s |
+| Probe plus disjoint rejection | Search code later committed at `ea74fb15d0494b607ed5109e4badbb6d8ec5262a` | 72.244 s |
+
+The original finite segment calculation occupied about 60% of samples including its callees. The first edit reuses work vectors and copies the winning pair before the next probe. A deterministic comparison with the original checked distance, method and both witnesses on 25,000 finite pairs including degenerate and coplanar cases. The 59 selected tests passed. For 100,000 queries per round the seven-round median on that microbenchmark was 89 ms originally and 53 ms with reuse.
+
+The second edit checks only crossings while exploring an unloaded arm path. It still uses full distances for the final audit. Eighteen geometry checks passed. A separate comparison using both arms every quarter tick from 23 through 84¾, Chad against Dale from slot zero and Chad against Wrecking Ball from slot one, found agreement for all 992 hand and forearm pairs. On those queries the flags took 2.039 s and the complete measurements 12.570 s, excluding the common tree construction. Four-hand contact, clothing, pressure and nonsampled crossings remain separate concerns.
+
+All three full studies produced the same serialized audit digest `055cb9f321a7c75b42600647992d1cbe41bc56d932ec4ffe5180174838a3fc65` and selected local pose digest `31dafcebeff7d690a908530dadaf8d0b9aeab99be022360a19e63deed8caba33`. There were still five occupied native transitions and nineteen occupied intermediate samples. The previous grip already crossed at the last tie-up tick, 47 and 48 in the two inspection cases. A longer free interval cannot change these fixed endpoints.
+
+The completed Dockyard rerun at `ea74fb15d0494b607ed5109e4badbb6d8ec5262a` passed 75 JavaScript and 22 Python tests. The revision at `a74acb7b33fe6678ce07fbdf49d7f4ef40db6511` includes the original reference expiry checks from `14f84da8605b30865b5147602e7872864faf90e7`. The sandbox denied the Unix socket fixture in one test. The permitted rerun passed all 156 refinement video tests.
+
+## Both sides of one grip
+
+At `1dee29bd92f2cfe48544acbe7dc22c77ac26b5cc` the hand inspection panel can switch the measured wrestler without changing the initiator. Both interval tests passed. The installed Chromium synthetic film, 3D reconstruction, review, practice and original counter exercise passed, including switching at tick 65½. The preceding video sample remained at 65.00. The second switch reproduced the starting measurements. Separate paused checks held 60¾ and 62¼ across both initiating seats, changed the measured wrestler and fit tracks, stepped the endpoints and resumed playback. At widths 1,440, 700, 621, 390 and 320 no child exceeded the panel or viewport. This is diagnostic tooling. Neither a clear sample nor a render certifies that the intended grip is loaded.
+
+The earlier full run at `ad0e87a68487ffb3c3acac5473b761072d40fec1` found a second host fixture without the optional draw observer. Three isolated cases failed in the original room harness. At `42954c72600f53bafbf88168ec9a9edd9435ebe5` both seats suspend a real partially measured draw, then start a clean sample. The background network case exercises the null observer. The 19 focused tests passed and the larger Renaissance suite passed 395 with six opt-in browser cases skipped. This repairs the isolated host fixture only.

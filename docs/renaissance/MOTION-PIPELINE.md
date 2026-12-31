@@ -87,3 +87,17 @@ The absolute winding should be close to one inside and zero outside. A landmark 
 **Next warning** visits these samples. The original and fitted rows keep separate counts, including enclosed hands without any regional crossing. The pair gate holds unresolved or ambiguous hands. Private synthetic timing studies can still compare a transfer retaining the original warnings. They provide no positive contact supervision. An unresolved performer fit cannot be accepted for practice or learning. The original commands, target coordinates, support checks, finger measurements and replay clocks remain independent of this detector.
 
 The optional [two-hand support study](SUPPORT-STUDY.md) examines a replacement grip with separate patch distance, forearm intersections and volume signs. It retains the old goal error and leaves every transfer packet unchanged.
+
+### Inspect the four linked hands
+
+For an original synthetic stereo job built from the same revision, use a fresh private directory.
+
+```sh
+npm run motion:compare -- --take "$TAKE_DIR/take.frwm" --out "$PRIVATE_DIR/linked" --tie --gate
+```
+
+The [link solver](../../tools/dockyard/tie-search.mjs) starts each tick from the matched transfer and uses the regional study as its hand pose seed. Both seats use the same finite choices in a frame mirrored by the recorded arm. The collar wrist moves along and around the chest-to-head axis. The opposing hand meets the resulting forearm. On the far side, the post and sleeve change each other's target. After solving the sleeve, the post can move by at most 5 mm along the new closest pair before repeating that fit. A single route per linked pair must span the entire four-hand interval. An incomplete search produces no replacement.
+
+The [independent audit](../../tools/dockyard/tie-study.mjs) reloads the local poses, then measures each contact again at whole, ¼, ½ and ¾ ticks through the last loaded frame. The patch gap must be 0.6–4 mm, with at least 0.6 mm to every opposing skin triangle from the hand and forearm. Both winding probes must be outside. The wrist may move at most 125 mm, with local upper arm, forearm and wrist changes capped at 0.54 rad each. Consecutive whole-tick corrections are limited to 60 mm and 0.32 rad. Changes are charged against the original palm goals.
+
+Look in `pairs.json` under `tieStudy` for failed routes, counts before and after, the four patch ranges and cold reverse playback. The `sampledClear` flag covers only the tie interior. Entry, release, continuous collision, clothing, force, intentional hand orientation and the displaced targets still need review. The transfer `.frwk` stays unchanged. A study always holds `--gate` and confers no gameplay, training or publication authorization.
