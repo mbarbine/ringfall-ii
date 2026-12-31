@@ -2,8 +2,24 @@
 // tests/context-control-layout.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {attachContextLayout} from '../src/context-control-layout.js';
+import {attachContextLayout,scoreRowTop} from '../src/context-control-layout.js';
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,`${actual} != ${expected}`);
+
+test('only a one-line call fitting the real singles scoreboard can reclaim the upper strip',()=>{
+  const left={right:191,top:65},right={left:653,top:65};
+  const hit={left:222,right:398},name={left:402,right:622};
+  const place=(r=[left,right],labels=[hit,name],h=20,clock=52,next=87)=>
+    scoreRowTop(r,labels,h,clock,next);
+  assert.equal(place(),65);
+  assert.equal(place([left,{...right,top:65.1}]),66);
+  assert.equal(place([left,right,right]),null);
+  assert.equal(place([left,{left:626,top:65}]),null);
+  assert.equal(place(undefined,[{left:195,right:398},name]),null);
+  assert.equal(place(undefined,[],20),null);
+  assert.equal(place(undefined,undefined,42),null);
+  assert.equal(place(undefined,undefined,20,69),null);
+  assert.equal(place(undefined,undefined,20,59,84),null);
+});
 
 function fixture(){
   let reads=0,nextFrame=1;

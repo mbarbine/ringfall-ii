@@ -18,6 +18,56 @@ export function lowerControlLimit(canvas,rects,padding=8) {
   return limit<.79?limit:null;
 }
 
+// In short singles games two score boxes often leave a gap below the clock.
+// Measure the actual glyph boxes. A long name, a wrapped outcome or another
+// fighter must retain the full-width row below the existing controls.
+export function scoreRowTop(scores,labels,height,clockBottom,nextRow){
+  if(scores.length!==2||!labels.length||!(height>0))return null;
+  const [a,b]=scores;
+  if(labels.some(r=>r.left<a.right+5||r.right>b.left-5))return null;
+  const top=Math.ceil(Math.max(a.top,b.top,clockBottom+3));
+  return top+height<=nextRow-1?top:null;
+}
+
+function attachScoreRow(root,view,compact){
+  const row=root.querySelector('#match-calls'),call=root.querySelector('#broadcast-call');
+  const feed=root.querySelector('#feed'),clock=root.querySelector('.clock');
+  const fighters=root.querySelector('#fighters-hud');
+  if(!view.ResizeObserver||!row||!call||!clock||!feed||!fighters)return ()=>{};
+  let scores=[];
+  const key='--score-call-top';
+  const box=node=>node.getBoundingClientRect();
+  function arrange(){
+    let top=null;
+    if(compact.matches&&view.innerHeight<=480&&view.innerWidth>520&&!call.hidden&&
+      !root.hidden&&!root.classList.contains('expanded')){
+      const labels=[call,feed].map(box).filter(r=>r.width&&r.height);
+      // The shortcut row starts six pixels below the HUD. Move only the
+      // text overlay, so this write cannot resize any measured element.
+      top=scoreRowTop(scores.map(box),labels,box(row).height,box(clock).bottom,box(fighters).bottom+6);
+      if(top!==null)top-=box(root).top;
+    }
+    const value=top===null?'':top+'px';
+    if(row.style.getPropertyValue(key)!==value)row.style.setProperty(key,value);
+  }
+  const resize=new view.ResizeObserver(arrange);
+  for(const n of [root,row,feed,call,clock,fighters])resize.observe(n);
+  function roster(){
+    for(const score of scores)resize.unobserve(score);
+    scores=[...fighters.querySelectorAll('.live-score')];
+    for(const score of scores)resize.observe(score);
+  }
+  roster();
+  const changes=new view.MutationObserver(roster);
+  changes.observe(fighters,{childList:true});
+  compact.addEventListener?.('change',arrange);
+  return ()=>{
+    changes.disconnect();resize.disconnect();
+    compact.removeEventListener?.('change',arrange);
+    row.style.removeProperty(key);
+  };
+}
+
 export function attachContextLayout(root,onClearance=()=>{}) {
   const view=root.ownerDocument.defaultView;
   const find=id=>root.querySelector('#'+id);
@@ -28,6 +78,7 @@ export function attachContextLayout(root,onClearance=()=>{}) {
   const buttons=root.querySelector('.buttons'),hardline=find('hardline'),meter=find('match-meter');
   const intro=find('intro'),replay=find('replay-strip'),overlay=find('overlay');
   const compact=view.matchMedia('(pointer:coarse), (max-width:750px)');
+  const releaseScore=attachScoreRow(root,view,compact);
   let frame=0,closed=false,published;
   let coachHasText=Boolean(coach?.textContent.trim());
   const shown=node=>{
@@ -111,6 +162,7 @@ export function attachContextLayout(root,onClearance=()=>{}) {
   schedule();
   return ()=>{
     closed=true;
+    releaseScore();
     if(frame)view.cancelAnimationFrame(frame);
     resize?.disconnect();changes.disconnect();
     compact.removeEventListener?.('change',schedule);

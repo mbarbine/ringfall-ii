@@ -1255,6 +1255,7 @@ dialog p {
 }
 @media (max-height:480px) and (orientation:landscape) {
   /* Keep two short calls on one line above the thrower's head. */
+  #game #broadcast-call {padding-block:2px}
   #match-calls:has(#feed[data-outcome]:not([data-outcome=""])) {
     display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
   }
@@ -1665,7 +1666,7 @@ dialog p {
 /* Allow wrapped stats and the active shortcut row to finish above the call. */
 @media (max-width:750px),(pointer:coarse) {
   #game:not(.expanded):not(:has(#race:not([hidden]),#daily-live:not([hidden]))) #match-calls {
-    top:var(--context-director-top,calc(var(--top) + 96px));
+    top:var(--score-call-top,var(--context-director-top,calc(var(--top) + 96px)));
   }
 }
 

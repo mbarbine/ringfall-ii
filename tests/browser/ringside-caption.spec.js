@@ -16,13 +16,13 @@ function overpass(){
 
 function observe(){
   const call=document.querySelector('#broadcast-call'),feed=document.querySelector('#feed');
-  const seen=window.callStudy={first:null,last:null,contact:null,later:null,expired:null,issues:[]};
+  const seen=window.callStudy={first:null,last:null,contact:null,settled:null,later:null,expired:null,issues:[]};
   const visible=node=>node.getClientRects().length>0&&getComputedStyle(node).visibility==='visible';
   const box=node=>{
     const {left,top,right,bottom}=node.getBoundingClientRect();
     return {left,top,right,bottom};
   };
-  const controls='.buttons button,#stick,#more-moves,#pause,#director button,#calls button,#rough button,#hardline,#coach';
+  const controls='.buttons button,#stick,#more-moves,#pause,#director button,#calls button,#rough button,#hardline,#coach,.live-score,.clock';
   const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&
     Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
   function inspect(){
@@ -33,6 +33,7 @@ function observe(){
       const r={tick,text:call.textContent,bounds,hit:hit&&box(feed)};
       seen.first??=r;seen.last=r;
       if(hit)seen.contact??=r;
+      if(hit&&tick>=86)seen.settled??=r;
       if(tick>115&&!visible(feed))seen.later??=r;
       if(bounds.left<0||bounds.top<0||bounds.right>innerWidth||bounds.bottom>innerHeight||
         call.scrollWidth>call.clientWidth+1||call.scrollHeight>call.clientHeight+1||
@@ -72,7 +73,11 @@ for(const [label,width,height,touch] of [['keyboard',1280,800,false],['portrait'
       expect(read.first?.text).toMatch(/Dale Damage · Overpass · Drive/i);
       expect(read.first.tick).toBeGreaterThanOrEqual(81);
       expect(read.contact?.hit).toBeTruthy();
-      if(label==='landscape')expect(read.contact.bounds.top).toBeLessThan(read.contact.hit.bottom);
+      if(label==='landscape'){
+        expect(read.contact.bounds.top).toBeLessThan(read.contact.hit.bottom);
+        expect(read.settled?.bounds.bottom).toBeLessThan(90);
+        expect(read.settled?.hit.bottom).toBeLessThan(90);
+      }
       expect(read.later?.tick).toBeGreaterThan(115);
       expect(read.expired.visible).toBe(false);
       expect(read.issues).toEqual([]);
