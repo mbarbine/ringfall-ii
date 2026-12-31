@@ -79,6 +79,19 @@ test('local synthetic film → 3D → reviewed drill → original counter branch
   await expect(page.locator('#takeDecision')).toContainText('Review the fit');
   await page.locator('#angle').selectOption('hands');
   await page.screenshot(frameOptions(info,'hand-interval.png'));
+  for(const width of [621,390,320]){
+    await page.setViewportSize({width,height:844});
+    const bounds=await page.evaluate(()=>{
+      const box=id=>document.getElementById(id).getBoundingClientRect();
+      const overlaps=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+      const labels=['stamp','trackLabel','guideLabel'];
+      return {width:document.documentElement.scrollWidth,
+        collision:labels.some((id,i)=>labels.slice(i+1).some(other=>overlaps(box(id),box(other)))),
+        together:box('backQuarter').top===box('nextQuarter').top};
+    });
+    expect(bounds).toEqual({width,collision:false,together:true});
+  }
+  await page.setViewportSize({width:1440,height:960});
   await page.locator('#nextQuarter').click();
   await page.locator('#nextQuarter').click();
   await expect(page.locator('#frame')).toHaveText('T 66');
