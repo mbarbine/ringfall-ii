@@ -363,6 +363,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const liftEntry=(signatureEntry || (f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action)) &&
     ["grip","carrier"].includes(previous.mode)) && previous.target===f.target &&
     previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=4 && f.age<=4;
+  // Only a recent solved front tie can supply the receiving wrists.
+  // Capture eligibility before the action boundary clears the tip clock.
+  const receiveEntry=a.rules>=39 && previous.mode==="held" && f.mode==="thrown" &&
+    partner?.mode==="throw" && !f.rack && !previous.rear && !f.rear && !lowThrow(f.action) &&
+    previous.outside===f.outside && previous.target===f.target && previous.tick===a.tipTick &&
+    tick>previous.tick && tick-previous.tick<=4 && f.age<=4;
   const interruptedRun=f.mode==="stun" && previous.mode==="attack" && previous.action==="stampede_kick" &&
     f.reaction && !f.guard && !f.wire && tick-f.reaction.t<6 && previous.outside===f.outside &&
     tick>previous.tick && tick-previous.tick<=4 && previous.tick===a.tipTick;
@@ -382,6 +388,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   // fitted collar again doubles the chest correction on the first tick.
   const insideBeat=a.rules>=39 && f.mode==="grip" && previous.mode==="grip" && !!f.inside && !pivotGrip;
   if (previous.mode !== f.mode || !insideBeat && (restart || previous.guard !== f.guard) || pivotGrip) {
+    // Save the outgoing triangle once, before binding the new posture.
+    // Re-rendering the same tick must not feed a corrected pose back in.
+    previous.receiveGrip=receiveEntry ? a.contacts.map(({arm})=>arm && ({
+      hand:arm.tip.getWorldPosition(new T.Vector3()),
+      elbow:arm.lower.getWorldPosition(new T.Vector3())
+    })) : null;
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
     const reversing = press?.exit && (previous.mode === "covered" || previous.mode === "cover");
     // A dropped render frame may already be several ticks into a swing.
@@ -478,6 +490,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     }
     a.root.updateMatrixWorld(true);
   }
+  if(previous.receiveGrip && !receiveEntry &&
+     (f.age<previous.age || f.target!==previous.target || f.action!==previous.action ||
+      f.outside!==previous.outside || f.rack || f.rear))previous.receiveGrip=null;
   previous.rear = f.rear;
   previous.diving=f.mode==="attack" && !!f.airFrom;
   previous.action = f.action;

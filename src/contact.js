@@ -934,6 +934,17 @@ export function lockHands(actor, f, partner) {
       .set(contact.side, -0.6, -0.3)
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
     solveChain(arm, palm, pole);
+    // The receiver leaves the tie on the same six-tick clock as the
+    // lifter. Blend toward the reachable solution, including its elbow
+    // plane. A wrist-only blend can still snap the elbow around the hand.
+    const grip=receiving && actor.transition?.receiveGrip?.[i];
+    if(grip && f.age<6){
+      const remain=1-ease(f.age/6);
+      arm.tip.getWorldPosition(palm).lerp(grip.hand,remain);
+      arm.upper.getWorldPosition(shoulder);
+      arm.lower.getWorldPosition(pole).lerp(grip.elbow,remain).sub(shoulder);
+      solveChain(arm,palm,pole);
+    }
     if(rearSupport && fittedWeight)cupHand(actor,i,fittedWeight,cradle);
     else if(curl)cupHand(actor,i,curl*weight);
     else if (support) cupHand(actor,i,support*weight,cradle);
@@ -2098,6 +2109,7 @@ export function followKick(actor,tick,f,frame) {
 export function followThrough(actor, tick) {
   const dt = tick - actor.tipTick;
   const follow = dt > 0 && dt <= 4;
+  const paired=actor.rules>=39 && (actor.transition.mode==="throw" || actor.transition.mode==="thrown");
   actor.root.getWorldQuaternion(rootQ);
   for (const c of actor.contacts) {
     for (const chain of [c.arm, c.leg]) {
@@ -2113,13 +2125,26 @@ export function followThrough(actor, tick) {
         (chain.diveWrist??=new Vector3()).copy(last);
         chain.diveStep=dt;
       }
+      // A receiver can target the thrower's arm before the second hand
+      // solve. Repeating a tick must use the same incoming reach limit,
+      // even though finishContacts has replaced last with the solved tip.
+      if(paired && dt!==0){
+        if(follow){
+          (chain.loadFrom??=new Vector3()).copy(last);
+          chain.loadTick=tick;
+          chain.loadStep=dt;
+        }else chain.loadTick=null;
+      }
+      const repeat=paired && dt===0 && chain.loadTick===tick;
+      const origin=repeat?chain.loadFrom:last;
+      const step=repeat?chain.loadStep:dt;
       chain.tip.getWorldPosition(goal);
       const running = actor.transition.action === "rebound" || actor.transition.action === "stiff_arm";
       const speed = foot ? .226 : running ? .248 : .235;
-      if (follow && !(foot && drivesKnee(actor,c)) && chain!==actor.fittedStrike &&
-          last.distanceToSquared(goal) > (dt * speed) ** 2) {
-        const limit = dt * speed;
-        goal.lerp(last, 1 - limit / goal.distanceTo(last));
+      if ((follow||repeat) && !(foot && drivesKnee(actor,c)) && chain!==actor.fittedStrike &&
+          origin.distanceToSquared(goal) > (step * speed) ** 2) {
+        const limit = step * speed;
+        goal.lerp(origin, 1 - limit / goal.distanceTo(origin));
         chain.lower.getWorldPosition(pole);
         chain.upper.getWorldPosition(ideal);
         pole.sub(ideal);
