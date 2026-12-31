@@ -55,8 +55,8 @@ class StageExpiryTests(unittest.TestCase):
         return run.pipeline(self.source, self.reference, self.baseline, self.out, **kwargs)
 
     def expire_after_inventory(self, name):
-        def inventory(path):
-            result = integrity.inventory(path)
+        def inventory(path, **kwargs):
+            result = integrity.inventory(path, **kwargs)
             if path == self.out / name:
                 self.now = self.deadline
             return result
@@ -82,9 +82,10 @@ class StageExpiryTests(unittest.TestCase):
         self.execute()
         self.actions.clear()
         def verify(path, entries):
-            integrity.verify_inventory(path, entries)
+            observed = integrity.verify_inventory(path, entries)
             if path == self.out / 'review':
                 self.now = self.deadline
+            return observed
         with patch.object(run, 'verify_inventory', verify), self.assertRaisesRegex(ValueError, 'expired'):
             self.execute(resume=True)
         receipt = integrity.load_json(self.out / 'job.json')
@@ -139,8 +140,8 @@ class StageExpiryTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_reference_fingerprint_expiry_stops_before_baseline_hash(self):
-        def inspect(path):
-            value = integrity.inventory(path)
+        def inspect(path, **kwargs):
+            value = integrity.inventory(path, **kwargs)
             if path == self.reference:
                 self.now = self.deadline
             return value
@@ -324,6 +325,55 @@ class StageExpiryTests(unittest.TestCase):
         repo = self.out / 'repo'; repo.mkdir()
         manifest = self.out.parent / 'native.json'; integrity.write_json(manifest, {})
         self.assert_overlap_rejected(native_repo=repo, native_manifest=manifest, resume=True)
+
+    def test_later_action_cannot_mutate_earlier_completed_stage(self):
+        def action(path):
+            result = original(path)
+            if path.name == 'motion':
+                (self.out / 'video' / 'result.json').write_text('corrupted')
+            return result
+        original = self.action
+        with patch.object(self, 'action', action), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute()
+        self.assertEqual(self.actions, ['video', 'motion'])
+        self.assertEqual(integrity.load_json(self.out / 'job.json')['status'], 'failed')
+
+    def test_resume_rechecks_earlier_stage_after_last_verification(self):
+        self.execute()
+        self.actions.clear()
+        def verify(path, entries):
+            observed = integrity.verify_inventory(path, entries)
+            if path.name == 'review':
+                (self.out / 'video' / 'result.json').write_text('corrupted')
+            return observed
+        with patch.object(run, 'verify_inventory', verify), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute(resume=True)
+        self.assertEqual(self.actions, [])
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertNotIn('last_resumed_at', receipt)
+
+    def test_completion_publication_rechecks_stage_identity(self):
+        def write(path, value):
+            integrity.write_json(path, value)
+            if value.get('status') == 'complete':
+                (self.out / 'motion' / 'result.json').write_text('corrupted')
+        with patch.object(run, 'write_json', write), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertNotIn('completed_at', receipt)
+
+    def test_empty_stage_cannot_be_published_complete(self):
+        def empty(path):
+            self.actions.append(path.name)
+            path.mkdir()
+            return {'fixture': True}
+        with patch.object(self, 'action', empty), self.assertRaisesRegex(ValueError, 'Completed stage has no artifact receipt'):
+            self.execute()
+        self.assertEqual(self.actions, ['video'])
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['stages']['video']['status'], 'failed')
 
 if __name__ == '__main__':
     unittest.main()
