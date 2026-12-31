@@ -39,6 +39,21 @@ Run from a clean checkout with Node 24. Use private temporary storage outside th
 - `node tools/replay-review.mjs compare before.json after.json` checks the response to a fix. Reports must be unexpired. Different camera positions may be intentional when fixing camera behavior.
 - On localhost or 127.0.0.1 only, use `gameplayEvidence=1` with an open replay. Await `window.frwfReplayFeedback()` for detached views and metadata. Choose observations through the same form to save a complete agent report. Capture alone does not upload anything.
 
+## From a report to a contact check
+
+Run `node tools/replay-review.mjs probe report.json` on a valid, unexpired two-wrestler report. The check uses only catalog IDs and the reduced motion setting to stage a jumping elbow drop and a front grip into Slam with each wrestler leading. Compare the same pair on both builds. The inputs are controlled fixtures, so the result cannot reproduce an arbitrary recording, clear the reported case or supply training labels. Keep the output private under the report's deadline.
+
+Run `node --test tests/impact-clearance.test.js` for guard, evade, rotated replay, size mismatch and report checks. Run `node tools/impact-clearance.mjs --roster --assert` for 24 pairings in both directions, covering 23 wrestlers. To repeat the baseline, use the same measurement tool in a separate checkout of `397c384c8bb1c4b2430225ebc2df84b4469c7f73` without the assertion flag.
+
+| Controlled measurement across 48 trials | Baseline | Revised fit |
+| --- | ---: | ---: |
+| Median absolute arm-to-torso gap at the recorded hit | 100 mm | 6 mm |
+| Largest projected arm-to-torso overlap from 3 ticks before to 18 ticks after impact | 187 mm | 27 mm |
+| Median of the closest opposing leg centerline distances during the hold | 33 mm | 231 mm |
+| Largest knee step from the hold into the throw | 6 mm | 6 mm |
+
+The elbow check casts vertical rays on a 4 mm grid through the skinned meshes around the striking elbow. Negative values indicate projected overlap, positive values indicate space and null means no shared ray. The grip check samples the thigh and shin axes. Axis spacing cannot guarantee clothing clearance. Inspect the original highlight and matched retest at slow speed on the device, including both sides, the high view and the recovery. Shader displacement, camera occlusion, prop contact and cloth tearing still require visual review.
+
 ## Private intake and rollback
 
 The existing LAB binding isolates the review inbox in its own named object. No new namespace, scheduled evaluation, model dispatch or account change. The Worker rejects intake when the server-only FEEDBACK_REVIEW_KEY secret is missing or shorter than 32 characters. Only the operator uses this secret for authenticated reads. Never put it in client code. Same-origin JSON posts use the existing admission ledger, limited to 12 attempts per source per hour, 980,000 bytes per request and 40 outstanding reports. Identical retries receive the same receipt. Reads exclude expired reports. An alarm and subsequent accesses remove expired data. A source recording's earlier expiry takes precedence over the 12-hour maximum in the client. External downloads require separate deletion by the file holder.
