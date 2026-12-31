@@ -81,8 +81,10 @@ export function keyboardPlan(card,result,audit){
         stick=sign;
       }
       if(edge)c.pressId=++seq[i];
-      const command=packet[i]=edge?localCombatCommand(m,m.players[i],m.players[1-i],c,
-        venues[m.options.venue],rushRoute,canCover,legalLocalSenton):c;
+      // A pass-through movement still needs two independent observations.
+      // Preserve the raw side when inspecting or mutating a delivered packet.
+      const command=packet[i]=edge?localCombatCommand(m,m.players[i],m.players[1-i],{...c},
+        venues[m.options.venue],rushRoute,canCover,legalLocalSenton):{...c};
       if(edge&&!same(JSON.parse(JSON.stringify(command)),source))return held('command');
     }
     const players=[0,1].filter(i=>active(raw[i]));
@@ -101,4 +103,33 @@ export function keyboardPlan(card,result,audit){
   if(edges.length>512)return held('event-limit');
   return {status:'planned',pointer:strokes.some(r=>r.value.stick!==undefined),options:card.opts,seat:card.seat,local:!!card.exhibition,reply:result.reply,
     first,start,at,ready,next,shots,actual,origin:ref[0],strokes,tape,states,decisions};
+}
+
+// Keep the ordinary Node state sequence as the reference. A second
+// engine that agrees with its own browser can still depart from that
+// sequence. Preserve the first difference and the exact source plan.
+export function referenceContextPlan(p,bundle){
+  if(p.status!=='planned'||p.arithmetic!==undefined||bundle?.pin.profile!=='arm-reference-v1'||
+     !/^[a-f0-9]{64}$/.test(bundle.pin.sha256)||bundle.engine.arithmetic!==bundle.pin.profile)
+    throw Error('Expected an unmodified context plan and fixed reference bundle.');
+  const {open,advance,send}=bundle.engine,m=open(p.options,p.local);
+  const comparison={origin:digest(m)===p.origin,command:null,state:null,decision:null};
+  for(const {tick,count,value} of p.tape){
+    if(m.tick!==tick-1||!Number.isSafeInteger(count)||count<=0||m.tick+count>p.next)
+      throw Error('Non-contiguous reference commands.');
+    for(let j=0;j<count;j++){
+      const packet={};
+      for(const slot of [0,1]){
+        const raw=structuredClone(value.raw[slot]);
+        packet[slot]=raw.act?send(m,slot,raw):raw;
+      }
+      if(!same(packet,value.packet))comparison.command??=m.tick+1;
+      advance(m,packet);
+      if(digest(m)!==p.states[m.tick-1])comparison.state??=m.tick;
+      if(digest(decisionClock(m))!==p.decisions[m.tick-1])comparison.decision??=m.tick;
+    }
+  }
+  if(m.tick!==p.next||p.states.length!==m.tick||p.decisions.length!==m.tick)
+    throw Error('Incomplete reference commands.');
+  return {...p,arithmetic:bundle.pin.sha256,comparison};
 }

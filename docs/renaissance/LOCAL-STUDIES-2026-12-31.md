@@ -162,3 +162,18 @@ At `eded84c35531b185967bd68f85638d14a51ebd9c` the independent Node planner scann
 At the same source 38/38 targeted tests passed with both browser switches enabled. A separate six-ID pilot collected and verified all 24 branches in Node 24 and Chromium 159. Ten of 12 seat pairs met the observation checks. The four aerial branches were held. At tick 157 the Space key was trusted but the focused seat button correctly kept it for accessibility. No Jump entered the next packet. Seven of the 24 full state sequences matched across engines. A successful verification here means that the reader reproduced all the original observations and holds.
 
 The temporary cameras, take checkpoints and fitted comparisons for `b1101506d431c495fdfa24b3bdc5763122f3a49c` were retired after comparing the exports. Only summary measurements and source remain in this record.
+
+## Focus, reference arithmetic and controller polling
+
+At `8410f0be24a6377370463c95d85d148280ffa156` six opt-in context tests passed. The 12-pair pilot from the previous section repeated the same six IDs in both seats with `--extended`. All 24 branches met the browser observation checks and independently verified. Space reached the corner Jump with the original timestamp and press ID. Seven of the 24 full state sequences agreed between Node and Chromium. Keep the other 17 on hold for cross-engine equality.
+
+At `1acee375ca60ac27a285e0ce4c8777cf004ab25c` the [fixed Node comparison](STANDING-PLAY.md#compare-with-a-fixed-node-recording) used the ordinary 256-seed extended schedule in Node 24.24.0 on Apple Silicon and Chromium 159.0.8154.113. The first implementation dropped compensation from the polynomial. One of 16 checks failed at a last-bit fixture. After correcting it, 15 checks passed with one browser case skipped. A separate two-million-pair numeric experiment had no differences from the local reference. This does not establish binary equivalence for arbitrary inputs or other platforms.
+
+| Calculation | Branches | Ticks | State disagreements | Decision disagreements | Changed original Node state sequences | Changed original browser decision sequences |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 1,008 | 173,186 | 971 | 350 | 0 | 0 |
+| Fixed reference | 1,008 | 173,186 | 0 | 0 | 0 | 350 |
+
+The report digest was `eaca67c8380b794a9087f46929befab58e6e166e21b162c8bdeee5044be58110`. Stepping and serialization took 12.86 s in Node and 10.03 s in Chromium for ordinary calculation, 13.02 and 9.92 s respectively for the reference. Other checks were running. These are workload observations with no performance claim. The comparison shows why the reference cannot be silently applied to saved browser matches.
+
+`0a56838fb852a4c676da474ecc261c2547e8db36` incorporated `4173a814a4ac05dff35e646a325973588ffe94df`, which retains controller edges across incomplete button snapshots. The controls group passed 3,285/3,285. The separate controller and Renaissance selection passed 75 checks with five browser cases skipped.

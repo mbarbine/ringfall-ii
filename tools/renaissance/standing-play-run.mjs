@@ -8,12 +8,12 @@ import {actionKeys} from './context-keys.mjs';
 
 const origin='http://127.0.0.1:4206';
 const host='/tools/renaissance/standing-play-';
-async function harness(page,request,plan){
+async function harness(page,request,plan,profile){
   await page.goto(origin+host+'page.html');
   await page.waitForFunction(()=>!!window.standingPlay);
   const context=request.host==='context'?request.observer:undefined;
   await page.evaluate(r=>window.standingPlay.begin(r),{options:plan.options,seat:request.seat,
-    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,pointer:request.pointer,book:request.book,context});
+    local:plan.local,start:request.tick,arithmetic:plan.arithmetic,profile,pointer:request.pointer,book:request.book,context});
   for(const r of delivery(plan.strokes,context?actionKeys:undefined).rows){
     if(r.type==='owner')await page.locator('#owner-'+r.slot).click();
     else if(r.type==='pointerdown'){
@@ -90,7 +90,8 @@ export async function withPlayBrowser(use,bundle=null){
     browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,
       args:metal?['--enable-gpu','--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     async function collect(request,plan){
-      if(bundle?request.host!=='harness'||plan?.arithmetic!==bundle.pin.sha256:plan?.arithmetic!==undefined)
+      const permitted=request.host==='harness'||request.host==='context'&&bundle?.pin.profile==='arm-reference-v1';
+      if(bundle?!permitted||plan?.arithmetic!==bundle.pin.sha256:plan?.arithmetic!==undefined)
         throw Error('Unmatched private standing authority.');
       const touch=request.device==='touch',errors=new Set();
       const context=await browser.newContext({hasTouch:touch,isMobile:touch,reducedMotion:'no-preference',
@@ -113,7 +114,7 @@ export async function withPlayBrowser(use,bundle=null){
           errors.add('render-fault');});
         page.setDefaultTimeout(30000);
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Standing host deadline.')),180000);});
-        const receipt=await Promise.race([timeout,request.host==='desk'?desk(page,request):harness(page,request,plan)]);
+        const receipt=await Promise.race([timeout,request.host==='desk'?desk(page,request):harness(page,request,plan,bundle?.pin.profile)]);
         // Drop GPU resources after the evidence is copied, before opening
         // the next full arena. Never replace a failed frame or attempt.
         if(request.host!=='desk')await Promise.race([timeout,page.evaluate(()=>window.standingPlay.release())]);

@@ -44,12 +44,13 @@ export function instrumentWear(source,name){
 
 export async function pairedModule(root,profile='comparison'){
   const centered=profile==='centerline-study';
-  need(profile==='comparison'||profile==='direction-v1'||centered,'unknown arithmetic');
+  const reference=profile==='arm-reference-v1';
+  need(profile==='comparison'||profile==='direction-v1'||reference||centered,'unknown arithmetic');
   const fixed=profile==='direction-v1';
-  const entry=fixed?'direction-match.mjs':centered?'strike-side-replay.mjs':'replay-integrator.mjs';
-  const fn=fixed?'geometricAngle':'compareDirection';
+  const entry=reference?'reference-match.mjs':fixed?'direction-match.mjs':centered?'strike-side-replay.mjs':'replay-integrator.mjs';
+  const fn=reference?'referenceAngle':fixed?'geometricAngle':'compareDirection';
   const touched=new Map();
-  const helper=join(root,'tools/renaissance/replay-angle.mjs');
+  const helper=join(root,'tools/renaissance',reference?'reference-angle.mjs':'replay-angle.mjs');
   const plugin={name:'frwf-local-comparison',enforce:'pre',transform(source,id){
     const name=relative(root,id),changed=directions(source,name);
     const observed=centered?instrumentWear(changed??source,name):null;

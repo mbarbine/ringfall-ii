@@ -55,7 +55,7 @@ export function assessContextPlay(card,source,audit,p,r){
   need(r.browser&&!r.errors.length&&graphics.renderer&&graphics.version.startsWith('WebGL 2')&&
     graphics.dpr===1&&graphics.size.every(n=>n>0),'observer');
   need(p.seat===seat&&opening.seat===seat&&opening.local===p.local&&same(opening.options,p.options)&&
-    opening.start===p.start&&opening.state===p.origin&&opening.book===undefined&&opening.arithmetic===undefined,
+    opening.start===p.start&&opening.state===p.origin&&opening.book===undefined&&opening.arithmetic===p.arithmetic,
     'opening');
   need(capture(r,p),'trusted-presses');
   need(r.ticks===p.next&&same(r.tape,p.tape),'command');
@@ -91,7 +91,12 @@ export function assessContextPlay(card,source,audit,p,r){
   if(gap!=null)need(Number.isFinite(gap)&&gap>=0&&gap<=450,'inspect-landmark');
   const support=frames.flatMap(f=>f.support??[]);
   const mismatch=r.states.findIndex((d,i)=>d!==p.states[i]);
-  return {reply:p.reply,status:issues.length?'held':'observed',issues,early,start:p.start,contact:p.at,
+  if(p.arithmetic!==undefined){
+    const c=p.comparison;
+    need(c?.origin===true&&c.state===null&&c.command===null&&c.decision===null,'reference-source');
+    need(same(r.states,p.states),'reference-replay');
+  }
+  return {reply:p.reply,...(p.comparison?{comparison:p.comparison}:{}),status:issues.length?'held':'observed',issues,early,start:p.start,contact:p.at,
     event:p.actual.event.n,outcome:audit.contact.outcome,loss:audit.loss,ready:p.ready,next:p.next,
     frames:frames.length,images:r.shots.length,attackM,responseM,outside:outside.length,gapMm:gap??null,
     supportSamples:support.length,peakSupportMm:support.length?Math.max(...support):null,

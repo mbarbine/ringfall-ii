@@ -203,7 +203,7 @@ window.standingPlay={
       Number.isSafeInteger(request.start)&&request.start>0&&request.start<=1024,'Invalid opening.');
     seat=request.seat;start=request.start;
     if(request.context){
-      check(!request.book&&!request.arithmetic,'Unexpected context modifier.');
+      check(!request.book&&(!request.arithmetic||request.profile==='arm-reference-v1'),'Unexpected context modifier.');
       context=contextFrames(request.context,seat);
       document.querySelector('nav strong').textContent='Paired play';
     }
@@ -218,10 +218,12 @@ window.standingPlay={
       check(response.ok&&await sha(code)===request.arithmetic,'Unmatched arithmetic pin.');
       const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
       try{direction=await import(/* @vite-ignore */ url);}finally{URL.revokeObjectURL(url);}
-      check(direction.arithmetic==='direction-v1','Unknown private direction version.');
+      check(['direction-v1','arm-reference-v1'].includes(request.profile)&&direction.arithmetic===request.profile,
+        'Unknown private direction version.');
       m=direction.open(options,local);copy=direction.open(options,local);
       advance=direction.advance;
     }else{
+      check(request.profile===undefined,'Unpinned arithmetic.');
       m=createMatch(structuredClone(options));copy=createMatch(structuredClone(options));
       advance=local?stepOpenRulesExhibition:step;
       if(local){enableOpenRulesExhibition(m);enableOpenRulesExhibition(copy);}

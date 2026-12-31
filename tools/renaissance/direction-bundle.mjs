@@ -9,18 +9,21 @@ import {pairedModule} from './replay-comparison.mjs';
 
 export const profile='direction-v1';
 
-export async function directionBundle(){
+export const referenceProfile='arm-reference-v1';
+
+export async function directionBundle(selected=profile){
+  if(![profile,referenceProfile].includes(selected))throw Error('Unknown direction profile.');
   const root=await realpath(fileURLToPath(new URL('../../',import.meta.url)));
-  const {code,sha256,modules}=await pairedModule(root,profile);
+  const {code,sha256,modules}=await pairedModule(root,selected);
   const dir=await mkdtemp(join(tmpdir(),'frwf-direction-'));
   const file=join(dir,'direction.mjs');
   try{
     await save(file,code);
     try{
       const engine=await import(pathToFileURL(file).href);
-      if(engine.arithmetic!==profile||Object.keys(engine).sort().join()!=='advance,arithmetic,open,send')
+      if(engine.arithmetic!==selected||Object.keys(engine).sort().join()!=='advance,arithmetic,open,send')
         throw Error('Incomplete isolated direction module.');
-      return {engine,code,pin:{profile,sha256,modules}};
+      return {engine,code,pin:{profile:selected,sha256,modules}};
     }finally{await unlink(file);}
   }finally{await rmdir(dir);}
 }

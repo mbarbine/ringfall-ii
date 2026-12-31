@@ -90,3 +90,18 @@ node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/altern
 Digital approaches choose full keyboard directions and move one player at a time. The partner can clear the aisle or walk to the apron before the attacker advances. Runway Kick needs a smaller component along the approach. The browser holds the visible pad 24 CSS pixels from center and uses the keyboard for Run and Kick. Each such row requires the actual pointer events. Neither a successful alternate path nor its replay establishes that the original proportional or simultaneous walk can be performed on one keyboard.
 
 An alternate still has to pass the native selection, response and recovery checks. The two deliberate misses have no defense. Arranged scenery and generic comparisons remain unplanned. The separate `fullStateHolds` count covers any tick with a different state across engines, including branches with the same inputs and observable decisions.
+
+## Compare both roles against the ordinary forecast
+
+Use `--arithmetic arm-reference-v1` for the [detached comparison](STANDING-PLAY.md#compare-with-a-fixed-node-recording). Use a separate output and repeat both the control and arithmetic flags for all operations on that directory. The local reference entry accepts only new current matches. A recorded result, restored match, altered contact policy or different arithmetic profile cannot enter it.
+
+```sh
+node tools/renaissance/context-play-job.mjs --extended --arithmetic arm-reference-v1 --forecast --out "$PRIVATE/reference-pairs"
+node tools/renaissance/context-play-job.mjs --extended --arithmetic arm-reference-v1 --forecast --resume "$PRIVATE/reference-pairs" --verify
+node tools/renaissance/context-play-job.mjs --extended --arithmetic arm-reference-v1 --resume "$PRIVATE/reference-pairs" --pick dockyard_powerslam
+node tools/renaissance/context-play-job.mjs --extended --arithmetic arm-reference-v1 --resume "$PRIVATE/reference-pairs" --pick dockyard_powerslam --verify
+```
+
+The forecast runs the complete seat schedule in Node without a browser. Read `forecast.json` for the exclusions, unplanned rows and changed branches. The source command and full state sequence each have a digest. The comparison keeps the opening result and the first differing command, full state and decision ticks. A difference on a planned branch returns 1 after the report is written. Repeating `--forecast --verify` regenerates the report.
+
+Omit `--forecast` for actual trusted-input observations on the pinned build. The original native plan remains the expected sequence. Each branch requires its own fixed Node agreement and full reference-browser agreement in addition to the usual playback checks. The entry loader verifies the compiled bytes before starting two independent matches. These studies provide no ordinary recording, room, gameplay, qualification or release credit.

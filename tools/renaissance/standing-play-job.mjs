@@ -12,7 +12,7 @@ import {standing} from './routes-input.mjs';
 import {digest,forecast,planPlay,playScripts} from './standing-play-plan.mjs';
 import {sealPlay,comparePlay} from './standing-play-evidence.mjs';
 import {withPlayBrowser} from './standing-play-run.mjs';
-import {directionBundle,profile} from './direction-bundle.mjs';
+import {directionBundle,profile,referenceProfile} from './direction-bundle.mjs';
 
 export function playSummary(job,plan,rows){
   if(rows.length!==plan.cases.length||plan.cases.some((c,i)=>rows[i].key!==c.key||rows[i].host!==c.host||
@@ -81,7 +81,8 @@ export async function examinePlay({card,dir,job,scripts,bundle,collect,clean}){
       return {inputChanged:digest(p.strokes)!==digest(native.strokes),packetChanged:digest(p.tape)!==digest(native.tape),
         stateChanged:digest(p.states)!==digest(native.states),decisionChanged:digest(p.decisions)!==digest(native.decisions)};
     });
-    if(row.reference.some(r=>r.inputChanged||r.packetChanged))row.status='held';
+    if(row.reference.some(r=>r.inputChanged||r.packetChanged||
+      bundle.pin.profile===referenceProfile&&(r.stateChanged||r.decisionChanged)))row.status='held';
   }
   return {card,row,receipts,plans};
 }
@@ -106,10 +107,11 @@ async function main(){
   const seeds=Number(v.seeds??previous?.seeds??0);
   if(v.additional&&scope!=='extended')throw Error('Additional inputs require the extended schedule.');
   const arithmetic=v.arithmetic??previous?.arithmetic?.profile??'native';
-  if(!['native',profile].includes(arithmetic))throw Error('Choose native or direction-v1.');
+  if(!['native',profile,referenceProfile].includes(arithmetic))
+    throw Error('Choose native, direction-v1 or arm-reference-v1.');
   if(scope==='book'&&(!v.book||v.pick||v.shard||arithmetic!=='native'))
     throw Error('Explicitly name the book for its own native run on both seats.');
-  const bundle=arithmetic===profile?await directionBundle():null;
+  const bundle=arithmetic==='native'?null:await directionBundle(arithmetic);
   const plan=planPlay(scope,seeds,v.book),scripts=playScripts(scope,seeds,v.book);
   if(v.book&&plan.cases.length!==2)throw Error('Lead Cross discovery is incomplete.');
   if(bundle)plan.cases=plan.cases.filter(c=>c.host==='harness');
