@@ -1,29 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,step} from '../src/simulation.js';
+import {step} from '../src/simulation.js';
 import {inputCaption} from '../src/input-feedback.js';
-import {openingCard} from './browser/quick-opening-booking.mjs';
-import {quickMatchOptions} from '../src/quick-match.js';
-import {adrenalineDefaults} from '../src/adrenaline.js';
-import {equipmentPolicy} from '../src/held-combat.js';
-import {meshPolicy} from '../src/climb.js';
-import {kineticPolicy} from '../src/kinetic-recovery.js';
-import {portableStrikePolicy} from '../src/environment-moves.js';
-import {guardPolicy} from '../src/guard-response.js';
-import {groundStrikePolicy} from '../src/ground-strikes.js';
-import {ringsidePolicy} from '../src/ringside-kit.js';
-import {floorStrikePolicy} from '../src/strike-context.js';
-import {surfaceImpactPolicy} from '../src/surface-impact.js';
-import {gripPolicy} from '../src/grip-policy.js';
-
-function quick(seed,fighter='chad'){
-  return createMatch({...quickMatchOptions({...openingCard,ids:[fighter,'dale'],seed,adrenaline:adrenalineDefaults}),
-    equipmentPolicy,traversal:meshPolicy,holdCorner:true,kineticPolicy,portableStrikes:portableStrikePolicy,
-    guardPolicy,groundStrikes:groundStrikePolicy,ringside:ringsidePolicy,strikeFalls:true,
-    strikeContact:floorStrikePolicy,impactPolicy:surfaceImpactPolicy,spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy});
-}
-const idle={act:null,guard:false,x:0,z:0,run:false};
-const punch=pressId=>({...idle,act:'punch',pressId});
+import {quick,idle,punch,spearFollowup} from './browser/quick-match-reference.mjs';
 
 test('the real opening Spear rejects a late Punch once, recovers and admits a fresh press',()=>{
   // Recorded in the program run at 987ceb3. There is no opening freeze.
@@ -113,4 +92,15 @@ test('both learning cards keep the original strike instance long enough for a vi
       step(m,{0:idle});
     }
   }
+});
+
+test('the second native press uses the move available on the observed recovery tick',()=>{
+  for(const [first,second,move] of [[39,218,'meteor_high_punch'],[38,222,'underhook_uppercut']]){
+    const receipts=spearFollowup(first,second);
+    assert.deepEqual(receipts.map(r=>[r.tick,r.pressId,r.status,r.reason,r.move]),[
+      [first,1,'rejected','busy',undefined],[second,2,'started',undefined,move]
+    ]);
+    assert.ok(Number.isSafeInteger(receipts[1].actionInstance));
+  }
+  assert.throws(()=>spearFollowup(39,39),/press ticks/);
 });

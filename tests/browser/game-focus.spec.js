@@ -2,6 +2,7 @@ import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/game-focus.spec.js
 import {test,expect} from '@playwright/test';
 import {pinQuickOpeningSeed} from './quick-opening-booking.mjs';
+import {spearFollowup} from './quick-match-reference.mjs';
 import {readSourceIdentity} from './source-identity.mjs';
 
 const software=process.env.FRWF_SOFTWARE_COMPOSITOR==='1';
@@ -312,8 +313,20 @@ test('an opening Spear reports recovery on a busy Punch and allows a fresh keybo
     await expect.poll(async()=>(await report(page)).visual.rows.some(r=>
       r.act==='punch'&&r.pressId===2&&r.status==='started'&&r.frames>0),poll).toBe(true);
     const end=await report(page,false);
-    expect(inputs(end.gameplay)).toEqual([rejected[0],expect.objectContaining({
-      pressId:2,act:'punch',status:'started',move:'meteor_high_punch'})]);
+    const received=inputs(end.gameplay);
+    expect(received).toHaveLength(2);
+    const fresh=received[1];
+    expect(fresh).toMatchObject({pressId:2,act:'punch',status:'started',pressedAt:fresh.tick});
+    expect(fresh.tick).toBeGreaterThan(217);
+    // The CPU keeps moving while the native key travels. Reproduce both
+    // actual input ticks and require the exact resulting move and instance.
+    const expected=spearFollowup(rejected[0].tick,fresh.tick);
+    expect(expected).toHaveLength(2);
+    expect(expected[1]).toMatchObject({pressId:2,act:'punch',status:'started'});
+    expect(received).toEqual([rejected[0],expect.objectContaining({
+      move:expected[1].move,actionInstance:expected[1].actionInstance})]);
+    expect(end.visual.rows).toContainEqual(expect.objectContaining({
+      pressId:2,move:fresh.move,actionInstance:fresh.actionInstance,status:'started'}));
     await focusState(page,trace,'fresh Punch after recovery');
   });
 });

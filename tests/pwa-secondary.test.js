@@ -381,7 +381,7 @@ async function mainNavigationFixture() {
   const window=new Node(),worker=new Node(),serviceWorker=new Node(),registration=new Node();
   window.isSecureContext=true;window.location={origin:"https://frwf2.ja1.io",href:"https://frwf2.ja1.io/"};
   window.matchMedia=()=>Object.assign(new Node(),{matches:false});
-  let controller,finishAdmission,finishDownload,archiveLoads=0,nextTimer=0;
+  let controller,finishAdmission,finishDownload,archiveLoads=0,nextTimer=0,feedbackCloses=0;
   const timers=new Map(),status={ready:false,completed:1,total:3,bytes:10,totalBytes:30,downloading:false};
   const reply=port=>{port.postMessage({ok:true,build:"fixture-build",admission:{ready:true,compatible:true},status});port.close();};
   worker.state="activated";
@@ -396,6 +396,7 @@ async function mainNavigationFixture() {
     setTimeout:(fn,ms)=>{const id=++nextTimer;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
   const context=vm.createContext({document,$:id=>nodes.get(id),location:window.location,pwa:null,syncDeskPwa,
     screen:"desk",paused:false,showing:null,updateGraphicsNotice(){},
+    replayFeedback:{close(){feedbackCloses++;}},
     attachPwa:options=>{assert(options.mount);return controller=createPwaController({...options,env});},
     leave:()=>context.switchPage("desk"),fetch:async()=>{archiveLoads++;return {json:async()=>[]};}});
   const switchPage=source.slice(source.indexOf("function switchPage("),source.indexOf("\nfunction leave("));
@@ -407,6 +408,7 @@ async function mainNavigationFixture() {
   await tick();await tick();await tick();
   return {nodes,controller,archive:navigation.find(node=>node.dataset.page==="archive"),desk:navigation.find(node=>node.dataset.page==="desk"),
     get screen(){return context.screen},get archiveLoads(){return archiveLoads},
+    get feedbackCloses(){return feedbackCloses},
     async admit(){assert(finishAdmission);finishAdmission();await tick();await tick();},
     finishDownload:()=>finishDownload(),
     async lock(purpose){const replies=[];await serviceWorker.emit("message",{source:worker,
@@ -422,10 +424,13 @@ test("main Archive stays disabled while admission is checking even after the wor
   assert.equal(f.controller.snapshot().build,"fixture-build");assert.equal(f.controller.snapshot().admission,"checking");
   assert.equal(f.archive.disabled,true,"an Archive click must not look available while its route is blocked");
   assert.equal(f.desk.disabled,false);assert.equal(f.nodes.get("controls").disabled,false);
+  const closed=f.feedbackCloses;
   await f.archive.onclick();assert.equal(f.screen,"desk");assert.equal(f.archiveLoads,0,"programmatic clicks still obey admission");
+  assert.equal(f.feedbackCloses,closed,"rejected navigation preserves the active feedback view");
   await f.admit();assert.equal(f.controller.snapshot().admission,"ready");assert.equal(f.archive.disabled,false);
   assert.equal(f.screen,"desk","admission does not queue a previously rejected navigation");
   await f.archive.onclick();assert.equal(f.screen,"archive");assert.equal(f.nodes.get("archive").hidden,false);assert.equal(f.archiveLoads,1);
+  assert.equal(f.feedbackCloses,closed+1,"leaving gameplay closes the replay feedback view");
 });
 
 test("main Archive follows maintenance and committed update locks while retaining desk return and download navigation",async t=>{
