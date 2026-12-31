@@ -42,6 +42,7 @@ const profiles={
   }
 };
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const authorityTick=t=>Number.isSafeInteger(t)&&t>=0;
 export function impactSurface(floor,ring=false,outside=false){
   const key=ring&&outside?"concrete":floor;
   return Object.freeze({... (Object.hasOwn(profiles,key)?profiles[key]:profiles.canvas)});
@@ -65,8 +66,10 @@ export function landingContact(events,slot,tick,age){
   if(!Number.isFinite(tick)||!Number.isFinite(age))return undefined;
   for(let i=events.length-1;i>=Math.max(0,events.length-96);i--){
     const e=events[i];
+    // Reject malformed clocks before the ordered history cutoff.
+    if(!authorityTick(e?.t))continue;
     if(e.t<tick-age-3)break;
-    if(e.t>tick||!Number.isFinite(e.t)||!Number.isFinite(e.impulse)||e.impulse<=0)continue;
+    if(e.t>tick||!Number.isFinite(e.impulse)||e.impulse<=0)continue;
     if(e.outcome!=null&&e.outcome!=="hit")continue;
     if((e.defender??e.target)===slot)return e;
   }
@@ -82,7 +85,7 @@ const collisions={
   door:[.86,.91,8.4,.08],case:[.95,1.08,7.1,.12]
 };
 export function landingObstacle(events,hit){
-  if(hit?.type!=="throw" || hit.outcome!=="hit" || !Number.isSafeInteger(hit.t) ||
+  if(hit?.type!=="throw" || hit.outcome!=="hit" || !authorityTick(hit.t) ||
     !Number.isInteger(hit.attacker) || !Number.isInteger(hit.defender))return null;
   // A board can give way during descent, well before a long carry settles.
   // Restrict that exception to the latter half of this recorded flight.
@@ -91,7 +94,7 @@ export function landingObstacle(events,hit){
   const start=hit.t-Math.floor(air/2);
   for(let i=events.length-1;i>=Math.max(0,events.length-96);i--){
     const e=events[i];
-    if(!Number.isSafeInteger(e.t) || e.t>hit.t)continue;
+    if(!authorityTick(e?.t) || e.t>hit.t)continue;
     if(e.t<start)break;
     if(e.t<hit.t && (e.type==="lift" || e.type==="throw") && (e.defender??e.target)===hit.defender)break;
     if(e.type!=="break" || e.slot!==hit.attacker || e.target!==hit.defender ||
