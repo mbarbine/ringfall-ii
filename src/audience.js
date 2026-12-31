@@ -20,9 +20,15 @@ export function blocksView(p,eye,targets,radius=.78,height=2.38){
   // Keep officials (smaller radius) and empty tabletop views untouched.
   if(radius>=.75 && targets.length && bottom<.4 && top>-.4 &&
      x*x+z*z<(radius+1.15)**2 && targets.some(t=>!t.eliminated))return true;
+  // A ray stays inside its horizontal endpoint bounds. A full extra unit
+  // of clearance is conservative for the largest .25-unit ray expansion
+  // and leaves ordinary boundary cases on the unchanged exact path.
+  const margin=Math.abs(radius)+1;
   for(const target of targets){
     if(target.eliminated)continue;
     const dx=target.x-eye.x,dz=target.z-eye.z;
+    if(x>Math.max(0,dx)+margin||x<Math.min(0,dx)-margin||
+       z>Math.max(0,dz)+margin||z<Math.min(0,dz)-margin)continue;
     const dy=(target.y??((target.outside?-.67:0)+.13))-eye.y;
     let lo=0,hi=1;
     if(Math.abs(dy)<1e-6){
