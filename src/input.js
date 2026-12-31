@@ -33,6 +33,7 @@ const controlAvailable=el=>!!el && el.isConnected!==false && !el.disabled &&
 const touchOwner=({control,element})=>controlAvailable(element) &&
   (element.dataset.command || element.dataset.control)===control;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
+const padAxesKnown=pad=>Number.isFinite(pad?.axes?.[0]) && Number.isFinite(pad?.axes?.[1]);
 const unavailablePad=Symbol("unavailable-pad");
 function currentPad(auxiliary=false) {
   let pads;
@@ -519,6 +520,13 @@ export class Input {
   observePadReleases(pad) {
     if((this.rules?.()??currentRules)<39 || !pad || pad===unavailablePad || !samePad(this.padOwner,pad))return;
     const inactive=this.active && !this.active();
+    // A complete neutral observation rearms steering; inactive motion is
+    // a baseline, not a queued combat flick. Unknown axes prove neither.
+    if(inactive)this.padFlick=null;
+    if(padAxesKnown(pad)){
+      const deflected=!!(stickAxis(pad.axes[0])||stickAxis(pad.axes[1]));
+      if(inactive || !deflected)this.padDeflected=deflected;
+    }
     for(let i=0;i<(pad.buttons?.length??0);i++){
       const pressed=pad.buttons[i]?.pressed;
       if(pressed===false || inactive && pressed===true){
@@ -557,11 +565,13 @@ export class Input {
     // never synthesize another step after the player returns to neutral.
     const x=stickAxis(pad?.axes?.[0]),z=stickAxis(pad?.axes?.[1]);
     const deflected=!!(x||z);
-    if(deflected && !this.padDeflected && enabled && (this.rules?.()??currentRules)>=39){
-      this.padFlick=!controls.guard && (controls.x||controls.z)
-        ? {x,z,run:controls.run,at:performance.now()} : null;
+    if(!modern || !pad || padAxesKnown(pad)){
+      if(deflected && !this.padDeflected && enabled && modern){
+        this.padFlick=!controls.guard && (controls.x||controls.z)
+          ? {x,z,run:controls.run,at:performance.now()} : null;
+      }
+      this.padDeflected=deflected;
     }
-    this.padDeflected=deflected;
     if (enabled && buttons[5]?.pressed && (modern ? this.padButtons[5]===false : !this.padButtons[5])) this.captureGuard(1,"pad");
     // Observe releases over menus without dispatching or assigning press IDs.
     // An incomplete snapshot is not a release. An unknown button must
