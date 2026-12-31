@@ -63,6 +63,12 @@ const inputs=[0,1].map(slot=>{
   button.addEventListener('click',e=>{
     if(!ready||!e.isTrusted||inputs.some(input=>input.held.size||input.edges.length)){failed=true;return;}
     active=slot;
+    // Space belongs to a focused button. Finish choosing the seat
+    // before sending game keys, including the perched Jump.
+    if(context){
+      canvas.focus({preventScroll:true});
+      if(document.activeElement!==canvas)failed=true;
+    }
     for(const i of [0,1])document.querySelector('#owner-'+i).setAttribute('aria-pressed',String(i===slot));
   });
   const input=new Input(()=>ready&&(sampling||active===slot),null,null,()=>currentRules);

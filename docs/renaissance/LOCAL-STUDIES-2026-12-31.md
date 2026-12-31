@@ -130,3 +130,35 @@ With seed 1, Holly Claw against Dale, a deliberately repeated raw Kick ID suppli
 All 504 native authority trials reached queue-full on new IDs following a successful standing start. Spending, combat events, positions, queue contents and the next action agreed with controls omitting only the rejected press. In 502 cases the tactical read history reflected the attempted input. This does not establish long-term state equivalence or physical delivery speed.
 
 `10683824c3c8e56c3e9dacc6b161d61f8472cbdb` added the [standing reader](STANDING-PLAY.md#detached-move-evidence). Its focused Node run passed 44 checks, skipping two opt-in browser tests. The reader requires exact state agreement across engines and the complete schedule. It cannot import rehearsal inputs, a prior revision, a modified job or measurements lacking original observation times. Status from a real checker run is separate.
+
+## Full alternate standing schedule and the native knee check
+
+At `9db0e4a080b3990adf89b3c342dff73582d3d3f2` the [isolated direction study](STANDING-PLAY.md) completed collection and independent verification on Node 26.15.1 and Chromium 159. Of 504 paired attempts, 500 met the browser checks, comprising 484 ordinary and 16 local Exhibition pairs. All 18 pointer attempts passed. Both seats were observed for 248 of 253 IDs. Combo was absent from both seats.
+
+The two engines agreed on the entire state sequence in all 1,008 isolated branches. Comparing this arithmetic with ordinary Node execution changed 971 full state sequences, 349 decision sequences and three input and delivery sequences. The latter affected `collar_high_cross` in seat 0, `esquiva_hook` in seat 1 and `return_high_palm` in seat 0. These remain on hold. The fourth held card was `flying_knee_strike` in seat 1, with a 108.37 mm guarded gap. No isolated result counts as ordinary match evidence.
+
+At `9ded9edc72facc61ad9fdefbb7e0e0eeb2514c62` the focused replay exercised both knees, both seats and hit and block under each arithmetic profile. All eight browser branches in each profile passed the observation checks and verification. Guarded gaps measured 3.57–9.58 mm. The formerly held seat measured 9.58 mm at tick 54. The eight ordinary state sequences still differed between engines. All eight isolated sequences agreed. These targeted checks do not requalify the larger schedule.
+
+At `10683824c3c8e56c3e9dacc6b161d61f8472cbdb` the standing, stabilization and batch tests with `FRWF_STANDING_PLAY_BROWSER=1` passed 46/46 with no skips.
+
+## Pre-existing overlap through the approach and release
+
+At `b1101506d431c495fdfa24b3bdc5763122f3a49c` all 12 [support tests](../../tests/dockyard/support.test.mjs) passed including the [intermediate sweep](../../tests/dockyard/support-sweep.test.mjs). Original synthetic stereo calibration covered both seats. Reverse playback checked 281 and 282 ticks. Resuming the first compile reused both camera jobs and retained the take digest.
+
+| Remaining overlapping samples | Earlier native | Revised native | Earlier intermediate | Revised intermediate |
+| --- | ---: | ---: | ---: | ---: |
+| Four ordered pairs, seat 0 | 39 | 18 | 159 | 98 |
+| Four ordered pairs, seat 1 | 29 | 13 | 113 | 64 |
+| Total | 68 | 31 | 272 | 162 |
+
+The comparison uses `6f0b6f48dd37642d3862f82906d2a9a230cbbcd7` as the earlier source. The revised [search](SUPPORT-STUDY.md) kept all 14 loaded hand observations and 36 intermediate observations per pair clear. There were no new transition overlaps. The maximum wrist distance from the original goal ranged from 166 to 250 mm across the eight proposals. Both ordinary comparisons and both support comparisons returned 1 at the gate. The eight ordinary motion exports matched the corresponding exports under the support flag byte for byte. No proposal was applied to gameplay, stored as approved motion or used to train a policy.
+
+## Two-person input delivery
+
+`987ceb3ddf1f6679a381de4e225a525ab714a73d` incorporated the concurrent sightline change at `37b0f997558e1453b1b72338a69985b23ba4e7c7`. All 16 focused checks passed. The [context observer](CONTEXT-ROUTES.md) at `bfcb7664effa2cf3c3f00bb3525a0b8a8c89a906` held all four initial Dockyard Powerslam branches at the trusted input check. The internally queued command retained the press and timestamp while the device was present only on the capture record. `9aaad0e0a468be06b834ff2d949a1c6f229920db` joins the capture to the dispatched press. All four browser tests passed. No issue was hidden by dropping the device check.
+
+At `eded84c35531b185967bd68f85638d14a51ebd9c` the independent Node planner scanned all 572 seat rows. It scheduled 476 attack and reply pairs over 238 IDs plus two deliberate misses. Of the 476 replies, 208 used Guard, 150 used lift counters, 108 used grip counters, six rolled, two escaped and two slipped. There were 80 arranged scenery rows and 14 comparison rows kept separate. The planner cannot establish that the browser received the commands or rendered each turn.
+
+At the same source 38/38 targeted tests passed with both browser switches enabled. A separate six-ID pilot collected and verified all 24 branches in Node 24 and Chromium 159. Ten of 12 seat pairs met the observation checks. The four aerial branches were held. At tick 157 the Space key was trusted but the focused seat button correctly kept it for accessibility. No Jump entered the next packet. Seven of the 24 full state sequences matched across engines. A successful verification here means that the reader reproduced all the original observations and holds.
+
+The temporary cameras, take checkpoints and fitted comparisons for `b1101506d431c495fdfa24b3bdc5763122f3a49c` were retired after comparing the exports. Only summary measurements and source remain in this record.

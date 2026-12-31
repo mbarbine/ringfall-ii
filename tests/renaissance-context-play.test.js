@@ -110,3 +110,24 @@ test('trusted keys, reversal and paired WebGL recovery on the actual submitted f
       }
     });
   });
+
+test('choosing a seat hands Space to the arena for a trusted Jump from the corner',
+  {skip:process.env.FRWF_CONTEXT_PLAY_BROWSER!=='1',timeout:240000},async()=>{
+    await withPlayBrowser(async collect=>{
+      for(const seat of [0,1]){
+        const {sample,plans}=planContextPair('aerial',seat,true);
+        const p=plans[0],r=await collect(contextRequest(sample.card,p),p);
+        const jump=p.tape.find(e=>e.value.raw[seat].act==='jump');
+        assert.ok(jump);
+        const presses=r.inputs.filter(e=>e.act==='jump');
+        assert.deepEqual(presses.map(e=>[e.slot,e.tick,e.pressId,e.status]),
+          ['captured','dispatched'].map(status=>[seat,jump.tick-1,jump.value.raw[seat].pressId,status]));
+        assert.ok(r.events.some(e=>e.trusted&&e.code==='Space'&&e.type==='keydown'&&
+          e.tick===jump.tick-1&&e.slot===seat&&e.at===presses[0].at));
+        assert.deepEqual(r.tape,p.tape);
+        const first=r.frames.find(f=>f.tick===p.start);
+        assert.equal(first.action,'aerial');
+        assert.equal(first.pressId,jump.value.raw[seat].pressId);
+      }
+    });
+  });
