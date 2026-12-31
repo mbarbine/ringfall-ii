@@ -197,16 +197,23 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             observed = verify_inventory(target, previous["artifacts"])
             require_live(expires)
             observed_stages.append(observed)
-            previous["last_access"] = "reused_after_checksum_verification"
-            write_json(path, job)
-            return previous["result"]
+            check_stage_evidence()
+            reused = {**previous, "last_access": "reused_after_checksum_verification"}
+            job["stages"][name] = reused
+            try:
+                write_json(path, job)
+                check_stage_evidence()
+            except Exception:
+                job["stages"][name] = previous
+                raise
+            return reused["result"]
         if target.exists():
             if not previous or target.is_symlink() or any(p.is_symlink() for p in target.rglob("*")):
                 raise ValueError("Unowned or linked partial stage cannot be removed automatically.")
             shutil.rmtree(target)
         job["stages"][name] = {"status": "running", "started_at": datetime.now(timezone.utc).isoformat()}
         write_json(path, job)
-        require_live(expires)
+        check_stage_evidence()
         start = time.monotonic()
         result = action(target)
         require_live(expires)
@@ -217,9 +224,16 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         if not artifacts:
             raise ValueError("Completed stage has no artifact receipt.")
         observed_stages.append(observed)
-        job["stages"][name].update({"status": "complete", "elapsed_s": elapsed,
-                                    "artifacts": artifacts, "result": result})
-        write_json(path, job)
+        check_stage_evidence()
+        running = job["stages"][name]
+        job["stages"][name] = {**running, "status": "complete", "elapsed_s": elapsed,
+                               "artifacts": artifacts, "result": result}
+        try:
+            write_json(path, job)
+            check_stage_evidence()
+        except Exception:
+            job["stages"][name] = running
+            raise
         print(json.dumps({"stage": name, "status": "complete", "elapsed_s": job["stages"][name]["elapsed_s"]}), flush=True)
         return result
 

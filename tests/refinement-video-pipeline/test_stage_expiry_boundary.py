@@ -364,6 +364,67 @@ class StageExpiryTests(unittest.TestCase):
         self.assertEqual(receipt['status'], 'failed')
         self.assertNotIn('completed_at', receipt)
 
+    def test_running_receipt_rechecks_prior_artifact_before_action(self):
+        def write(path, value):
+            integrity.write_json(path, value)
+            if value.get('stages', {}).get('motion', {}).get('status') == 'running':
+                (self.out / 'video' / 'result.json').write_text('corrupted')
+        with patch.object(run, 'write_json', write), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute()
+        self.assertEqual(self.actions, ['video'])
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['stages']['motion']['status'], 'failed')
+
+    def test_inventory_mutation_blocks_stage_completion_receipt(self):
+        def inspect(path, **kwargs):
+            observed = integrity.inventory(path, **kwargs)
+            if path == self.out / 'motion':
+                (self.out / 'video' / 'result.json').write_text('corrupted')
+            return observed
+        with patch.object(run, 'inventory', inspect), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['stages']['motion']['status'], 'failed')
+        self.assertNotIn('artifacts', receipt['stages']['motion'])
+
+    def test_reuse_mutation_cannot_publish_last_access(self):
+        self.execute()
+        self.actions.clear()
+        def verify(path, entries):
+            observed = integrity.verify_inventory(path, entries)
+            if path.name == 'motion':
+                (self.out / 'video' / 'result.json').write_text('corrupted')
+            return observed
+        with patch.object(run, 'verify_inventory', verify), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute(resume=True)
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertNotIn('last_access', receipt['stages']['motion'])
+        self.assertEqual(self.actions, [])
+
+    def test_stage_publication_mutation_does_not_leave_complete_stage(self):
+        def write(path, value):
+            integrity.write_json(path, value)
+            if value.get('stages', {}).get('motion', {}).get('status') == 'complete':
+                (self.out / 'motion' / 'result.json').write_text('corrupted')
+        with patch.object(run, 'write_json', write), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['stages']['motion']['status'], 'failed')
+        self.assertEqual(self.actions, ['video', 'motion'])
+
+    def test_reuse_publication_mutation_restores_previous_access(self):
+        self.execute()
+        self.actions.clear()
+        def write(path, value):
+            integrity.write_json(path, value)
+            if value.get('stages', {}).get('motion', {}).get('last_access'):
+                (self.out / 'motion' / 'result.json').write_text('corrupted')
+        with patch.object(run, 'write_json', write), self.assertRaisesRegex(ValueError, 'Previously verified stage evidence changed'):
+            self.execute(resume=True)
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertNotIn('last_access', receipt['stages']['motion'])
+        self.assertEqual(self.actions, [])
+
     def test_empty_stage_cannot_be_published_complete(self):
         def empty(path):
             self.actions.append(path.name)
