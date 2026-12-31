@@ -39,7 +39,7 @@ export function clearLens(m,eye,focus,actors=null) {
     if(!spec?.fixture || o.brokenAt!=null || o.owner!=null || o.flight)continue;
     const top=(spec.height??.86)+(o.outside?-.67:0)+.18;
     for(const p of m.players) {
-      if(p.eliminated)continue;
+      if(!p || p.eliminated)continue;
       const y=(p.outside?-.67:0)+(p.mode==="down"?.33:1.12);
       rise=Math.max(rise,fixtureRise(o,spec,eye,p.x,y,p.z,top));
       if(m.version>=39 && actors && lowModes.has(p.mode)) {
@@ -51,8 +51,8 @@ export function clearLens(m,eye,focus,actors=null) {
     }
   }
   eye.y+=rise;
-  const air=m.players.some(p=>p.flight || p.airFrom || p.mode==="thrown" ||
-    p.mode==="down" && p.age<17);
+  const air=m.players.some(p=>p && (p.flight || p.airFrom || p.mode==="thrown" ||
+    p.mode==="down" && p.age<17));
   if(air) {
     eye.x+=(eye.x-focus.x)*.095;
     eye.z+=(eye.z-focus.z)*.095;
