@@ -1,4 +1,5 @@
 // src/tie-pose.js
+import {risingKnee} from "./drive-pose.js";
 import {posture} from "./fight-performance.js";
 import { blendFor } from "./spotbook.js";
 import { Quaternion, Vector3 } from "three";
@@ -176,7 +177,11 @@ export function facingGuard(actor,f,p,tick) {
   const hands=actor.transition?.diveReturn?smooth((tick-actor.transition.since)/8):1;
   // Retain face clearance at rest. Yield to the incoming shield only as
   // the visible wind-up loads it, before fitting the attacking limb.
-  const weight=hands*recover*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5)*(1-(actor.guardRead?.load??0));
+  // Ease back to cheek height when the rib shield releases.
+  const last=f.guardContact;
+  const resume=actor.rules>=39 && risingKnee(last?.read?.move)
+    ? smooth((tick-Math.max(last.t+17,last.until??0))/4):1;
+  const weight=hands*recover*resume*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5)*(1-(actor.guardRead?.load??0));
   actor.root.getWorldQuaternion(turn);
   for(const {arm,side} of actor.contacts) {
     const lead=side===actor.motion.lead, guard=f.guard?1:actor.motion.guard;

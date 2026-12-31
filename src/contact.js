@@ -1361,7 +1361,12 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
   )
     return;
   if (f.action==="headbutt") return meetHead(actor,partner,f,opponent,move);
-  const time = f.age / 60 - move.anticipationDuration;
+  const kneeDrive=risingKnee(f.action);
+  const fittedKnee=actor.rules>=39 && actor.planted && kneeDrive;
+  // Jumping Knee scores at tick 15. Its authored 14.4-tick wind-up used
+  // to drop tracking during the last two quarter frames before contact.
+  const wind=fittedKnee?Math.ceil(60*move.anticipationDuration)/60:move.anticipationDuration;
+  const time=f.age/60-wind;
   // Never pull a missed swing onto a target who stepped in during recovery.
   if (!f.hit && time>=0) return;
   // The arm on a running clothesline has to open from the first step.
@@ -1401,6 +1406,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
   const zone = contactZone(f.action);
   // The two rigs face one another. A right hook meets the defender's left hand.
   const guarded = deflected || (opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1);
+  const kneeBlock=fittedKnee && guarded;
   const flyingBlock=actor.rules>=39 && guarded && f.action==="shining_wizard_kick";
   const frontBlock=guarded && f.action==="front_kick" && partner.guardRead?.lane==="ribs";
   if(frontBlock)actor.bracedKnee=actor.transition.tick;
@@ -1416,13 +1422,29 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
       // The speed limiter can retain last frame's fitted shield. Starting
       // from that position adds the same lift/drop again on every draw.
       if(partner.guardRead && low && brace.phase!=null)wrist.copy(brace.placed);
-      else if(partner.guardRead && !low && shield.coverTick===actor.transition.tick)wrist.copy(shield.coverTip);
+      else if(partner.guardRead && !low && shield.coverTick===actor.transition.tick){
+        wrist.copy(shield.coverTip);
+        if(kneeBlock && partner.guardRead.load<1){
+          // While the guard is still rising, give the facing pose its
+          // share of the wrist target instead of switching in one frame.
+          shield.tip.getWorldPosition(goal);
+          wrist.lerp(goal,1-partner.guardRead.load);
+        }
+      }
       else shield.tip.getWorldPosition(wrist);
       partner.root.worldToLocal(wrist);
       const load = ease((time+lead)/(.81*lead))*(1-ease((since-.045)/.18));
       const fit=partner.guardRead?load*partner.guardRead.load:load;
       wrist.y += (low ? .21 : -.345)*fit;
       wrist.z += (low ? .17 : .031)*fit;
+      if(!low && kneeBlock){
+        // Fold a long guard back toward the ribs as the knee comes up.
+        partner.bones.chest.getWorldPosition(goal);
+        partner.root.worldToLocal(goal);
+        const check=clamp(wrist.z-goal.z-.207,0,.20)*fit;
+        wrist.z-=check;
+        wrist.y+=check*.54;
+      }
       wrist.x += brace.side*(low ? .065 : .02)*fit;
       partner.root.localToWorld(wrist);
       pole.set(brace.side*.32,low?.04:-1,low?1:-.35).applyQuaternion(partner.root.quaternion);
@@ -1442,11 +1464,11 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
   const hook = f.action === "left_hook" || f.action === "right_hook";
   // The wrist, knee and ankle sit behind the contact surface. Leave
   // clearance for the closed hand, kneepad or heel and the rival's kit.
-  const kneeDrive=risingKnee(f.action);
   const heel=f.action==="spinning_back_kick";
   // Keep the raised knee clear of the incoming wrist until the scored
   // frame. The approach uses the same lead speed as a rising knee.
   const front = flyingBlock ? .095+clamp(-time*60*.094,0,.24) :
+    kneeBlock ? .067+clamp((Math.ceil(move.anticipationDuration*60)-f.age)*.075,0,.17) :
     guarded ? (hook ? .076 : .095) :
     kneeDrive ? .206+clamp((Math.ceil(60*move.anticipationDuration)-f.age)*.094,0,.135) : heel ? .21 : f.action==="rebound" ? .201 :
     line ? .133 : hook ? .129 : zone === "head" ? (actor.rules>=38 && actor.kickingSide && !f.flight ? .093 : .126) : actor.kickingSide ? .135 : .16;
@@ -1517,7 +1539,17 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
       strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,actor.rules>=39 && guarded));
     // Fold out the correction on a whiff instead of snapping forward on the last windup tick.
     const available = f.hit ? 1 : ease((reach+.13-Math.hypot(dx,dz))/.15);
-    if(frontBlock && actor.planted && chain.upper.getWorldPosition(hip).distanceTo(palm)<.80){
+    if(fittedKnee){
+      // A close target can be nearer than one thigh length. Leave the
+      // support foot planted and brake only the excess forward travel.
+      chain.upper.getWorldPosition(hip);
+      actor.root.getWorldQuaternion(rootQ);
+      transfer.subVectors(palm,hip).applyQuaternion(inverse.copy(rootQ).invert());
+      const span=Math.sqrt(Math.max(0,chain.first**2-transfer.x**2-transfer.y**2));
+      const room=clamp(span-transfer.z,0,.34);
+      if(room>0)moveBase(actor,transfer.set(0,0,-room*weight*available));
+      else shiftWeight(actor,contact,chain,palm,true,weight*available*ease(1+time/.078));
+    }else if(frontBlock && actor.planted && chain.upper.getWorldPosition(hip).distanceTo(palm)<.80){
       // Make room for the shin against a close body shield. Leave the
       // support boot in place and keep the fitted boot on the forearm.
       const room=clamp(.80-hip.distanceTo(palm),0,.16);
@@ -1585,7 +1617,10 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
     }
   }
   if (kneeStrike) {
-    if(actor.rules>=39 && kneeDrive && !guarded && f.hit && f.confirmed && since<=.021){
+    if(actor.rules>=39 && kneeDrive && !guarded && f.hit && f.confirmed && since<=.021 &&
+        (!actor.impactMark || actor.transition.tick===actor.impactMark.tick)){
+      // Use the mark on later samples. Refitting against the recoiling
+      // chest would move the knee a second time at the end of the hold.
       // A short thigh meets the ribs on an oblique normal. Rotate toward
       // the chest only enough to put the knee on its contact surface.
       chain.upper.getWorldPosition(hip);
@@ -1595,11 +1630,25 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown, freight) {
         meetSurface(actor,contact,bone,hip,chain.first,front);
     }
     chain.lower.getWorldPosition(wrist);
-    palm.lerp(wrist,1-weight);
+    if(fittedKnee && weight<1){
+      // Follow the thigh arc. A straight blend through the hip can
+      // reverse the direction of the knee over a fraction of a tick.
+      chain.upper.getWorldPosition(hip);
+      before.subVectors(wrist,hip).normalize();
+      after.subVectors(palm,hip).normalize();
+      rotation.setFromUnitVectors(before,after);
+      world.identity().slerp(rotation,weight*ease((time+lead)/(.86*lead)));
+      palm.copy(before).applyQuaternion(world).multiplyScalar(chain.first).add(hip);
+    }else palm.lerp(wrist,1-weight);
     aimAt(chain.upper,chain.lower,palm);
     chain.lower.getWorldPosition(wrist);
     pole.set(contact.side*.05,-.88,-.49).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
-    aimAt(chain.lower,chain.tip,wrist.add(pole));
+    wrist.add(pole);
+    if(fittedKnee && time<0){
+      chain.tip.getWorldPosition(goal);
+      wrist.lerp(goal,1-ease(weight*1.9));
+    }
+    aimAt(chain.lower,chain.tip,wrist);
     if(actor.rules>=39)chain.middleFixed=actor.transition.tick;
     if(actor.planted || actor.rules>=39)actor.kickTarget=actor.transition.tick;
     return;
@@ -1985,7 +2034,15 @@ function recoverKick(actor,tick,f,frame) {
     pole.y-=1.52*reverse;
     pole.applyAxisAngle(UP,actor.supportYaw);
   }
-  solveChain(leg,goal,pole.applyQuaternion(rootQ));
+  pole.applyQuaternion(rootQ);
+  if(actor.rules>=39 && kneeStrike && mark && fold<1){
+    // Start returning from the fitted bend, then turn toward the
+    // landing pole as the heel folds. The boot goal stays unchanged.
+    leg.lower.getWorldPosition(wrist);
+    leg.upper.getWorldPosition(hip);
+    pole.lerp(wrist.sub(hip).normalize(),1-ease(fold*1.8));
+  }
+  solveChain(leg,goal,pole);
   if (action==="spinning_back_kick") {
     const lift=ease((goal.y-ideal.y)/.69);
     sole.setFromAxisAngle(acrossAxis,1.94).premultiply(rootQ).multiply(foot.footRest);
@@ -2003,6 +2060,13 @@ function recoverKick(actor,tick,f,frame) {
   return recovery ? flatten : 0;
 }
 
+// A rising knee is driven around the hip. Re-aiming the ankle at its
+// previous solved position before fitting the knee flips the bend plane
+// at fractional playback rates. The other foot still uses both limiters.
+function drivesKnee(actor,foot){
+  return actor.rules>=39 && actor.planted && actor.kickingSide===foot.side && risingKnee(actor.transition.action);
+}
+
 // Near full extension a small target change can flip the IK bend plane.
 // Limit angular travel in joint space so neither link changes length.
 export function followKick(actor,tick,f,frame) {
@@ -2010,7 +2074,8 @@ export function followKick(actor,tick,f,frame) {
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
     const { upper, lower } = foot.leg;
-    if (actor.kickTarget!==tick && dt > 0 && dt <= 4 && actor.kickingSide === foot.side && foot.lastThigh) {
+    if (actor.kickTarget!==tick && dt > 0 && dt <= 4 && actor.kickingSide === foot.side && foot.lastThigh &&
+        !drivesKnee(actor,foot)) {
       upper.quaternion.copy(foot.lastThigh.rotateTowards(upper.quaternion, 0.245 * dt));
       lower.quaternion.copy(foot.lastShin.rotateTowards(lower.quaternion, 0.32 * dt));
       upper.updateWorldMatrix(true, true);
@@ -2047,7 +2112,8 @@ export function followThrough(actor, tick) {
       chain.tip.getWorldPosition(goal);
       const running = actor.transition.action === "rebound" || actor.transition.action === "stiff_arm";
       const speed = foot ? .226 : running ? .248 : .235;
-      if (follow && chain!==actor.fittedStrike && last.distanceToSquared(goal) > (dt * speed) ** 2) {
+      if (follow && !(foot && drivesKnee(actor,c)) && chain!==actor.fittedStrike &&
+          last.distanceToSquared(goal) > (dt * speed) ** 2) {
         const limit = dt * speed;
         goal.lerp(last, 1 - limit / goal.distanceTo(last));
         chain.lower.getWorldPosition(pole);
@@ -2148,7 +2214,8 @@ export function finishContacts(actor,tick,f,soleWeight=0) {
     rememberSolvedLeg(foot);
     if(foot.leg && f?.mode==="attack" &&
       (f.flight && !f.flight.finish || actor.kickingSide===foot.side && !f.airFrom))
-      fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock || profile);
+      fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock ||
+        drivesKnee(actor,foot) || profile);
     // The fitted hinge sets the instep relative to the shin. Level the
     // returning sole in its final frame, preserving the solved ankle.
     if(soleWeight && freightHinge(actor,foot)){

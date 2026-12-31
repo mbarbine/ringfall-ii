@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Line3, PerspectiveCamera, Ray, Scene, Vector3 } from "three";
+import { Line3, PerspectiveCamera, Scene, Vector3 } from "three";
+import {surfaceGap} from "./helpers/torso-gap.js";
 import { geometryStrikes,measurePair } from "../tools/rig-geometry.mjs";
 import { poseCard } from "../src/ensemble.js";
 import { ImpactFX } from "../src/ringside.js";
@@ -1162,38 +1163,6 @@ test("standing strikes lead with the limb, keep support and finish the step with
     }
   } finally { actors.forEach(a=>a.release()); }
 });
-
-// On this side-on card player one attacks along +X. Cast along that
-// axis at each striking vertex to measure the visible torso surface,
-// independent of animation joints, FX, text or awarded damage.
-function surfaceGap(actor,opponent,part,joint) {
-  const origin=position(joint),samples=[],point=new Vector3();
-  const striker=actor.surfaces[0].mesh,receiver=opponent.surfaces[0].mesh;
-  for(const a of [actor,opponent]) a.root.updateMatrixWorld(true);
-  const vertex=(mesh,i)=>mesh.getVertexPosition(i,new Vector3()).applyMatrix4(mesh.matrixWorld);
-  const bone=(mesh,i)=>mesh.skeleton.bones[mesh.geometry.attributes.skinIndex.getX(i)].name;
-  for(let i=0;i<striker.geometry.attributes.position.count;i++){
-    if(!part.test(bone(striker,i)))continue;
-    const v=vertex(striker,i);
-    if(v.distanceTo(origin)<=.18)samples.push(v);
-  }
-  const index=receiver.geometry.index.array,verts=[];
-  const meshPoint=i=>verts[i]??=vertex(receiver,i);
-  const ray=new Ray(new Vector3(),new Vector3(1,0,0));
-  let gap=Infinity;
-  for(let i=0;i<index.length;i+=3){
-    if(!/^(chest|abdomen)$/.test(bone(receiver,index[i])))continue;
-    const a=meshPoint(index[i]),b=meshPoint(index[i+1]),c=meshPoint(index[i+2]);
-    const low=Math.min(a.y,b.y,c.y),high=Math.max(a.y,b.y,c.y);
-    const left=Math.min(a.z,b.z,c.z),right=Math.max(a.z,b.z,c.z);
-    for(const v of samples){
-      if(v.y<low || v.y>high || v.z<left || v.z>right) continue;
-      ray.origin.set(origin.x-2,v.y,v.z);
-      if(ray.intersectTriangle(a,b,c,false,point))gap=Math.min(gap,point.x-v.x);
-    }
-  }
-  return gap;
-}
 
 test("a live sprint and turn keep the fitted head, shoulder, knee and boots on their paths",async()=>{
   const ids=["chad","dale"],actors=await Promise.all(ids.map(id=>rig(id)));
