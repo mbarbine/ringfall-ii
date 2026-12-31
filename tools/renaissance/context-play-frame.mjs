@@ -13,9 +13,22 @@ export function contextFrames(request,seat){
   const frames=[],images=[],inputs=[];
   let contact=null;
   function capture(slot,entry,device,tick){
-    if(device===undefined)return; // translated or reserved, already captured
-    if(device!=='keyboard'||!entry||inputs.length>=128)throw Error('Unexpected keyboard observation.');
+    if(device===undefined||entry?.status==='dispatched')return;
+    if(device!=='keyboard'||entry?.status!=='captured'||inputs.length>=128)
+      throw Error('Unexpected keyboard observation.');
     inputs.push({slot,tick,device,at:entry.at,act:entry.act,status:entry.status,pressId:entry.pressId});
+  }
+  // The queue preserves the command and timestamp, not the device tag.
+  // Read the actual dispatched entry immediately after sample(), before
+  // the context translator can annotate or replace it.
+  function dispatch(slot,input,raw,tick){
+    if(!raw.act)return;
+    const e=input.captureHistory?.find(r=>r.pressId===raw.pressId);
+    const previous=inputs.at(-1);
+    if(!e||e.status!=='dispatched'||previous?.status!=='captured'||previous.slot!==slot||
+      e.at!==input.lastEdgeAt||e.at!==previous.at||e.act!==raw.act||previous.pressId!==e.pressId)
+      throw Error('Unmatched keyboard dispatch.');
+    inputs.push({slot,tick,device:previous.device,at:e.at,act:e.act,status:e.status,pressId:e.pressId});
   }
   function inspect(canvas,actors,visual,bodies,ndc,index){
     const {tick,players}=visual;
@@ -32,5 +45,5 @@ export function contextFrames(request,seat){
       if(event)contact={event,landmark:contactSample(card,owner,receiver,f,event),hp:players.map(p=>p.hp)};
     }
   }
-  return {first,capture,inspect,read:()=>({frames,shots:images,contact,inputs})};
+  return {first,capture,dispatch,inspect,read:()=>({frames,shots:images,contact,inputs})};
 }

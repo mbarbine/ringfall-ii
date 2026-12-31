@@ -165,6 +165,7 @@ async function tick(){
   const packet={...raw},value={raw,packet};
   for(const i of context?[0,1]:[seat]){
     if(context&&!raw[i].act)continue;
+    context?.dispatch(i,inputs[i],raw[i],m.tick);
     const sent=direction?direction.send(m,i,raw[i]):localCombatCommand(m,m.players[i],m.players[1-i],raw[i],
       venues[m.options.venue],rushRoute,canCover,legalLocalSenton);
     inputs[i].noteTranslation(raw[i],sent);
