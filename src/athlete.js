@@ -57,6 +57,11 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
       ? { origin, axis: axis.normalize(), length, part: part[2] }
       : null;
   });
+  // Read shirt and elbow depth in the existing bind pass. The chest
+  // joint is inside the rib cage and moves independently of the abdomen.
+  const sternum = bones.find(b=>b.name==="chest");
+  const chestZ = sternum ? center(sternum).z : 0;
+  let chestDepth = 0, elbowDepth = 0;
   const hips = frames.filter(frame => frame?.part === "Thigh");
   const middle = hips.length === 2 ? (hips[0].origin.x + hips[1].origin.x) / 2 : 0;
   const sockets = new Box3(), uv = g.attributes.uv;
@@ -88,6 +93,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         ["chest","abdomen","pelvis"].includes(name)?3:-1;
       if(group>=0)limb[i*4+group]+=w;
       if (/Thigh|Shin|UpperArm/.test(name) || ["chest","abdomen","pelvis"].includes(name))kit[i]+=w;
+      if (name === "chest" && w > .5) chestDepth=Math.max(chestDepth,point.z-chestZ);
       if (name === "head") {
         skin[i * 3] += w;
         if (w > 0.65) head.expandByPoint(point);
@@ -110,6 +116,11 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
       const along = radial.dot(frame.axis),
         t = clamp(along / frame.length);
       radial.addScaledVector(frame.axis, -along);
+      if((frame.part==="Forearm"||frame.part==="UpperArm") && w>.5){
+        const end=frame.part==="UpperArm"?frame.length:0;
+        if(Math.abs(along-end)<.045)
+          elbowDepth=Math.max(elbowDepth,frame.origin.z+frame.axis.z*end-point.z);
+      }
       offset.addScaledVector(
         radial,
         w * shape * contour(frame.part, t, radial.z >= 0),
@@ -352,7 +363,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
       );
   };
   mesh.material.customProgramCacheKey = () => "frwf-athlete-23-"+(g.attributes.kitCompression?"fit-":"")+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
-  return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, face, eyeCenter };
+  return { mesh, chestDepth, elbowDepth, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, face, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;

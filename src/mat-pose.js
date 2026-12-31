@@ -8,6 +8,7 @@ import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js"
 import {smooth} from "./motion.js";
 import {solveChain,aimAt} from "./contact.js";
 import {fitKnee} from "./knee-hinge.js";
+import {patches} from "./contact-patches.js";
 import {cupHand} from "./grip-fit.js";
 import {groundStrikes} from "./ground-strikes.js";
 import {groundPose} from "./local-ground-stomp.js";
@@ -26,6 +27,15 @@ function anchor(a,height,z,tilt,bank,turn=0) {
   a.pivot.position.set(-v.x,h*height-v.y,z-v.z);
   a.pivot.rotation.reorder("XYZ");
 }
+// Pivot in local space without sweeping the hips across the mat.
+function rotateAboutHips(actor,axis,angle){
+  const pivot=actor.pivot;
+  pivot.position.add(v.copy(actor.hipBind).applyQuaternion(pivot.quaternion));
+  pivot.rotateOnAxis(axis,angle);
+  pivot.position.sub(v.copy(actor.hipBind).applyQuaternion(pivot.quaternion));
+}
+const spineAxis=new Vector3(0,1,0),bankAxis=new Vector3(0,0,1);
+
 // Only a recorded pressure debit can move either skeleton. Fade the
 // remaining load through a voluntary release, including a same-tick release.
 export function holdResponse(g,t,reduced){
@@ -97,14 +107,13 @@ export function matMotion(a,f) {
     // Roll around the prone spine. A world yaw here swings the head back
     // across the attacking limb even when the pelvis has cleared the strike.
     const rollAxis=turn && groundStrikes[id] ? turn : 0;
+    const bank=.12*responseSide*response+.15*tug+across;
+    const axial=modern && id==="elbow_drop" && !g.evade;
     anchor(a,.152+.105*response+.078*Math.abs(turn)+.05*tug+bob+.12*dip+.032*torso,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*response+.14*torso,
-      .12*responseSide*response+.15*tug+across,(turn-rollAxis)*1.32+.44*across);
-    if(rollAxis){
-      a.pivot.position.add(v.copy(a.hipBind).applyQuaternion(a.pivot.quaternion));
-      a.pivot.rotateY(rollAxis*1.32);
-      a.pivot.position.sub(v.copy(a.hipBind).applyQuaternion(a.pivot.quaternion));
-    }
+      axial?0:bank,(turn-rollAxis)*1.32+(axial?0:.44*across));
+    const rollAngle=axial?bank:rollAxis*1.32;
+    if(rollAngle)rotateAboutHips(a,spineAxis,rollAngle);
     if(load){
       a.pivot.rotation.z+=.085*load*g.side;
       a.pivot.position.y-=.014*load;
@@ -242,6 +251,7 @@ export function matLimbs(actor,f,partner,other) {
   const roll=f.matPlay.evade, strike=groundStrikes[f.action];
   const clear=roll && (!strike || (f.matPlay.landed==null
     ?clearsMatContact(strike.contact-roll):!f.matPlay.landed));
+  const dropping=actor.rules>=39 && f.action==="elbow_drop";
   const fitWeight=clear?0:(pose.groundBeat?.fit??0)*(roll?1-smooth((f.age-strike.contact)/3):1);
   if(actor.rules>=39 && !pose.receiver && !clear)fitMatLoad(actor,f,partner,pose,fitWeight);
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
@@ -275,17 +285,20 @@ export function matLimbs(actor,f,partner,other) {
       // block tick. Switching from the preceding hit at contact snaps both rigs.
       const incoming=f.matPlay.freeStrike;
       const protect=incoming && f.guard && f.stamina>=4 ? partner.matBeat?.punch??0 : 0;
-      const incomingMat=groundStrikes[id];
+      const incomingMat=dropping?actions.elbow_drop:groundStrikes[id];
       const braceMat=incomingMat && !clear && f.guard && f.stamina>=4
         ?smooth((t-incomingMat.contact+9)/8)*(1-smooth((t-incomingMat.contact)/6)):0;
       const cover=Math.max(pose.guardImpact,protect,braceMat);
+      if(dropping)pose.guardAnticipation=braceMat;
       if(cover) {
         const screen=s===-(protect?incoming.side:side)?1:.54;
-        const body=incomingMat?incomingMat.zone==="body":protect?incoming.body:pose.body;
+        const body=incomingMat?dropping||incomingMat.zone==="body":protect?incoming.body:pose.body;
         if(incomingMat){
           // Close both forearms over the fitted rib cage or brow before impact.
           (body?actor.bones.chest:actor.bones.head).getWorldPosition(markTarget);
-          aim(arm,s*.07,body?.23:.20,body?.06:.04,s,.35,.16,cover,markTarget);
+          if(dropping){
+            aim(arm,s*.018,chestDepth(actor)+.054,.025,s,.35,.16,cover,markTarget);
+          }else aim(arm,s*.07,body?.23:.20,body?.06:.04,s,.35,.16,cover,markTarget);
         }else aim(arm,s*(body?.28:.22),body?.40:.48,
           body?-1.18:-1.38,s,.38,.37,screen*cover);
       }
@@ -535,9 +548,15 @@ export function matLimbs(actor,f,partner,other) {
       } else if(back && actor.rules>=23) {
         aim(arm,s*(.40+.27*arc),.082+1.33*arc,.47+.12*arc,s,.54,-.45,k);
       } else if(id==="elbow_drop") {
-        aim(arm,s*.24,lead?.55:.21,lead?.49:.05,s*.2,-1,.55,k);
+        if(actor.rules>=39 && !lead){
+          // Counterbalance outside the rib cage as the lead shoulder drops.
+          aim(arm,s*.51,.34+.45*arc,.26,s*.85,-.24,-.52,k);
+        }else aim(arm,s*.24,lead?.55:.21,lead?.49:.05,s*.2,-1,.55,k);
         if(lead && pose.elbowFit){
           arm.lower.getWorldPosition(elbowPoint).lerp(loadTarget,pose.elbowFit);
+          // A straight blend to the resting arm cuts back through the ribs.
+          const lift=4*pose.elbowFit*(1-pose.elbowFit);
+          elbowPoint.y+=lift*(t<actions.elbow_drop.contact ? .13 : .22);
           arm.tip.getWorldPosition(elbowHand);
           aimAt(arm.upper,arm.lower,elbowPoint);
           aimAt(arm.lower,arm.tip,elbowHand);
@@ -554,6 +573,29 @@ const markTarget=new Vector3(),guardElbow=new Vector3(),guardCenter=new Vector3(
 // Bring the attacking shoulder or hip within reach before the limb solve.
 // The posted foot is fitted separately in root space and stays on the mat.
 const socket=new Vector3(),loadTarget=new Vector3(),adjust=new Vector3(),inv=new Quaternion();
+const chestDepth=actor=>actor.chestDepth||patches.torso.radius;
+
+function setElbowLoad(actor,partner,pose,arm,elapsed,weight){
+  // On contact only the recorded result can claim a block. Before that,
+  // follow the forearms that the receiver has actually raised.
+  const guard=elapsed<0 ? partner.matBeat?.guardAnticipation??0 : pose.guardImpact;
+  const depth=chestDepth(partner),recoil=partner.matBeat?.shock??0;
+  // Allow 7 mm for the outer layer around a fitted elbow.
+  const pad=Math.max((actor.elbowDepth||0)+.007,patches.forearm.radius*actor.hipBind.y);
+  // A short arm on a deeper chest meets the side of the sleeve sooner.
+  const sleeve=Math.min(.009,Math.max(0,depth-.20*actor.hipBind.y)*.38);
+  loadTarget.y+=depth+pad+sleeve-.014+.027*recoil+.092*guard;
+  pose.elbowFit=weight;
+  // Keep the shoulder above the elbow while the receiver turns. Take the
+  // weight through a hip hinge before using any root-space correction.
+  const raise=Math.min(.56,Math.max(0,loadTarget.y+.067-socket.y)*2.08)*weight;
+  if(raise){
+    rotateAboutHips(actor,bankAxis,pose.side*raise);
+    actor.pivot.updateWorldMatrix(true,true);
+    arm.upper.getWorldPosition(socket);
+  }
+}
+
 function fitMatLoad(actor,f,partner,pose,fitWeight){
   const id=f.action,kind=pose.groundBeat?.kind;
   if(kind==="hammer" || kind==="double"){
@@ -584,28 +626,34 @@ function fitMatLoad(actor,f,partner,pose,fitWeight){
   }
   if(!kind && id!=="elbow_drop" && id!=="leg_drop")return;
   const elapsed=f.age-actions[id].contact;
-  const weight=smooth((elapsed+7)/7)*(1-smooth((elapsed-1)/8));
+  const elbow=id==="elbow_drop";
+  const release=elbow?smooth((elapsed-5)/18):smooth((elapsed-1)/8);
+  const weight=smooth((elapsed+7)/7)*(1-release);
   if(!weight)return;
   const lead=actor.contacts.find(c=>c.side===pose.side);
   partner.bones.chest.getWorldPosition(loadTarget);
-  loadTarget.y+=.10;
   if(id==="leg_drop"){
     // Set the hip over the receiver before the shin follows through.
     pose.shinFit=weight;
     adjust.set(pose.side*.15,.12,.035).applyQuaternion(actor.root.quaternion);
   }else{
-    const arm=kind==="roll"||id==="elbow_drop";
+    const arm=kind==="roll"||elbow;
     const chain=arm?lead.arm:lead.leg;
     chain.upper.getWorldPosition(socket);
-    if(id==="elbow_drop"){
-      loadTarget.y+=.055;
-      pose.elbowFit=weight;
-    }
+    if(elbow)setElbowLoad(actor,partner,pose,chain,elapsed,weight);
+    else loadTarget.y+=.10;
     const reach=arm||kind==="knee"?chain.first:chain.first+chain.second-.018;
     adjust.subVectors(loadTarget,socket);
     const d=adjust.length();
     if(d<.001)return;
-    adjust.multiplyScalar((d-reach)/d).clampLength(0,kind==="seat"?.205:.125);
+    if(elbow && d<reach) {
+      // As the chest recoils under the shoulder, the normal becomes
+      // ambiguous. Bias toward the forward bend instead of flipping sides.
+      v.set(0,-.65,.76).applyQuaternion(actor.root.quaternion);
+      v.multiplyScalar(reach-d).add(adjust).setLength(reach);
+      adjust.sub(v).clampLength(0,.205);
+    }else adjust.multiplyScalar((d-reach)/d).clampLength(0,kind==="seat"||elbow ? .205 : .125);
+    if(elbow)adjust.y=Math.max(adjust.y,Math.min(.075,loadTarget.y+.023-socket.y));
     adjust.y=Math.max(-.065,adjust.y);
   }
   actor.root.getWorldQuaternion(inv).invert();

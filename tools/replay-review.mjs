@@ -1,7 +1,7 @@
 // tools/replay-review.mjs
 import {readFileSync,statSync} from "node:fs";
 import {pathToFileURL} from "node:url";
-import {moves} from "../src/league.js";
+import {fighters,moves} from "../src/league.js";
 import {actions} from "../src/mat-exchange.js";
 import {validReport,maxBody,angles} from "../src/replay-report.js";
 
@@ -58,6 +58,19 @@ export function triage(rows){
   }
   return Array.from(groups.values()).sort((a,b)=>(b.human+b.agent)-(a.human+a.agent));
 }
+// A capture supplies the roster pair and viewing preference, never geometry,
+// model paths or match inputs. Keep synthetic fixtures separate from evidence.
+export async function probe(report){
+  const [source]=triage([report]);
+  if(source.actors.length!==2 || !source.actors.every(id=>Object.hasOwn(fighters,id)))
+    throw Error("The clearance check requires two catalog fighters");
+  const {measurePair}=await import("./impact-clearance.mjs");
+  const fixtures=[];
+  for(const slot of [0,1])fixtures.push(await measurePair(source.actors,{slot,reduced:report.reduced}));
+  return {source,scope:"Controlled elbow drop and front grapple, both seats",
+    reproducedOriginal:false,trainingEligible:false,fixtures};
+}
+
 function load(path){
   if(statSync(path).size>maxBody)throw Error("Oversized report");
   return JSON.parse(readFileSync(path,"utf8"));
@@ -83,6 +96,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     for(const row of rows)console.log(Object.values(row).map(s=>'"'+s.replaceAll('"','""')+'"').join(","));
   }else if(command==="compare"&&args.length===2)console.log(JSON.stringify(compare(...args.map(load)),null,2));
   else if(command==="triage"&&args.length)console.log(JSON.stringify(triage([...new Set(args)].map(load)),null,2));
+  else if(command==="probe"&&args.length===1)console.log(JSON.stringify(await probe(load(args[0])),null,2));
   else if(command==="inbox"&&args.length<=1)console.log(JSON.stringify(await inbox(args[0])));
-  else throw Error("Use backlog, triage <reports…>, compare <before> <after> or inbox [receipt]");
+  else throw Error("Use backlog, triage <reports…>, probe <report>, compare <before> <after> or inbox [receipt]");
 }
