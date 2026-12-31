@@ -4,6 +4,7 @@ import {
   SkinnedMesh, Uint16BufferAttribute,
 } from "three";
 import { easeInOut } from "./rhythm.js";
+import { armBandFit } from "./arm-band-fit.js";
 
 // Build both kneepads and both wraps in one skinned draw. All stations are
 // relative to the fitted limb, including the shorter and heavyweight rigs.
@@ -21,31 +22,42 @@ export function fitPads(body, palette, creation) {
   const p = new Vector3(), lateral = new Vector3(), forward = new Vector3();
   const sides = 40;
   const point = i => skin.worldToLocal(bones[i].getWorldPosition(new Vector3()));
+  const armFit = armBandFit(skin, point);
   for (const side of ["left", "right"]) {
     const index = name => bones.findIndex(b => b.name === side + name);
     function section(top, bottom, rows, knee) {
       const a = index(top), b = index(bottom);
       if (a < 0 || b < 0) return;
-      const start = point(a), axis = point(b).sub(start);
-      const length = axis.length();
-      axis.normalize();
-      lateral.set(0, 0, 1).cross(axis).normalize();
-      forward.crossVectors(axis, lateral).normalize();
+      const fitted = top === "UpperArm" || top === "Forearm"
+        ? armFit(side, a, b, index("Hand"), rows, sides) : null;
+      let start, axis, length;
+      if (!fitted) {
+        start = point(a);
+        axis = point(b).sub(start);
+        length = axis.length();
+        axis.normalize();
+        lateral.set(0, 0, 1).cross(axis).normalize();
+        forward.crossVectors(axis, lateral).normalize();
+      }
       for (const [row, [t, radius, color]] of rows.entries()) {
         const w = knee ? easeInOut((t - 0.82) / 0.36) : 0;
         for (let i = 0; i < sides; i++) {
           const theta = i * 2 * Math.PI / sides;
           const cap = knee ? Math.max(0, Math.cos(theta)) ** 2 *
             Math.max(0, 1 - ((t - 1) / 0.23) ** 2) : 0;
-          const rib=knee?.004*Math.cos(10*theta)*cap:.003*Math.sin(4*theta+t*56);
-          const wrap=knee?0:.013*Math.sin(theta+t*6);
-          p.copy(start).addScaledVector(axis, length * (t+wrap))
-            .addScaledVector(lateral, length * (radius+rib) * Math.sin(theta))
-            .addScaledVector(forward, length * ((radius+rib) * Math.cos(theta) + 0.061 * cap));
+          const fit = fitted?.[row * sides + i], weight = fit?.weight ?? w;
+          if (fit) p.copy(fit.p);
+          else {
+            const rib=knee?.004*Math.cos(10*theta)*cap:.003*Math.sin(4*theta+t*56);
+            const wrap=knee?0:.013*Math.sin(theta+t*6);
+            p.copy(start).addScaledVector(axis, length * (t+wrap))
+              .addScaledVector(lateral, length * (radius+rib) * Math.sin(theta))
+              .addScaledVector(forward, length * ((radius+rib) * Math.cos(theta) + 0.061 * cap));
+          }
           const j = positions.length / 3;
           positions.push(p.x, p.y, p.z);
           joints.push(a, b, 0, 0);
-          weights.push(1 - w, w, 0, 0);
+          weights.push(1 - weight, weight, 0, 0);
           const stitch=knee && (t===.84 || t===1.16) && i%2===0;
           const rgb=stitch?tape:color??base;
           const shade=stitch?.47:knee?.83+.17*cap:.95+.05*Math.sin(theta*13);

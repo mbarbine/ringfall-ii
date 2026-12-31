@@ -54,14 +54,21 @@ export function bindGeometry(actor){
   actor.root.updateMatrixWorld(true);
   const feet=[[],[]],soleSets=[],groups={},hands=[],handIds=[],palms=[];
   let body,labels,hair;
-  const calves=[[],[]],tape=[[],[]];
+  const calves=[[],[]],tape=[[],[]],elbows=[[],[]];
   actor.body.traverse(mesh=>{
     if(!mesh.isSkinnedMesh || !mesh.visible)return;
     if(mesh.material.name==='hair')hair=mesh;
     if(mesh.name==='Stitched knee pads, laced boots and wrist tape'){
-      classify(mesh).forEach((name,i)=>{
-        if(name==='leftForearm'||name==='rightForearm')tape[Number(name==='rightForearm')].push([mesh,i]);
-      });
+      // The whole section retains its ordered bind pair. At a cuff either
+      // joint can have zero influence, so the dominant label loses vertices.
+      const joints=mesh.geometry.attributes.skinIndex,bones=mesh.skeleton.bones;
+      for(let i=0;i<joints.count;i++){
+        const a=bones[joints.getX(i)].name,b=bones[joints.getY(i)].name;
+        for(const [k,side] of sides.entries()){
+          if(a===side+'Forearm'&&b===side+'Hand')tape[k].push([mesh,i]);
+          if(a===side+'UpperArm'&&b===side+'Forearm')elbows[k].push([mesh,i]);
+        }
+      }
       return;
     }
     const skin=mesh.material.name==='skin-and-ring-gear';
@@ -174,7 +181,8 @@ export function bindGeometry(actor){
   }
   function wristFloor(k){
     let y=Infinity;
-    for(const [mesh,i] of tape[k]){
+    // Preserve the combined arm-gear floor used by landing and clearance.
+    for(const section of [tape[k],elbows[k]])for(const [mesh,i] of section){
       mesh.getVertexPosition(i,tmp).applyMatrix4(mesh.matrixWorld);
       y=Math.min(y,tmp.y);
     }
@@ -219,7 +227,7 @@ export function bindGeometry(actor){
   return {update,boot,closest,handFloor,palmFloor,shin,wristFloor,hairFloor,hand:i=>hands[i].map(vertex),armSkin,
     skin:{indices:body.geometry.index.array,vertex},
     region:name=>({indices:groups[name],vertex}),
-    inventory:{palmSamples:palms.map(s=>s.length),wristTapeSamples:tape.map(s=>s.length),shinSamples:calves.map(s=>s.length),hairSamples:hair?.geometry.attributes.position.count??0,bootSamples:feet.map(s=>s.length),handSamples:hands.map(s=>s.length),handFloorSamples:handIds.map(s=>s.length),
+    inventory:{palmSamples:palms.map(s=>s.length),wristTapeSamples:tape.map(s=>s.length),elbowPadSamples:elbows.map(s=>s.length),shinSamples:calves.map(s=>s.length),hairSamples:hair?.geometry.attributes.position.count??0,bootSamples:feet.map(s=>s.length),handSamples:hands.map(s=>s.length),handFloorSamples:handIds.map(s=>s.length),
       regionTriangles:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,v.length/3]))}};
 }
 

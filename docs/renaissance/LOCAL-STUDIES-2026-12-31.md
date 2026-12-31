@@ -427,3 +427,31 @@ At `32c0c646f872829717885a61d51cc2518aa2d159` 448 film and PWA checks passed aft
 At `e65407ab418de3298cfb9830b0916bae98ca87f8` all five fitted tie tests passed. The two extra shared arcs for the second post raised combined approach and loaded clearance from three to five of eight on new synthetic stereo video. Wrecking Ball's approach against Chad went from 120 of 192 blocked samples to zero. Peak wrist motion per tick fell from 157.64 to 150.92 mm. Against Chelsea, 104 of 192 became zero, with peak step 218.43 to 169.23 mm. The earlier three passes retained their measured peak steps. Across all eight rows the sources, authority and packet bytes matched the separate controls. Both `--gate` comparisons exited 1 and the six temporary jobs were retired by exact inventory. Chelsea initiating twice and Chad initiating against Wrecking Ball still needed a loaded solution.
 
 At `2384b58fdc7aceccacf28ab35ae934fd660096a7` the upstream replay feedback and impact clock changes from `397c384c8bb1c4b2430225ebc2df84b4469c7f73` were reconciled with the scheduled Fight Lab card. All 383 focused Node checks and three Chromium cases passed. The browser checks covered the match result and rematch with compact viewports, replay feedback from a phone and a natural command tape with a paused Motion Lab seek. No production feedback was submitted.
+
+## Complete standing Chromium study
+
+`8fa948d8d96921b04735b2a287adac371056f266` completed the [extended standing run](STANDING-PLAY.md) with `--scope extended --seeds 256 --arithmetic arm-reference-v1` and a separate `--verify`. The first process lost WebGL in the blocked branch of `estrela_roundhouse-1` at tick 1 after 255 observed branches. A retry lost it at tick 53. A targeted `--pick estrela_roundhouse-1` then passed and the remaining cases resumed using the same revision and retained receipts.
+
+All 504 cases (488 singles and 16 exhibition, including 18 pointer cases) produced hit and block observations. All 1,008 full browser state comparisons matched. Node reference checks also found no input, packet, decision or state differences. This covers 252 out of 253 actions in both seats. The separate lead-cross book covers the sequence for `combo`. This is the local arithmetic study. It does not certify default gameplay, cold browser reliability or the production client.
+
+## Front grip and first throw
+
+With `FRWF_SLEEVE_ROSTER=1 node --test tests/renaissance-sleeve-rotation.test.js`, both checks passed at `aac05fd33620e3ae64d6c6127c7d363cb5ea08c8`, including the lighter path. The focused batch passed 199 checks. The reference used the same observation code against `2384b58fdc7aceccacf28ab35ae934fd660096a7` with the candidate assertions disabled. At 60 Hz across all 506 ordered roster exchanges, the sleeve follows the fitted bind orientation as the forearm turns.
+
+| Measurement | Previous | Fitted |
+| --- | ---: | ---: |
+| Entry joint steps over one radian in 4,554 samples | 141 | 102 |
+| Loaded joint steps over one radian in 6,578 samples | 105 | 0 |
+| Peak loaded joint rotation | 3.139610 rad | 0.107294 rad |
+| Peak loaded world hand rotation | 3.072963 rad | 0.096124 rad |
+| Peak loaded wrist travel | 22.434 mm | 22.428 mm |
+| Peak loaded target error | 0.135 mm | 0.117 mm |
+| First throw peak hand rotation in 506 samples | 0.505803 rad | 0.515894 rad |
+
+First throw wrist travel stayed zero. The first throw hand rotation grew slightly. Entry can still move a wrist 242.199 mm in one tick. The local silent comparison at one eighth speed used the same synthetic authority and fitted bind on both sides of the change, ticks 29–53, from both shoulders. The 194 decoded 1920 × 1080 frames of `Sleeve.mp4` (SHA-256 `1c494527884e6ff02d723e638338ed694fca15602d48a3480edc8d9485de4668`) show the mid-grip wrist turn settling and a separate gap at the edge of the elbow pad.
+
+## Four-arm synthetic fit
+
+At `103428faf7d36b8768468b09ad2e57e82f9aad03` all 13 focused tie and surface checks passed. Both stereo runs of `motion:compare` with `--tie --tie-entry --gate` used fresh calibration imagery and four body pairs in both roles. All eight held study rows cleared their sampled entry and loaded geometry. The one-sided reference had 898 blocked hand samples out of 1,536 on entry and 1,696 out of 1,696 in the loaded phase. The coupled candidate had zero in both phases, including the quarter intervals. All eight transfer packets matched control bytes, with 2,250 reverse ticks in the checks.
+
+Minimum observed separation was 1.085 mm and peak patch gap was 3.216 mm rounded up. Loaded peaks were 2.69905 rad elbow flexion, 0.53898 rad local turn and 123.49 mm wrist travel. Entry still reached 177.29 mm. Divergence from the original target reached 133.67 mm. The search can find a different purchase, so these measurements alone cannot establish load direction, force, grip identity or safe transfer through the carry and release. Qualification and promotion remain held.
