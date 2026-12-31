@@ -37,21 +37,23 @@ export function arenaControls(root,active,onPress=null){
   // Match standard input fallback; polling still rearms the controller on recovery.
   catch(error){return error?.name==="SecurityError"?null:undefined;}
  };
- const pressed=(pad,i)=>Boolean(pad.buttons[i]?.pressed);
- const padAim=pad=>({x:stickAxis(pad.axes[0]),z:stickAxis(pad.axes[1]),run:pressed(pad,10),guard:pressed(pad,5)});
+ const buttonState=(pad,i)=>pad.buttons?.[i]?.pressed;
+ const pressed=(pad,i)=>buttonState(pad,i)===true;
+ const padAim=pad=>({x:stickAxis(pad.axes?.[0]),z:stickAxis(pad.axes?.[1]),run:pressed(pad,10),guard:pressed(pad,5)});
  // Establish a held-button baseline at the first observation of an ownership
  // epoch, without booking any controller action. Only poll claims fresh edges.
  const adoptPad=pad=>{
   if(lastPad?.index===pad.index&&lastPad?.id===pad.id)return false;
   lastPad={index:pad.index,id:pad.id};padHeld.clear();
-  for(const i of Object.keys(padActions))if(pressed(pad,i))padHeld.add(i);
+  // An unobserved button has no release baseline in this selection.
+  for(const i of Object.keys(padActions))if(buttonState(pad,i)!==false)padHeld.add(i);
   return true;
  };
  // A successful auxiliary observation can rearm a released button without
  // reserving newly pressed buttons. Only poll books controller attacks.
  const observePad=pad=>{
   if(adoptPad(pad))return;
-  for(const i of padHeld)if(pad.buttons[i]?.pressed===false)padHeld.delete(i);
+  for(const i of padHeld)if(buttonState(pad,i)===false)padHeld.delete(i);
  };
  // Capture continuous modifiers at the physical edge, not the previous frame.
  // An observed replacement must not defer its baseline until the next poll:
@@ -186,7 +188,8 @@ export function arenaControls(root,active,onPress=null){
   if(adoptPad(pad))return;
   for(const [i,act] of Object.entries(padActions)){
    if(pressed(pad,i)){if(!padHeld.has(i))reserve(act,aim());padHeld.add(i);}
-   else padHeld.delete(i);
+   // Missing button evidence is not a physical release.
+   else if(buttonState(pad,i)===false)padHeld.delete(i);
   }
  }
  // A closed gate must be neutral at the sampling boundary, not just the DOM handlers.
