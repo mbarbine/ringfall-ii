@@ -40,7 +40,7 @@ function host(t){
     for(const [k,old] of previous)if(old===undefined)delete globalThis[k];else globalThis[k]=old;
   });
   return {$,tap,close:controller.close,retire:()=>{current=null;},replace:()=>{current=makeCurrent();},
-    draws:()=>draws,deadline:()=>current.deadline,select:()=>$("tags").children[0].onclick()};
+    draws:()=>draws,deadline:()=>current.deadline,mutate:fn=>fn(current),select:()=>$("tags").children[0].onclick()};
 }
 function cleared(h){
   assert.equal(h.$("panel").open,false,"stale modal must close");
@@ -96,3 +96,21 @@ test("valid expansion and explicit retry retain the original deadline and identi
   assert.deepEqual(sent[0],sent[1]);assert.equal(sent[0].expires,h.deadline());assert.ok(validReport(sent[0]));
   assert.equal(h.$("panel").open,true);
 });
+
+// Replay transport mutates the shot in place; reference equality alone is insufficient.
+for(const [name,mutate] of [
+  ["scene",c=>{c.shot.scene="another-scene";}],
+  ["angle",c=>{c.shot.angle=3;}],
+  ["impact",c=>{c.shot.impact++;}],
+  ["bounds",c=>{c.shot.end--;}],
+  ["online provenance",c=>{c.online=true;}],
+  ["retention deadline",c=>{c.deadline-=1000;}]
+]){
+  test(`in-place ${name} drift retires feedback before capture or send`,async t=>{
+    const h=host(t);let sends=0;
+    t.mock.method(globalThis,"fetch",async()=>{sends++;throw Error("unexpected fetch");});
+    await h.tap("open");h.select();h.mutate(mutate);
+    await h.tap("more");await h.tap("send");
+    assert.equal(sends,0);assert.equal(h.draws(),1);cleared(h);
+  });
+}
