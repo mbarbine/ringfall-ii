@@ -8,14 +8,45 @@ import math
 import os
 import stat
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 
+def _file_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+@contextmanager
+def _regular_reader(path: Path, mode: str, **kwargs):
+    # Bind the read to the inspected inode. Nonblocking/no-follow flags also
+    # guard a FIFO or link substituted between inspection and open on POSIX.
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Evidence reader requires a regular file.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        raise
+    except OSError as error:
+        raise ValueError("Evidence file could not be safely opened.") from error
+    try:
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or _file_identity(opened) != _file_identity(before):
+            raise ValueError("Evidence file changed between inspection and open.")
+        with os.fdopen(fd, mode, closefd=False, **kwargs) as reader:
+            yield reader
+        if _file_identity(os.fstat(fd)) != _file_identity(opened):
+            raise ValueError("Evidence file changed during read.")
+    finally:
+        os.close(fd)
+
+
 def digest(path: Path) -> str:
     h = hashlib.sha256()
-    with path.open("rb") as f:
+    with _regular_reader(path, "rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
@@ -60,7 +91,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def load_json(path: Path) -> Any:
     # Receipts must have one interpretation; parse_constant alone misses overflow.
-    with path.open(encoding="utf-8") as f:
+    with _regular_reader(path, "r", encoding="utf-8") as f:
         return json.load(f, parse_constant=_reject_constant, parse_float=_finite_float,
                          object_pairs_hook=_unique_object)
 
@@ -81,24 +112,52 @@ def require_live(deadline: str, *, now: datetime | None = None) -> datetime:
     return expiry
 
 
+def _reference_artifact(root: Path, relative: str, *, optional: bool = False) -> Path | None:
+    # Validate lexical components before opening any evidence. Resolving a path
+    # first would hide links, and exists() would hide a dangling optional link.
+    path = Path(relative)
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        raise ValueError("Reference artifact path must stay within its declared root.")
+    try:
+        if not stat.S_ISDIR(root.lstat().st_mode):
+            raise ValueError("Reference root must be a real directory.")
+        current = root
+        for index, part in enumerate(path.parts):
+            current = current / part
+            final = index == len(path.parts) - 1
+            try:
+                mode = current.lstat().st_mode
+            except FileNotFoundError:
+                if optional and final:
+                    return None
+                raise
+            if not (stat.S_ISREG(mode) if final else stat.S_ISDIR(mode)):
+                raise ValueError("Reference artifacts must be regular files in real directories.")
+        return current
+    except OSError as error:
+        raise ValueError("Reference artifact could not be inspected.") from error
+
+
 def verify_reference(reference: Path, source: Path) -> dict:
-    manifest = load_json(reference / "manifest.json")
+    manifest = load_json(_reference_artifact(reference, "manifest.json"))
     if manifest.get("schema") != "frwf2.motion-reference.bundle.v1":
         raise ValueError("Unsupported reference bundle schema.")
     require_live(manifest["private_raw_reference_delete_no_later_than_utc"])
     if digest(source) != manifest["source"]["sha256"]:
         raise ValueError("The selected source does not match the reference landmarks.")
     for item in manifest["clips"]:
-        clip = load_json(contained(reference, item["clip_path"]))
+        clip = load_json(_reference_artifact(reference, item["clip_path"]))
         if clip.get("training_eligible") is not False:
             raise ValueError("Reference-only processing requires explicit training_eligible=false.")
-    checksum_file = reference / "SHA256SUMS"
-    if checksum_file.exists():
-        for line in checksum_file.read_text().splitlines():
+    checksum_file = _reference_artifact(reference, "SHA256SUMS", optional=True)
+    if checksum_file is not None:
+        with _regular_reader(checksum_file, "r", encoding="utf-8") as reader:
+            lines = reader.read().splitlines()
+        for line in lines:
             if not line.strip():
                 continue
             expected, name = line.split(maxsplit=1)
-            if digest(contained(reference, name.lstrip("*"))) != expected:
+            if digest(_reference_artifact(reference, name.lstrip("*"))) != expected:
                 raise ValueError(f"Reference checksum mismatch: {name}")
     return manifest
 
