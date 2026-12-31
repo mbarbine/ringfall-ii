@@ -174,7 +174,12 @@ export function* solveApproach(frames){
     ]));
   }
   const near=path(0,.031,proposal);
-  for(const far of [()=>path(2,.057,proposal),()=>path(2,.065,sampler(1283))]){
+  // Try both a wider elbow arc and a tighter arc before giving up on
+  // the second post. Each option still faces the same skin and step audit.
+  for(const far of [
+    ()=>path(2,.057,proposal),()=>path(2,.065,sampler(1283)),
+    ()=>path(2,.090,sampler(1291)),()=>path(2,.040,sampler(1319))
+  ]){
     const other=far();
     yield near.map((pair,t)=>pair.concat(other[t]));
   }

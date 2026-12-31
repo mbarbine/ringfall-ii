@@ -39,8 +39,9 @@ test('four distinct tie roles must persist across one original transfer interval
   }
 });
 
-for(const seat of [0,1])test('linked tie clears four sampled surfaces while preserving the original take, seat '+seat,async()=>{
-  const ids=['chad','dale'];
+for(const [seat,ids] of [[0,['chad','dale']],[1,['chad','dale']],
+  [0,['wrecking_ball','chad']],[1,['chelsea','wrecking_ball']]
+])test('linked tie clears four sampled surfaces and preserves '+ids.join('/')+' seat '+seat,async()=>{
   await preload(ids);
   const actors=ids.map(fittedActor);
   try{

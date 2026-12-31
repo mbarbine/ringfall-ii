@@ -403,3 +403,21 @@ At `dbcbc9d2ed7d39b2fe9777a5c6091080dbfc95e1` three tie tests passed. Two origin
 | Dale | 282 | 56/56 | 156/156 | 107.53 mm |
 
 All original 212 samples per role had a hand or forearm crossing. Both counts cover four hands from 34 to 47 inclusive. Entry and release were outside this comparison. A near surface does not establish fingertip purchase or load. Both transfer and study remained held. The two camera directories and four analysis directories were retired by exact inventory after comparing the bytes. No raw take was committed.
+
+## Approaching the post
+
+At `631754ba0f7c669af81a06e3b1f3d761c11832cb` all three tie tests passed. With the two newly generated stereo takes and `--tie --tie-entry --gate` the comparison still exited 1 per seat. Five loaded intervals passed the sampled checks. Only three also found an unobstructed approach. The peak step here is actual wrist travel measured across consecutive native samples. It includes the original source movement and the joins. Each approach evaluated 48 free hand positions and 144 intervening positions.
+
+| Initiator → receiver | Original blocked | Study blocked | Peak step before → after |
+| --- | ---: | ---: | ---: |
+| Chad → Dale | 116 | 0 | 232.06 → 176.98 mm |
+| Dale → Chad | 112 | 0 | 204.42 → 156.33 mm |
+| Dale → Chelsea | 112 | 0 | 196.51 → 154.22 mm |
+| Wrecking Ball → Chad | 120 | held | hand at 28.75 on second route |
+| Wrecking Ball → Chelsea | 104 | held | hand at 25.5 on second route |
+
+Chelsea initiating against Wrecking Ball or Dale and Chad initiating against Wrecking Ball still missed a complete loaded solution. Eight original motion packets matched their separate controls byte for byte with the same authority. Both camera jobs and all four analysis jobs were retired by exact inventory. The two clearance checks do not qualify a new hand target.
+
+A separate fitted rig comparison with no camera guide covered Chad and Dale in both roles. Peak steps changed from 232.06 to 176.72 mm and 204.42 to 155.87 mm. A silent local film juxtaposed the same instants from two angles and both roles at one eighth speed. All 404 frames decoded at 1920 × 1080, 30 fps. SHA-256 `de2f8df492b2aa9c8dc585a45d9e18a4a45aa56a4fefe0f2c9c8d46e0ca0b454`. The higher reverse view clarified where the original arms crossed. The new collar hand still reads close to the hair and temple. Load, grip and release remain open.
+
+At `32c0c646f872829717885a61d51cc2518aa2d159` 448 film and PWA checks passed after integrating the upstream change that rejects unavailable scene links.
