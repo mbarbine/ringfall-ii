@@ -3,9 +3,10 @@
 export function clearedCollapsePlan(f){
   const hit=f.reaction,plan=f.downStrikeFall,collapse=hit?.collapse;
   if(!(f.rules>=39)||f.mode!=="down"||f.landed||f.matPlay||f.cornerLanding||
-     plan?.kind!=="fall"||!collapse?.fall||f.actionStartedAt!==hit.t)return null;
+     plan?.kind!=="fall"||!collapse?.fall||!Number.isSafeInteger(hit.t)||hit.t<0||
+     f.actionStartedAt!==hit.t)return null;
   // A reaction alone is not proof that the floor lane was accepted.
-  if(plan.direction!==collapse.direction||plan.axis!==collapse.axis)return null;
+  if(plan.direction!==collapse.direction||!Number.isFinite(collapse.axis)||plan.axis!==collapse.axis)return null;
   return collapse;
 }
 
