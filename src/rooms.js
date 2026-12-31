@@ -1,6 +1,7 @@
 // Tickets remain scoped to the tab that joined the match.
 import {currentRules} from "./league.js";
 import {validRoomPose} from "./broadcast.js";
+import {expandRoomRows} from "./room-rows.js";
 // Socket ownership, simulation tick and press identity have independent
 // lifetimes. Filter the current stream before a stale frame can replace the
 // interpolation base, end the match, or reopen a disconnected seat.
@@ -112,6 +113,7 @@ export function joinRoom({code,host,onMessage,onLost}){
     url.searchParams.set("rules",String(currentRules));
     // Ask for two overlapping intervals. Older servers ignore the option.
     url.searchParams.set("history","3");
+    url.searchParams.set("rows","1");
     if(resume)url.searchParams.set("resume",ticket);
     else if(host)url.searchParams.set("host",host);
     // A match-start callback must never rewind packets already on this socket.
@@ -123,6 +125,7 @@ export function joinRoom({code,host,onMessage,onLost}){
       if(closed||current!==socket||resumeExpired())return;
       let message;
       try{message=JSON.parse(e.data);}catch{return;}
+      if(message?.type==="sample")message.frame=expandRoomRows(message.frame);
       if(!stream.accepts(message))return;
       if(message.type==="seat")ticket=message.ticket;
       if(message.type==="start"){deadline=0;cancelTimer();active=true;}

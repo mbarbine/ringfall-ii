@@ -173,10 +173,11 @@ test("resume refreshes every observer's receipt history before restarting compac
   assert.equal(room.bases.length,1);
   advance(m,30);room.leave(0,old,true);
   const action=m.players[0].actionInstance;
-  const response=await room.fetch(new Request("https://room/?v=4&rules=39&resume=ticket&history=3"));
+  const response=await room.fetch(new Request("https://room/?v=4&rules=39&resume=ticket&history=3&rows=1"));
   assert.equal(response.status,101);
   assert.equal(room.bases.length,0);
   assert.ok(room.recovery.has(0));
+  assert.ok(room.sparse.has(0));
   const fresh=room.clients.get(0),start=fresh.sent.find(row=>row.type==="start");
   const reset=other.sent.findLast(row=>row.type==="frame");
   assert.equal(start.resumed,true);
@@ -190,6 +191,7 @@ test("resume refreshes every observer's receipt history before restarting compac
     assert.equal(prior.players[0].actionInstance,action);
     const packet=peer.sent.at(-1);
     assert.equal(packet.type,"sample");
+    assert.equal(packet.frame.sparse,peer===fresh?1:undefined);
     const after=readFrame(prior,packet.frame);
     assert.deepEqual(after.events,wire(m.events),"the lift call cannot replay after resume");
     assert.deepEqual(after.players.map(cues),snapshot(m,prior.viewer).players.map(cues));

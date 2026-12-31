@@ -1,4 +1,5 @@
 import {createHistoryCache} from "./replay-history-cache.js";
+import {expandRoomRows} from "./room-rows.js";
 // All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
 import * as rules30 from "./legacy/rules30/src/broadcast.js";
 import * as rules31 from "./legacy/rules31/src/broadcast.js";
@@ -326,6 +327,12 @@ export function readFrame(prior, packet) {
   if (prior.version === 36) return rules36.readFrame(prior, packet);
   if (prior.version === 37) return rules37.readFrame(prior, packet);
   if (prior.version === 38) return rules38.readFrame(prior, packet);
+  // Direct observers (room studies and spectators) may see the raw wire.
+  // Live clients already validated and expanded it before advancing time.
+  if(prior.version>=39&&Object.hasOwn(packet,"sparse")){
+    packet=expandRoomRows(packet);
+    if(!packet)throw new Error("Invalid compact pose rows");
+  }
   // A change of viewpoint must also scope history retained from the base.
   if(prior.version>=39 && prior.viewer!==packet.viewer)prior=publicFrame(prior,packet.viewer);
   // Negotiated room deltas can overlap. Events have monotonically increasing

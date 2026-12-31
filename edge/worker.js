@@ -16,6 +16,7 @@ import { lessons } from "../src/corner.js";
 export { WrestlerRegistry } from "./creators.js";
 import { design } from "../src/creations.js";
 import { packFrame, publicFrame } from "../src/broadcast.js";
+import {sparseRoomRows} from "../src/room-rows.js";
 import { fighters, venues } from "../src/league.js";
 import { captureLimit, intentCaptureLimit, enqueuePress, inputReceipt, cancelPresses } from "../src/command-queue.js";
 import {smallJSON,smallText} from "./request.js";
@@ -195,6 +196,7 @@ export class RingRoom {
     this.clients = new Map();
     this.compact = new Set();
     this.recovery = new Set();
+    this.sparse = new Set();
     this.bases = [];
     this.sentHistory = new Set();
     this.sentEvent = 0;
@@ -272,6 +274,7 @@ export class RingRoom {
     this.clients.set(slot, peer);
     if(protocol==="2"||protocol==="3"||protocol==="4")this.compact.add(slot);
     if(protocol==="4"&&url.searchParams.get("history")==="3")this.recovery.add(slot);
+    if(protocol==="4"&&url.searchParams.get("rows")==="1")this.sparse.add(slot);
     const ticket=crypto.randomUUID();
     this.seats.set(slot,ticket);this.missing.delete(slot);
     peer.send(JSON.stringify({type:"seat",slot,ticket,capacity:card.ids.length,ranked:!!card.ranked}));
@@ -474,10 +477,8 @@ export class RingRoom {
     if(resumedSlot!=null||!this.recovery.size)this.bases.length=0;
     const sample=slot=>{
       const from=scoped&&this.recovery.has(slot)&&this.bases.length?this.bases[0]:base;
-      return JSON.stringify({
-        type:"sample",
-        frame:packFrame(this.match,from.event,from.objects,from.marks,from.tick,slot,from.history),
-      });
+      const frame=packFrame(this.match,from.event,from.objects,from.marks,from.tick,slot,from.history);
+      return JSON.stringify({type:"sample",frame:scoped&&this.sparse.has(slot)?sparseRoomRows(frame):frame});
     };
     const snapshot=slot=>JSON.stringify({
       ...(resumedSlot!=null && slot===resumedSlot?{type:"start",resumed:true}:{type:"frame"}),
@@ -562,7 +563,8 @@ export class RingRoom {
   }
   leave(slot,peer,recover){
     if(this.clients.get(slot)!==peer||this.closed)return;
-    this.clients.delete(slot);this.compact.delete(slot);this.recovery.delete(slot);
+    this.clients.delete(slot);this.compact.delete(slot);
+    this.recovery.delete(slot);this.sparse.delete(slot);
     if(!this.match){
       this.seats.delete(slot);
       if(this.card.ranked||slot===0)this.finish();

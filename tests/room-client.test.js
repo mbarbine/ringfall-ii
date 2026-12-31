@@ -2,6 +2,7 @@
 // Keep transport ordering independent of lobby, match and presentation callbacks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {sparseRoomRows} from '../src/room-rows.js';
 import {joinRoom} from '../src/rooms.js';
 import {createMatch,step,currentRules} from '../src/simulation.js';
 import {publicFrame,packFrame,readFrame} from '../src/broadcast.js';
@@ -329,3 +330,27 @@ for (const [role,slot,host] of [['host',0,'fixture-host'],['guest',1,undefined]]
     assert.equal(room.sendInput({act:'punch',pressId:1}),false);
   });
 }
+
+test('opt-in compact row errors cannot replace the last good tick or start a press',t=>{
+  const f=liveStream(t,1,4),socket=f.original;
+  assert.equal(socket.url.searchParams.get("history"),"3");
+  assert.equal(socket.url.searchParams.get("rows"),"1");
+  const sample=f.advance(),frame=sparseRoomRows(sample.frame);
+  assert.equal(frame.sparse,1);
+  const start=f.latest();
+  for(const change of [
+    v=>v.sparse=2,v=>v.p.pop(),v=>v.p[0][0]=94,v=>v.p[0][1]=-1,
+    v=>v.p[0][2]=2**31,v=>v.p[0][3]|=1<<30,v=>v.p[0][2]=1.5,
+    v=>v.p[0].pop(),v=>v.p[0].push(false),v=>v.p[0][4]=null,
+    v=>v.p[0][4]="zero",v=>v.p[0].find(a=>Array.isArray(a)&&a[0]?.length>=29)[0].splice(0,3)
+  ]){
+    const bad=structuredClone(frame);change(bad);
+    socket.receive({type:'sample',frame:bad});
+    assert.equal(f.latest(),start);
+  }
+  socket.receive({type:'sample',frame});
+  assert.equal(f.latest().tick,4);
+  assert.deepEqual(f.latest(),readFrame(start,JSON.parse(JSON.stringify(sample.frame))));
+  socket.receive(f.advance());
+  assert.equal(f.latest().tick,8);
+});
