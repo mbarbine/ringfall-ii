@@ -107,7 +107,13 @@ for(const device of ["keyboard","touch"]){
           // A lift, grip or painted strike can retire both standing targets
           // between the center read and OS delivery. Breakfalls and escape
           // taps have their own controls. Do not retry an off-button tap.
-          if(touch)await page.locator('#game:is([data-floor],[data-windup],[data-pair])').waitFor({state:'detached',timeout:18000});
+          // Driver polling backs off to hundreds of milliseconds. Observe
+          // the first painted opening without missing short recovery windows.
+          if(touch)await page.waitForFunction(()=>{
+            if(!document.getElementById('overlay').hidden)throw Error('Match overlay before the next native touch');
+            const game=document.getElementById('game');
+            return !game.hidden&&!game.matches('[data-floor],[data-windup],[data-pair]');
+          },null,{polling:'raf',timeout:18000});
           const requestedAtMs=performance.now()-began,action=i%2?'punch':'kick';
           pendingInput={batch,index:i,action,requestedAtMs};
           // Record the attempt before reading the target, even on an early result screen.
@@ -141,6 +147,7 @@ for(const device of ["keyboard","touch"]){
         expect(up.map(event=>event.action)).toEqual(actions);
         expect(up.map(event=>event.pointerId)).toEqual(down.map(event=>event.pointerId));
         expect(nativeTouch.events.filter(event=>event.type==='pointercancel'||event.type==='touchcancel')).toEqual([]);
+        expect(nativeTouch.transitions.length).toBeGreaterThan(0);
         expect(nativeTouch.activePointers).toEqual([]);
         expect(nativeTouch.outside.filter(event=>event.trusted)).toEqual([]);
       }

@@ -1,7 +1,7 @@
 // tests/browser/native-touch-observer.mjs
 // Observe trusted delivery without dispatching input or changing the game clock.
 export function observeNativeTouch() {
-  const events=[],timings=[],longTasks=[],outside=[],active=new Map(),limit=256;
+  const events=[],timings=[],longTasks=[],outside=[],transitions=[],active=new Map(),limit=256;
   const append=(list,entry)=>{list.push(entry);if(list.length>limit)list.shift();};
   const control=target=>target?.closest?.('#game .buttons [data-control]')?.dataset.control??null;
   for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel']) {
@@ -24,6 +24,16 @@ export function observeNativeTouch() {
         pointerId:pointer?event.pointerId:null,touches:event.touches?.length??null});
     },{capture:true,passive:true});
   }
+  // A slow poll can miss entire standing intervals. Keep a bounded record
+  // of which group actually appeared without adding a driver round trip.
+  document.addEventListener?.('DOMContentLoaded',()=>{
+    const game=document.getElementById('game');
+    if(!game)return;
+    const record=()=>append(transitions,{at:performance.now(),floor:game.hasAttribute('data-floor'),
+      pair:game.dataset.pair??null,windup:game.dataset.windup??null});
+    new MutationObserver(record).observe(game,{attributes:true,attributeFilter:['data-floor','data-pair','data-windup']});
+    record();
+  },{once:true});
   const supported=globalThis.PerformanceObserver?.supportedEntryTypes??[];
   if(supported.includes('event'))new PerformanceObserver(list=>{
     for(const entry of list.getEntries()) {
@@ -38,7 +48,7 @@ export function observeNativeTouch() {
   }).observe({type:'longtask',buffered:true});
   Object.defineProperty(window,'frwfNativeTouchEvidence',{value:()=>({
     events:events.map(event=>({...event})),timings:timings.map(entry=>({...entry})),
-    outside:outside.map(row=>({...row})),
+    outside:outside.map(row=>({...row})),transitions:transitions.map(row=>({...row})),
     longTasks:longTasks.map(entry=>({...entry})),activePointers:[...active].map(([pointerId,action])=>({pointerId,action})),
     eventTimingAvailable:supported.includes('event'),longTasksAvailable:supported.includes('longtask'),limit,
   })});
