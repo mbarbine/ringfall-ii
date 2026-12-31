@@ -41,7 +41,13 @@ The old fitted comparison already failed on the baseline. Command, seat, actor a
 
 Run `node tools/combat-fitted-review.mjs --diagnose` on a clean checkout. It restores both fixed engine recordings from the checked-in deltas, verifies their complete hashes and reruns all 320 command probes. Keep stdout as a private two-line JSON record alongside the source revision and runtime version. Each record lists changed samples by action, seat, actor, tick relative to contact, joint, before and after XYZ millimetres and signed displacement. `peakAxis.mm` is the largest absolute component. `largest.squared` is the largest sum of squared components for one joint at one sampled tick in mm².
 
-Drift makes the command exit 1. Missing rows, corrupt patches or changes to command, cast or timing stop collection. No coordinates are written back. Review the full-speed and slow replay from both sides before considering any fit change. The ordinary `--check` and `--write` paths still require the exact engine digests.
+Drift makes the command exit 1. Missing rows, corrupt patches or changes to command, cast or timing stop collection. No coordinates are written back. Review the full-speed and slow replay from both sides before considering any fit change. The `--write` path requires the exact two original playback digests before writing the historical comparison.
+
+### Checking the return to guard
+
+`--check` reconstructs and hashes both old collections and the entire original comparison first. It still requires all 162 paired runs to reproduce the original engine exactly. The ringside pass also checks the [reviewed guard](../../../tools/combat-guard-reference.mjs). Its first digest binds every coordinate unaffected by recovery on `83f0d6493f96974b17008e87bd5e8857566dd53c`. Its second binds the entire fresh recording on `26dc438e4ff93cbff80a3e82c6c22400ab5ef7a5`, including every elbow. A third pins every before and after entry in the joint report. All 158 commands, actor pairs, seats, contacts, ticks and ready states must still match the old engine. No tolerance applies. The diagnostic remains relative to `884073e25a53d8befb68b9af8e20600486beaa93`, so it reports the reviewed differences and exits 1 even when the current check succeeds.
+
+See the [independent comparisons and limits](../../renaissance/LOCAL-STUDIES-2026-12-31.md#return-to-guard) before changing a pin. The viewer still shows the original two recordings.
 
 ## Baseline cards without ringside-v1
 

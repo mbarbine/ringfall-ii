@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {checkGuardRecovery,guardContext} from '../combat-guard-reference.mjs';
 import {collections,reference} from '../combat-fit-reference.mjs';
 import {jointOrder,restoreComparisons,locateChange,diagnoseFit} from '../combat-fit-audit.mjs';
 
@@ -54,4 +55,32 @@ test('trace signed axis and body displacements to the actual joint, seat and sam
     assert.throws(()=>locateChange(row,{...row,command:'new route'},index),/Command/);
     assert.throws(()=>locateChange(row,{...changed,key:row.key},index),/Invalid fitted/);
   }
+});
+
+test('the extra context check excludes only post-contact elbows, preserving hands and earlier poses',()=>{
+  const rows=stored[1],base=guardContext(rows);
+  for(const seat of [0,1]){
+    const i=rows.findIndex(r=>r.seat===seat&&r.tick!==r.contact&&r.ticks[0]<r.contact);
+    assert(i>=0);
+    const row=rows[i],when=row.ticks.indexOf(row.contact);
+    assert(when>0);
+    for(const role of [0,45])for(const joint of ['leftForearm','rightForearm','rightHand','leftUpperArm','head']){
+      const k=role+3*jointOrder.indexOf(joint);
+      const changed=frame=>rows.with(i,move(row,[[frame*90+k+2,1]]));
+      assert.notEqual(guardContext(changed(0)),base);
+      assert.equal(guardContext(changed(when))===base,joint.endsWith('Forearm'));
+    }
+  }
+});
+
+test('a previous engine, wrong collection, changed authority or different anatomy cannot replace the reviewed return',()=>{
+  const rows=stored[1],r=rows[0];
+  assert.throws(()=>checkGuardRecovery(rows,rows),/Changed coordinates/);
+  assert.throws(()=>checkGuardRecovery(rows,stored[0]),/coverage/);
+  for(const change of [{tick:r.tick+1},{command:'different'},{seat:1-r.seat},{pair:[...r.pair].reverse()}])
+    assert.throws(()=>checkGuardRecovery(rows,rows.with(0,{...r,...change})),/Command, timing or actor/);
+  assert.throws(()=>checkGuardRecovery(rows,rows.with(0,move(r,[[0,1]]))),/Unreviewed head/);
+  assert.throws(()=>checkGuardRecovery(rows,rows.with(0,move(r,[[3*jointOrder.indexOf('leftForearm'),1]]))),
+    /Changed coordinates/);
+  assert.throws(()=>checkGuardRecovery(rows,rows.with(0,{...r,key:'1'.repeat(64)})),/Invalid fitted/);
 });

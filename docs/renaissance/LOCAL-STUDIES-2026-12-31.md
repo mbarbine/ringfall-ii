@@ -208,3 +208,79 @@ The same program run first read 41 HP and 62 Hype for the Gauntlet sprint. The s
 All 954 ordinary branches kept their original commands, decisions and states for 211,653 ticks. Across 24,210 pressure ticks the six grip paths lost the stray Guard on tick 79. All other fields, press histories, control omissions and subsequent ticks matched there. The 470 previously observed trials were unchanged. No regression was recorded. This is a new-match experiment only. It does not repair old recordings or qualify an engine change.
 
 The browser run at `987ceb3ddf1f6679a381de4e225a525ab714a73d` also caught an interrupted Punch in the live learning check. Seed 1736210956 reached a low kick on tick 30, a queued Punch on tick 33 and a grip on tick 35. The original keyboard observation ended with one cancellation and no animated Punch. The new Node regression checks the two decisions and prevents that edge from firing through tick 155. Both learning cards on seed 17 preserved the first instance through six additional steps at every start from tick 1 through 120. All 21 selected tests passed. Eight browser cases were scheduled for a separate check.
+
+## Program run, graphics ownership and mobile transitions
+
+Node 24.24.0 and npm 11.21.3 ran `npm run qualify -- --revision 987ceb3ddf1f6679a381de4e225a525ab714a73d --scope program` from 01:27:38 to 02:45:02 UTC. The locally retained `qualification-Vwcj2Q` record has source digest `c3d1d17ecfb6179203c415a205f785397c9a3f928a4f87850011c55de3b49272`. Nine stages passed, including 3,285 control checks, 12,446 Node passes with three skips, timing, contact and rooms. The tenth stage failed with 232 of 237 browser cases passing. The command exited 1 before Fight Lab, Show and the final gate checker.
+
+| Case on this revision | Initial failure | Later evidence on `e2078c4be216c790afc48a2347c6cbf46d23310b` |
+| --- | --- | --- |
+| Held Escape | Opening Spear blocked a first attack on seed 1292722793 | Four focus tests and a separate interruption trial passed |
+| Gauntlet sprint | The first delayed read saw 41 HP | The first painted read captured 51 HP, 62 HYPE, 100 BAL and bout 2 of 4 |
+| Chad learning card | A grip canceled a queued strike | Both learning cards passed. The cancellation remains covered at its original seed |
+| Room replacement | The guest arena could not start | Both seats reached tick 248 and both reached 304 with the intentional initial creation failure. One connection per seat in both trials. No memory error logged in the two reruns |
+| Touch opening | Three gestures reached the vacated grid | The keyboard passed. The phone lost gesture eight, a Punch, to a floor transition during 84 ms of native delivery |
+
+That narrow rerun finished with 11 passes and one failure. A separate Chrome run with reference, paired and standing checks enabled passed 34 of 34. These later observations do not replace the initial failures. The guest admission cause on the earlier revision remains unproven.
+
+A separate mobile probe of the unmodified game on seed 424 observed a tie-up on tick 908, a submission pad on tick 910 and the trusted pointer at the old Kick position on tick 911. Two runs delivered all 32, including one Punch on tick 777 two ticks before a throw landed. The third lost that standing slot during the submission. The submission itself showed one legal Break hold button. The unrelated standing button must stay hidden. The clock advanced in the original failed cases.
+
+`469335cfcc6c9456388ad6df61161c132b5a951f` releases the full arena and WebGL context on a terminal page exit. It keeps a cached document's renderer and prevents late imports from rebuilding a released surface. The 51 lifecycle and renderer tests passed. Seven Chrome cases passed including a simulated cached transition, an actual reload with a released Cinema context, and both local-room recovery sequences. Real browser cache eligibility, device memory reclaimed and the actual cause of the first guest failure were not measured.
+
+## First paired actions on the phone
+
+The local presentation identifies the active manual command group and the reciprocal opponent. It advertises an escape only during the relevant struggle. In each native repeat the same 390 × 844 touch viewport uses Performance, no entrance, the original Quick Match seed 424 and a 250 ms pause after each requested press. Four groups of eight alternate Kick and Punch. Each individual target read and native gesture shares a five-second deadline. A complete run requires 32 trusted pairs in order, no cancelled or outside touch, the live clock decreasing through every group and no early match overlay. A missed button never earns credit on a replacement control.
+
+| Source | Focused checks | Five additional starts |
+| --- | --- | --- |
+| `4bbafc890c4450d20bc58ffd30fd7f935f8f54a2` | 35 Node checks and six Chrome cases passed, including both clutch directions, a rear switch and keyboard and touch openings | Three completed. The CPU pinned the player after 17 and 25 taps in the other two. Both waited out the 18-second locator deadline. |
+| `97f7a58f0c66c441f1eee458628e0161d0d07621` | 35 Node checks passed. Frame-by-frame polling now reports an early result directly. | Three completed with 277, 275 and 280 seconds left. One pinfall after 27 taps. One old Punch coordinate received a trusted pointer on the floor. |
+
+The failed delivery on the second revision arrived 78.7 ms after its browser timestamp. The Guard warning appeared 82.2 ms before dispatch. Floor controls replaced the standing pair 2.3 ms before the handler ran. The movement and clock progressed. This is a missed control during a transition. The next implementation, `8a6106b1298bbe4c5ebfe4d5a2ab9f4f0ac74404`, paints the Guard warning on intermediate frames and calls out the first ten ticks of a genuine grip escape. It leaves contact, grapple duration, the paced release interval, legal controls and the failed records intact.
+
+## Supplemental qualification on `987ceb3ddf1f6679a381de4e225a525ab714a73d`
+
+The independent `stabilization-Zenb6v` run began at 03:01:12 UTC. Build, Fight Lab variety, reciprocal impact and replay passed. The combat review failed at the second fitted collection after 123.665 s. The 162 runs and 3,236 paired samples of the first collection matched. The archived ringside comparison expects playback digest `ef061ea44578448b6e83589f5d2598d9f89fd172aee3a9b9316969284ed1290e` from `884073e25a53d8befb68b9af8e20600486beaa93`. The current playback gave `1825b1ebc042d99132ff8b098c875d8ddbf75bdfb1a9ae2e38db6f7b2fdcbc8f`. Both historical recordings and the comparison pin are retained.
+
+Cinema combat ran two cards for 602.731 seconds of active time and 36,000 authority ticks. Frame rates averaged 52.75 and 53.59 FPS. Worst rolling p95 frame times were 91.8 and 63.4 ms. The maximum of all clock and heartbeat intervals reached 341.8 and 359.7 ms. The combined five-second stop did not fire. The constituent maxima were not stored at this revision. This result establishes continued play in this run and does not establish a sustained 60 FPS.
+
+
+The Sprint rematch soak reached 1,800,243.98 ms active time, 105,424 ticks and 128 rematches over 129 cards. The frame rate weighted by active time was 46.52 FPS with a card median of 44.65. The largest combined interval was 494.2 ms. The worst rolling p95 frame time reached 132.3 ms. Six of seven supplemental stages passed. The local import and desk remained on hold with 14 of 16 required commands passing, no accepted engineering batch out of 11, no packaged case out of 539 and no accepted Renaissance gate out of 14.
+
+## Editing, grip feedback and frame timing
+
+The first camera editor at `e3bc5cdf624cc7dbe273255021f8aadac201fe6a` supports 12 cuts and 16 undo steps. `45dfbd7ac6f7b9faf1accfb20a1d5714ef117dde` added a local silent VP8 WebM export of every tick in the selected range, up to 481 frames and 64 MiB. On `b32416e6786ad98275c218016040aa784e8d52cf` including upstream `a5b53eebb3b6429fe627747bb54e13f123cb259b` eight of nine Chrome checks passed. The cancel test checked an HTML fieldset with a matcher intended for interactive descendants. `c064b2e98a43fe03576412abbaaf04159b6c54b6` checked its disabled attribute, effective controls and available cancellation. All nine passed in installed Chrome 159 on the M2 Pro with native WebGPU and per-frame export both required. Independent ffprobe and FFmpeg checks observed a single silent stream per file.
+
+| Capture | Size | Decoded frames | Keyframe indices |
+| --- | --- | --- | --- |
+| WebGL frame export | 1552 × 873 | 145 of 145 | 0, 48, 60, 96, 120 |
+| WebGPU frame export | 1600 × 900 | 21 of 21 | 0, 12 |
+| WebGL real-time H.264 | 1552 × 872 | 131 in 4.811 seconds | Real-time recording can drop frames |
+
+The targeted Node run on `b32416e6786ad98275c218016040aa784e8d52cf` passed 668 of 670. A new escape signal came a tick early in two cases. The corrected code in `084f328e02f3637d6e60bd9dc47e3d223866c514` respects the intervals of three ticks normally and six when paced on both indicators. All 670 focused checks, the build and 17 separate synthetic and fitted support tests passed. The support studies include `da570e558cd0489ef6058f44d8561cb8f394e11c` and `68fec089439867590695d97f31662dba1e32f382`. No lift has been promoted.
+
+The first control run on that correction passed 12 of 13. One Kick arrived at a vacated pad position after 62.3 ms, with the floor transition 2.9 ms before the pointer. The bout ended in a pinfall after 29 inputs at 4:29. The next five starts completed all 160 trusted taps at 275, 276, 277, 276 and 284 seconds remaining. Pointer event to handler time reached 233.7 ms. The separate full rerun passed all 13 tests and delivered 32 of 32 with 284 seconds left. This remains a timing risk. The paired pressure comparison and its independent verification both exited 1. Of 478 trials, 470 met the control checks, six changed the selected action and two reached a later instance.
+
+The seven-shot local film on the same revision shows a Foundry Spinebuster followed by a Flying Head Plunge. The two hits occurred at ticks 75 and 196. The WebGPU Cinematic export of ticks 0 to 285 at half speed decoded 286 of 286 frames at 1920 × 1080. The independent MP4 copy also decoded 286 frames. Maximum timestamp errors were 0.334 ms and 0.001 ms after rounding up. Both have no sound. File hashes are `fee0add766f9b225e88cd33376b25d40fc8186edcec62bed54b1e4a7dcb0e2d7` and `16e02c64bc4d185dbd7c3662066c82042c374785d6f834777e35f597817bad07`. Visual inspection included the grasp, rise, release, landing, launch, contact and recovery. This is local gameplay footage with original assets.
+
+The opt-in CPU wall timer in `1751d1f0cbe8ebc461dbd1dc64c4599ddd7df831` separates nine rendering stages and eight independent clock and heartbeat peaks. Each run below used a separate opening and passed its 30-second continuity check on `084f328e02f3637d6e60bd9dc47e3d223866c514`. These do not measure the cost of instrumentation against a fixed match.
+
+| Quality | Seed | Ticks | FPS | Worst rolling p95, ms | Longest observed interval, ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Cinema | 42684 | 1,820 | 57.5 | 38.8 | 119.8 |
+| Cinema with timing | 1982535003 | 1,814 | 53.7 | 40.1 | 353.0 |
+| Performance with timing | 805880769 | 1,825 | 58.0 | 82.8 | 133.9 |
+
+At tick 475 in the timed Cinema run the 317.1 ms frame interval included 314.4 ms of pose work during Underhook Arch, 1.4 ms of submission and 0.5 ms outside the draw. Performance peaked at 129.4 ms in pose work. Neither interval measures GPU execution.
+
+## Return to guard
+
+The diagnostic at `ae00d7994a2aaf0ac2c0de999b7ea90e63a2b524` exits 1 on any difference from the original engine. I ran the old probe collector on clean checkouts of `884073e25a53d8befb68b9af8e20600486beaa93`, `13c443b0e94c69a1cea5d1104064f826538aa45a` and `83f0d6493f96974b17008e87bd5e8857566dd53c`. The first two reproduced both frozen collections. The raised guard in the third reproduced the newer drift on `b32416e6786ad98275c218016040aa784e8d52cf`, with the same two-line report SHA-256 `42fed0c5bce2a5ba57fee951cf4d31152b3c659e177d984f16cdfc4f1f12b90f`. It changed 152 rows, 1,974 samples and 12,230 components only at hands and forearms. The largest joint change was in the steps leap at tick 18.
+
+In the overhead road-case recovery the elbow moved 268.5 mm while the wrist travelled 5.8 mm. The first intervention spread the elbow turn across the entire near guard. It added six crossings of 180 mm during stun. I rejected that version. `26dc438e4ff93cbff80a3e82c6c22400ab5ef7a5` limits the change to the ongoing transition, uses the current elbow and hand ray and tries six smaller rib clearance angles before the ordinary alternatives. Thirteen guard tests passed, covering both seats, seek repetition and the two original regressions.
+
+I measured all 158 input paths through at least twelve ticks after resolution and the attacker's return to ready. Each of the 48,304 arm intervals includes shoulder, elbow, wrist, palm and rib clearance measurements. The original match state series, including the command and damage outcomes, hashed identically on every path. Segment lengths and flexion remained within limits. Among 12,684 ready-to-ready intervals the three elbow peaks were 571.9, 268.5 and 139.4 mm with 49, 18 and zero crossings of 180 mm. The latest wrist and palm peaks were 173.8 and 176.4 mm. The corresponding rib clearance proxy had a minimum of 6.7 mm. Across all phases elbow crossings fell from 753 to 711 relative to the raised guard. None were added. The existing 817 sampled rib-proxy penetrations outside ready remain open. The final source reproduced the complete measured prototype at SHA-256 `f06155d2d6242989e3f76943b982a10139fdcfdb66ab83e95a4d0869ae6b9c66`.
+
+Two clean worktrees at `26dc438e4ff93cbff80a3e82c6c22400ab5ef7a5` ran the earlier collector and the current diagnostic separately. Both exited 1 relative to the historical playback. Both two-line JSON outputs hashed to `b5938b0c08a7eb48ca03ead034bc39dec2038be94f814aba8cec45738638e3b6`. The 162 fitted rows still matched the old engine exactly. The full ringside playback SHA-256 became `729b783c86c8cf7336ce79f987637b2fe83683c06dd5099f0789ddac59ec2608`. Against the old engine, changes in 158 rows cover 2,114 samples and 13,422 components. Against the raised guard, 128 rows differ in 360 samples and 1,998 components. All 727 changed joint samples are forearms at or after contact. The recovered hand positions, all other joints and all pre-contact positions match the raised guard at `f848cfeaf0c61cd5f41ae58fad0e4fd71dcc86c66a04e684dcb7e84eccde27b2`. The complete recovery-only change ledger, serialized with `JSON.stringify` on the nonempty results of `locateChange`, hashed to `d90b36d23aa72ba5787d1226923ba35c24291944bf69c88fff75480af52e8436`.
+
+The [comparison procedure](../research/combat-atlas/README.md#checking-the-return-to-guard) retains all historical bytes and checks the full new playback and exact coordinate report separately. A changed tick, actor, command, coordinate or reference must still fail. Matching these pins alone does not qualify the motion for release.

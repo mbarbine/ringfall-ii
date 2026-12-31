@@ -10,6 +10,7 @@ import {probeRoutes,probeMatDefenses} from './combat-route-probes.mjs';
 import {routes,route,resolution,describe} from './ringside-routes.mjs';
 import {packSample} from './combat-motion-review.mjs';
 import {collections,compareCollection,sidecar} from './combat-fit-reference.mjs';
+import {checkGuardRecovery} from './combat-guard-reference.mjs';
 import {jointOrder,restoreComparisons,diagnoseFit} from './combat-fit-audit.mjs';
 
 const directory=new URL('../docs/research/combat-atlas/',import.meta.url);
@@ -91,22 +92,22 @@ const args=process.argv.slice(2);
 assert.ok(args.length===1 && ['--check','--write','--diagnose'].includes(args[0]),'Use --check, --write or --diagnose');
 const path=new URL('fitted-comparison.js',directory);
 const archives=await Promise.all(collections.map(pin=>readFile(new URL(pin.file,directory),'utf8')));
-const referenceRows=args[0]==='--diagnose'?restoreComparisons(await readFile(path,'utf8'),archives):null;
+const referenceRows=args[0]!=='--write'?restoreComparisons(await readFile(path,'utf8'),archives):null;
 const groups=[];
 for(const [i,source] of [baselineRuns,ringsideRuns].entries()){
   const pin=collections[i],rows=await collect(source());
-  if(referenceRows){
+  if(args[0]==='--diagnose'){
     const diagnosis=diagnoseFit(pin,referenceRows[i],rows);
     console.log(JSON.stringify(diagnosis));
     if(diagnosis.changedRows)process.exitCode=1;
     continue;
   }
-  groups.push(compareCollection(pin,archives[i],rows));
+  if(args[0]==='--check'&&pin===collections[1]){
+    const result=checkGuardRecovery(referenceRows[i],rows);
+    console.log('Ringside guard',JSON.stringify(result));
+  }else groups.push(compareCollection(pin,archives[i],rows));
   console.log('Fitted runs',rows.length,'IDs',new Set(rows.map(r=>r.id)).size,'paired samples',rows.reduce((n,r)=>n+r.size,0));
 }
-if(!referenceRows){
-  const content=sidecar(groups);
-  if(args[0]==='--check'){
-    if(await readFile(path,'utf8')!==content)throw Error('Fitted comparison drift. Inspect the changed joint data.');
-  }else await writeFile(path,content);
-}
+// Writing is reserved for the exact original engine. Never generate the
+// historical comparison from a later guard or from diagnostic output.
+if(args[0]==='--write')await writeFile(path,sidecar(groups));
