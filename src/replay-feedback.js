@@ -152,6 +152,8 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     }
   }
   async function open(source,expanded){
+    // Native close dispatch is deferred; retire the old session before reopening.
+    if(session&&!panel.open)clear();
     if(session||!current())return;
     freeze();
     const c=current();

@@ -182,3 +182,25 @@ test("a queued close event cannot retire a reopened dialog",async t=>{
   h.$("panel").emit("close");assert.equal(h.$("panel").open,true);
   assert.equal(h.$("views").children.length,1);
 });
+
+test("reopening before native close event retires prior downloads and submission",async t=>{
+  const {h,created,revoked}=downloadHost(t);let finish,signal;
+  t.mock.method(globalThis,"fetch",(_url,opts)=>{signal=opts.signal;return new Promise(resolve=>{finish=resolve;});});
+  await h.tap("open");h.select();h.tap("save");const pending=h.tap("send");
+  h.$("panel").close();h.replace();h.mutate(c=>{c.shot.tick=21;});
+  await h.tap("open");
+  const reopened=h.$("panel").open;
+  const aborted=signal.aborted;
+  const released=[...revoked];
+  h.$("panel").emit("close");
+  finish(Response.json({id:"a".repeat(64)},{status:201}));await pending;
+  assert.equal(reopened,true);assert.equal(aborted,true);
+  assert.deepEqual(released,created.map(x=>x.url));
+  assert.equal(h.$("panel").open,true);assert.equal(h.$("views").children.length,1);
+  assert.match(h.$("context").textContent,/F 21/);
+});
+test("repeated open does not replace a still-open report",async t=>{
+  const h=host(t);await h.tap("open");h.$("note").value="keep this";
+  await h.tap("open");assert.equal(h.draws(),1);
+  assert.equal(h.$("note").value,"keep this");assert.equal(h.$("panel").open,true);
+});
