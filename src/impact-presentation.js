@@ -61,7 +61,8 @@ export function selectImpactWash(events, tick, players) {
     if (age >= 32) continue;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
     // Nested contact receipts can reject an otherwise heavy landing envelope.
-    if (event.contact && cueOutcome(event.contact)) continue;
+    if (event.contact && (cueOutcome(event.contact) ||
+      event.contact.outcome === "evaded" || event.contact.outcome === "dodge")) continue;
     // Chain finishes announce the lift, not contact. The resolved throw supplies the wash.
     if (event.type === "chain-slam") continue;
     const slam = slamTypes.has(event.type);
