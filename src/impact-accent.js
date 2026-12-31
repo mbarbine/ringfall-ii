@@ -4,7 +4,7 @@ const confirmedLoss=e=>e?.outcome==='hit'&&Number.isFinite(e.loss)&&e.loss>0;
 
 // Recorded hits only. Never infer a hit from an animation or a move's nominal damage.
 export function impactAccent(m,f){
- if(!(m.version>=39) || !f.damageMap)return null;
+ if(!Number.isSafeInteger(m.version) || m.version<39 || !f.damageMap)return null;
  const tick=f.damageMap.t;
  if(!Number.isFinite(m.tick)||!authorityTick(tick))return null;
  const age=m.tick-tick;
