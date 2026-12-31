@@ -17,7 +17,35 @@ const local = new Vector3(), shoulder = new Vector3(), turn = new Quaternion();
 
 import {palmCenter,patchError} from "./contact-patches.js";
 const surface=new Vector3(),error=new Vector3(),normal=new Vector3();
+// Several reach solves can leave both endpoints in place but accumulate
+// opposing rolls at the shoulder and forearm. Re-aim from the fitted bind
+// pose before fitting the sleeve. No history is carried across seeks.
+const startUpper=new Quaternion(),startLower=new Quaternion(),sleeveWorld=new Quaternion();
+const sleeveElbow=new Vector3(),sleeveWrist=new Vector3();
+function alignSleeve(actor,{upper,lower,tip},weight){
+  const restUpper=actor.rest?.get(upper),restLower=actor.rest?.get(lower);
+  if(!restUpper||!restLower)return;
+  startUpper.copy(upper.quaternion);
+  startLower.copy(lower.quaternion);
+  lower.getWorldPosition(sleeveElbow);
+  tip.getWorldPosition(sleeveWrist);
+  upper.quaternion.copy(restUpper);
+  lower.quaternion.copy(restLower);
+  aimAt(upper,lower,sleeveElbow);
+  aimAt(lower,tip,sleeveWrist);
+  if(weight<1){
+    // Blend the axial correction over the existing approach and release.
+    // Restore the wrist direction after changing the elbow's parent frame.
+    lower.getWorldQuaternion(sleeveWorld);
+    upper.quaternion.slerp(startUpper,1-weight);
+    lower.quaternion.copy(upper.getWorldQuaternion(startUpper).invert().multiply(sleeveWorld))
+      .slerp(startLower,1-weight);
+    aimAt(lower,tip,sleeveWrist);
+  }
+}
+
 function fit(a,chain,goal,side,w,spread,name) {
+  if(name==='sleeve'&&a.rules>=39)alignSleeve(a,chain,w);
   reach(a,chain,goal,side,w,spread);
   if(a.rules<26)return;
   // Correct in wrist space, leaving elbow limits and bone lengths intact.
