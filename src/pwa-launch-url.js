@@ -1,5 +1,6 @@
 // src/pwa-launch-url.js
 // Admit unambiguous, same-origin app launch routes.
+import {scenes} from "./film-scenes.js";
 const safeRootPaths=new Set(["/","/index.html"]);
 const controlCharacter=/\p{Cc}/u;
 const actionKeys=new Set(["room","gym","film","quick","wild"]);
@@ -37,7 +38,7 @@ export function safeLaunchURL(value,origin) {
     if(url.searchParams.has("room")&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.searchParams.get("room")))return null;
     // Film-room frame links use the same decimal tick syntax as startShot.
     // Do not admit frame metadata for unrelated launch actions or mix it with replay ticks.
-    if(url.searchParams.has("frame")&&(!url.searchParams.get("film")||url.searchParams.has("tick")||!/^\d{1,6}$/.test(url.searchParams.get("frame"))))return null;
+    if(url.searchParams.has("frame")&&(!scenes.includes(url.searchParams.get("film"))||url.searchParams.has("tick")||!/^\d{1,6}$/.test(url.searchParams.get("frame"))))return null;
     // An explicitly requested frame camera must be supported by film-room startShot.
     if(url.searchParams.has("frame")&&url.searchParams.has("angle")&&!/^(?:auto|side|reverse|high|tight)$/i.test(url.searchParams.get("angle")))return null;
     url.hash="";

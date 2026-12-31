@@ -5,7 +5,8 @@ import {createMatch,step,cleanInput} from "./simulation.js";
 import {Highlight} from "./broadcast.js";
 import {studio} from "./ultra.js";
 
-export const scenes=["dale","mondo","drag","punch","wear","kick","surge","king","queen","recovery","trade"];
+import {scenes} from "./film-scenes.js";
+export {scenes};
 // Generate short demonstrations with the game engine. No player record,
 // unlock, match result, network room or career save is touched.
 export function makeReel(scene,seed=scene==="mondo"?738:739){
