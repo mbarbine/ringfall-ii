@@ -18,11 +18,14 @@ const {travelM,turnRad,minimumM,maximumM}=tieBounds;
 export const tieRoutes=Object.freeze({
   collar:[
     {raise:.07,arc:.20,turn:-.56,orbit:0,slide:-.06,swivel:-.24},
-    {raise:.07,arc:.20,turn:-.53,orbit:0,slide:-.06,swivel:-.24}
+    {raise:.07,arc:.20,turn:-.53,orbit:0,slide:-.06,swivel:-.24},
+    {raise:.06,arc:.05,turn:-.50,orbit:0,slide:-.045,swivel:-.24},
+    {raise:.06,arc:.05,turn:-.50,orbit:0,slide:-.06,swivel:-.24}
   ],
   shoulder:[
     {turn:0,orbit:0,slide:-.082,swivel:0},
-    {turn:.20,orbit:.60,slide:-.04,swivel:.22}
+    {turn:.20,orbit:.60,slide:-.04,swivel:.22},
+    {turn:0,orbit:.60,slide:-.04,swivel:0}
   ]
 });
 for(const list of Object.values(tieRoutes)){

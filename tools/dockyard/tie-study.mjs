@@ -5,6 +5,7 @@ import {applyPose,capturePair,finish} from './native.js';
 import {applySkin,gripNodes,planSkin} from './grip.js';
 import {betweenPoses} from './support-sweep.mjs';
 import {angle,stepRad,shiftM} from './support-path.mjs';
+import {studyEntry} from './tie-entry.mjs';
 import {fitLink,tieBounds,tieContact,tieRoutes} from './tie-search.mjs';
 
 const roles=['collar','forearm','shoulder','sleeve'];
@@ -125,7 +126,8 @@ function auditTie(base,track,frames,window){
   return report;
 }
 
-export function studyTie(ep,base,track,guide){
+export function studyTie(ep,base,track,guide,{entry=false}={}){
+  if(typeof entry!=='boolean')throw Error('Expected a tie entry choice');
   const window=tieWindow(ep,base,track),{start,end,links}=window;
   const report={start,end,canPublish:false,trainingEligible:false,sampledClear:false,
     routes:{collar:[],shoulder:[]},holds:['experimental hand targets','entry and release unverified']};
@@ -148,7 +150,17 @@ export function studyTie(ep,base,track,guide){
     report.audit=auditTie(base,track,frames,window);
     report.sampledClear=report.audit.issues.length===0;
     if(!report.sampledClear)report.holds.push('sampled grip or motion limit');
-    return {report,candidate:{frames,rigs:base.rigs,variant:'experimental-tie'}};
+    const candidate={frames,rigs:base.rigs,variant:'experimental-tie'};
+    if(entry&&report.sampledClear){
+      const approach=studyEntry(ep,base,track,candidate,guide,window);
+      report.entry=approach.report;
+      if(approach.candidate){
+        report.holds=['experimental hand targets','release unverified'];
+        return {report,candidate:approach.candidate};
+      }
+      report.holds.push('approach blocked');
+    }
+    return {report,candidate};
   }finally{
     base.cache.restore(snapshot);
     base.actors.forEach((a,i)=>{a.qualification=fits[i];});

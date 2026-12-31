@@ -390,3 +390,16 @@ The completed Dockyard rerun at `ea74fb15d0494b607ed5109e4badbb6d8ec5262a` passe
 At `1dee29bd92f2cfe48544acbe7dc22c77ac26b5cc` the hand inspection panel can switch the measured wrestler without changing the initiator. Both interval tests passed. The installed Chromium synthetic film, 3D reconstruction, review, practice and original counter exercise passed, including switching at tick 65½. The preceding video sample remained at 65.00. The second switch reproduced the starting measurements. Separate paused checks held 60¾ and 62¼ across both initiating seats, changed the measured wrestler and fit tracks, stepped the endpoints and resumed playback. At widths 1,440, 700, 621, 390 and 320 no child exceeded the panel or viewport. This is diagnostic tooling. Neither a clear sample nor a render certifies that the intended grip is loaded.
 
 The earlier full run at `ad0e87a68487ffb3c3acac5473b761072d40fec1` found a second host fixture without the optional draw observer. Three isolated cases failed in the original room harness. At `42954c72600f53bafbf88168ec9a9edd9435ebe5` both seats suspend a real partially measured draw, then start a clean sample. The background network case exercises the null observer. The 19 focused tests passed and the larger Renaissance suite passed 395 with six opt-in browser cases skipped. This repairs the isolated host fixture only.
+
+## Four hands on one exchange
+
+The complete program at `ad0e87a68487ffb3c3acac5473b761072d40fec1` stopped in its main Node stage after 12,603 passes, five failures and six skips in 3,010.216 seconds. Two learning and three room fixture failures came from missing draw observers. The focused repairs above still need the complete run on the new revision.
+
+At `dbcbc9d2ed7d39b2fe9777a5c6091080dbfc95e1` three tie tests passed. Two original stereo recordings for the two initiating seats were reconstructed offline with `motion:compile -- --demo --stereo` and compared with and without `--tie`. Both gated comparisons exited 1. All eight rows kept the same source, authority and motion packet bytes as their separate controls. The two Chad and Dale trials found consistent loaded samples on both sides. Chelsea with Wrecking Ball, Wrecking Ball with Chad, and Dale with Chelsea each lacked a complete solution both ways.
+
+| Initiator | Ticks reloaded backwards | Clear whole hands | Clear between ticks | Peak original goal error |
+| --- | ---: | ---: | ---: | ---: |
+| Chad | 281 | 56/56 | 156/156 | 88.19 mm |
+| Dale | 282 | 56/56 | 156/156 | 107.53 mm |
+
+All original 212 samples per role had a hand or forearm crossing. Both counts cover four hands from 34 to 47 inclusive. Entry and release were outside this comparison. A near surface does not establish fingertip purchase or load. Both transfer and study remained held. The two camera directories and four analysis directories were retired by exact inventory after comparing the bytes. No raw take was committed.

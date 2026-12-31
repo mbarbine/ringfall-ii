@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {preload,fittedActor} from '../../tools/grip-continuity.mjs';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {finish,bakeBase,fitTrack} from '../../tools/dockyard/native.js';
+import {approachTicks,solveApproach} from '../../tools/dockyard/arm-approach.mjs';
+import {studyEntry} from '../../tools/dockyard/tie-entry.mjs';
 import {studyTie,tieWindow} from '../../tools/dockyard/tie-study.mjs';
 import {verifyPlayback} from '../../tools/dockyard/review.mjs';
 import {inspectInterval} from '../../tools/dockyard/interval.js';
@@ -18,6 +20,9 @@ test('four distinct tie roles must persist across one original transfer interval
     return [{seat:0,frames:structuredClone(frames)},base,{variant:'transfer',frames}];
   }
   const w=tieWindow(...fixture());
+  assert.throws(()=>solveApproach([]).next(),/Incomplete approach/);
+  assert.equal(studyEntry(null,null,null,null,null,w).candidate,null);
+  assert.throws(()=>studyTie(null,null,null,null,{entry:'yes'}),/entry choice/);
   assert.deepEqual([w.start,w.end,w.links.map(h=>[h.i,h.k])],[1,2,[[0,0],[1,1],[1,0],[0,1]]]);
   for(const mutate of [
     ep=>ep.reversal=true,ep=>ep.seat=1,ep=>ep.frames[2].geometry[1].hands.pop(),
@@ -43,15 +48,25 @@ for(const seat of [0,1])test('linked tie clears four sampled surfaces while pres
     const source=()=>hash(JSON.stringify({authority:ep.frames.map(f=>[f.match,f.commands,f.events]),
       frames:track.frames.map(f=>[f.local,f.players.map(p=>p.grip),f.geometry])}));
     const initial=source(),snapshot=base.cache.save(),fits=actors.map(a=>a.qualification);
-    const {candidate,report}=studyTie(ep,base,track,null);
+    const {candidate,report}=studyTie(ep,base,track,null,{entry:true});
     assert.deepEqual(base.cache.save(),snapshot);
     actors.forEach((a,i)=>assert.equal(a.qualification,fits[i]));
     assert.equal(report.canPublish,false);
     assert.equal(report.trainingEligible,false);
     assert.ok(report.holds.includes('experimental hand targets'));
-    assert.ok(report.holds.includes('entry and release unverified'));
+    assert.ok(report.holds.includes('release unverified'));
     assert.equal(report.sampledClear,true);
-    assert.equal(candidate.variant,'experimental-tie');
+    assert.equal(candidate.variant,'experimental-tie-entry');
+    const {begin,before,after,trials,sampledClear}=report.entry;
+    assert.equal(begin,report.start-approachTicks);
+    assert.equal(sampledClear,true);
+    assert.ok(before.samples.blocked>0);
+    assert.equal(trials.at(-1).issue,null);
+    assert.deepEqual(after.samples,{native:4*approachTicks,between:12*approachTicks,
+      handCrossings:0,armCrossings:0,buried:0,uncertain:0,blocked:0});
+    assert.ok(after.peakMoveM<=.25&&after.peakStepM<=.06&&after.peakStepRad<=.32&&after.peakTurnRad<=.72);
+    assert.ok(after.peakWristStepM<before.peakWristStepM);
+    assert.ok(after.minFlexRad>=.055-1e-6&&after.maxFlexRad<=2.70+1e-6);
     const {audit,start,end}=report;
     assert.deepEqual(audit.issues,[]);
     assert.ok(audit.peakTravelM<=.125&&audit.peakTurnRad<=.54);
@@ -67,7 +82,8 @@ for(const seat of [0,1])test('linked tie clears four sampled surfaces while pres
       assert.ok(part.after.minHandM>=.0006&&part.after.minArmM>=.0006);
     }
     for(const [t,f] of candidate.frames.entries()){
-      if(t<start||t>end){assert.deepEqual(f.local,track.frames[t].local);continue;}
+      if(t<=begin||t>end){assert.deepEqual(f.local,track.frames[t].local);continue;}
+      if(t<start){assert.ok(f.geometry.every(g=>!g.hands.length));continue;}
       for(const [i,p] of f.players.entries()){
         assert.deepEqual(p.grip.map(g=>g.goal),track.frames[t].players[i].grip.map(g=>g.goal));
         assert.ok(p.grip.every(g=>Number.isFinite(g.goalErrorM)&&g.residual>=g.originalResidual));
