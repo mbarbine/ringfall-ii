@@ -6,6 +6,7 @@ import {applySkin,gripNodes,planSkin} from './grip.js';
 import {betweenPoses} from './support-sweep.mjs';
 import {angle,stepRad,shiftM} from './support-path.mjs';
 import {studyEntry} from './tie-entry.mjs';
+import {coupledStarts,fitCoupled} from './coupled-grip.mjs';
 import {fitLink,tieBounds,tieContact,tieRoutes} from './tie-search.mjs';
 
 const roles=['collar','forearm','shoulder','sleeve'];
@@ -58,13 +59,32 @@ function choose(base,track,skin,window,links,log){
       return result;
     }
   }
+  // Solve from either endpoint without skipping a pose or changing the
+  // recording's order. Only continue a successful path from its prior fit.
+  for(const [index,seed] of coupledStarts[links[0].name].entries()){
+    const result=[],{backward}=seed;
+    let angles=seed.angles,blocked=null;
+    for(let j=0;j<=end-start;j++){
+      const t=backward?end-j:start+j;
+      restore(base,track.frames[t]);
+      const fit=fitCoupled(base,links,skin[t],angles);
+      if(!fit){blocked=t;break;}
+      result[t-start]=fit.plan;
+      angles=fit.angles;
+    }
+    log.push({solver:'coupled',index,backward,blocked});
+    if(blocked===null)return result;
+  }
   return null;
 }
 
 function point(base,h){
   const actor=base.actors[h.i],arm=actor.contacts[h.k].arm;
   const q=gripNodes(actor,h.k,false).map(n=>n.quaternion.clone());
-  return {q,position:arm.tip.getWorldPosition(new Vector3()),...tieContact(base.probes,h,arm)};
+  const at=b=>b.getWorldPosition(new Vector3()),position=at(arm.tip),elbow=at(arm.lower);
+  const flex=elbow.clone().sub(at(arm.upper)).angleTo(position.clone().sub(elbow));
+  const legal=arm.limits&&flex>=arm.limits.min-1e-6&&flex<=arm.limits.max+1e-6;
+  return {q,position,flex,legal,...tieContact(base.probes,h,arm)};
 }
 
 function tally(){
@@ -86,6 +106,7 @@ function count(row,v){
 function auditTie(base,track,frames,window){
   const {start,end,links}=window;
   const report={peakTravelM:0,peakTurnRad:0,peakStepM:0,peakStepRad:0,peakGoalErrorM:0,
+    minFlexRad:Infinity,maxFlexRad:0,
     native:{before:tally(),after:tally()},between:{before:tally(),after:tally()},
     regions:Object.fromEntries(roles.map(role=>[role,tally()])),issues:[]};
   const previous=new Map();
@@ -99,6 +120,9 @@ function auditTie(base,track,frames,window){
     for(const [m,h] of links.entries()){
       const {name,i,side}=h,b=before[m],p=point(base,h);
       count(part.before,b);count(part.after,p);count(report.regions[name],p);
+      report.minFlexRad=Math.min(report.minFlexRad,p.flex);
+      report.maxFlexRad=Math.max(report.maxFlexRad,p.flex);
+      if(!p.legal)report.issues.push({at:j/4,name,reason:'elbow flexion',flexRad:p.flex});
       if(!p.clear)report.issues.push({at:j/4,name,gapM:p.gapM,handM:p.handM,armM:p.armM,
         wrist:p.wrist,palm:p.palm});
       const diff=p.position.sub(b.position),dq=p.q.map((q,k)=>b.q[k].invert().multiply(q).normalize());

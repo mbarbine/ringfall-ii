@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {BoxGeometry,Vector3} from "three";
-import {supportQuery} from "../../tools/dockyard/surface.mjs";
+import {BoxGeometry,Triangle,Vector3} from "three";
+import {gripWitnesses,supportQuery} from "../../tools/dockyard/surface.mjs";
 
 function skin(size){
   const g=new BoxGeometry(size,size,size);
@@ -17,11 +17,11 @@ function skin(size){
 
 function fixture(){
   const hand=skin(.25),arm=skin(.5),body=skin(2);
-  const query=supportQuery([
+  const probes=[
     {update(){},armSkin:(k,lower)=>lower?arm:hand,region:()=>hand},
     {update(){},skin:body,region:()=>body},
-  ],0,0);
-  return {hand,arm,body,query};
+  ];
+  return {hand,arm,body,probes,query:supportQuery(probes,0,0)};
 }
 
 test("trial flags and the complete closest pairs agree across contact, near gaps and full containment",()=>{
@@ -59,4 +59,24 @@ test("a non-finite candidate cannot be classified as clear by a disjoint bound",
   hand.move(10,10,10);
   hand.vertex(0).x=NaN;
   assert.throws(()=>query.crossings(),/Invalid contact bounds/);
+});
+
+test("optimizer faces point to the original material on each rig in either edge order",()=>{
+  const {hand,arm,body,probes,query}=fixture();
+  for(const x of [1,1.1,1.3,1.5]){
+    hand.move(x,.6,.1,.4);
+    arm.move(-x,-.2,.4,-.67);
+    const result=gripWitnesses(probes,0,0,'collar'),ordinary=query.witnesses();
+    for(const [name,hit] of Object.entries(result)){
+      const {faces,...measurement}=hit;
+      assert.deepEqual(measurement,ordinary[name==='arm'?'arm':'hand']);
+      for(const [side,skin] of [name==='arm'?arm:hand,body].entries()){
+        const triangle=new Triangle(...faces[side].map(skin.vertex));
+        const witness=new Vector3(...(side?hit.to:hit.from));
+        assert.ok(triangle.closestPointToPoint(witness,new Vector3()).distanceTo(witness)<1e-8);
+      }
+      faces[0][0]=-1;
+    }
+    assert.deepEqual(query.witnesses(),ordinary);
+  }
 });

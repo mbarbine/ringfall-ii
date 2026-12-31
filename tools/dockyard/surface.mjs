@@ -66,20 +66,21 @@ export function surfaceDistance(hand,body){
 // A trial path only asks if two finite surfaces intersect. Skip separated
 // bounds in that case and test the remaining edges with the same kernel.
 // The small padding only adds comparisons. Only exact zero denotes contact.
-function searchPair(hand,body,overlapOnly){
+function searchPair(hand,body,overlapOnly,facets=false){
   if(overlapOnly&&[hand.box,body.box].some(box=>box.isEmpty()||
      ![...box.min,...box.max].every(Number.isFinite)))throw Error('Invalid contact bounds');
   // Witness arrays are copied before the next edge reuses the probe.
   const probe=segmentProbe();
   let gap=Infinity,witness=null;
   const skip=d2=>overlapOnly?d2>1e-18:d2>=gap*gap;
-  function test(a,b,reverse){
+  function test(a,b,reverse,A,B){
     for(const [p,q] of [[a.a,a.b],[a.b,a.c],[a.c,a.a]]){
       const hit=probe(p,q,b);
       if(hit.distance<gap){
         gap=hit.distance;
         const {first,second,method}=hit;
         witness={from:(reverse?second:first).toArray(),to:(reverse?first:second).toArray(),method};
+        if(facets)witness.faces=[A.ids.slice(),B.ids.slice()];
       }
       if(gap===0)return;
     }
@@ -89,9 +90,9 @@ function searchPair(hand,body,overlapOnly){
     if(a.items&&b.items){
       for(const A of a.items)for(const B of b.items){
         if(skip(bound(A.bounds,B.bounds)))continue;
-        test(A.tri,B.tri,false);
+        test(A.tri,B.tri,false,A,B);
         if(gap===0)return;
-        test(B.tri,A.tri,true);
+        test(B.tri,A.tri,true,A,B);
         if(gap===0)return;
       }
       return;
@@ -105,6 +106,20 @@ function searchPair(hand,body,overlapOnly){
   if(overlapOnly)return gap===0;
   if(!Number.isFinite(gap))throw Error('Unresolved surface pair');
   return {...witness,gap,intersection:gap===0};
+}
+
+// The local optimizer needs to track the same two material points as it
+// perturbs a pose. Keep these face indices out of ordinary contact reports.
+export function gripWitnesses(probes,i,k,name){
+  const a=probes[i],b=probes[1-i];
+  a.update();
+  b.update();
+  const full=indexedTree(b.skin);
+  return {
+    aim:searchPair(tree(a,k?'rightHand':'leftHand'),tree(b,name),false,true),
+    hand:searchPair(indexedTree(a.armSkin(k,false)),full,false,true),
+    arm:searchPair(indexedTree(a.armSkin(k,true)),full,false,true)
+  };
 }
 
 export function handQuery(probes,i,k,name){

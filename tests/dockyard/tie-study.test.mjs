@@ -4,6 +4,7 @@ import {preload,fittedActor} from '../../tools/grip-continuity.mjs';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {finish,bakeBase,fitTrack} from '../../tools/dockyard/native.js';
 import {approachTicks,solveApproach} from '../../tools/dockyard/arm-approach.mjs';
+import {fitCoupled} from '../../tools/dockyard/coupled-grip.mjs';
 import {studyEntry} from '../../tools/dockyard/tie-entry.mjs';
 import {studyTie,tieWindow} from '../../tools/dockyard/tie-study.mjs';
 import {verifyPlayback} from '../../tools/dockyard/review.mjs';
@@ -21,6 +22,8 @@ test('four distinct tie roles must persist across one original transfer interval
   }
   const w=tieWindow(...fixture());
   assert.throws(()=>solveApproach([]).next(),/Incomplete approach/);
+  assert.throws(()=>fitCoupled({},w.links.slice(0,2),[],Array(18).fill(NaN)),/Invalid coupled/);
+  assert.throws(()=>fitCoupled({},w.links.slice(1,3),[],Array(18).fill(0)),/Invalid coupled/);
   assert.equal(studyEntry(null,null,null,null,null,w).candidate,null);
   assert.throws(()=>studyTie(null,null,null,null,{entry:'yes'}),/entry choice/);
   assert.deepEqual([w.start,w.end,w.links.map(h=>[h.i,h.k])],[1,2,[[0,0],[1,1],[1,0],[0,1]]]);
@@ -39,9 +42,8 @@ test('four distinct tie roles must persist across one original transfer interval
   }
 });
 
-for(const [seat,ids] of [[0,['chad','dale']],[1,['chad','dale']],
-  [0,['wrecking_ball','chad']],[1,['chelsea','wrecking_ball']]
-])test('linked tie clears four sampled surfaces and preserves '+ids.join('/')+' seat '+seat,async()=>{
+for(const ids of [['chad','dale'],['wrecking_ball','chad'],['chelsea','wrecking_ball'],['dale','chelsea']])
+for(const seat of [0,1])test('linked tie clears four sampled surfaces and preserves '+ids.join('/')+' seat '+seat,async()=>{
   await preload(ids);
   const actors=ids.map(fittedActor);
   try{
@@ -70,6 +72,8 @@ for(const [seat,ids] of [[0,['chad','dale']],[1,['chad','dale']],
     assert.ok(after.minFlexRad>=.055-1e-6&&after.maxFlexRad<=2.70+1e-6);
     const {audit,start,end}=report;
     assert.deepEqual(audit.issues,[]);
+    assert.ok(audit.minFlexRad>=.055-1e-6&&audit.maxFlexRad<=2.70+1e-6);
+    for(const log of Object.values(report.routes))assert.equal(log.at(-1).blocked,null);
     assert.ok(audit.peakTravelM<=.125&&audit.peakTurnRad<=.54);
     assert.ok(audit.peakStepM<=.06&&audit.peakStepRad<=.32);
     assert.ok(audit.peakGoalErrorM>.04);

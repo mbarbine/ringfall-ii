@@ -40,11 +40,14 @@ function chain(actors,{i,k,name}){
   function seed(){
     const q=read(),root=position(arm.upper),wrist=position(arm.tip);
     const elbow=position(arm.lower),pole=elbow.clone().sub(root),face=rotation(arm.tip);
+    // Leave one milliradian at either stop for interpolation between
+    // solutions. Never change the limits on the source rig.
+    const fitted=arm.limits?{...arm,limits:{min:arm.limits.min+.001,max:arm.limits.max-.001}}:arm;
     function place(target,turn){
       nodes.forEach((n,j)=>n.quaternion.copy(q[j]));
       arm.upper.updateWorldMatrix(true,true);
       const axis=target.clone().sub(root).normalize();
-      solveChain(arm,target,pole.clone().applyAxisAngle(axis,turn));
+      solveChain(fitted,target,pole.clone().applyAxisAngle(axis,turn));
       const hand=arm.tip.quaternion;
       hand.copy(rotation(arm.tip.parent).invert().multiply(face)).normalize();
       // Reserve 30 mrad of the existing joint envelope for the wrist.
