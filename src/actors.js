@@ -50,7 +50,7 @@ import {recoveryStep} from "./contact-recovery.js";
 import {supportCollapse} from "./strike-fall.js";
 const fallYawAxis=new T.Vector3(0,1,0), fallYaw=new T.Quaternion();
 import { solveChain, bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
-import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import { motion, movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
 import {comboTransitionTicks,explicitStrikeHandoff} from "./combo-transition.js";
 import {keepStrikeSupport,runningSupport,skiddingSupport} from "./strike-handoff.js";
@@ -226,6 +226,8 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     body,
     id,
     mass:f.physics.massKg,
+    chestDepth:(surfaces[0]?.chestDepth??0)*scale,
+    elbowDepth:(surfaces[0]?.elbowDepth??0)*scale,
     creation,
     fingers,
     surfaces,
@@ -1100,6 +1102,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   a.tie=null;
   if (partner && (f.mode === "grip" || f.mode === "held")) {
     a.tie=tieUp(pivot, f, range, tick,a.rules);
+    if(a.rules>=39 && a.tie){
+      // Turn both planted stances in the same local direction. The partners
+      // face each other, so the wider lead passes outside the opposite knee.
+      const other=motion[partner.design?.motion]??motion[partner.id]??style;
+      const lead=style.width===other.width?-1:style.width>other.width?style.lead:other.lead;
+      a.tie.turn=lead*.70;
+    }
     if(a.rules>=26 && !f.rear && (a.rules>=39 || !f.inside && !partner.inside)) {
       const bend=Math.max(0,-heightDelta)*smooth(f.age/10)*(a.tie?.release??1);
       pivot.position.y-=Math.min(.125,bend*.41);

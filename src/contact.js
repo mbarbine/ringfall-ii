@@ -232,7 +232,7 @@ export function plantFeet(actor, f, tick) {
       (["grip","carrier"].includes(old.mode) || signature && old.mode==="attack" && old.action===f.action) &&
       tick-old.tick<=4 && actor.tipTick===old.tick && f.age<=4){
     actor.liftOrigin=actor.contacts.map(c=>({
-      foot:c.leg?.tipPosition?.clone(),hand:c.arm?.tipPosition?.clone()
+      foot:c.leg?.tipPosition?.clone(),hand:c.arm?.tipPosition?.clone(),tieTurn:old.tie?c.yaw:0
     }));
   }
   const distance = old ? Math.hypot(f.x - old.x, f.z - old.z) : 0;
@@ -265,6 +265,15 @@ export function plantFeet(actor, f, tick) {
     if (!foot.leg) continue;
     foot.roll=0;
     foot.yaw = actor.planted && actor.kickingSide && foot.side !== actor.kickingSide ? actor.supportYaw : 0;
+    if(actor.rules>=39){
+      // The boot heading also sets the bend plane in plantBoot. Carry it
+      // through the first loaded step so the knee cannot snap on entry.
+      if(actor.tie)foot.yaw=(actor.tie.turn??0)*actor.tie.release*ease((f.age+1)/7);
+      else if(actor.liftOrigin&&f.age<8){
+        const from=actor.liftOrigin[actor.contacts.indexOf(foot)];
+        foot.yaw+=(from?.tieTurn??0)*(1-ease(f.age/8));
+      }
+    }
     if (!groundedNow || (f.mode === "attack" && actor.kickingSide === foot.side)) {
       foot.phase = null;
       continue;
