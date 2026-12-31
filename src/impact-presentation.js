@@ -5,6 +5,7 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-crash"]);
 const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
 const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
+const authorityTick = t => Number.isSafeInteger(t) && t >= 0;
 
 export function selectImpactWash(events, tick, players) {
   // Only a finite recorded presentation clock can authorize a visual contact.
@@ -14,31 +15,31 @@ export function selectImpactWash(events, tick, players) {
   // applying the existing 64-event budget; live frames keep the fast path.
   let end = events.length;
   const lastClock = events[end - 1]?.t;
-  let seekFallback = end > 0 && !Number.isFinite(lastClock);
+  let seekFallback = end > 0 && !authorityTick(lastClock);
   if (!seekFallback && lastClock > tick) {
     let low = 0, high = end;
     while (low < high) {
       const mid = low + Math.floor((high - low) / 2);
       const clock = events[mid]?.t;
-      if (!Number.isFinite(clock)) { seekFallback = true; break; }
+      if (!authorityTick(clock)) { seekFallback = true; break; }
       if (clock <= tick) low = mid + 1;
       else high = mid;
     }
     if (!seekFallback) end = low;
   }
   // An invalid boundary cannot establish an observed prefix. Find the last
-  // finite eligible receipt before applying the unchanged presentation budget.
+  // eligible integer receipt before applying the unchanged presentation budget.
   if (seekFallback) {
     while (end > 0) {
       const clock = events[end - 1]?.t;
-      if (Number.isFinite(clock) && clock <= tick) break;
+      if (authorityTick(clock) && clock <= tick) break;
       end--;
     }
   }
   // Overlapping recent contacts must not add flashes or reset the decay.
   for (let i = end - 1; i >= Math.max(0, end - 64); i--) {
     const event = events[i];
-    if (!Number.isFinite(event?.t)) continue;
+    if (!authorityTick(event?.t)) continue;
     const age = tick - event.t;
     if (age >= 32) continue;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
