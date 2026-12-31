@@ -49,3 +49,13 @@ The [independent sample check](../../tools/dockyard/support-sweep.mjs) reads the
 - `applied` describes the native ticks only. Check `sweep.loadedFailures` and `sweep.addedOverlaps` separately. `noNewSampledOverlap` requires both to be zero and all native checks to pass.
 - `unresolvedTransitions` and `sweep.transitionOverlaps` count all remaining native and intermediate overlap observations, including inherited ones. Each count can keep an otherwise improved pair on hold.
 - `sweep.problems` records the exact sample time and arm for every failed loaded sample and added transition overlap. The original authored-target hold persists even when that list is empty. Neither sampling nor the reverse seek is a visual assessment of clothing or pressure.
+
+## Where the original grip lands
+
+Inspect `supportStudy.targets` before choosing a replacement grip. For both hands on each loaded tick, the study restores the unedited transfer and refits the receiving skin. It compares the recorded wrist target with the posed wrist and checks that the original residual agrees. It also measures the distance from the shoulder to the target with the current elbow angle limits.
+
+- `depthOver` counts targets classified inside the complete fitted body whose nearest indexed triangle lies farther away than the transfer's peak grip error plus 1 mm. This is the existing wrist comparison allowance. A target can pass the original wrist residual and still lie inside the other wrestler.
+- `reachOver` counts targets outside the same allowance after enforcing elbow angle limits at the recorded shoulder. This estimate does not include wrist orientation or obstacles. A target can appear in both counts.
+- `rows` retains the original target, nearest surface point, winding, pose error, shoulder span and limited reach, in metres where applicable. Uncertain windings and boundary samples have a null depth. Seams, garments and body deformation limit the interpretation. A nearby triangle need not belong to the desired carry patch.
+
+These observations describe the existing goals. They do not move a target, increase the permitted error, or count as a passed fit. The study remains detached even if all the observed targets are exterior and reachable.

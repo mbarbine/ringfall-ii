@@ -177,6 +177,15 @@ test('replacement support clears the loaded skin and charges the displaced origi
     assert.equal(report.authoredGoalsPreserved,false);
     assert.deepEqual(report.problems,[]);
     assert.ok(report.original.volume.after.buried>0);
+    const {targets}=report;
+    assert.equal(targets.allowanceM,track.metrics.grip.peakGoalM+.001);
+    assert.equal(targets.rows.length,2*(report.last-report.first+1));
+    for(const {side,tick,goal,errorM,depthM,state} of targets.rows){
+      const patch=track.frames[tick].players[ep.seat].grip.find(h=>h.name==='carry'&&h.side===side);
+      assert.deepEqual(goal,patch.goal);
+      assert.ok(Math.abs(errorM-patch.goalErrorM)<1e-7);
+      assert.equal(depthM===null,['uncertain','boundary'].includes(state));
+    }
     assert.equal(report.candidate.volume.after.buried,0);
     assert.equal(report.candidate.volume.after.uncertain,0);
     assert.equal(report.candidate.afterIntersections,0);

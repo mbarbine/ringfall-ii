@@ -189,6 +189,10 @@ export function summarize(ep,frames,audit){
     recovery,authorityContact:ep.frames[ep.beat].events.find(e=>['throw','reversal'].includes(e.type))?.contact??null};
 }
 
+// The same displacement allowance is used when inspecting a recorded
+// wrist target on the receiving skin. No additional error is allowed.
+export const wristAllowance=grip=>grip.peakGoalM+.001;
+
 // A structural failure is fatal. Fitted motion comparisons are review holds,
 // never training, playability, source-equivalence or release qualifications.
 export function compareMotion(engine,candidate){
@@ -204,7 +208,7 @@ export function compareMotion(engine,candidate){
   if(s.gait.peakSlide>engine.support.gait.peakSlide+.001||
      s.nearPlaneTotalM>engine.support.nearPlaneTotalM+.005)holds.push('slide');
   if(s.flightM&&s.flightM.max<engine.support.flightM.max-.015)holds.push('airborne clearance');
-  if(g.peakGoalM>engine.grip.peakGoalM+.001||g.missingPairs)holds.push('wrist fit');
+  if(g.peakGoalM>wristAllowance(engine.grip)||g.missingPairs)holds.push('wrist fit');
   for(const [key,prior] of Object.entries(engine.grip.samplesM)){
     const next=g.samplesM[key];
     if(!next||next.samples!==prior.samples||next.max>prior.max+.002)holds.push(key+' contact');

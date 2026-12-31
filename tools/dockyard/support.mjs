@@ -9,6 +9,7 @@ import {smooth} from '../../src/motion.js';
 import {applyPose,capturePair,finish} from './native.js';
 import {gripNodes,applySkin} from './grip.js';
 import {supportQuery,checkSurfaces} from './surface.mjs';
+import {inspectCarryTargets} from './support-goals.mjs';
 import {inspectHandVolume} from './skin-volume.js';
 import {audit} from './fit.js';
 import {summarize,compareMotion} from './quality.js';
@@ -509,6 +510,7 @@ function verifySupport(ep,base,transfer,candidate,report){
 export function studySupport(ep,base,transfer,guide){
   const {report,plan}=supportPlan(ep,base,transfer);
   report.original=transfer.surfaces.summary.carry;
+  report.targets=inspectCarryTargets(base,transfer,ep.seat,report,restore);
   report.canPublish=false;
   report.trainingEligible=false;
   report.authoredGoalsPreserved=!plan;
