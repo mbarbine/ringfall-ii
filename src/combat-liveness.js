@@ -110,7 +110,9 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // Inherit admission, not accumulated validity: an impossible enclosing
   // start cannot authenticate descendants, but a later ordered sibling can.
   const nested=parent?.epoch===epoch;
-  const admitted=Number.isFinite(started)&&(nested
+  // Stage clocks share the accepted observation timeline. A regressing
+  // clock cannot attribute work before the latest heartbeat or admission.
+  const admitted=Number.isFinite(started)&&started>=lastAt&&(nested
    ?parent.admitted&&started>=parent.lastChildEnd
    :stageEnd===null||started>=stageEnd);
   const current={epoch,childMs:0,lastChildEnd:started,recordedEnd:null,admitted,valid:admitted};
@@ -121,7 +123,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
    if(span===current)span=parent;
    if(current.epoch===epoch){
     const valid=Number.isFinite(elapsed)&&elapsed>=0&&current.valid&&
-     ended>=current.lastChildEnd&&current.childMs<=elapsed;
+     ended>=lastAt&&ended>=current.lastChildEnd&&current.childMs<=elapsed;
     if(parent?.epoch===epoch){
      if(valid){parent.childMs+=elapsed;parent.lastChildEnd=parent.recordedEnd=ended;}
      else{
