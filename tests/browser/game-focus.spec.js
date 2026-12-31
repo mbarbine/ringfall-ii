@@ -1,6 +1,7 @@
 import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/game-focus.spec.js
 import {test,expect} from '@playwright/test';
+import {pinQuickOpeningSeed} from './quick-opening-booking.mjs';
 import {readSourceIdentity} from './source-identity.mjs';
 
 const software=process.env.FRWF_SOFTWARE_COMPOSITOR==='1';
@@ -78,7 +79,7 @@ async function journey(page,info,run){
   }finally{await capture(page,info,trace,log);}
 }
 
-async function startQuick(page,trace){
+async function openQuick(page,seed){
   await page.goto('/?gameplayEvidence=1&visualAudit=1');
   await page.locator('#controls').click();
   await page.locator('#graphics').selectOption('performance');
@@ -87,14 +88,21 @@ async function startQuick(page,trace){
   await openDeskSection(page,"custom-match");
   await page.locator('#player').selectOption('chad');
   await page.locator('#opponent').selectOption('dale');
+  await page.evaluate(pinQuickOpeningSeed,seed);
   await page.locator('#quick').click();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
   await expect(page.locator('#intro')).toBeHidden();
   await expect(page.locator('#pace')).toHaveText('1×');
+}
+
+async function startQuick(page,trace){
+  // The opponent can legally knock us down before the first input. Keep
+  // the UI tests on a reproducible card and test that rejection below.
+  await openQuick(page,17);
   await page.keyboard.press('j');
   await expect.poll(async()=>{
     const r=await report(page);
-    return r.gameplay?.latest?.tick>0&&r.gameplay.totalFrames>0&&
+    return r.gameplay?.metadata?.seed===17&&r.gameplay.latest?.tick>0&&r.gameplay.totalFrames>0&&
       r.visual?.rows.some(row=>row.act==='punch'&&row.status==='started')===true;
   },poll).toBe(true);
   await focusState(page,trace,'Quick Match opening Punch');
@@ -271,5 +279,38 @@ test('held Escape owns one pause transition and never resumes after closing Cont
     await expect(overlay).toBeHidden();
     await expect.poll(async()=>(await report(page)).gameplay.latest.tick,poll).toBeGreaterThan(paused.tick);
     await focusState(page,trace,'new Escape press resumes');
+  });
+});
+
+test('an opening Spear reports recovery on a busy Punch and allows a fresh keyboard press',async({page},info)=>{
+  await journey(page,info,async trace=>{
+    await openQuick(page,1292722793);
+    await page.waitForFunction(()=>{
+      const g=window.frwfGameplayEvidence('poll');
+      return g.metadata?.seed===1292722793&&g.latest?.tick>=32&&g.latest.players[0].mode==='down'&&
+        g.events.some(e=>e.t===27&&e.slot===1&&e.move==='spear'&&e.outcome==='hit');
+    },null,{timeout:poll.timeout});
+    await page.keyboard.press('j');
+    await expect(page.locator('#feed')).toHaveText('Recovering');
+    const first=await report(page,false);
+    const inputs=g=>g.receipts.filter(r=>r.slot===0);
+    const rejected=inputs(first.gameplay);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({act:'punch',pressId:1,status:'rejected',reason:'busy'});
+    expect(rejected[0].tick).toBeGreaterThan(27);
+    expect(rejected[0].pressedAt).toBe(rejected[0].tick);
+    expect(first.visual.rows).toContainEqual(expect.objectContaining({pressId:1,status:'rejected',frames:0}));
+    await focusState(page,trace,'opening Spear refusal');
+    await page.waitForFunction(()=>{
+      const m=window.frwfGameplayEvidence(true).latest;
+      return m?.tick>=217&&m.players[0].mode==='ready';
+    },null,{timeout:poll.timeout});
+    await page.keyboard.press('j');
+    await expect.poll(async()=>(await report(page)).visual.rows.some(r=>
+      r.act==='punch'&&r.pressId===2&&r.status==='started'&&r.frames>0),poll).toBe(true);
+    const end=await report(page,false);
+    expect(inputs(end.gameplay)).toEqual([rejected[0],expect.objectContaining({
+      pressId:2,act:'punch',status:'started',move:'meteor_high_punch'})]);
+    await focusState(page,trace,'fresh Punch after recovery');
   });
 });

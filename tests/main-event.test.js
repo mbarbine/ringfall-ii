@@ -274,3 +274,19 @@ test("a depleted defender needs two distinct beats and earns a near-fall on the 
   assert.equal(m.pin, null);
   assert.equal(m.events.at(-1).type, "near-fall");
 });
+
+test("the saved sprint corner adds the booked HP and hype exactly once before any live damage", () => {
+  const saved = { stage: 1, corner: true, hp: 43, hype: 30, best: 1, wear: [0.35, 0] };
+  const first = chooseCorner(readGauntlet(saved), "crowd");
+  const again = chooseCorner(readGauntlet(JSON.parse(JSON.stringify(first))), "crowd");
+  assert.deepEqual([first.hp, first.hype, first.corner], [51, 62, false]);
+  assert.deepEqual(again, first);
+  assert.equal(saved.hp, 43);
+  const card = gauntletCard("chad", again);
+  const m = createMatch({ ...card, seed: 17 });
+  assert.deepEqual([m.tick, m.options.venue, m.options.format], [0, "turkey_dome", "sprint"]);
+  assert.deepEqual([m.players[0].hp, m.players[0].hype, m.players[0].wear], [51, 62, [0.35, 0]]);
+  for (let i = 0; i < 600 && m.players[0].hp === 51; i++) step(m, { 0: {} });
+  assert.ok(m.players[0].hp < 51);
+  assert.deepEqual([m.options.carry.hp, m.options.carry.hype], [51, 62]);
+});

@@ -361,7 +361,7 @@ test("the defensive practice partner can be slipped on the visible dodge cue", a
 
 test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books its real sprint", async ({
   page,
-}) => {
+}, info) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (msg) => {
@@ -407,11 +407,29 @@ test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books i
   await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#overlay-title")).toHaveText("Your corner");
-  await page.getByRole("button", { name: /Dome sprint/ }).click();
+  // Capture both carried values on the first visible HUD frame. Waiting
+  // for a later locator poll can read Sonny's first hit instead. The
+  // observer has no knowledge of the expected HP, hype or venue.
+  const [opening] = await Promise.all([
+    page.waitForFunction(() => {
+      const stats = document.querySelector("#fighters-hud .fighter-stats");
+      if (!document.querySelector("#overlay")?.hidden || !stats?.getClientRects().length ||
+          getComputedStyle(stats).visibility !== "visible") return false;
+      return {
+        stats: stats.textContent,
+        venue: document.querySelector("#venue-name")?.textContent,
+        time: performance.now(),
+      };
+    }, null, { polling: "raf", timeout: 60000 }),
+    page.getByRole("button", { name: /Dome sprint/ }).click(),
+  ]);
+  const frame = await opening.jsonValue();
+  await opening.dispose();
+  await info.attach("sprint-opening", { body: JSON.stringify(frame), contentType: "application/json" });
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
   await expect(page.locator("#venue-name")).toContainText("Turkey Dome");
-  await expect(page.locator(".fighter-stats").first()).toContainText("51 HP");
-  await expect(page.locator(".fighter-stats").first()).toContainText("62 HYPE");
+  expect(frame.venue).toContain("Turkey Dome");
+  expect(frame.stats).toMatch(/^51 HP\s*·\s*62 HYPE\b/);
   expect(errors).toEqual([]);
 });
 
