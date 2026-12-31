@@ -135,8 +135,11 @@
 <button id="back" aria-label="Previous frame">−1</button><button id="play">Play cut</button><button id="forward" aria-label="Next frame">+1</button>
 <button id="in">Set in</button><button id="out">Set out</button><button id="uncut">Clear trim</button>
 <button id="photo">Save still</button><button id="record">Save silent video</button>
+<button id="frames" aria-describedby="frames-note" hidden>Render every frame</button>
 </div>
+<small id="frames-note" hidden>Render every frame saves a silent WebM with one frame per tick. Keep this tab visible until it finishes.</small>
 </fieldset>
+<progress id="frame-progress" aria-label="Frames submitted" hidden></progress>
 <button id="cancel-export" hidden>Cancel export</button>
 <small id="film-status" role="status">Reconstructed from the last eight seconds. The live clock stays paused.</small>
 </section>

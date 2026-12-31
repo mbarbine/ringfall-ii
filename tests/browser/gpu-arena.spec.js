@@ -33,6 +33,68 @@ function submitted(receipt){
   for(const point of actor.landmarks)expect(point.ndc.every(Number.isFinite)).toBe(true);
  }
 }
+async function renderTicks(page,info,name,count,fps=30){
+ const frames=page.locator("#frames");
+ const supported=await page.evaluate(()=>typeof VideoFrame==="function"&&typeof VideoEncoder==="function"&&
+  typeof VideoEncoder.isConfigSupported==="function");
+ if(!supported){
+  await expect(frames).toBeHidden();
+  expect(process.env.FRWF_REQUIRE_FRAME_EXPORT).not.toBe("1");
+  return false;
+ }
+ await expect(frames).toBeVisible();
+ const status=page.locator("#film-status"),progress=page.locator("#frame-progress");
+ const [file]=await Promise.all([
+  page.waitForEvent("download",{timeout:90000}),frames.click()
+ ]);
+ await expect(status).toHaveText("Saved all "+count+" frames as silent WebM.");
+ await expect(progress).toBeHidden();
+ expect(file.suggestedFilename()).toMatch(new RegExp("-"+count+"-frames\\.webm$"));
+ const bytes=await readFile(await file.path());
+ expect(bytes.readUInt32BE(0)).toBe(0x1a45dfa3);
+ expect(bytes.length).toBeGreaterThan(12000);
+ await info.attach(name+".webm",{body:bytes,contentType:"video/webm"});
+ // Ask the browser's normal media reader to seek independently. A valid
+ // container header alone cannot demonstrate that the canvas was visible.
+ const playback=await page.evaluate(async text=>{
+  const raw=Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([raw],{type:"video/webm"}));
+  const video=document.createElement("video"),canvas=document.createElement("canvas");
+  canvas.width=72;canvas.height=40;
+  const g=canvas.getContext("2d",{willReadFrequently:true});
+  function wait(event){
+   return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error("Media timeout at "+event)),10000);
+    video.onerror=()=>{clearTimeout(timer);reject(Error("Media decode failed at "+event));};
+    video["on"+event]=()=>{clearTimeout(timer);resolve();};
+   });
+  }
+  try{
+   const ready=wait("loadeddata");video.muted=true;video.preload="auto";video.src=url;await ready;
+   const samples=[];
+   for(const part of [.08,.52,.94]){
+    const seek=wait("seeked");video.currentTime=part*video.duration;await seek;
+    g.drawImage(video,0,0,72,40);
+    const pixels=g.getImageData(0,0,72,40).data;
+    let min=255,max=0,sum=0;
+    for(let i=0;i<pixels.length;i+=4){
+     const value=pixels[i]*.21+pixels[i+1]*.72+pixels[i+2]*.07;
+     min=Math.min(min,value);max=Math.max(max,value);sum+=value;
+    }
+    samples.push({time:video.currentTime,range:max-min,sum:Math.round(sum)});
+   }
+   return {width:video.videoWidth,height:video.videoHeight,duration:video.duration,samples};
+  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
+ },bytes.toString("base64"));
+ await info.attach(name+"-decode",{body:JSON.stringify(playback),contentType:"application/json"});
+ expect(playback.width).toBeGreaterThan(300);
+ expect(playback.width*9).toBe(playback.height*16);
+ expect(Math.abs(playback.duration-count/fps)).toBeLessThan(.002);
+ expect(playback.samples.every(r=>r.range>30)).toBe(true);
+ expect(new Set(playback.samples.map(row=>row.sum)).size).toBeGreaterThan(1);
+ return true;
+}
+
 async function waitForExchange(page){
  await expect(page.locator("#readout")).toHaveText(/Tick (?:[4-9]\d|\d{3,})$/,{timeout:60_000});
  await page.locator("#pause").click();
@@ -138,6 +200,14 @@ test("native WebGPU submits the real crowd, referee, skin, contact shadows, clot
  expect(edited.cut.shots.map(s=>s.angle)).toEqual(["1","3"]);
  expect(edited.cut.tick).toBe(at);
  expect(edited.cut.angle).toBe("3");
+ await page.locator("#scrub").fill(String(at-12));
+ await page.locator("#in").click();
+ await page.locator("#rate").selectOption(".25");
+ await renderTicks(page,info,"native-frames",21,15);
+ const preserved=await report(page);
+ expect(preserved.tick).toBe(data.tick);
+ expect(preserved.events).toEqual(data.events);
+ expect(preserved.cut.shots.map(s=>s.angle)).toEqual(["1","3"]);
  await page.locator("#end").click();expect(errors).toEqual([]);
 });
 
@@ -229,6 +299,23 @@ test("a three-shot edit keeps its angles on trim, replay, export and return to t
   browser:page.context().browser().version(),bytes:bytes.length
  }),contentType:"application/json"});
  await expect(page.locator("#film-status")).toHaveText("Saved silent video.");
+ await watch();
+ if(await renderTicks(page,info,"every-frame",145)){
+  expect(await observed()).toEqual(expected);
+  const recorded=await report(page);
+  expect(recorded.tick).toBe(before.tick);
+  expect(recorded.cut.shots).toEqual(sequence.cut.shots);
+  const late=[];
+  page.on("download",file=>late.push(file.suggestedFilename()));
+  await page.locator("#frames").click();
+  await expect(page.locator("#frame-progress")).toBeVisible();
+  await expect(page.locator("#edit")).toBeDisabled();
+  await page.locator("#cancel-export").click();
+  await expect(page.locator("#film-status")).toHaveText("Export cancelled");
+  await expect(page.locator("#edit")).toBeEnabled();
+  await expect(page.locator("#frame-progress")).toBeHidden();
+  expect(late).toEqual([]);
+ }
  await page.locator("#review").click();
  const back=await report(page);
  submitted(back);

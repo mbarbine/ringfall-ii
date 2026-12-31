@@ -1,5 +1,6 @@
 import {recordCanvas,chooseVideoType,videoFilename} from "./clip-video.js";
 
+import {recordFrames,canRenderFrames} from "./gpu-arena-frames.js";
 import {cameraTrack,maxShots,sameCamera} from "./gpu-arena-cuts.js";
 
 // Camera controls edit the shot under the playhead. Trimming or changing
@@ -87,6 +88,7 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   exporting=value;
   $("edit").disabled=value;
   $("cancel-export").hidden=!value;
+  if(!value)$("frame-progress").hidden=true;
   setBusy(value);
  }
  function cancel(reason="Export cancelled"){
@@ -135,6 +137,7 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   $("highlight").replaceChildren(all,...options);
   $("highlight").value=String(cut.marks.at(-1)?.n??"");
   $("lens").value="1";
+  $("frames-note").hidden=$("frames").hidden=!canRenderFrames();
   $("record").disabled=typeof MediaRecorder!=="function"||!canvas().captureStream||
    !chooseVideoType(type=>MediaRecorder.isTypeSupported(type));
   say("Verified through tick "+cut.through+". The live clock stays paused.");
@@ -214,12 +217,13 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
   else if(id==="out"&&current.tick>cut.start)cut.trim(cut.start,current.tick);
   controls();
  };
- function exportCut(video){
+ function exportCut(video,exact=false){
   if(!allowed())return;
   stop();
   const token=++generation,seed=current.options.seed,tick=video?cut.start:current.tick;
   busy(true);
-  say(video?"Recording the cut locally without audio…":"Saving this frame…");
+  const count=cut.end-cut.start+1;
+  say(exact?"Preparing "+count+" frames…":video?"Recording the cut locally without audio…":"Saving this frame…");
   function finish(error,blob){
    if(token!==generation)return;
    generation++;clearTimeout(expiry);recorder=null;freeze();
@@ -227,18 +231,34 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
     if(error)throw error;
     if(!blob?.size)throw Error("Encoder returned no frames");
     if(!gate()||document.hidden)throw Error("Export interrupted");
-    save(blob,video?videoFilename(seed,tick,blob.type):"frwf2-"+seed+"-tick-"+tick+".png");
-    say(video?"Saved silent video.":"Saved PNG.");
+    const file=video?videoFilename(seed,tick,blob.type):"frwf2-"+seed+"-tick-"+tick+".png";
+    save(blob,exact?file.replace(/\.webm$/,"-"+count+"-frames.webm"):file);
+    say(exact?"Saved all "+count+" frames as silent WebM.":video?"Saved silent video.":"Saved PNG.");
    }catch(reason){say(reason.message);}
    finally{busy(false);if(cut&&gate()&&!document.hidden)render();}
   }
-  expiry=setTimeout(()=>{if(token===generation){cancel("Export timed out");if(cut)render();}},65000);
+  expiry=setTimeout(()=>{if(token===generation){cancel("Export timed out");if(cut)render();}},exact?180000:65000);
   try{
    if(video){
-    // Set the playback resolution before captureStream observes the canvas.
+    // Both encoders use the playback resolution. Still export can be larger.
     playing=true;render(cut.start,true);
     if(token!==generation)return;
-    recorder=recordCanvas(canvas(),{onDone:finish});play(true);
+    if(exact){
+     const progress=$("frame-progress");
+     progress.max=count;progress.value=0;progress.hidden=false;
+     recorder=recordFrames(canvas(),{start:cut.start,end:cut.end,rate:Number($("rate").value),
+      active:()=>token===generation&&gate()&&!document.hidden,
+      render:(tick,n)=>{
+       render(tick);
+       if(token!==generation)return false;
+       progress.value=n;
+       if(n===1)say("Rendering every tick. Keep this tab visible.");
+       if(n===count)say("Finishing video…");
+       return track.at(tick).tick===tick;
+      },onDone:finish});
+    }else{
+     recorder=recordCanvas(canvas(),{onDone:finish});play(true);
+    }
    }else{
     // Read in the same task, before the browser can discard the back buffer.
     render();
@@ -248,6 +268,7 @@ export function filmDesk({$,gate,submit,canvas,save,setBusy,failed}){
  }
  $("photo").onclick=()=>exportCut(false);
  $("record").onclick=()=>exportCut(true);
+ $("frames").onclick=()=>exportCut(true,true);
  $("cancel-export").onclick=()=>{if(exporting){cancel();if(cut)render();}};
  return {open,close,stop,render,get current(){return current;},get playing(){return playing;},
   evidence:()=>cut?{from:cut.start,to:cut.end,verifiedThrough:cut.through,tick:current?.tick,

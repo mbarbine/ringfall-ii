@@ -18,6 +18,16 @@ Open **Camera cuts** in Film Studio. Choose a camera for the first shot, move th
 
 Playback and silent capture use the same tick boundaries. If a display frame would cross two cuts, the editor submits the first frame of each in order. Browsers can still drop encoded frames. A lens change resets camera tracking and the native shutter history without reallocating the whole film pipeline. Diagnostics include the visible shots and their camera values. Admission requires both renderers, trim and undo, actual export, unchanged bout and event history, layout and accessibility review. The default match desk, recorded tapes and room clocks have no dependency on this editor.
 
+### Render every frame
+
+Use **Save silent video** to record playback as it runs. For a frame count you can inspect, choose **Render every frame** in Film Studio when WebCodecs is available. This produces a silent VP8 WebM using the playback resolution. A still on Capture can have a larger resolution. Keep the tab visible. If the browser rejects the VP8 configuration, use the live recorder or a smaller profile.
+
+- Normal, ½ and ¼ speed encode every inclusive tick at 60, 30 and 15 frames per second. A trim of ticks 120 through 264 writes 145 frames at any of these speeds.
+- Export seeks the verified cut and copies the canvas before presentation. It waits for encoder capacity. Each camera boundary requests a key frame. The local WebM writer places a keyframe seek index ahead of the clusters and checks order, count, display flags and keyframe dimensions. Check the saved file separately for decodability and visual continuity.
+- **Cancel export**, tab hiding, loss of the renderer, an encoder error, a changed drawing buffer or a missing sample prevent a partial download. Output is limited to 481 frames, 64 MiB and three minutes of rendering. The live card, physical input list and event history remain paused. Playback exports never use the microphone, other tracks, a network muxer or a replay-library write.
+
+For a browser exercising both backends, set `FRWF_REQUIRE_WEBGPU=1` and `FRWF_REQUIRE_FRAME_EXPORT=1` and run `npx playwright test tests/browser/gpu-arena.spec.js --workers=1`. The attached WebMs include separate seek and luma measurements. Check the decoded count, dimensions, timestamps and keyframes independently with `ffprobe -v error -count_frames -show_streams -show_frames -of json FILE.webm`. A file with a valid header and missing pictures does not pass.
+
 ### Local bookings
 
 The Player and Opponent lists keep the original roster and the Chad versus Dale default. Both also offer the touring King of England and Queen of England from the [original card](../../src/royal-card.js). Each uses the supplied portrait and the same six-field design as the main game. These are singles bookings under the selected venue and difficulty. Choosing the touring pair does not enable the main game's special entrance or brawl format.
