@@ -154,3 +154,18 @@ node tools/renaissance/grip-overflow.mjs --verify "$PRIVATE/overflow"
 ```
 
 The second run reconstructs the bundle and both simulations and compares the bytes of `comparison.json`. Both commands return 1 on a regression or an unresolved refusal trial. The original declarations, repeated press IDs, receipt order, omitted-edge states and next action must stay intact. A correction requires exactly one changed tick at rejection, from held to released Guard, with every other state field identical. Changes to a clean branch, its defense, another move or any other tick are regressions. An uncorrected later-instance refusal stays held. These results cannot authorize a silent migration of older tapes.
+
+### Observe an Irish whip during recovery
+
+```sh
+node tools/renaissance/grip-overflow.mjs --whip --out "$PRIVATE/rope"
+node tools/renaissance/grip-overflow.mjs --whip --verify "$PRIVATE/rope"
+```
+
+The [second local profile](../../tools/renaissance/whip-profile.mjs) keeps the six grip overflow checks and tests an earlier decision about Run + Grab. In an ordinary two-person Irish whip the initiator recovers for twelve ticks. The ordinary queue can accept another Grab on the first eleven and cancel it one tick later because the partner is moving away. The first immediate busy refusal in the dense input study belongs to a subsequent missed Grab. That native case stays held.
+
+The comparison admits only a new physical Grab while the original opponent is still travelling outwards. It excludes the release tick, returning or corner throws, eliminations, equipment ownership, occupied queues, Guard, CPU decisions and a two-step margin before the rope. A rejected press gets its own receipt before target selection. It cannot become a pending action, update a tactical read or overwrite the previous action choice.
+
+The [follow-up study](../../tools/renaissance/whip-queue-study.mjs) keeps all 55 ticks of the original burst and recovery. It also runs single presses, different cadences and the actual recovery boundary. Every pattern has a simultaneous ordinary control that omits only the presses that the native rule queued and then canceled. It retains Run, direction, Guard and the later legal inputs. The comparison with this control excludes only press bookkeeping and feedback. The comparison with the original repetitions also tracks the old queue, intent and read differences. The two players, next actions, resources, timing and events must stay intact.
+
+The output lists `immediate` separately from the earlier `corrected` overflow results. Changing an adjudication changes replay state. The ordinary recordings, rooms, acceptance receipts, live UI and release bundle do not select this profile.

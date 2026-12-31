@@ -10,6 +10,8 @@ import {fresh,privateJob,limited,save,json} from '../dockyard/workspace.mjs';
 import {digest} from './standing-play-plan.mjs';
 import {gripBundle} from './grip-overflow-bundle.mjs';
 import {queueProfile} from './queue-profile.mjs';
+import {whipProfile} from './whip-profile.mjs';
+import {outboundStudy,outboundPatterns} from './whip-queue-study.mjs';
 import {contextIds} from './routes-context-cards.mjs';
 import {planContextPair} from './context-play-job.mjs';
 import {compareForecast} from './context-play-plan.mjs';
@@ -43,33 +45,63 @@ export function judgeOverflow(id,seat,base,candidate){
     original:summary(a),candidate:summary(b),originalSha256:digest(base),candidateSha256:digest(candidate)};
 }
 
+// A refusal on a different action cannot qualify the original whip.
+// The early refusal has a different duration. Compare its entire recovery
+// with the omission and independently repeat the original 55-tick burst.
+function judgeWhip(sample,plan,base,candidate,engine){
+  const a=base.result,b=candidate.result;
+  const series=outboundStudy(sample,plan,engine);
+  const allowed=['inputReceipts','inputReceiptSeq','inputFeedback','pressSerial','lastInputPressId'];
+  const ok=a.status==='held'&&a.reason==='busy'&&a.at===a.start+13&&a.refused&&!a.originalInstance&&
+    a.settled&&a.same&&!a.difference&&a.end.same&&a.through===a.start+55&&
+    a.start===b.start&&a.instance===b.instance&&same(a.edge,b.edge)&&b.seat===a.seat&&
+    b.status==='observed'&&b.reason==='target-changed'&&b.refused&&b.burst.length===1&&
+    b.at===a.start+1&&b.through===a.start+12&&b.originalInstance&&b.settled&&
+    b.same&&!b.difference&&b.end.same&&same(b.omitted,allowed)&&same(b.end.omitted,allowed)&&
+    candidate.trace.length===12&&base.trace.length===55&&
+    candidate.trace.every((r,i)=>r.tick===a.start+1+i)&&
+    !series.failed&&series.canceled>0;
+  return {status:ok?'immediate':'regression',ticks:base.trace.length,candidateTicks:candidate.trace.length,
+    original:summary(a),candidate:summary(b),originalSha256:digest(base),candidateSha256:digest(candidate),series};
+}
+
 export function evaluateOverflow(id,seat,engine){
-  ensure(engine.policy===queueProfile,'wrong profile');
+  ensure([queueProfile,whipProfile].includes(engine.policy),'wrong profile');
   const {held,sample,plans}=planContextPair(id,seat,true);
   if(held)return {id,seat,status:'excluded',held};
   const checks=plans.map(p=>({reply:p.reply,ticks:p.next,commands:digest(p.tape),states:digest(p.states),
     ...compareForecast(p,engine)}));
-  const trial=judgeOverflow(id,seat,comparePressure(sample,plans[0]),comparePressure(sample,plans[0],engine));
+  const baseline=comparePressure(sample,plans[0]),proposed=comparePressure(sample,plans[0],engine);
+  const trial=id==='whip'&&engine.policy===whipProfile?
+    judgeWhip(sample,plans[0],baseline,proposed,engine):judgeOverflow(id,seat,baseline,proposed);
   const failed=checks.some(r=>!r.origin||r.command!=null||r.state!=null||r.decision!=null);
   return {id,seat,checks,...trial,...(failed?{status:'regression'}:{})};
 }
 
 export function overflowSummary(revision,pin,rows){
-  ensure(pin.policy===queueProfile&&rows.length===contextIds.length*2&&
+  const paired=pin.policy===whipProfile;
+  ensure((pin.policy===queueProfile||paired&&/^[a-f0-9]{64}$/.test(pin.simulation))&&rows.length===contextIds.length*2&&
     rows.every((r,i)=>r.id===contextIds[Math.floor(i/2)]&&r.seat===i%2&&
-      ['excluded','held','corrected','unchanged','regression'].includes(r.status)),'incomplete inventory');
+      (paired&&r.id==='whip'?['immediate','regression']:
+        ['excluded','held','corrected','unchanged','regression']).includes(r.status)),'incomplete inventory');
+  const ropes=rows.filter(r=>r.id==='whip');
+  if(paired)ensure(ropes.length===2&&ropes.every(r=>r.series&&same(r.series.rows.map(t=>t.presses),outboundPatterns())&&
+    (r.status==='regression'||!r.series.failed&&r.series.rows.every(t=>!t.firstFault&&t.ticks===55&&same(t.issued,t.canceled)))),'incomplete rope series');
   const count=status=>rows.filter(r=>r.status===status).length;
   const checks=rows.flatMap(r=>r.checks??[]);
   return {schema:1,kind:'grip-overflow-comparison',revision,node:process.version,pin,baseRules:39,hz:60,
     branches:checks.length,ordinaryTicks:checks.reduce((n,c)=>n+c.ticks,0),
     pressureTicks:rows.reduce((n,c)=>n+(c.ticks??0),0),
+    ...(paired?{immediate:count('immediate'),candidatePressureTicks:rows.reduce((n,c)=>n+(c.candidateTicks??c.ticks??0),0),
+      patterns:ropes.reduce((n,r)=>n+r.series.rows.length,0),patternTicks:ropes.reduce((n,r)=>n+r.series.ticks,0),
+      avoidedCancellations:ropes.reduce((n,r)=>n+(r.status==='immediate'?r.series.canceled:0),0)}:{}),
     excluded:count('excluded'),unchanged:count('unchanged'),corrected:count('corrected'),
     regressions:count('regression'),held:count('held'),activationAllowed:false,recordingCompatible:false,
     releaseAuthorized:false,rows};
 }
 
 async function main(){
-  const {values:v}=parseArgs({options:{out:{type:'string'},verify:{type:'string'}}});
+  const {values:v}=parseArgs({options:{out:{type:'string'},verify:{type:'string'},whip:{type:'boolean'}}});
   ensure(!!v.out!==!!v.verify,'choose a new output or a directory to verify');
   const cwd=await realpath('.');
   const git=(...args)=>execFileSync('git',['--no-optional-locks',...args],{encoding:'utf8'}).trim();
@@ -79,7 +111,7 @@ async function main(){
   const clean=()=>assertCandidate(revision,git('rev-parse','HEAD'),git('status','--porcelain'));
   clean();
   const dir=v.verify?await privateJob(v.verify):await fresh(v.out);
-  const {engine,pin}=await gripBundle(),rows=[];
+  const {engine,pin}=await gripBundle(v.whip?whipProfile:queueProfile),rows=[];
   for(const id of contextIds)for(const seat of [0,1]){
     rows.push(evaluateOverflow(id,seat,engine));
     if(rows.length%50===0)console.log('Compared',rows.length,'seats');

@@ -11,7 +11,7 @@ const feedbackFields=new Set(['inputReceipts','inputReceiptSeq','inputFeedback',
 const snapshot=(m,seat)=>({...m,players:m.players.map((f,i)=>i!==seat?f:
   Object.fromEntries(Object.entries(f).filter(([field])=>!feedbackFields.has(field))))});
 
-function origin(sample,plan,engine){
+export function pressureStart(sample,plan,engine){
   const {card,clean,analysis}=sample,{seat}=card;
   const start=analysis.main.start;
   ensure(same(card,contextCard(card.id,seat))&&card.origin==='native'&&card.role!=='comparison'&&plan.status==='planned'&&!plan.arithmetic&&
@@ -71,7 +71,7 @@ export function comparePressure(sample,plan,engine,buttons=null){
 }
 
 function pressureTrial(sample,plan,engine,inspect,buttons){
-  const first=origin(sample,plan,engine),second=origin(sample,plan,engine);
+  const first=pressureStart(sample,plan,engine),second=pressureStart(sample,plan,engine);
   const {m,f,edge,advance}=first,{seat,id}=sample.card;
   const result={id,seat,start:m.tick,instance:f.actionInstance,edge,burst:[],status:'held'};
   for(let attempt=1;attempt<=30&&m.phase==='live'&&m.tick<1024;attempt++){
