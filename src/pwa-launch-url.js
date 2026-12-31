@@ -36,8 +36,8 @@ export function safeLaunchURL(value,origin) {
     if([...url.searchParams.values()].some(value=>value.length>120||controlCharacter.test(value)))return null;
     if(url.searchParams.has("room")&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.searchParams.get("room")))return null;
     // Film-room frame links use the same decimal tick syntax as startShot.
-    // Do not admit frame metadata for unrelated launch actions.
-    if(url.searchParams.has("frame")&&(!url.searchParams.get("film")||!/^\d{1,6}$/.test(url.searchParams.get("frame"))))return null;
+    // Do not admit frame metadata for unrelated launch actions or mix it with replay ticks.
+    if(url.searchParams.has("frame")&&(!url.searchParams.get("film")||url.searchParams.has("tick")||!/^\d{1,6}$/.test(url.searchParams.get("frame"))))return null;
     url.hash="";
     return url.href;
   } catch { return null; }
