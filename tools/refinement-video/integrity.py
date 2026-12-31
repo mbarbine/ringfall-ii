@@ -43,6 +43,14 @@ def _regular_reader(path: Path, mode: str, *, expected: os.stat_result | None = 
             yield reader
         if _file_identity(os.fstat(fd)) != _file_identity(opened):
             raise ValueError("Evidence file changed during read.")
+        # An unchanged descriptor can outlive a renamed or replaced parent.
+        # Confirm that the named evidence still identifies the bytes just read.
+        try:
+            current = path.lstat()
+        except OSError as error:
+            raise ValueError("Evidence path changed during read.") from error
+        if not stat.S_ISREG(current.st_mode) or _file_identity(current) != _file_identity(opened):
+            raise ValueError("Evidence path changed during read.")
     finally:
         os.close(fd)
 
@@ -151,9 +159,10 @@ def _reference_artifact(root: Path, relative: str, *, optional: bool = False, ob
         raise ValueError("Reference artifact could not be inspected.") from error
 
 
-def verify_reference(reference: Path, source: Path) -> dict:
-    # Keep an elapsed-time floor for this verification. A wall-clock correction
-    # must not restore time already consumed against the original deadline.
+def deadline_guard(check=None):
+    """Track the highest observed wall time plus elapsed monotonic time for one operation."""
+    # A wall-clock correction must not restore time already consumed against
+    # the original deadline. The guard is operation-local, not a persisted clock.
     anchor_tick = monotonic_ns()
     anchor_wall = datetime.now(timezone.utc)
 
@@ -161,13 +170,19 @@ def verify_reference(reference: Path, source: Path) -> dict:
         nonlocal anchor_tick, anchor_wall
         tick = monotonic_ns()
         if tick < anchor_tick:
-            raise ValueError("Reference verification monotonic clock moved backwards.")
+            raise ValueError("Evidence verification monotonic clock moved backwards.")
         projected = anchor_wall + timedelta(microseconds=(tick - anchor_tick) // 1000)
         wall = datetime.now(timezone.utc)
         if wall > projected:
             anchor_wall, anchor_tick = wall, tick
-        require_live(deadline, now=max(wall, projected))
+        (check or require_live)(deadline, now=max(wall, projected))
 
+    return check_deadline
+
+
+def verify_reference(reference: Path, source: Path, *, check_deadline=None) -> dict:
+    if check_deadline is None:
+        check_deadline = deadline_guard()
     inspected: dict[Path, tuple[int, int, int, int, int]] = {}
 
     def observe(path: Path) -> Path:

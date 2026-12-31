@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-from integrity import contained, digest, inventory, load_json, require_live, verify_inventory, verify_inventory_identity, verify_reference, write_json
+from integrity import contained, deadline_guard, digest, inventory, load_json, require_live, verify_inventory, verify_inventory_identity, verify_reference, write_json
 
 SCHEMA = "frwf2.video-combat.job.v2"
 
@@ -36,7 +36,7 @@ def fingerprint(inputs: dict) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
+def validate_job_receipt(job: dict, *, completed: bool = False, check_deadline=None) -> set[str]:
     if not isinstance(job, dict) or job.get("schema") != SCHEMA:
         raise ValueError("Unknown job schema.")
     inputs = job.get("inputs")
@@ -48,13 +48,15 @@ def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
         raise ValueError("Job input receipt does not match its fingerprint.")
     if not isinstance(job.get("expires_at"), str) or job["expires_at"] != inputs["expires_at"]:
         raise ValueError("Job lifetime must match the original input receipt.")
-    require_live(job["expires_at"])
-    expected = {"video", "motion", "review"}
+    (check_deadline or require_live)(job["expires_at"])
+    order = ["video", "motion"]
     native_identity = inputs["native_manifest_sha256"]
     if native_identity is not None:
         if not isinstance(native_identity, str) or len(native_identity) != 64 or any(c not in "0123456789abcdef" for c in native_identity):
             raise ValueError("Native source manifest identity is invalid.")
-        expected |= {"native", "comparison"}
+        order.extend(["native", "comparison"])
+    order.append("review")
+    expected = set(order)
     stages = job.get("stages")
     if not isinstance(stages, dict) or not set(stages).issubset(expected):
         raise ValueError("Job contains an unknown stage.")
@@ -71,6 +73,13 @@ def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
             raise ValueError("Stage is incomplete.")
         if stage["status"] == "complete" and (not isinstance(stage.get("artifacts"), dict) or not stage["artifacts"]):
             raise ValueError("Completed stage has no artifact receipt.")
+    # A resumable receipt can describe only a completed prefix and at most
+    # one unfinished tail. Never reuse descendants of rebuilt evidence.
+    predecessor_complete = True
+    for name in order:
+        if name in stages and not predecessor_complete:
+            raise ValueError("Job stage dependency is missing or incomplete.")
+        predecessor_complete = name in stages and stages[name]["status"] == "complete"
     return expected
 
 
@@ -79,6 +88,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
              native_manifest: Path | None = None, profiles: list[str] | None = None,
              support_hints_path: Path | None = None, comparison_clip_id: str | None = None,
              comparison_binding_path: Path | None = None) -> dict:
+    check_deadline = deadline_guard(require_live)
     source, reference, baseline, out = (p.resolve() for p in [source, reference, baseline, out])
     # Reject overlapping inputs before reading any private artifacts. Resume may
     # remove a partial stage tree, so inputs cannot reside beneath the output.
@@ -89,16 +99,16 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         raise ValueError("Output must not contain or overwrite its inputs.")
     if native_repo is not None and out.is_relative_to(native_repo.resolve()):
         raise ValueError("Private generated evidence must be outside the Git repository.")
-    original = verify_reference(reference, source)
+    original = verify_reference(reference, source, check_deadline=check_deadline)
     expires = original["private_raw_reference_delete_no_later_than_utc"]
-    require_live(expires)
+    check_deadline(expires)
 
     def live_read(reader, *args):
         # Fingerprinting can be expensive; do not start another input read
         # or create a job after the original private-data deadline.
-        require_live(expires)
+        check_deadline(expires)
         value = reader(*args)
-        require_live(expires)
+        check_deadline(expires)
         return value
 
     if (native_repo is None) != (native_manifest is None):
@@ -138,7 +148,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
               "native_manifest_sha256": live_read(digest, native_manifest) if native_manifest else None,
               "comparison": comparison}
     identity = fingerprint(inputs)
-    require_live(expires)
+    check_deadline(expires)
     path = out / "job.json"
     # Probe tools before creating a new private job, but classify the output
     # again under the writer lock. Another process may finish initialization
@@ -147,19 +157,19 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
     if not existing:
         baseline_revision = live_read(load_json, baseline)["revision"]
         versions = live_read(tool_versions)
-        require_live(expires)
+        check_deadline(expires)
         out.mkdir(parents=True, exist_ok=True, mode=0o700)
     lock = out / ".running"
     fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
         os.close(fd)
-        require_live(expires)
+        check_deadline(expires)
         occupied = any(entry != lock for entry in out.iterdir())
         if occupied:
             if not resume or not path.is_file():
                 raise FileExistsError("Use a new output directory, or --resume for a matching job.")
             job = live_read(load_json, path)
-            validate_job_receipt(job)
+            validate_job_receipt(job, check_deadline=check_deadline)
             if job.get("input_fingerprint") != identity or job["inputs"] != inputs:
                 raise ValueError("Resume inputs, code, settings, or lifetime changed; start a new job.")
         else:
@@ -181,11 +191,11 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
     def check_stage_evidence():
         # Bind job completion to all earlier stage observations without hashing
         # the private artifact bytes again. This is not an atomic snapshot.
-        require_live(expires)
+        check_deadline(expires)
         for observed in observed_stages:
-            require_live(expires)
+            check_deadline(expires)
             verify_inventory_identity(observed)
-        require_live(expires)
+        check_deadline(expires)
 
     def stage(name: str, action):
         nonlocal active_stage
@@ -195,7 +205,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         target = out / name
         if previous and previous.get("status") == "complete":
             observed = verify_inventory(target, previous["artifacts"])
-            require_live(expires)
+            check_deadline(expires)
             observed_stages.append(observed)
             check_stage_evidence()
             reused = {**previous, "last_access": "reused_after_checksum_verification"}
@@ -216,11 +226,11 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         check_stage_evidence()
         start = time.monotonic()
         result = action(target)
-        require_live(expires)
+        check_deadline(expires)
         elapsed = round(time.monotonic()-start, 3)
         observed = {}
         artifacts = inventory(target, _observed=observed)
-        require_live(expires)
+        check_deadline(expires)
         if not artifacts:
             raise ValueError("Completed stage has no artifact receipt.")
         observed_stages.append(observed)
@@ -288,6 +298,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
 
 
 def verify_job(out: Path) -> dict:
+    check_deadline = deadline_guard(require_live)
     path = out / "job.json"
     lock = out / ".running"
 
@@ -313,18 +324,18 @@ def verify_job(out: Path) -> dict:
 
     check_identity()
     job = load_json(path)
-    validate_job_receipt(job, completed=True)
+    validate_job_receipt(job, completed=True, check_deadline=check_deadline)
     check_identity()
     observations = []
     for name, stage in job["stages"].items():
-        require_live(job["expires_at"])
+        check_deadline(job["expires_at"])
         observations.append(verify_inventory(out/name, stage["artifacts"]))
         check_identity()
     for observed in observations:
-        require_live(job["expires_at"])
+        check_deadline(job["expires_at"])
         verify_inventory_identity(observed)
     check_identity()
-    require_live(job["expires_at"])
+    check_deadline(job["expires_at"])
     return {"status": "verified", "stages": len(job["stages"]), "input_fingerprint": job["input_fingerprint"],
             "expires_at": job["expires_at"], "verification_scope": "recorded_job_structure_and_stage_artifact_bytes",
             "input_sources_rechecked": False, "runtime_execution_replayed": False}
