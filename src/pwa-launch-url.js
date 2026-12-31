@@ -38,6 +38,8 @@ export function safeLaunchURL(value,origin) {
     // Film-room frame links use the same decimal tick syntax as startShot.
     // Do not admit frame metadata for unrelated launch actions or mix it with replay ticks.
     if(url.searchParams.has("frame")&&(!url.searchParams.get("film")||url.searchParams.has("tick")||!/^\d{1,6}$/.test(url.searchParams.get("frame"))))return null;
+    // An explicitly requested frame camera must be supported by film-room startShot.
+    if(url.searchParams.has("frame")&&url.searchParams.has("angle")&&!/^(?:auto|side|reverse|high|tight)$/i.test(url.searchParams.get("angle")))return null;
     url.hash="";
     return url.href;
   } catch { return null; }
