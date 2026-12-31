@@ -10,7 +10,9 @@ class Element {
   children=[];dataset={};value="";open=false;
   append(...items){this.children.push(...items);}
   replaceChildren(){this.children=[];}
-  addEventListener(){}
+  listeners=new Map();
+  addEventListener(type,fn){this.listeners.set(type,fn);}
+  emit(type){this.listeners.get(type)?.({});}
   setAttribute(k,v){this[k]=v;}
   getAttribute(k){return this[k];}
   showModal(){this.open=true;}
@@ -158,4 +160,25 @@ test("a failed download click releases its URL and allows retry",async t=>{
   assert.deepEqual(revoked,[created[0].url]);assert.match(h.$("status").textContent,/download/i);
   click.mock.restore();h.tap("save");assert.equal(created.length,2);
   assert.match(h.$("status").textContent,/Download requested/);
+});
+
+// Native dialog.close() queues a close event independently of the controller.
+test("native dialog closure retires screenshots, downloads and pending submission",async t=>{
+  const {h,created,revoked}=downloadHost(t);let finish,signal;
+  t.mock.method(globalThis,"fetch",(_url,opts)=>{signal=opts.signal;return new Promise(resolve=>{finish=resolve;});});
+  await h.tap("open");h.select();h.tap("save");const pending=h.tap("send");
+  h.$("panel").close();h.$("panel").emit("close");
+  assert.deepEqual(revoked,created.map(x=>x.url));assert.equal(signal.aborted,true);cleared(h);
+  finish(Response.json({id:"a".repeat(64)},{status:201}));await pending;cleared(h);
+});
+test("a closed dialog cannot submit before its queued close event",async t=>{
+  const h=host(t);let sends=0;
+  t.mock.method(globalThis,"fetch",async()=>{sends++;throw Error("unexpected fetch");});
+  await h.tap("open");h.select();h.$("panel").close();
+  await h.tap("send");assert.equal(sends,0);cleared(h);
+});
+test("a queued close event cannot retire a reopened dialog",async t=>{
+  const h=host(t);await h.tap("open");h.close();h.replace();await h.tap("open");
+  h.$("panel").emit("close");assert.equal(h.$("panel").open,true);
+  assert.equal(h.$("views").children.length,1);
 });

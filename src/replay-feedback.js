@@ -93,11 +93,14 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   }
   function close(){clear();panel.close();}
   panel.addEventListener("cancel",e=>{e.preventDefault();close();});
+  // Native closure can bypass our close button. A queued event from a prior
+  // dialog must not retire a replacement that is already open.
+  panel.addEventListener("close",()=>{if(!panel.open)clear();});
   panel.addEventListener("keydown",e=>e.stopPropagation());
   $("close").onclick=close;
 
   function active(s){
-    if(!s||s!==session)return false;
+    if(!s||s!==session||!panel.open)return false;
     const c=current();
     return !!c&&s.shot===c.shot&&s.clip===c.clip&&
       s.meta.expires>Date.now()&&s.shot.tick===s.meta.tick&&!s.shot.playing&&
