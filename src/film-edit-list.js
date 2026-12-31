@@ -2,7 +2,8 @@
 // A portable edit decision list for recorded exhibition highlights, not a video file.
 import {makeHighlightClip,highlightFrame,highlightTickCost,exhibitionLink,resolveSharedHighlight} from "./highlight-desk.js";
 const round=n=>Math.round(n*1000)/1000;
-const cardText=value=>typeof value==="string" && value.trim().length>0;
+// URLSearchParams replaces isolated UTF-16 surrogates, changing recorded identity.
+const cardText=value=>typeof value==="string" && value.trim().length>0 && !/[\ud800-\udfff]/u.test(value);
 const cardId=value=>cardText(value) || (Number.isSafeInteger(value) && value>=0);
 // An incomplete card would be reconstructed using defaults, not the recorded bout.
 function validRecordedCard(card){
