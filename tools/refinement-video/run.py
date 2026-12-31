@@ -49,12 +49,14 @@ def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
     if not isinstance(job.get("expires_at"), str) or job["expires_at"] != inputs["expires_at"]:
         raise ValueError("Job lifetime must match the original input receipt.")
     require_live(job["expires_at"])
-    expected = {"video", "motion", "review"}
+    order = ["video", "motion"]
     native_identity = inputs["native_manifest_sha256"]
     if native_identity is not None:
         if not isinstance(native_identity, str) or len(native_identity) != 64 or any(c not in "0123456789abcdef" for c in native_identity):
             raise ValueError("Native source manifest identity is invalid.")
-        expected |= {"native", "comparison"}
+        order.extend(["native", "comparison"])
+    order.append("review")
+    expected = set(order)
     stages = job.get("stages")
     if not isinstance(stages, dict) or not set(stages).issubset(expected):
         raise ValueError("Job contains an unknown stage.")
@@ -71,6 +73,13 @@ def validate_job_receipt(job: dict, *, completed: bool = False) -> set[str]:
             raise ValueError("Stage is incomplete.")
         if stage["status"] == "complete" and (not isinstance(stage.get("artifacts"), dict) or not stage["artifacts"]):
             raise ValueError("Completed stage has no artifact receipt.")
+    # A resumable receipt can describe only a completed prefix and at most
+    # one unfinished tail. Never reuse descendants of rebuilt evidence.
+    predecessor_complete = True
+    for name in order:
+        if name in stages and not predecessor_complete:
+            raise ValueError("Job stage dependency is missing or incomplete.")
+        predecessor_complete = name in stages and stages[name]["status"] == "complete"
     return expected
 
 

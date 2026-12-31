@@ -436,5 +436,54 @@ class StageExpiryTests(unittest.TestCase):
         receipt = integrity.load_json(self.out / 'job.json')
         self.assertEqual(receipt['stages']['video']['status'], 'failed')
 
+    def test_resume_rejects_completed_descendant_of_failed_stage(self):
+        receipt = self.execute()
+        receipt['status'] = 'failed'
+        receipt['stages']['motion']['status'] = 'failed'
+        integrity.write_json(self.out / 'job.json', receipt)
+        before = (self.out / 'job.json').read_bytes()
+        self.actions.clear()
+        with self.assertRaisesRegex(ValueError, 'stage dependency'):
+            self.execute(resume=True)
+        self.assertEqual(self.actions, [])
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+        self.assertFalse((self.out / '.running').exists())
+
+    def test_resume_rejects_missing_predecessor_of_completed_stage(self):
+        receipt = self.execute()
+        receipt['status'] = 'failed'
+        del receipt['stages']['motion']
+        shutil.rmtree(self.out / 'motion')
+        integrity.write_json(self.out / 'job.json', receipt)
+        before = (self.out / 'job.json').read_bytes()
+        self.actions.clear()
+        with self.assertRaisesRegex(ValueError, 'stage dependency'):
+            self.execute(resume=True)
+        self.assertEqual(self.actions, [])
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+
+    def test_native_comparison_requires_completed_native_predecessor(self):
+        receipt = self.execute()
+        receipt['status'] = 'failed'
+        receipt['inputs']['native_manifest_sha256'] = 'a' * 64
+        receipt['input_fingerprint'] = run.fingerprint(receipt['inputs'])
+        del receipt['stages']['review']
+        receipt['stages']['native'] = {'status': 'running'}
+        receipt['stages']['comparison'] = receipt['stages']['motion'].copy()
+        with self.assertRaisesRegex(ValueError, 'stage dependency'):
+            run.validate_job_receipt(receipt)
+
+    def test_resume_recovers_valid_incomplete_tail(self):
+        with patch.object(sys.modules['motion'], 'run_motion', side_effect=RuntimeError('fixture failure')):
+            with self.assertRaisesRegex(RuntimeError, 'fixture failure'):
+                self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['stages']['motion']['status'], 'failed')
+        self.assertEqual(self.actions, ['video'])
+        resumed = self.execute(resume=True)
+        self.assertEqual(self.actions, ['video', 'motion', 'review'])
+        self.assertEqual(resumed['status'], 'complete')
+        self.assertEqual(run.verify_job(self.out)['status'], 'verified')
+
 if __name__ == '__main__':
     unittest.main()
