@@ -1,4 +1,4 @@
-// Build only the machine-observed stage portion of the existing F ledger.
+// Build machine-observed stage evidence, plus optional native standing cases.
 // The independent checker is the sole source of the resulting counts.
 import {spawnSync} from 'node:child_process';
 import {lstat,realpath,mkdtemp} from 'node:fs/promises';
@@ -128,7 +128,7 @@ export function assemble(source,now,identity,rows){
       testGuide:'docs/USER-TESTING-EXPECTATIONS.md'}};
 }
 
-export async function review({revision,run,supplement,out,root=base}){
+export async function review({revision,run,supplement,standing,out,root=base}){
   const {record,source:sha256,cwd,verify}=await readStageFiles({revision,run,root});
   const source=candidateSource(cwd,revision);
   const now=new Date().toISOString();
@@ -153,6 +153,16 @@ export async function review({revision,run,supplement,out,root=base}){
   verify();
   await save(ref,identity);
   const receipt=assemble(source,now,{reference:relative(cwd,ref),sha256:hash(identity)},rows);
+  if(standing){
+    ensure(await realpath(base)===cwd&&record.node===process.version,'use the pinned runner and Node for standing cases');
+    const {standingReceipts}=await import('./standing-receipts.mjs');
+    const fragment=await standingReceipts(standing,source);
+    receipt.moves.push(...fragment.moves);
+    receipt.evidence.push(...fragment.evidence);
+    receipt.blockers.push(...fragment.blockers);
+    receipt.createdAt=new Date().toISOString();
+    await save(join(target,'standing.json'),json(fragment.summary));
+  }
   const path=join(target,'stabilization.json');
   await save(path,json(receipt));
   const answer=spawnSync(process.execPath,['tools/check-stabilization-batches.mjs','--revision',revision,
@@ -168,7 +178,7 @@ export async function review({revision,run,supplement,out,root=base}){
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   try{
     const {values}=parseArgs({options:{revision:{type:'string'},root:{type:'string'},run:{type:'string'},
-      supplement:{type:'string'},out:{type:'string'}}});
+      supplement:{type:'string'},standing:{type:'string'},out:{type:'string'}}});
     const result=await review(values);
     console.log(json(result).trimEnd());
     process.exitCode=1;

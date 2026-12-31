@@ -127,6 +127,11 @@ export function assessPlay(card,r,plan=null,guard=false){
     need(guard?plan.guardAt===card.tick+1&&r.events.some(e=>e.tick===card.tick&&e.slot===1-seat&&
       e.type==='keydown'&&e.code==='KeyI'):!r.events.some(e=>e.slot!==seat),'defense');
     need(patch(r.skin,g,at),'contact-patch');
+    const recoveryM=shape?motion(frames,seat,at,planned?.ready):null;
+    const phases=[card.tick+1,at,at+3,planned?.ready,next?.start?.tick];
+    need(recoveryM>.001&&same(r.shots.map(s=>s.tick),phases)&&
+      [planned?.ready,planned?.ready+1].every(t=>same(frames.find(f=>f.tick===t)?.modes,['ready','ready']))&&
+      frames.at(-1)?.modes[seat]==='attack','rendered-recovery');
     const first=Math.max(1,card.tick-4);
     need(frames.length===r.ticks-first+1&&frames.every((f,j)=>f.tick===first+j&&f.poseTick===f.tick&&
       f.ndc.length===2&&f.ndc.every(points=>points.length===3&&points.every(inFrame)))&&

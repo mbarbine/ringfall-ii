@@ -98,6 +98,7 @@ test('trusted desktop and mobile events reach real WebGL submissions and two-sea
           r=>r.events[0].trusted=false,r=>r.events.pop(),r=>r.tape[0].value.raw[0].x=1,
           r=>r.replayed[1]='altered',r=>r.decisions[0]='altered',r=>r.opening.options.seed++,
           r=>r.skin.gapM=.3,r=>r.skin.ndc[0][0]=2,r=>r.frames.pop(),
+          r=>r.shots[3].tick--,r=>r.frames.at(-2).modes[0]='attack',
           r=>r.shots[1].sha256='altered',r=>r.trace.rows[0].start.instance++,
           r=>r.trace.rows[0].results[0].reaction.reacted=false,r=>r.trace.rows.at(-1).pressId=1
         ]){

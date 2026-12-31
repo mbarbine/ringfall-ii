@@ -44,7 +44,7 @@ The browser compares the complete serialized state against a second match fed th
 
 The [job](../../tools/renaissance/standing-play-job.mjs) binds the schedule to the revision and Node version. It also verifies the browser version, WebGL renderer and pixel ratio. Each branch is an immutable, owner-only checkpoint capped at 1 MiB, with a SHA-256 digest. Desk cases use suffix `-0.json`. For the local page, suffixes `-0.json` and `-1.json` identify the hit and Guard attempts. Each checkpoint's `payload.shots` holds aspect-correct JPEG canvas copies and individual hashes. Entry, contact and reaction images come from the same submitted frames as the rig observations. The local page adds ready and follow-up frames. Retain failures privately and start a fresh directory for changed sources or damaged evidence.
 
-`summary.json` keeps the desk observations, ordinary and Exhibition pairs, missing IDs for each seat, shared IDs and cross-engine holds separate. Browser event trust describes Chromium dispatch. Canvas captures precede physical display composition. Projected landmarks and vertex distances do not prove occlusion-free contact, penetration depth, camera quality, hardware touch, audio or latency. The separate page supplies no proof that its host controls exist on the desk. No receipt changes F qualification, user review or release status.
+`summary.json` keeps the desk observations, ordinary and Exhibition pairs, missing IDs for each seat, shared IDs and cross-engine holds separate. Browser event trust describes Chromium dispatch. Canvas captures precede physical display composition. Projected landmarks and vertex distances do not prove occlusion-free contact, penetration depth, camera quality, hardware touch, audio or latency. The separate page supplies no proof that its host controls exist on the desk. The job itself does not update F qualification, user review or release status.
 
 ```sh
 node --test --test-concurrency=1 tests/renaissance-standing-play.test.js
@@ -118,3 +118,19 @@ node tools/renaissance/strike-side-study.mjs --scope extended --out "$PRIVATE/ce
 Node discovers the ordinary and alternate direction schedules separately. Whenever the delivered packets differ, the study preserves both and replays each unmodified in Node and Chromium. The report counts input and packet differences per branch and comparisons per recording. It separates full state history, decision history and the narrower control trace of player actions, receipts and events. Counts refer to recordings containing at least one difference. A single changed command can affect many subsequent frames.
 
 The [wear observation](../../tools/renaissance/strike-side.mjs) keeps leg targets intact. For a non-leg strike within eight floating-point epsilons of the center line, it compares the current strict sign check, a tie resolved to side one and equal weighting. The ordinary and isolated angle arithmetic each run all three policies. Resolving a tie can change how much existing wear contributes to contact, which can affect stun and when a follow-up command is legal. Zero cross-runtime differences alone cannot authorize a rule change. Check `fromNative` for the cost to ordinary recordings. The study grants no keyboard, rendering, performance or qualification credit.
+
+## Detached move evidence
+
+Run the ordinary schedule and its verifier with the same Node version, revision and clean checkout as the [stage review](QUALIFICATION-MATRIX.md). Use a new private directory outside the checkout. Allow one browser job at a time.
+
+```sh
+node tools/renaissance/standing-play-job.mjs --scope extended --seeds 256 --out "$PRIVATE/standing"
+node tools/renaissance/standing-play-job.mjs --resume "$PRIVATE/standing" --verify
+node tools/renaissance/stabilization-review.mjs --revision "$REV" --run "$RUN" --supplement "$EXTRA" --standing "$PRIVATE/standing" --out "$PRIVATE/engineering"
+```
+
+The [reader](../../tools/renaissance/standing-receipts.mjs) regenerates the plan, replays the entire job and checks the immutable summary. It refuses missing times, other versions, optional books and isolated arithmetic. A spot check or an interrupted run cannot represent a completed schedule. Desk attempts stay separate. For a standing move it needs each seat’s hit and Guard, the same command prefix, identical state digests across both engines, distinct submitted frames on the exact phase ticks, both players ready for two samples, visible recovery motion and the accepted next Punch. Failed or single-seat cases remain in the private index.
+
+The [refusal fork](../../tools/renaissance/standing-pressure.mjs) reopens each authority match from the same seed. After the observed start it sends another copy of the delivered command with a fresh ID each tick against Guard until the queue rejects it. A second match omits just that final edge. Compare spending, damage, positions, actions, queued entries, score and events through the first following action or an empty ready state. Record changes to tactical read history separately. This is an admission limit test, with no claim about physical input rate or network delay.
+
+Each complete move has one private file with its scripts, command schedules, four browser observations, image bytes, state digests and both refusal comparisons. The unchanged checker verifies the file hash and committed references for the authority, browser and rendered layers. Keep the ignored `test-results/standing-*` folder with the detached receipt. `standing.json` in the review directory points to the index. The command still returns 1 with open review or missing criteria. The reader cannot close batches, approve release or invite user testing.

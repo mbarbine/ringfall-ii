@@ -49,6 +49,43 @@ async function immutable(file,value,required){
   }
 }
 
+export function studyFor({revision,scope,seeds,plan,bundle,book}){
+  return {kind:'standing-play',schema:1,revision,node:process.version,plan:digest(plan),scope,seeds,
+    rules:39,hz:60,port:4206,graphics:'performance',
+    ...(bundle?{schema:2,kind:'standing-direction',arithmetic:bundle.pin,activationAllowed:false}:{}),
+    ...(book?{schema:2,kind:'standing-book',book,activationAllowed:false}:{})};
+}
+
+export async function examinePlay({card,dir,job,scripts,bundle,collect,clean}){
+  const identify=(r,required)=>immutable(join(dir,'engine.json'),{browser:r.browser,renderer:r.graphics.renderer,
+    version:r.graphics.version,deviceScaleFactor:r.graphics.dpr},required);
+  const plans=card.host==='desk'?[null]:[false,true].map(guard=>forecast(scripts[card.trial],card.beat,guard,bundle));
+  const receipts=[];
+  for(const [i,p] of plans.entries()){
+    const key=digest([job,card,i,p&&digest(p)]),file=join(dir,card.key+'-'+i+'.json');
+    let receipt=await recover(file,key);
+    if(!receipt){
+      if(!collect)throw Error('Missing browser receipt '+card.key+' '+i);
+      receipt=JSON.parse(json(sealPlay(await collect(card,p))));
+      receipt.observedAt=new Date().toISOString();
+      clean();
+      await identify(receipt,false);
+      await checkpoint(file,key,receipt);
+    }else await identify(receipt,true);
+    receipts.push(receipt);
+  }
+  const row=comparePlay(card,receipts,plans);
+  if(bundle){
+    row.reference=plans.map((p,i)=>{
+      const native=forecast(scripts[card.trial],card.beat,!!i);
+      return {inputChanged:digest(p.strokes)!==digest(native.strokes),packetChanged:digest(p.tape)!==digest(native.tape),
+        stateChanged:digest(p.states)!==digest(native.states),decisionChanged:digest(p.decisions)!==digest(native.decisions)};
+    });
+    if(row.reference.some(r=>r.inputChanged||r.packetChanged))row.status='held';
+  }
+  return {card,row,receipts,plans};
+}
+
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},scope:{type:'string'},
     seeds:{type:'string'},pick:{type:'string'},shard:{type:'string'},'plan-only':{type:'boolean'},
@@ -76,10 +113,7 @@ async function main(){
   const plan=planPlay(scope,seeds,v.book),scripts=playScripts(scope,seeds,v.book);
   if(v.book&&plan.cases.length!==2)throw Error('Lead Cross discovery is incomplete.');
   if(bundle)plan.cases=plan.cases.filter(c=>c.host==='harness');
-  const job={kind:'standing-play',schema:1,revision,node:process.version,plan:digest(plan),scope,seeds,
-    rules:39,hz:60,port:4206,graphics:'performance',
-    ...(bundle?{schema:2,kind:'standing-direction',arithmetic:bundle.pin,activationAllowed:false}:{}),
-    ...(v.book?{schema:2,kind:'standing-book',book:v.book,activationAllowed:false}:{})};
+  const job=studyFor({revision,scope,seeds,plan,bundle,book:v.book});
   const shard=v.shard&&shardOf(v.shard);
   const selected=plan.cases.filter((c,i)=>v.additional?c.additional:v.pick?c.key===v.pick||c.move===v.pick:!shard||shard(i));
   if(v.pick&&!selected.length)throw Error('No planned standing attempt for this key.');
@@ -90,33 +124,9 @@ async function main(){
     discoveryGaps:plan.missing.map(m=>m.length),stickCases:plan.cases.filter(c=>c.pointer).length}).trim());
   if(v['plan-only'])return;
   const rows=[];
-  const identify=(r,required)=>immutable(join(dir,'engine.json'),{browser:r.browser,renderer:r.graphics.renderer,
-    version:r.graphics.version,deviceScaleFactor:r.graphics.dpr},required);
   async function run(collect){
     for(const card of selected){
-      const plans=card.host==='desk'?[null]:[false,true].map(guard=>forecast(scripts[card.trial],card.beat,guard,bundle));
-      const receipts=[];
-      for(const [i,p] of plans.entries()){
-        const key=digest([job,card,i,p&&digest(p)]),file=join(dir,card.key+'-'+i+'.json');
-        let receipt=await recover(file,key);
-        if(!receipt){
-          if(!collect)throw Error('Missing browser receipt '+card.key+' '+i);
-          receipt=JSON.parse(json(sealPlay(await collect(card,p))));
-          clean();
-          await identify(receipt,false);
-          await checkpoint(file,key,receipt);
-        }else await identify(receipt,true);
-        receipts.push(receipt);
-      }
-      const row=comparePlay(card,receipts,plans);
-      if(bundle){
-        row.reference=plans.map((p,i)=>{
-          const native=forecast(scripts[card.trial],card.beat,!!i);
-          return {inputChanged:digest(p.strokes)!==digest(native.strokes),packetChanged:digest(p.tape)!==digest(native.tape),
-            stateChanged:digest(p.states)!==digest(native.states),decisionChanged:digest(p.decisions)!==digest(native.decisions)};
-        });
-        if(row.reference.some(r=>r.inputChanged||r.packetChanged))row.status='held';
-      }
+      const {row}=await examinePlay({card,dir,job,scripts,bundle,collect,clean});
       rows.push(row);
       console.log(json(row).trim());
     }
