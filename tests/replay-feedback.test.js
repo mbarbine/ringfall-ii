@@ -86,6 +86,32 @@ test("the dedicated feedback budget limits retries even when the body is unchang
   for(let i=0;i<12;i++)assert.equal((await feedbackRoute(post(r),env)).status,201);
   assert.equal((await feedbackRoute(post(r),env)).status,429);
 });
+test("an accepted report notifies the configured review address. Images stay in the inbox",async()=>{
+  const {env}=environment(),r=example(),sent=[];
+  env.FEEDBACK_EMAIL="fear@muse.ai";
+  env.FEEDBACK_MAIL={send:async message=>{sent.push(message);}};
+  const res=await feedbackRoute(post(r),env);
+  assert.equal(res.status,201);
+  const receipt=await res.json();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].to,"fear@muse.ai");
+  assert.match(sent[0].subject,/Bin crumples · F 256/);
+  assert.match(sent[0].text,new RegExp("Receipt: "+receipt.id));
+  assert.match(sent[0].text,/Body overlap, Impact looked fake/);
+  assert.ok(!sent[0].text.includes("data:image"));
+});
+test("a failing or unconfigured delivery never changes the intake answer",async()=>{
+  const {env}=environment(),r=example();
+  let calls=0;
+  env.FEEDBACK_MAIL={send:async()=>{calls++;}};
+  assert.equal((await feedbackRoute(post(r),env)).status,201);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,0);
+  env.FEEDBACK_EMAIL="fear@muse.ai";
+  env.FEEDBACK_MAIL={send:async()=>{throw Error("mail down");}};
+  assert.equal((await feedbackRoute(post({...r,note:"second"}),env)).status,201);
+});
 
 import {backlog,compare,triage} from "../tools/replay-review.mjs";
 test("the flagged review queue contains grapples and mat actions without overwriting per-move verdicts",()=>{
@@ -135,4 +161,22 @@ test("landmark outliers signal a framing review only and are excluded from room 
   const [row]=triage([r]);
   assert.equal(row.croppedViews,1);assert.equal(row.trainingEligible,false);
   assert.equal(validReport({...r,online:true}),false);
+});
+
+test("schema 2 carries the last recorded event as prior context, never as the frame's own",()=>{
+  const meta=describeReplay({shot:{tick:300,angle:2,impact:297,start:220,end:353},clip:{},
+    frame:{events:[{t:250,type:"throw",move:"slam",outcome:"down"},{t:299,type:"strike",move:"punch",outcome:"hit"}],
+      players:[{id:"chad"},{id:"dale"}],options:{mode:"singles",venue:"dome",seed:11},version:39},
+    build:"a".repeat(40),online:false,blood:true,reduced:false,quality:"high"},"human");
+  assert.equal(meta.schema,2);
+  assert.equal(meta.event,"unknown");assert.equal(meta.outcome,"unknown");
+  assert.deepEqual(meta.lastEvent,{tick:299,type:"strike",move:"punch",outcome:"hit"});
+  const report={...meta,views:capturePlan({tick:300,angle:2,start:220,end:353},true).map(v=>
+    ({...v,width:512,height:900,image,landmarks:[],camera:Array(8).fill(1)})),
+    rating:null,note:"Legs",tags:["physics"]};
+  assert.equal(validReport(report),true);
+  assert.equal(validReport({...report,lastEvent:{...meta.lastEvent,tick:301}}),false);
+  assert.equal(validReport({...report,lastEvent:null}),true);
+  const {lastEvent,...rest}=report;
+  assert.equal(validReport({...rest,schema:1}),true);
 });

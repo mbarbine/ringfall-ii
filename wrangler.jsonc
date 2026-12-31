@@ -6,6 +6,10 @@
   "triggers": { "crons": ["0 */6 * * *"] },
   "routes": [{ "pattern": "frwf2.ja1.io", "custom_domain": true }],
   "ai": { "binding": "AI" },
+  // Match feedback delivery: accepted reports also notify this review
+  // address (edge/replay-feedback.js). The private inbox stays the record.
+  "vars": { "FEEDBACK_EMAIL": "fear@muse.ai" },
+  "send_email": [{ "name": "FEEDBACK_MAIL" }],
   "compatibility_date": "2026-12-01",
   // Keep source-map uploads opt-in while enabling invocation diagnostics.
   "upload_source_maps": false,

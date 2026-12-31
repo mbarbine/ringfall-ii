@@ -93,3 +93,41 @@ test("feedback freezes the displayed tick. Expansion, retry, explicit submit and
   assert.equal(agent.views.length,7);assert.equal(sent.length,2);
   }finally{controller.close();}
 });
+test("typed feedback survives a closed panel and is cleared only by delivery",async t=>{
+  const get=host(t),{film}=makeReel("punch"),clip=film.best;
+  const tools=transport(()=>shot,()=>{},()=>{}),shot=tools.start(clip,null),sent=[];
+  Object.assign(shot,{tick:20.2,rate:.125,loop:true,angle:2});
+  const controller=installReplayFeedback({
+    freeze:tools.freeze,restore:()=>{},
+    current:()=>({shot,clip,frame:film.at(shot.tick),quality:"cinema",reduced:false,online:false,blood:true}),
+    draw:()=>({canvas:{width:375,height:690},camera:{position:{toArray:()=>[0,0,1]},
+      quaternion:{toArray:()=>[0,0,0,1]},fov:50},renderer:{getContext:()=>({isContextLost:()=>false})}})
+  });
+  try{
+  t.mock.method(globalThis,"fetch",async(url,opts)=>{
+    sent.push(JSON.parse(opts.body));
+    return Response.json({id:"b".repeat(64)},{status:201});
+  });
+  const tap=name=>get("feedback-"+name).onclick();
+  await tap("open");
+  get("feedback-note").value="Dales legs bent the wrong direction";
+  get("feedback-rating").value="10";
+  get("feedback-tags").children[0].onclick();
+  get("feedback-other").children[0].onclick();
+  tap("close");
+  await tap("open");
+  await tap("send");
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].note,"Dales legs bent the wrong direction");
+  assert.equal(sent[0].rating,10);
+  assert.deepEqual(sent[0].tags,["fake","overlap"]);
+  tap("close");
+  await tap("open");
+  get("feedback-tags").children[0].onclick();
+  await tap("send");
+  assert.equal(sent.length,2);
+  assert.equal(sent[1].note,"");
+  assert.equal(sent[1].rating,null);
+  assert.deepEqual(sent[1].tags,["fake"]);
+  }finally{controller.close();}
+});

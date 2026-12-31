@@ -1,7 +1,7 @@
 // edge/replay-feedback.js
 import {admission,requestSource} from "./admission.js";
 import {smallJSON} from "./request.js";
-import {maxBody,validReport,lifetime} from "../src/replay-report.js";
+import {labels,maxBody,validReport,lifetime} from "../src/replay-report.js";
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{
   "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"
@@ -11,7 +11,39 @@ export const isFeedbackInbox=(ctx,env)=>!!ctx.id&&!!env?.LAB&&String(ctx.id)===S
 const digest=async value=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
 const hex=bytes=>Array.from(bytes,n=>n.toString(16).padStart(2,"0")).join("");
 
-export async function feedbackRoute(request,env){
+// The inbox stays the record of the report, arena views included. An
+// accepted report also sends a short delivery notice to the configured
+// review address, so a submission reaches the reviewer without polling
+// the inbox. Delivery is best-effort: a mail failure never changes the
+// intake answer, and the images never leave the inbox.
+const reviewAddress=env=>typeof env?.FEEDBACK_EMAIL==="string"&&
+  /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(env.FEEDBACK_EMAIL)?env.FEEDBACK_EMAIL:null;
+async function notifyFeedback(env,receipt,report){
+  const to=reviewAddress(env);
+  if(!to||typeof env?.FEEDBACK_MAIL?.send!=="function")return;
+  const text=[
+    "A player submitted match feedback for private review.",
+    "",
+    "Receipt: "+receipt.id,
+    "Expires: "+new Date(receipt.expires).toISOString(),
+    "Build: "+report.build+" · Rules "+report.rules+" · "+report.venue+" · "+report.mode,
+    "Fighters: "+report.actors.join(" vs "),
+    "Frame: F "+report.tick+" · "+report.angle+" · "+report.highlight,
+    "Move: "+report.move+" · Event: "+report.event+" · Outcome: "+report.outcome,
+    "Saw: "+report.tags.map(tag=>labels[tag]??tag).join(", "),
+    "Score: "+(report.rating===null?"not scored":report.rating+" / 10"),
+    "Note: "+(report.note||"(none)"),
+    "",
+    "The full report, arena views included, stays in the private inbox.",
+    "Read it with: node tools/replay-review.mjs inbox "+receipt.id
+  ].join("\n");
+  try{
+    await env.FEEDBACK_MAIL.send({from:"FRWF2 Feedback <feedback@frwf2.ja1.io>",to,
+      subject:"FRWF2 match feedback · "+report.highlight+" · F "+report.tick,text});
+  }catch{/* The inbox remains the record; intake is unaffected. */}
+}
+
+export async function feedbackRoute(request,env,ctx){
   const key=env.FEEDBACK_REVIEW_KEY;
   if(typeof key!=="string"||key.length<32)return reply({error:"Review inbox disabled"},503);
   if(request.method==="GET"){
@@ -29,8 +61,16 @@ export async function feedbackRoute(request,env){
   const body=await smallJSON(request,maxBody);
   if(body.error)return body.error;
   if(!validReport(body.value))return reply({error:"Invalid or expired report"},400);
-  return env.LAB.get(objectId(env)).fetch("https://feedback/inbox",{method:"POST",
+  const res=await env.LAB.get(objectId(env)).fetch("https://feedback/inbox",{method:"POST",
     headers:{"Content-Type":"application/json"},body:JSON.stringify(body.value)});
+  if(res.status===201){
+    const receipt=await res.clone().json().catch(()=>null);
+    if(receipt?.id){
+      const delivery=notifyFeedback(env,receipt,body.value);
+      if(ctx?.waitUntil)ctx.waitUntil(delivery);
+    }
+  }
+  return res;
 }
 
 // Dedicated object, serialized by FightLab.exclusive. Keep image data out of

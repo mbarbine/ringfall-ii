@@ -59,6 +59,34 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   const panel=$("panel"),status=$("status"),tags=$("tags"),strip=$("views");
   const choices=[];
   let session=null;
+  // The viewer's own words belong to the viewer, not to the capture
+  // session. A retired session (drift, expiry, a closed panel) must not
+  // silently take the typed note, score and selections with it, so they
+  // are kept as a page-memory draft and restored on the next open. The
+  // draft is scoped to the frame it was typed on: a different replay
+  // never inherits it, navigation (pagehide) discards it with the rest
+  // of the private feedback, and a delivered report clears it. Nothing
+  // is written to storage.
+  const draft={note:"",rating:"",tags:new Set(),key:null};
+  const keyOf=s=>JSON.stringify([s.meta.build,s.meta.tick,s.meta.impact,s.meta.angle,s.meta.scene,s.context.start,s.context.end]);
+  function snapshotDraft(s){
+    draft.key=keyOf(s);
+    draft.note=$("note").value;draft.rating=$("rating").value;
+    draft.tags=new Set(choices.filter(b=>b.getAttribute("aria-pressed")==="true").map(b=>b.dataset.tag));
+  }
+  function scopeDraft(s){
+    if(draft.key===keyOf(s))return;
+    draft.key=keyOf(s);draft.note="";draft.rating="";draft.tags=new Set();
+  }
+  function restoreDraft(){
+    $("note").value=draft.note;$("rating").value=draft.rating;
+    for(const b of choices)b.setAttribute("aria-pressed",String(draft.tags.has(b.dataset.tag)));
+  }
+  function resetDraft(){
+    draft.note="";draft.rating="";draft.tags=new Set();draft.key=null;
+    $("note").value="";$("rating").value="";
+    for(const b of choices)b.setAttribute("aria-pressed","false");
+  }
   for(const [key,label] of Object.entries(labels)){
     const b=document.createElement("button");
     b.type="button";b.textContent=label;b.dataset.tag=key;
@@ -80,7 +108,9 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     s.downloads.delete(url);
     URL.revokeObjectURL(url);
   }
-  function clear(){
+  function clear(preserve=true){
+    if(preserve&&session)snapshotDraft(session);
+    if(!preserve){draft.note="";draft.rating="";draft.tags=new Set();draft.key=null;}
     if(session){
       clearTimeout(session.timeout);
       const retired=session;session=null;
@@ -94,7 +124,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     $("context").textContent="";say("");
     for(const b of choices)b.setAttribute("aria-pressed","false");
   }
-  function close(){clear();panel.close();}
+  function close(preserve=true){clear(preserve);panel.close();}
   panel.addEventListener("cancel",e=>{e.preventDefault();close();});
   // Native closure can bypass our close button. A queued event from a prior
   // dialog must not retire a replacement that is already open.
@@ -103,7 +133,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   $("close").onclick=close;
   // A back/forward-cached page can suspend expiry timers. Retire private
   // feedback before navigation, without discarding the underlying replay.
-  window.addEventListener?.("pagehide",()=>{if(session)close();});
+  window.addEventListener?.("pagehide",()=>{if(session)close(false);});
 
   function active(s){
     if(!s||s!==session||!panel.open)return false;
@@ -179,6 +209,8 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
       (meta.scene==="recorded"?"":" · "+(meta.tick-meta.impact>=0?"+":"")+(meta.tick-meta.impact)+" from highlight")+
       " · Recorded here: "+(meta.outcome==="unknown"?"no outcome":meta.outcome);
     $("edit").disabled=false;$("send").textContent="Send feedback";
+    scopeDraft(s);
+    restoreDraft();
     panel.showModal();panel.scrollTop=0;
     await collect(s,expanded);
     return s;
@@ -229,6 +261,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
         say("Private inbox not enabled. Save the report for review.");return;
       }
       if(res.status!==201||!/^([a-f0-9]{64})$/.test(receipt?.id))throw Error("No receipt");
+      resetDraft();
       $("send").textContent="Sent";
       say("Received · "+receipt.id.slice(0,12)+" · Awaiting review");
     }catch{

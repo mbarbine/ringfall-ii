@@ -42,9 +42,9 @@ export default {
     });
     if(!result.ok)throw Error("Fight Lab rotation failed");
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/replay-feedback")return feedbackRoute(request,env);
+    if(url.pathname==="/api/replay-feedback")return feedbackRoute(request,env,ctx);
     if(url.pathname==="/api/show") {
       if(request.method!=="GET")return reply({error:"GET required"},405);
       return channel(env).fetch("https://show/air");

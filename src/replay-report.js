@@ -30,22 +30,32 @@ export function describeReplay({shot,clip,frame,build,online,quality,reduced,blo
   const event=clip.event??frame.events.findLast(e=>e.t===shot.tick&&e.label)??{label:"Recorded bout"};
   const contact=frame.events.findLast(e=>e.t===shot.tick && e.outcome);
   const nearby=frame.events.filter(e=>e.outcome&&e.t<=shot.tick&&e.t>=shot.tick-5);
+  // A frame can sit between actions, with nothing recorded at its own
+  // tick. Carry the most recent event the bout had already recorded as
+  // prior context, named as such; the exact-tick fields keep their
+  // meaning and stay unknown when the frame itself caught nothing.
+  const prior=frame.events.findLast(e=>e.t<=shot.tick&&e.type);
   const slot = n=>Number.isInteger(n)&&n>=0&&n<16?n:null;
   const actors=frame.players.slice(0,16).map(p=>short(p.id));
-  return {schema:1,source,created:now,expires:Math.min(now+lifetime,deadline??Infinity),
+  return {schema:2,source,created:now,expires:Math.min(now+lifetime,deadline??Infinity),
     build:build||"unknown",rules:frame.version,venue:short(frame.options.venue),mode:short(frame.options.mode),
     scene:short(shot.scene),online,actors,quality:short(quality),reduced,blood,
     highlight:String(event.label||event.type||"Replay").replace(/[\u0000-\u001f]/g," ").slice(0,96),
     move:short(event.move??event.moveId),event:short(event.type),impact:shot.impact,tick:shot.tick,angle:angles[shot.angle],
     highlightOutcome:short(event.outcome),outcome:short(contact?.outcome),
     contacts:nearby.slice(-6).map(e=>({tick:e.t,type:short(e.type),move:short(e.move??e.moveId),
-      outcome:short(e.outcome),attacker:slot(e.attacker??e.slot),defender:slot(e.defender??e.target)}))};
+      outcome:short(e.outcome),attacker:slot(e.attacker??e.slot),defender:slot(e.defender??e.target)})),
+    lastEvent:prior?{tick:prior.t,type:short(prior.type),move:short(prior.move??prior.moveId),
+      outcome:short(prior.outcome)}:null};
 }
 
 // Accept only this bounded projection. No command tape, URL, design or room identity.
+// Schema 1 is the original field set. Schema 2 adds lastEvent, the most
+// recent recorded event at or before the frame, as prior context only.
+const reportFields="schema source created expires build rules venue mode scene online actors quality reduced blood highlight move event impact tick angle highlightOutcome outcome contacts tags note rating views";
 export function validReport(r,now=Date.now()){
-  if(!fields(r,"schema source created expires build rules venue mode scene online actors quality reduced blood highlight move event impact tick angle highlightOutcome outcome contacts tags note rating views") ||
-    r.schema!==1 || !["human","agent"].includes(r.source) ||
+  if(!fields(r,r?.schema===2?reportFields+" lastEvent":reportFields) ||
+    ![1,2].includes(r?.schema) || !["human","agent"].includes(r.source) ||
     !Number.isSafeInteger(r.created)||!Number.isSafeInteger(r.expires)||r.created>now+60000||
     r.expires<=now||r.expires<=r.created||r.expires>r.created+lifetime||r.expires>now+lifetime+60000||
     !(r.build==="unknown"||typeof r.build==="string"&&/^[a-f0-9]{40}$/.test(r.build))||
@@ -61,6 +71,11 @@ export function validReport(r,now=Date.now()){
       fields(c,"tick type move outcome attacker defender")&&integer(c.tick)&&c.tick<=r.tick&&c.tick>=r.tick-5&&
       [c.type,c.move,c.outcome].every(word)&&[c.attacker,c.defender].every(n=>n===null||integer(n)&&n<16))||
     !Array.isArray(r.views)||!r.views.length||r.views.length>7)return false;
+  if(r.schema===2){
+    const le=r.lastEvent;
+    if(!(le===null||fields(le,"tick type move outcome")&&integer(le.tick)&&le.tick<=r.tick&&
+      [le.type,le.move,le.outcome].every(word)))return false;
+  }
   const seen=new Set();
   return r.views.every((v,i)=>{
     if(!fields(v,"tick angle image width height camera landmarks")||!integer(v.tick)||!angles.includes(v.angle)||
