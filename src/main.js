@@ -202,6 +202,7 @@ let mode = "singles",
   screen = "desk",
   arena,
   arenaRuntime,
+  pageRetired = false,
   deskPrefetch=null,
   pwa=null,
   match,
@@ -2086,6 +2087,7 @@ function offerOpeningRetry(error,current,resume){
   return true;
 }
 async function getArena(rules = currentRules,temporary=false) {
+  if(pageRetired)return null;
   // A new booking must never inherit a lost context, or the fixed
   // antialiasing of a temporary Performance canvas.
   if(temporary||graphicsBlocked||arena?.recoverySurface){
@@ -3380,6 +3382,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
   ]);
 },combatLiveness?.measureStage);
 function frame(){
+  if(pageRetired)return;
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
   if(screen==="game"&&(replayPlayback?.expired()||
@@ -3773,10 +3776,25 @@ window.addEventListener("keydown", (e) => {
 });
 // Browsers can cache a departing document and defer transport teardown.
 window.addEventListener("pagehide", e => {
-  saveGroundPosition();releaseRoomInput();
-  if(sound)quietMatch();
-  ws?.close(true);
-  if(!e.persisted)arena?.expose?.dispose?.();
+  if(pageRetired)return;
+  try{
+    saveGroundPosition();releaseRoomInput();
+    if(sound)quietMatch();
+    ws?.close(true);
+  }finally{
+    // A cached tab still owns its surface. On a final exit stop the frame
+    // pump and pending loads before releasing the context. A deliberate
+    // loss must never open recovery UI or create a replacement canvas.
+    if(!e.persisted){
+      pageRetired=true;
+      epoch++;
+      retry=null;
+      unbindArena();
+      const owner=arenaRuntime;
+      arenaRuntime=arena=null;
+      owner?.close(retireSurface);
+    }
+  }
 });
 window.addEventListener("blur", () => {
   inputFocused=false;

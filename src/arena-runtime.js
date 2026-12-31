@@ -74,15 +74,28 @@ export class ArenaRuntime {
     this.canvas = canvas;
     this.spectator = spectator;
     this.loader = loader;
+    this.closed = false;
     this.pending = Promise.resolve();
     this.arena = null;
     this.revision = null;
   }
+  // A discarded document can still have a dynamic renderer import in
+  // flight. Retire its current graph once and never acquire another.
+  close(release=disposeArena) {
+    if(this.closed)return;
+    this.closed=true;
+    const owned=this.arena;
+    this.arena=null;
+    this.revision=null;
+    if(owned)release(owned);
+  }
   get(rules,quality) {
     const request = this.pending.catch(() => {}).then(async () => {
+      if(this.closed)return null;
       const revision = arenaRevision(rules);
       if (this.arena && this.revision === revision) return this.arena;
       const Arena = await this.loader(rules);
+      if(this.closed)return null;
       disposeArena(this.arena);
       this.arena = null;
       this.revision = null;

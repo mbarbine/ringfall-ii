@@ -224,3 +224,30 @@ test('a failed opening context can retry the existing Quick booking once from th
   expect(errors).toEqual([]);
   await info.attach('opening-retry',{contentType:'application/json',body:JSON.stringify({started,errors})});
 });
+
+test('a cached exit retains the Cinema card and a full reload retires its context',async({page})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await openRecoveryCard(page);
+  const before=await recoveryState(page);
+  await page.evaluate(()=>{
+    window.failedSurface=document.querySelector('#arena');
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+  });
+  await expect.poll(async()=>(await recoveryState(page)).tick).toBeGreaterThan(before.tick);
+  expect(await recoveryState(page)).toMatchObject({original:true,lost:false,blocked:false,
+    losses:0,restores:0,quality:'cinema',seed:openingCard.seed});
+  await page.evaluate(()=>{
+    const gl=window.failedSurface.getContext('webgl2');
+    window.addEventListener('pagehide',event=>{
+      const {losses,blocked}=window.frwfGameplayEvidence('poll').graphics;
+      sessionStorage.setItem('departure-evidence',JSON.stringify({cached:event.persisted,
+        released:gl.isContextLost(),losses,blocked}));
+    },{once:true});
+  });
+  await page.reload();
+  expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('departure-evidence'))))
+    .toEqual({cached:false,released:true,losses:0,blocked:false});
+  expect(errors).toEqual([]);
+});

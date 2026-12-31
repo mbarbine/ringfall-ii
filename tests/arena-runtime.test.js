@@ -117,3 +117,26 @@ test("a failed module load keeps the prior arena and does not poison later selec
   assert.equal(next.revision,31);
   disposeArena(next);
 });
+
+test("final exit retires the active graph once and cancels in-flight and queued imports",async()=>{
+  const events=[],seen=[],released=[];
+  const entered=Promise.withResolvers(),finish=Promise.withResolvers();
+  const runtime=new ArenaRuntime({},false,async rules=>{
+    seen.push(rules);
+    if(rules===38){entered.resolve();await finish.promise;}
+    return class {constructor(){Object.assign(this,fakeArena(rules,events));}};
+  });
+  const arena=await runtime.get(39);
+  const pending=runtime.get(38),queued=runtime.get(37);
+  await entered.promise;
+  const release=owned=>{released.push(owned);disposeArena(owned);};
+  runtime.close(release);
+  runtime.close(release);
+  assert.deepEqual(released,[arena]);
+  assert.equal(arena.disposed,true);
+  assert.equal(runtime.arena,null);
+  finish.resolve();
+  assert.deepEqual(await Promise.all([pending,queued,runtime.get(39)]),[null,null,null]);
+  assert.deepEqual(seen,[39,38]);
+  assert.equal(runtime.revision,null);
+});
