@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
+import {createDrawTiming} from "../src/arena-draw-timing.js";
 import {createCombatLiveness} from "../src/combat-liveness.js";
 import {roomMotionView,roomReceiptView} from "../src/room-input-readout.js";
 import {createMatch,currentRules,step} from "../src/simulation.js";
@@ -27,6 +28,7 @@ function host(slot=0){
   const track=name=>()=>events.push(name);
   Object.assign(document,{hidden:false,hasFocus(){return this.focused;},focused:true});
   const env={window,document,performance,ws,events,combatLiveness,seat:slot,roomReceiptView,roomMotionView,
+    drawTiming:null,
     input:{clear(){events.push("clear");edges.length=0;},observeAuthority(view){events.push(view);}},
     match:publicFrame(match,slot),pendingNeutral:false,openingPress:null,lastInput:"",lastNet:0,
     visualAudit:null,combatTrace:null,inputFocused:true,graphicsBlocked:false,screen:"game",
@@ -103,8 +105,15 @@ for(const slot of [0,1])test("room seat "+slot+" keeps its heartbeat across repl
   assert.equal(authority.samples,7);assert.equal(authority.advances,2);
   f.at(5050);env.observeRoomFrame(publicFrame(f.match,1-slot));
   assert.equal(env.combatLiveness.report(5050).channels.authority.samples,7);
+  // Suspend a partial local draw alongside the authority observer. The first
+  // draw after foregrounding must not be charged for that interruption.
+  env.drawTiming=createDrawTiming(env.performance.now);
+  f.at(5055);env.drawTiming.begin(5055);
   f.at(5060);env.suspendCombatLiveness();
   f.at(20000);env.syncCombatLiveness(true);
+  env.drawTiming.begin(20000);
+  assert.equal(env.drawTiming.report().invalid,0);
+  env.drawTiming.suspend();
   step(f.match,{0:{},1:{}});receive(20015);
   const recovered=env.combatLiveness.report(20015).channels.authority;
   assert.equal(recovered.advances,3);
