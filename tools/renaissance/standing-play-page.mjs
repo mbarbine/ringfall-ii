@@ -8,6 +8,7 @@ import {localCombatCommand} from '../../src/local-combat-context.js';
 import {rushRoute} from '../../src/breakneck.js';
 import {legalLocalSenton} from '../../src/mat-exchange.js';
 import {Arena} from '../../src/arena.js';
+import {retireSurface} from '../../src/graphics-recovery.js';
 import {createCombatTrace} from '../../src/combat-trace.js';
 import {createVisualActionAudit} from '../../src/visual-action-audit.js';
 import {graphics,thumbnail} from './standing-play-frame.mjs';
@@ -25,6 +26,18 @@ const trace=createCombatTrace(32),audit=createVisualActionAudit(32);
 const events=[],frames=[],shots=[],states=[],replayed=[],decisions=[],tape=[];
 let m,copy,advance,seat,start,arena,opening,direction,active=null,sampling=false,ready=false,loading=false,failed=false,skin=null;
 const check=(ok,reason)=>{if(!ok)throw Error(reason);};
+function release(){
+  ready=false;
+  const owned=arena;
+  arena=null;
+  if(!owned)return;
+  const lost=owned.renderer.getContext().isContextLost();
+  retireSurface(owned);
+  check(!lost&&owned.disposed&&owned.actors.length===0&&!owned.decoration&&
+    !owned.expose&&owned.textures.size===0&&!owned.scene.children.length,
+    'Play arena was lost or incompletely released.');
+}
+window.addEventListener('pagehide',release,{once:true});
 DefaultLoadingManager.onStart=()=>{loading=true;};
 DefaultLoadingManager.onLoad=()=>{loading=false;};
 DefaultLoadingManager.onError=()=>{failed=true;};
@@ -216,14 +229,7 @@ window.standingPlay={
     for(let i=0;i<count;i++)await tick();
     return m.tick;
   },
-  release(){
-    ready=false;
-    if(arena){
-      arena.renderer.dispose();
-      arena.renderer.forceContextLoss();
-      arena=null;
-    }
-  },
+  release,
   finish(){
     check(ready&&!failed&&pointer===null&&inputs.every(i=>!i.held.size&&!i.edges.length&&!i.stick.x&&!i.stick.z),
       'Unreleased input.');

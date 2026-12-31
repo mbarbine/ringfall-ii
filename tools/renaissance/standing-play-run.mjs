@@ -80,16 +80,56 @@ async function desk(page,{mode,device}){
   return {...await page.evaluate(()=>window.finishStandingPlay()),booking,issues};
 }
 
+// The study opens a fresh page for every independent branch. Bound GPU
+// process reuse between completed pages. This never restarts a match or
+// a failed observation, and does not apply to endurance/room sessions.
+export function studyBrowser(launch){
+  let browser=null,version=null,completed=0,active=false,closed=false,failed=false;
+  async function release(){
+    const owned=browser;
+    browser=null;
+    await owned?.close();
+  }
+  return {
+    async observe(operation){
+      if(closed||failed||active)throw Error('Study browser not available.');
+      active=true;
+      try{
+        if(completed===24){
+          await release();
+          completed=0;
+        }
+        if(!browser){
+          browser=await launch();
+          version??=browser.version();
+          if(browser.version()!==version)throw Error('Browser version changed during study.');
+        }
+        const receipt=await operation(browser);
+        completed++;
+        return receipt;
+      }catch(error){
+        failed=true;
+        throw error;
+      }finally{active=false;}
+    },
+    async close(){
+      if(active)throw Error('Cannot end an active observation.');
+      closed=true;
+      await release();
+    }
+  };
+}
+
 export async function withPlayBrowser(use,bundle=null){
-  let browser,server;
+  let sessions,server;
   try{
     server=await createServer({configFile:false,logLevel:'error',appType:'mpa',clearScreen:false,
       server:{host:'127.0.0.1',port:4206,strictPort:true,hmr:false,watch:null,cors:false,open:false}});
     await server.listen();
     const metal=process.platform==='darwin'&&process.arch==='arm64'&&!process.env.FRWF_SWIFTSHADER;
-    browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,
-      args:metal?['--enable-gpu','--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-    async function collect(request,plan){
+    sessions=studyBrowser(()=>chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,
+      args:metal?['--enable-gpu','--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}));
+    async function collect(browser,request,plan){
       const permitted=request.host==='harness'||request.host==='context'&&bundle?.pin.profile==='arm-reference-v1';
       if(bundle?!permitted||plan?.arithmetic!==bundle.pin.sha256:plan?.arithmetic!==undefined)
         throw Error('Unmatched private standing authority.');
@@ -110,7 +150,7 @@ export async function withPlayBrowser(use,bundle=null){
         page.on('crash',()=>errors.add('renderer-crash'));
         page.on('response',r=>{if(r.status()>=400&&/\.(glb|gltf|wasm|m?js)(?:\?|$)/.test(r.url()))
           errors.add('asset-'+r.status());});
-        page.on('console',m=>{if(/runtime fault|shader error|error compiling|validate_status/i.test(m.text()))
+        page.on('console',m=>{if(/runtime fault|shader error|error compiling|validate_status|could not finish retiring arena resources|could not release old graphics context/i.test(m.text()))
           errors.add('render-fault');});
         page.setDefaultTimeout(30000);
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Standing host deadline.')),180000);});
@@ -121,8 +161,8 @@ export async function withPlayBrowser(use,bundle=null){
         return {...receipt,browser:browser.version(),errors:[...errors]};
       }finally{clearTimeout(timer);await context.close();}
     }
-    return await use(collect);
+    return await use((request,plan)=>sessions.observe(browser=>collect(browser,request,plan)));
   }finally{
-    try{await browser?.close();}finally{await server?.close();}
+    try{await sessions?.close();}finally{await server?.close();}
   }
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chord,delivery,forecast,planPlay,playScripts} from '../tools/renaissance/standing-play-plan.mjs';
 import {assessPlay,comparePlay,sealPlay} from '../tools/renaissance/standing-play-evidence.mjs';
 import {playSummary} from '../tools/renaissance/standing-play-job.mjs';
-import {withPlayBrowser} from '../tools/renaissance/standing-play-run.mjs';
+import {studyBrowser,withPlayBrowser} from '../tools/renaissance/standing-play-run.mjs';
 
 test('keyboard plans use legal default modifiers and release all inputs before the defensive fork',()=>{
   assert.deepEqual(chord({act:'kick',x:.36,z:-.42,run:true,guard:true}),['KeyD','KeyW','ShiftLeft','KeyI','KeyK']);
@@ -108,3 +108,49 @@ test('trusted desktop and mobile events reach real WebGL submissions and two-sea
       }
     });
   });
+
+test('long isolated input studies close a used browser before opening another and never overlap pages',async()=>{
+  const log=[];
+  let ordinal=0;
+  const study=studyBrowser(async()=>{
+    const id=++ordinal;
+    log.push("open "+id);
+    return {id,version:()=>"pinned",async close(){log.push("close "+id);}};
+  });
+  for(let i=0;i<49;i++){
+    const observed=await study.observe(async browser=>{
+      await assert.rejects(study.observe(()=>assert.fail("overlap")),/not available/);
+      await assert.rejects(study.close(),/active/);
+      return [browser.id,i];
+    });
+    assert.deepEqual(observed,[Math.floor(i/24)+1,i]);
+  }
+  await study.close();await study.close();
+  await assert.rejects(study.observe(()=>{}),/not available/);
+  assert.deepEqual(log,["open 1","close 1","open 2","close 2","open 3","close 3"]);
+});
+
+test('an error interrupts collection permanently and cannot become a replacement observation',async()=>{
+  let launches=0,calls=0,closes=0;
+  const study=studyBrowser(async()=>{
+    launches++;
+    return {version:()=>"pinned",async close(){closes++;}};
+  });
+  const collect=()=>study.observe(async()=>{calls++;throw Error("no WebGL context");});
+  await assert.rejects(collect(),/no WebGL context/);
+  await assert.rejects(collect(),/not available/);
+  await study.close();
+  assert.deepEqual([launches,calls,closes],[1,1,1]);
+});
+
+test('a changed browser version after retirement cannot contribute a branch',async()=>{
+  let builds=0,retired=0;
+  const study=studyBrowser(async()=>{
+    const version=String(++builds);
+    return {version:()=>version,close:async()=>{retired++;}};
+  });
+  for(let i=0;i<24;i++)await study.observe(async()=>i);
+  await assert.rejects(study.observe(()=>assert.fail("changed browser was used")),/version changed/);
+  await study.close();
+  assert.equal(retired,2);
+});
