@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Euler,Matrix4,Triangle,Vector3} from 'three';
-import {segmentTriangleDistance} from '../tools/segment-triangle-distance.mjs';
+import {segmentProbe,segmentTriangleDistance} from '../tools/segment-triangle-distance.mjs';
 
 const point=(x=0,y=0,z=0)=>new Vector3(x,y,z);
 const face=new Triangle(point(),point(1,0,0),point(0,1,0));
@@ -49,4 +49,22 @@ test('segment/triangle witnesses are feasible and no worse than a dense independ
    assert.ok(result.distance<=distance+1e-9,'Point sampling can only overestimate the continuous minimum');
   }
  }
+});
+
+test('independent surface probes retain their own closest pair through repeated degenerate and interior queries',()=>{
+ const probe=segmentProbe(),second=segmentProbe();
+ const anchor=second(point(0,0,1),point(0,0,2),face);
+ const snapshot=structuredClone(anchor);
+ const saved=[];
+ for(const {a,b,triangle} of [...cases,...cases.slice().reverse()]){
+  const individual=segmentTriangleDistance(a,b,triangle);
+  saved.push({individual,copy:structuredClone(individual)});
+  const result=probe(a,b,triangle);
+  assert.deepEqual(result,individual);
+  assert.notEqual(result.first,result.second);
+  assert.notEqual(result.first,individual.first);
+  assert.notEqual(result.second,individual.second);
+  assert.deepEqual(structuredClone(anchor),snapshot);
+ }
+ for(const {individual,copy} of saved)assert.deepEqual(structuredClone(individual),copy);
 });

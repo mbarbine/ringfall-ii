@@ -3,7 +3,7 @@
 // repository's segment test, independent of the optimizer's 24 hand sites.
 import {Box3,Triangle,Vector3} from 'three';
 import {inspectHandVolume,volumeFlags} from './skin-volume.js';
-import {segmentTriangleDistance} from '../segment-triangle-distance.mjs';
+import {segmentProbe} from '../segment-triangle-distance.mjs';
 
 const cache=new WeakMap();
 function build(items){
@@ -60,10 +60,12 @@ function bound(a,b){
 }
 
 export function surfaceDistance(hand,body){
+  // Witness arrays are copied before the next edge reuses the probe.
+  const probe=segmentProbe();
   let gap=Infinity,witness=null;
   function test(a,b,reverse){
     for(const [p,q] of [[a.a,a.b],[a.b,a.c],[a.c,a.a]]){
-      const hit=segmentTriangleDistance(p,q,b);
+      const hit=probe(p,q,b);
       if(hit.distance<gap){
         gap=hit.distance;
         const {first,second,method}=hit;
