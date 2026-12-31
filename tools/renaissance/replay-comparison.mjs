@@ -29,18 +29,35 @@ export function directions(source,relativeName){
   return source.replaceAll('Math.atan2(','__reviewDirection(');
 }
 
+// Instrument one expression only in the isolated centerline build. Reject
+// a renamed binding or changed calculation rather than silently measuring
+// a stale source, a different contact formula or a historical rule set.
+export function instrumentWear(source,name){
+  if(name!=='src/strike-context.js')return null;
+  const calculation='num(region[matchSide])*.75+num(region[1-matchSide])*.25';
+  const line='const wear=clamp('+calculation+');';
+  need(source.split(line).length===2&&!source.includes('__recordWear'),'unknown wear binding');
+  return source.replace(line,'const wear=clamp(__recordWear(tick,move.id,zone,matchSide,x,z,facing,'+
+    'num(region[0]),num(region[1]),'+calculation+'));');
+}
+
 export async function pairedModule(root,profile='comparison'){
-  need(profile==='comparison'||profile==='direction-v1','unknown arithmetic');
+  const centered=profile==='centerline-study';
+  need(profile==='comparison'||profile==='direction-v1'||centered,'unknown arithmetic');
   const fixed=profile==='direction-v1';
-  const entry=fixed?'direction-match.mjs':'replay-integrator.mjs';
+  const entry=fixed?'direction-match.mjs':centered?'strike-side-replay.mjs':'replay-integrator.mjs';
   const fn=fixed?'geometricAngle':'compareDirection';
   const touched=new Map();
   const helper=join(root,'tools/renaissance/replay-angle.mjs');
   const plugin={name:'frwf-local-comparison',enforce:'pre',transform(source,id){
     const name=relative(root,id),changed=directions(source,name);
-    if(changed===null)return;
+    const observed=centered?instrumentWear(changed??source,name):null;
+    if(changed===null&&observed===null)return;
     touched.set(name,hash(source));
-    return {code:'import {'+fn+' as __reviewDirection} from '+JSON.stringify(helper)+';\n'+changed,map:null};
+    let imports=changed===null?'':'import {'+fn+' as __reviewDirection} from '+JSON.stringify(helper)+';\n';
+    if(observed!==null)imports+='import {observeWear as __recordWear} from '+
+      JSON.stringify(join(root,'tools/renaissance/strike-side.mjs'))+';\n';
+    return {code:imports+(observed??changed),map:null};
   }};
   const result=await build({root,configFile:false,publicDir:false,logLevel:'error',plugins:[plugin],
     build:{minify:false,write:false,target:'esnext',copyPublicDir:false,
@@ -49,6 +66,7 @@ export async function pairedModule(root,profile='comparison'){
   const emitted=[result].flat().flatMap(r=>r.output);
   need(emitted.length===1&&emitted[0].type==='chunk'&&emitted[0].imports.length===0&&
     emitted[0].dynamicImports.length===0&&touched.has('src/simulation.js'),'incomplete bundle');
+  if(centered)need(touched.has('src/strike-context.js'),'missing contact observer');
   const code=emitted[0].code;
   return {code,sha256:hash(code),modules:Object.fromEntries([...touched].sort())};
 }
@@ -74,7 +92,13 @@ export function compareBranches(record,measurements){
   return out;
 }
 
-async function both(code,use){
+export async function compareCentered(root,use){
+  const artifact=await pairedModule(root,'centerline-study');
+  const modes=['native','angle'].flatMap(a=>['current','tie','symmetric'].map(p=>a+'/'+p));
+  return both(artifact.code,(browser,run)=>use({browser,run,modes,pin:artifact.sha256,modules:artifact.modules}),modes);
+}
+
+async function both(code,use,selected=methods){
   // A loopback-only browser route serves exactly two in-memory responses.
   // There is no open listening socket or path supplied by a receipt.
   const dir=await mkdtemp(join(tmpdir(),'frwf-paired-'));
@@ -83,7 +107,8 @@ async function both(code,use){
   try{
     await save(file,code);
     const {integrate}=await import(pathToFileURL(file).href);
-    browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined});
+    browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined,
+      ...(selected===methods?{}:{args:['--disable-gpu']})});
     const page=await browser.newPage({serviceWorkers:'block'});
     await page.route('**/*',r=>{
       const path=r.request().url();
@@ -95,7 +120,7 @@ async function both(code,use){
     await page.evaluate(async()=>{globalThis.replay=(await import('/comparison.mjs')).integrate;});
     return await use(browser.version(),async input=>{
       const values={};
-      for(const method of methods){
+      for(const method of selected){
         const node=await integrate(input,method);
         const browser=await page.evaluate(([packet,mode])=>globalThis.replay(packet,mode),[input,method]);
         values[method]={node,browser};
