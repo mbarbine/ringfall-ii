@@ -176,16 +176,27 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         raise
     active_stage = None
     before_completion = None
+    observed_stages = []
+
+    def check_stage_evidence():
+        # Bind job completion to all earlier stage observations without hashing
+        # the private artifact bytes again. This is not an atomic snapshot.
+        require_live(expires)
+        for observed in observed_stages:
+            require_live(expires)
+            verify_inventory_identity(observed)
+        require_live(expires)
 
     def stage(name: str, action):
         nonlocal active_stage
         active_stage = name
-        require_live(expires)
+        check_stage_evidence()
         previous = job["stages"].get(name)
         target = out / name
         if previous and previous.get("status") == "complete":
-            verify_inventory(target, previous["artifacts"])
+            observed = verify_inventory(target, previous["artifacts"])
             require_live(expires)
+            observed_stages.append(observed)
             previous["last_access"] = "reused_after_checksum_verification"
             write_json(path, job)
             return previous["result"]
@@ -200,8 +211,12 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         result = action(target)
         require_live(expires)
         elapsed = round(time.monotonic()-start, 3)
-        artifacts = inventory(target)
+        observed = {}
+        artifacts = inventory(target, _observed=observed)
         require_live(expires)
+        if not artifacts:
+            raise ValueError("Completed stage has no artifact receipt.")
+        observed_stages.append(observed)
         job["stages"][name].update({"status": "complete", "elapsed_s": elapsed,
                                     "artifacts": artifacts, "result": result})
         write_json(path, job)
@@ -227,7 +242,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             stage("comparison", lambda p: run_compare(out/"motion/clips"/f"{comparison['reference_clip_id']}.json",
                                                        out/"native", p, comparison["binding"]))
         stage("review", lambda p: run_review(reference, out/"motion", out/"video", p, render_media=render_media))
-        require_live(expires)
+        check_stage_evidence()
         before_completion = job.copy()
         job["status"] = "complete"
         finished = datetime.now(timezone.utc).isoformat()
@@ -241,7 +256,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             "native_rendered_retargeting": "not-run", "live_animation_replacement": "not-qualified",
             "browser_media_playback": "not-run", "physical_deletion_service": "not-installed"}
         write_json(path, job)
-        require_live(expires)
+        check_stage_evidence()
         return job
     except Exception as exc:
         if before_completion is not None:
