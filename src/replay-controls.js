@@ -31,12 +31,13 @@ export function replayChapters(clip, recordedThrough) {
     setup: clip.start < clip.tick ? clip.start : null,
     contact: clip.tick,
     aftermath: clip.tick < clip.end ? Math.min(clip.tick + AFTERMATH_LEAD, clip.end) : null,
+    end: clip.end,
   };
 }
 
 export function replayChapterAt(chapters, tick) {
-  // A missing playhead or a seek before the first anchor has no active chapter.
-  if (!chapters || !Number.isSafeInteger(tick) || tick < (chapters.setup ?? chapters.contact)) return null;
+  // The exact terminal frame remains active; seeks outside the trim do not.
+  if (!chapters || !Number.isSafeInteger(tick) || tick < (chapters.setup ?? chapters.contact) || tick > chapters.end) return null;
   if (chapters.aftermath != null && tick >= chapters.aftermath) return "aftermath";
   return tick >= chapters.contact ? "contact" : chapters.setup == null ? null : "setup";
 }
