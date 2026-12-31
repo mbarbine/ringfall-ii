@@ -43,6 +43,14 @@ def _regular_reader(path: Path, mode: str, *, expected: os.stat_result | None = 
             yield reader
         if _file_identity(os.fstat(fd)) != _file_identity(opened):
             raise ValueError("Evidence file changed during read.")
+        # An unchanged descriptor can outlive a renamed or replaced parent.
+        # Confirm that the named evidence still identifies the bytes just read.
+        try:
+            current = path.lstat()
+        except OSError as error:
+            raise ValueError("Evidence path changed during read.") from error
+        if not stat.S_ISREG(current.st_mode) or _file_identity(current) != _file_identity(opened):
+            raise ValueError("Evidence path changed during read.")
     finally:
         os.close(fd)
 
