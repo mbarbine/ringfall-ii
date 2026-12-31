@@ -15,7 +15,10 @@ export function noteLocalReservation(history,command,status,reason){
 // The action selected after local reservation release still belongs to the
 // same physical press. Never attribute a translated command to a newer edge.
 export function noteLocalTranslation(history,raw,command){
- if(!Number.isSafeInteger(raw?.pressId)||raw.pressId!==command?.pressId||!raw.act||raw.act===command.act)return;
+ if(!Number.isSafeInteger(raw?.pressId)||raw.pressId!==command?.pressId||
+    typeof raw.act!=='string'||!raw.act||typeof command.act!=='string'||!command.act||raw.act===command.act)return;
  const entry=history?.find(row=>row.pressId===raw.pressId&&row.status==='dispatched');
- if(entry&&!entry.authority)entry.sentAct=command.act;
+ // One admitted local translation per physical edge. Reject mismatched or
+ // repeated callbacks without changing the original capture or its decision.
+ if(entry&&!entry.authority&&entry.act===raw.act&&entry.sentAct===undefined)entry.sentAct=command.act;
 }
