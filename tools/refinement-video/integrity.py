@@ -9,8 +9,9 @@ import os
 import stat
 import tempfile
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from time import monotonic_ns
 from typing import Any
 
 
@@ -145,34 +146,50 @@ def _reference_artifact(root: Path, relative: str, *, optional: bool = False) ->
 
 
 def verify_reference(reference: Path, source: Path) -> dict:
+    # Keep an elapsed-time floor for this verification. A wall-clock correction
+    # must not restore time already consumed against the original deadline.
+    anchor_tick = monotonic_ns()
+    anchor_wall = datetime.now(timezone.utc)
+
+    def check_deadline(deadline: str) -> None:
+        nonlocal anchor_tick, anchor_wall
+        tick = monotonic_ns()
+        if tick < anchor_tick:
+            raise ValueError("Reference verification monotonic clock moved backwards.")
+        projected = anchor_wall + timedelta(microseconds=(tick - anchor_tick) // 1000)
+        wall = datetime.now(timezone.utc)
+        if wall > projected:
+            anchor_wall, anchor_tick = wall, tick
+        require_live(deadline, now=max(wall, projected))
+
     manifest = load_json(_reference_artifact(reference, "manifest.json"))
     if manifest.get("schema") != "frwf2.motion-reference.bundle.v1":
         raise ValueError("Unsupported reference bundle schema.")
     deadline = manifest["private_raw_reference_delete_no_later_than_utc"]
-    require_live(deadline)
+    check_deadline(deadline)
     if digest(source) != manifest["source"]["sha256"]:
         raise ValueError("The selected source does not match the reference landmarks.")
     # A long hash or parse may cross the original private-data deadline.
     # Recheck between reads and before returning; never renew that deadline.
     for item in manifest["clips"]:
-        require_live(deadline)
+        check_deadline(deadline)
         clip = load_json(_reference_artifact(reference, item["clip_path"]))
         if clip.get("training_eligible") is not False:
             raise ValueError("Reference-only processing requires explicit training_eligible=false.")
-    require_live(deadline)
+    check_deadline(deadline)
     checksum_file = _reference_artifact(reference, "SHA256SUMS", optional=True)
     if checksum_file is not None:
-        require_live(deadline)
+        check_deadline(deadline)
         with _regular_reader(checksum_file, "r", encoding="utf-8") as reader:
             lines = reader.read().splitlines()
         for line in lines:
             if not line.strip():
                 continue
-            require_live(deadline)
+            check_deadline(deadline)
             expected, name = line.split(maxsplit=1)
             if digest(_reference_artifact(reference, name.lstrip("*"))) != expected:
                 raise ValueError(f"Reference checksum mismatch: {name}")
-    require_live(deadline)
+    check_deadline(deadline)
     return manifest
 
 
