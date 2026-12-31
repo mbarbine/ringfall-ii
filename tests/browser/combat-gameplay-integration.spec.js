@@ -202,6 +202,11 @@ test('Motion Lab renders a naturally completed command tape and exposes its real
   await expect(page.locator('#bout-next')).toBeEnabled();
   await page.locator('#bout-next').click();
   await expect(page.locator('#bout-seek')).toHaveValue('1');
+  await page.locator('#feedback-open').click();
+  await expect(page.locator('#feedback-views img')).toHaveCount(1);
+  await expect(page.locator('#feedback-context')).toContainText('F 1 · Side');
+  await page.locator('#feedback-close').click();
+  await expect(page.locator('#bout-seek')).toHaveValue('1');
   await page.locator('#bout-back').click();
   await expect(page.locator('#bout-seek')).toHaveValue('0');
   const mark=tape.highlights.find(row=>row.serial>0);
@@ -219,4 +224,8 @@ test('Motion Lab renders a naturally completed command tape and exposes its real
     expiresAt:tape.expiresAt},null,2),contentType:'application/json'});
   await page.evaluate(()=>window.scrollTo(0,0));
   await capture(page,info,'motion-lab-real-recorded-bout');
+  await page.goto('/motion-lab?replay='+tape.id+'&at='+mark.tick);
+  await expect(page.locator('#bout-verification')).toContainText('Verified',{timeout:60000});
+  await expect(page.locator('#bout-seek')).toHaveValue(String(mark.tick));
+  await expect(page.locator('#bout-play')).toHaveText('Play');
 });

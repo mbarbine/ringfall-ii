@@ -9,7 +9,7 @@ import { createReplayRecorder, replayAvailable, migrateLegacyReplay } from "../s
 import { createReplayLibrary } from "../src/replay-library.js";
 
 const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-const start = source.indexOf("async function reviewRetainedMotion(id){");
+const start = source.indexOf("async function reviewRetainedMotion(id,at=null,ready=null){");
 const end = source.indexOf("let focusUntil = 0", start);
 assert.ok(start >= 0 && end > start, "Motion Lab handoff must remain wired in the host");
 const reviewSource = source.slice(start, end);
@@ -206,4 +206,16 @@ test("expiry while persistence is pending cannot launch a separate Motion Lab pa
   assert.equal(h.overlays.at(-1)[1], "Review unavailable");
   assert.doesNotMatch(h.overlays.at(-1)[2], /replay remains available/i,
     "an expired recording must not be described as still available in this tab");
+});
+
+test("a tap during the result write waits and carries only an in-range highlight tick",async()=>{
+  const store=memoryStore(),library=createReplayLibrary({store,now:()=>time+100,maxRules:39});
+  const h=host(library),pending=deferred();
+  const nav=h.context.reviewRetainedMotion(tape.id,1,pending.promise);
+  assert.deepEqual(h.calls,[]);
+  await library.save(tape);
+  pending.resolve();
+  await nav;
+  await h.context.reviewRetainedMotion(tape.id,tape.through+1);
+  assert.deepEqual(h.locations,["/motion-lab?replay=motion-review&at=1","/motion-lab?replay=motion-review"]);
 });
