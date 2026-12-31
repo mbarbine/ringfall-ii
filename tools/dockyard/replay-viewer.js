@@ -6,6 +6,9 @@ import {createReplayLibrary,indexedReplayStore} from '../../src/replay-library.j
 import {loadMotionLabReplay,MOTION_REPLAY_WINDOW_TICKS} from '../../src/motion-lab-replay.js';
 import {currentRules,venues,fighters} from '../../src/league.js';
 import './replay-style.css';
+import {cameraEvidence} from '../../src/arena-evidence.js';
+import {installReplayFeedback} from '../../src/replay-feedback.js';
+import '../../src/replay-feedback.css';
 
 const $=id=>document.getElementById(id);
 const clock=tick=>Math.floor(tick/3600)+':'+String(Math.floor(tick/60)%60).padStart(2,'0');
@@ -27,6 +30,7 @@ export async function openRecordedBout(id){
         <div class="controls"><button id="bout-back" disabled aria-label="Previous recorded tick">❮</button>
           <button id="bout-play" class="primary" disabled>Play</button>
           <button id="bout-next" disabled aria-label="Next recorded tick">❯</button>
+          <button id="feedback-open" aria-haspopup="dialog" aria-controls="feedback-panel" disabled>Feedback</button>
           <output id="bout-time">—</output><span class="spacer"></span>
           <label>Speed <select id="bout-rate"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select></label></div>
         <input id="bout-seek" aria-label="Recorded match tick" type="range" min="0" max="1" value="0" disabled>
@@ -44,7 +48,7 @@ export async function openRecordedBout(id){
         <a class="bout-practice" href="/?gym=motion-lab">Play Save the Slam →</a></section>
     </aside></main>`;
   const canvas=$('bout-canvas'),runtime=new ArenaRuntime(canvas);
-  const buttons=['bout-back','bout-play','bout-next','bout-seek','bout-earlier','bout-later','bout-events'];
+  const buttons=['feedback-open','bout-back','bout-play','bout-next','bout-seek','bout-earlier','bout-later','bout-events'];
   let review=null,details=null,clip=null,arena=null,tick=0,playing=false,loading=true,closed=false;
   let generation=0,last=null,credit=0,animation=null,expiryTimer=null,current=null;
   const reduced=$('bout-reduced');
@@ -53,6 +57,29 @@ export async function openRecordedBout(id){
     $('bout-camera').add(new Option(label,String(value)));
   $('bout-camera').value='1';
   const setPlaying=value=>{playing=value;last=null;credit=0;$('bout-play').textContent=value?'Pause':'Play';};
+  let shot;
+  const feedback=installReplayFeedback({
+    measure:cameraEvidence,
+    agent:['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('gameplayEvidence')==='1',
+    freeze(){
+      setPlaying(false);
+      shot={start:clip.start,end:clip.end,tick,impact:tick,angle:Number($('bout-camera').value),scene:'recorded'};
+    },
+    current:()=>!closed&&!loading&&current&&Date.now()<details.expiresAt?{
+      shot,clip,frame:current,quality:arena.quality,reduced:reduced.checked,blood:arena.blood,
+      online:false,deadline:details.expiresAt,build:typeof __FRWF_LAB_REVISION__==='string'?__FRWF_LAB_REVISION__:''
+    }:null,
+    draw(at,angle){
+      const frame=clip.frame(at);
+      arena.snap=true;arena.poseTick=null;
+      arena.draw(frame,1/60,{type:'motion-review',slot:0,target:1,t:at,axis:0,reviewAngle:angle,freeze:true});
+      return arena;
+    },
+    restore(){
+      if(closed||loading||!current)return;
+      try{arena.snap=true;arena.poseTick=null;draw(current);}catch(error){fail(error);}
+    }
+  });
   function lock(message){
     loading=true;setPlaying(false);
     for(const name of buttons)$(name).disabled=true;
@@ -120,7 +147,7 @@ export async function openRecordedBout(id){
     }));
     if(!rows.length){const item=document.createElement('li');item.textContent='No resolved match event in this clip.';$('bout-event-list').append(item);}
   }
-  async function prepare(start){
+  async function prepare(start,target=start){
     if(closed||!review)return;
     const token=++generation;
     lock('Verifying the recorded bout…');
@@ -146,7 +173,7 @@ export async function openRecordedBout(id){
       arena=loaded;
       if(token!==generation)return;
     }
-    if(await pose(clip.start,token)){
+    if(await pose(target,token)){
       $('bout-verification').textContent='Verified · Opening, command sequence and final result match the recording.';
       unlock();
     }
@@ -170,7 +197,7 @@ export async function openRecordedBout(id){
     if(!closed)animation=requestAnimationFrame(animate);
   }
   function stop(){
-    closed=true;generation++;setPlaying(false);review?.close();review=null;clip=current=null;
+    feedback.close();closed=true;generation++;setPlaying(false);review?.close();review=null;clip=current=null;
     cancelAnimationFrame(animation);clearTimeout(expiryTimer);disposeArena(arena);arena=null;
   }
   $('bout-play').onclick=()=>{
@@ -208,10 +235,12 @@ export async function openRecordedBout(id){
     document.title=names.join(' vs ')+' · Motion Lab';
     $('bout-result').textContent=(details.result.winner===null?'Draw':names[details.result.winner]+' won')+' · '+details.result.method+' · '+clock(details.through);
     $('bout-venue').textContent='Recorded venue · '+(venues[details.options.venue]?.name??details.options.venue);
-    $('bout-expiry').textContent='Available until '+new Date(details.expiresAt).toLocaleString()+'. Nothing is uploaded.';
+    $('bout-expiry').textContent='Available until '+new Date(details.expiresAt).toLocaleString()+'. The recording stays local. Only Send feedback shares selected views.';
     expiryTimer=setTimeout(()=>fail(Error('Replay retention has expired.')),Math.max(0,details.expiresAt-Date.now()));
     animation=requestAnimationFrame(animate);
-    await prepare(0);
+    const requested=new URLSearchParams(location.search).get('at');
+    const target=/^\d{1,9}$/.test(requested)&&Number(requested)<=details.through?Number(requested):0;
+    await prepare(Math.max(0,target-90),target);
   }catch(error){fail(error);}
 }
 

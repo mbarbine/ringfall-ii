@@ -1,5 +1,7 @@
 # Visual quality review and picture library
 
+[Replay feedback and retest procedure](REPLAY-FEEDBACK.md) · [Flagged moves and grapples](evidence/replay-feedback.csv) · December 31 candidate. Player observations and measured results remain separate.
+
 [Browse and export HTML reviews](evidence/reviews/README.md) covering strikes, defense, grapples, ringside and wrestler presentation.
 
 Existing repository images illustrate review workflow, not a fresh game capture or 1.0 proof.

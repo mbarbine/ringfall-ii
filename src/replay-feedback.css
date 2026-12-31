@@ -1,0 +1,34 @@
+/* src/replay-feedback.css */
+#game #film-tools #feedback-open {color:var(--red,#75dcef);border-color:currentColor;min-height:36px}
+#feedback-panel {
+  background:#121419;color:#faf9f1;border:1px solid #ffffff38;border-radius:10px;
+  width:min(94vw,530px);padding:14px;max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+  font:14px/1.35 Arial,sans-serif
+}
+#feedback-panel::backdrop {background:#06080bf5}
+#feedback-panel .feedback-bar,#feedback-tags,#feedback-other {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#feedback-panel .feedback-bar {justify-content:space-between}
+#feedback-panel h2 {font:italic 800 19px Arial;margin:0;text-transform:uppercase}
+#feedback-panel button,#feedback-panel input {
+  padding:8px;border-radius:6px;background:#24272e;border:1px solid #ffffff40;
+  min-height:38px;color:inherit;font-weight:bold
+}
+#feedback-panel button:disabled {opacity:.55}
+#feedback-panel button[aria-pressed=true],#feedback-panel #feedback-send {background:var(--red,#75dcef);color:#101217}
+#feedback-panel button:focus-visible,#feedback-panel a:focus-visible {outline:3px solid var(--gold,#ffb255)}
+#feedback-context,#feedback-status {font:600 13px/1.45 monospace;margin:8px 0;color:var(--paper,#faf9f1);overflow-wrap:anywhere}
+#feedback-views {display:flex;gap:8px;overflow-x:auto;margin:8px 0;min-height:72px}
+#feedback-views a {display:grid;gap:4px;flex:1 0 106px;color:var(--paper,#faf9f1);font:600 12px monospace;text-align:center}
+#feedback-views img {width:100%;height:clamp(104px,23dvh,220px);object-fit:contain;background:#080a0e;border-radius:5px}
+#feedback-panel fieldset {display:flex;gap:6px;flex-wrap:wrap;border:0;min-width:0;margin:10px 0;padding:0}
+#feedback-panel legend {font-weight:bold;margin-bottom:6px}
+#feedback-panel input {font:16px Arial;min-width:0}
+#feedback-panel #feedback-note {flex:1 1 150px}
+#feedback-panel #feedback-rating {width:92px}
+#feedback-panel .feedback-bar:last-of-type button {flex:1}
+#feedback-extra {width:100%}
+#feedback-extra summary {cursor:pointer;padding:10px 0;font-weight:700}
+#feedback-panel #feedback-tags button {flex:1;padding:6px;min-height:44px}
+#feedback-panel .feedback-bar:first-child {position:sticky;top:-14px;background:#121419;padding:6px 0;z-index:1}
+#feedback-panel #feedback-send,#feedback-panel #feedback-save {min-height:44px}
+#feedback-panel small {display:block;color:#cbcdd1;margin:8px 0}

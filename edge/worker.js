@@ -1,3 +1,4 @@
+import {feedbackRoute} from "./replay-feedback.js";
 import {meshPolicy} from "../src/climb.js";
 import {equipmentPolicy} from "../src/held-combat.js";
 import {normalizeAdrenalineTuning} from "../src/adrenaline.js";
@@ -42,6 +43,7 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if(url.pathname==="/api/replay-feedback")return feedbackRoute(request,env);
     if(url.pathname==="/api/show") {
       if(request.method!=="GET")return reply({error:"GET required"},405);
       return channel(env).fetch("https://show/air");
