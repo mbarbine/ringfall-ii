@@ -102,3 +102,38 @@ test('archived rules do not rearm a held controller from an auxiliary release',(
  f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.equal(f.sample().act,'kick');
  f.pads([pad()]);assert.deepEqual(f.input.aim,neutral);f.pads([pad([1])]);assert.equal(f.sample().act,null);
 },38));
+
+// Incomplete polls are observations of unknown button state, not releases.
+const partialPad=(pressed=[],missing=1)=>{const p=pad(pressed);delete p.buttons[missing];return p;};
+test('sparse poll dispatches the queued keyboard action without replaying a held kick',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+ f.pads([partialPad([1])]);f.key('KeyE');assert.deepEqual(f.sample(),edge('action',2));
+ f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',3));
+}));
+test('shortened poll retains the held baseline until a real release',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+ f.pads([{...pad(),buttons:pad().buttons.slice(0,1)}]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',2));
+}));
+test('incomplete first snapshot baselines unknown buttons conservatively',()=>fixture(f=>{
+ f.pads([partialPad()]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+}));
+test('clear tolerates an incomplete snapshot without inheriting a held attack',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',1));
+ f.pads([partialPad([1])]);f.input.clear();f.pads([pad([1])]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad()]);f.poll();f.pads([pad([1])]);assert.deepEqual(f.sample(),edge('kick',2));
+}));
+test('ten ordered action and kick edges survive partial polls after known releases',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();const rows=[];
+ for(let i=0;i<5;i++){
+  f.pads([pad()]);f.poll();f.pads([partialPad()]);f.poll();f.key('KeyE');
+  f.pads([pad([1])]);rows.push(f.sample(),f.sample());
+ }
+ assert.deepEqual(actions(rows),Array.from({length:10},(_,i)=>[i%2?'kick':'action',i+1]));
+ assert.deepEqual(f.input.recentCaptures().map(r=>[r.pressId,r.status]),Array.from({length:10},(_,i)=>[i+1,'dispatched']));
+ assert.deepEqual(f.sample(),neutral);
+}));

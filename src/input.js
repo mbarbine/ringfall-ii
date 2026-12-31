@@ -450,7 +450,7 @@ export class Input {
     // A held attack needs a release and a new press.
     const pad=currentPad(),buttons=pad?.buttons??[];
     this.syncPadOwnership(pad);
-    this.padButtons = Array.from(buttons, button => button.pressed);
+    this.padButtons = Array.from(buttons, button => (this.rules?.()??currentRules)>=39 ? button?.pressed : button.pressed);
     this.padDeflected=!!(stickAxis(pad?.axes?.[0])||stickAxis(pad?.axes?.[1]));
     if (!buttons[5]?.pressed) this.chordHeld = false;
     this.queueMs = null;
@@ -500,8 +500,13 @@ export class Input {
     const previous=this.padSeen;
     this.padOwner=pad?{index:pad.index,id:pad.id}:null;
     if(pad)this.padSeen=true;
-    if(!previous)return; // Preserve the interaction that exposes the first controller.
-    this.padButtons=Array.from(pad?.buttons??[],button=>button.pressed);
+    if(!previous){
+      // Preserve the interaction that exposes the first controller, but do
+      // not infer a release for buttons absent from that initial snapshot.
+      if(pad && (this.rules?.()??currentRules)>=39)this.padButtons=Array.from(pad.buttons??[],button=>typeof button?.pressed==="boolean"?false:undefined);
+      return;
+    }
+    this.padButtons=Array.from(pad?.buttons??[],button=>(this.rules?.()??currentRules)>=39?button?.pressed:button.pressed);
     this.padFlick=null;
     this.padDeflected=!!(stickAxis(pad?.axes?.[0])||stickAxis(pad?.axes?.[1]));
     this.chordHeld=false;
@@ -512,8 +517,8 @@ export class Input {
   // never reserve a press or treat missing button records as releases.
   observePadReleases(pad) {
     if((this.rules?.()??currentRules)<39 || !pad || pad===unavailablePad || !samePad(this.padOwner,pad))return;
-    for(let i=0;i<this.padButtons.length;i++){
-      if(pad.buttons?.[i]?.pressed===false)this.padButtons[i]=false;
+    for(let i=0;i<(pad.buttons?.length??0);i++){
+      if(pad.buttons[i]?.pressed===false)this.padButtons[i]=false;
     }
   }
   // Timers can capture a controller edge while the renderer is stalled,
@@ -523,8 +528,9 @@ export class Input {
     this.syncPadOwnership(pad);
     const buttons = pad?.buttons ?? [];
     const enabled = !this.active || this.active();
+    const modern=(this.rules?.()??currentRules)>=39;
     // A chord can end while the pause menu or a different tab has focus.
-    if (!buttons[5]?.pressed) this.chordHeld = false;
+    if (modern ? !pad || buttons[5]?.pressed===false : !buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
       this.moveCapture=this.touchFlick=this.padFlick=null;
       discardCaptures(this,"input-inactive");
@@ -549,12 +555,15 @@ export class Input {
         ? {x,z,run:controls.run,at:performance.now()} : null;
     }
     this.padDeflected=deflected;
-    if (enabled && buttons[5]?.pressed && !this.padButtons[5]) this.captureGuard(1,"pad");
+    if (enabled && buttons[5]?.pressed && (modern ? this.padButtons[5]===false : !this.padButtons[5])) this.captureGuard(1,"pad");
     // Observe releases over menus without dispatching or assigning press IDs.
-    this.padButtons.length = buttons.length;
+    // An incomplete snapshot is not a release. An unknown button must
+    // first be observed idle before its next press can reserve an edge.
+    if(!modern)this.padButtons.length = buttons.length;
     for (let i = 0; i < buttons.length; i++) {
-      const pressed = buttons[i].pressed;
-      const rising = pressed && !this.padButtons[i];
+      const pressed = modern ? buttons[i]?.pressed : buttons[i].pressed;
+      if(modern && typeof pressed!=="boolean")continue;
+      const rising = pressed && (modern ? this.padButtons[i]===false : !this.padButtons[i]);
       this.padButtons[i] = pressed;
       if (!enabled || !rising) continue;
       this.padUsed = performance.now();
