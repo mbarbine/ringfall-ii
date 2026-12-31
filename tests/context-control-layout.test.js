@@ -11,6 +11,7 @@ test('only a one-line call fitting the real singles scoreboard can reclaim the u
   const place=(r=[left,right],labels=[hit,name],h=20,clock=52,next=87)=>
     scoreRowTop(r,labels,h,clock,next);
   assert.equal(place(),65);
+  assert.equal(place([{...left,top:65.5},right],undefined,19.90625,52,86.5),66);
   assert.equal(place([left,{...right,top:65.1}]),66);
   assert.equal(place([left,right,right]),null);
   assert.equal(place([left,{left:626,top:65}]),null);

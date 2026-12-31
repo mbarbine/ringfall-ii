@@ -33,7 +33,8 @@ function observe(){
       const r={tick,text:call.textContent,bounds,hit:hit&&box(feed)};
       seen.first??=r;seen.last=r;
       if(hit)seen.contact??=r;
-      if(hit&&tick>=86)seen.settled??=r;
+      if(hit&&tick>=86)seen.settled??={...r,scores:[...document.querySelectorAll('.live-score')].map(box),
+        clock:box(document.querySelector('.clock')),row:box(call.parentElement)};
       if(tick>115&&!visible(feed))seen.later??=r;
       if(bounds.left<0||bounds.top<0||bounds.right>innerWidth||bounds.bottom>innerHeight||
         call.scrollWidth>call.clientWidth+1||call.scrollHeight>call.clientHeight+1||

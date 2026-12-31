@@ -26,7 +26,8 @@ export function scoreRowTop(scores,labels,height,clockBottom,nextRow){
   const [a,b]=scores;
   if(labels.some(r=>r.left<a.right+5||r.right>b.left-5))return null;
   const top=Math.ceil(Math.max(a.top,b.top,clockBottom+3));
-  return top+height<=nextRow-1?top:null;
+  // attachContextLayout rounds the shortcut offset up to a CSS pixel.
+  return top+height<=Math.ceil(nextRow)-1?top:null;
 }
 
 function attachScoreRow(root,view,compact){
