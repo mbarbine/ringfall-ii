@@ -15,7 +15,7 @@ import {patches} from "./contact-patches.js";
 import {checkedShinTarget} from "./checked-shin-target.js";
 import {rearGermanWaist} from "./rear-german-waist.js";
 import {guardHand} from "./guard-motion.js";
-import {guideRaisedGuard,supportKickGuard} from "./guard-pole.js";
+import {guideRaisedGuard,supportKickGuard,recoverGuardPole} from "./guard-pole.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole,segmentGap} from "./joint-constraints.js";
@@ -78,7 +78,7 @@ export function aimAt(bone, child, position) {
 }
 
 // A two-segment triangle puts the hand or ankle at its target without stretching the mesh.
-export function solveChain(chain, target, pole, surface=null) {
+export function solveChain(chain, target, pole, surface=null, recoveringGuard=false) {
   const { upper, lower, tip, first, second } = chain;
   upper.getWorldPosition(hip);
   direction.subVectors(target, hip);
@@ -109,7 +109,7 @@ export function solveChain(chain, target, pole, surface=null) {
   bend.normalize();
   const along = (first * first - second * second + reach * reach) / (2 * reach);
   const height=Math.sqrt(Math.max(0,first*first-along*along));
-  clearArmPole(chain,hip,direction,bend,reach,along,height);
+  clearArmPole(chain,hip,direction,bend,reach,along,height,recoveringGuard);
   if(surface && height>1e-8 && hip.y+direction.y*along+bend.y*height<surface.bend) {
     // Choose the nearest free knee swivel that clears the floor, retaining
     // both segment lengths, the ankle target and the allowed joint flexion.
@@ -1925,7 +1925,11 @@ export function shapeGuard(actor, f, weight) {
     }
     if(actor.turning)pole.applyAxisAngle(UP,actor.supportYaw);
     pole.applyQuaternion(rootQ);
-    solveChain(arm, palm, pole);
+    // A partially returned wrist still belongs to the underlying pose.
+    // Snapping to a full guard here can flip the elbow in one tick.
+    const recovering=actor.timing&&f.mode==="ready"&&!read?.load&&weight<1;
+    if(recovering)recoverGuardPole(arm,palm,pole,weight);
+    solveChain(arm, palm, pole, null, recovering);
     if(read && (read.lane==="ribs" || read.lane==="elbow")){
       arm.coverTick=actor.transition.tick;
       arm.tip.getWorldPosition(arm.coverTip??=new Vector3());

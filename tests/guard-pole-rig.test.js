@@ -10,6 +10,8 @@ import {palmCenter} from "../src/contact-patches.js";
 import {segmentGap} from "../src/joint-constraints.js";
 import {fittedActor,preload} from "../tools/grip-continuity.mjs";
 
+import {route,resolution} from "../tools/ringside-routes.mjs";
+
 const point=bone=>bone.getWorldPosition(new Vector3());
 function match(ids,seed){
   return createMatch({ids,seed,rules:currentRules,mode:"singles",venue:"dome",
@@ -123,4 +125,41 @@ for(const [ids,angle] of [[["chad","dale"],0],[["dale","chad"],1.28]]){
       }
     }finally{actors.forEach(actor=>actor.release());}
   });
+}
+
+for(const [kind,verb] of [["case","overhead"],["railPanel","sweep"],["monitor","overhead"]]){
+  for(const seat of [0,1]){
+    test("return to cover after "+kind+" "+verb+" in seat "+seat,async()=>{
+      const frames=[];
+      const run=route(kind,verb,seat,{observe:m=>frames.push(structuredClone(m))});
+      const events=resolution(run);
+      assert.equal(events.length,1);
+      assert.equal(events[0].type,"gear-hit");
+      const ids=frames[0].players.map(f=>f.id);
+      await preload(ids);
+      const actors=ids.map(fittedActor),defender=1-seat;
+      let previous,recovered,checked=0,stunned=false;
+      try{
+        for(const frame of frames){
+          pose(actors,frame);
+          const f=frame.players[defender];
+          if(frame.tick<=events[0].t)continue;
+          if(f.mode==="stun")stunned=true;
+          if(!stunned||f.mode!=="ready")continue;
+          if(checked===3)recovered=frame;
+          previous=checkArms(actors,defender,previous,frame,true);
+          if(++checked===15)break;
+        }
+        assert.equal(checked,15,"missing fitted recovery");
+        const seek=()=>{
+          pose(actors,frames.at(-1));
+          pose(actors,recovered);
+          return landmarks(actors,defender);
+        };
+        const first=seek(),second=seek();
+        for(const [i,hand] of first.entries())for(const key of ["elbow","wrist","palm"])
+          assert(hand[key].distanceTo(second[i][key])<1e-8,key+" changed across backward seeks");
+      }finally{actors.forEach(a=>a.release());}
+    });
+  }
 }

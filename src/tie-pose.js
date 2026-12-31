@@ -8,7 +8,7 @@ import { insideTiming } from "./inside.js";
 import { solveChain, aimAt } from "./contact.js";
 import { applyFingerCurl } from "./heritage/handPose.js";
 import {jointReach} from "./joint-constraints.js";
-import {guideRaisedGuard} from "./guard-pole.js";
+import {guideRaisedGuard,recoverGuardPole} from "./guard-pole.js";
 import {boundedPalmCorrection} from "./pair-motion-audit.js";
 
 const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
@@ -161,7 +161,13 @@ function guardReach(actor,arm,target,side,weight,width){
   arm.tip.getWorldPosition(wrist).lerp(target,weight);
   pole.set(side*width,-.82,-.24);
   guideRaisedGuard(arm,wrist,pole);
-  solveChain(arm,wrist,pole.applyQuaternion(actor.root.quaternion));
+  pole.applyQuaternion(actor.root.quaternion);
+  // Close cover can already be fully committed. Otherwise finish the
+  // swivel with the current pose transition, even at the edge of range.
+  const tr=actor.transition;
+  if(tr&&tr.duration>0&&tr.tick<tr.since+tr.duration)
+    recoverGuardPole(arm,wrist,pole,Math.max(weight,smooth((tr.tick-tr.since)/tr.duration)));
+  solveChain(arm,wrist,pole);
 }
 
 // At close range the lead hand measures distance and the rear forearm covers

@@ -26,3 +26,20 @@ export function supportKickGuard(arm,target,side,root){
     outward-Math.abs(offset.z),arm.first-offset.length());
   if(lift>0)target.add(offset.set(0,lift,0).applyQuaternion(root));
 }
+
+const current=new Vector3(),axis=new Vector3(),cross=new Vector3();
+// Turn from the elbow of the pose being fitted, never a cached draw.
+// Travel about the shoulder-wrist axis so the tip and reach stay fixed.
+export function recoverGuardPole(arm,target,pole,weight){
+  if(!Number.isFinite(weight)||weight>=1)return;
+  arm.upper.getWorldPosition(shoulder);
+  axis.subVectors(target,shoulder);
+  if(axis.lengthSq()<1e-8)return;
+  axis.normalize();
+  arm.lower.getWorldPosition(current).sub(shoulder);
+  current.addScaledVector(axis,-current.dot(axis));
+  cross.copy(pole).addScaledVector(axis,-pole.dot(axis));
+  if(current.lengthSq()<1e-8||cross.lengthSq()<1e-6)return;
+  const angle=Math.atan2(offset.crossVectors(current,cross).dot(axis),current.dot(cross));
+  pole.copy(current).normalize().applyAxisAngle(axis,angle*Math.max(0,weight));
+}
