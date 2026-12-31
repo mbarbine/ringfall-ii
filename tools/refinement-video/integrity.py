@@ -148,23 +148,31 @@ def verify_reference(reference: Path, source: Path) -> dict:
     manifest = load_json(_reference_artifact(reference, "manifest.json"))
     if manifest.get("schema") != "frwf2.motion-reference.bundle.v1":
         raise ValueError("Unsupported reference bundle schema.")
-    require_live(manifest["private_raw_reference_delete_no_later_than_utc"])
+    deadline = manifest["private_raw_reference_delete_no_later_than_utc"]
+    require_live(deadline)
     if digest(source) != manifest["source"]["sha256"]:
         raise ValueError("The selected source does not match the reference landmarks.")
+    # A long hash or parse may cross the original private-data deadline.
+    # Recheck between reads and before returning; never renew that deadline.
     for item in manifest["clips"]:
+        require_live(deadline)
         clip = load_json(_reference_artifact(reference, item["clip_path"]))
         if clip.get("training_eligible") is not False:
             raise ValueError("Reference-only processing requires explicit training_eligible=false.")
+    require_live(deadline)
     checksum_file = _reference_artifact(reference, "SHA256SUMS", optional=True)
     if checksum_file is not None:
+        require_live(deadline)
         with _regular_reader(checksum_file, "r", encoding="utf-8") as reader:
             lines = reader.read().splitlines()
         for line in lines:
             if not line.strip():
                 continue
+            require_live(deadline)
             expected, name = line.split(maxsplit=1)
             if digest(_reference_artifact(reference, name.lstrip("*"))) != expected:
                 raise ValueError(f"Reference checksum mismatch: {name}")
+    require_live(deadline)
     return manifest
 
 
