@@ -318,11 +318,13 @@
         </div>
         <strong id="gym-line" aria-live="polite"></strong>
       </div>
-      <div id="feed" aria-live="polite"></div>
+      <div id="match-calls">
+        <div id="feed" aria-live="polite"></div>
+        <div id="broadcast-call" role="status" aria-atomic="true" hidden></div>
+      </div>
       <div id="crowd-call" aria-label="Audience reaction"></div>
       <div id="coach"></div>
       <output id="frame-readout" hidden></output>
-      <div id="broadcast-call" role="status" hidden></div>
       <div id="match-meter" hidden>
         <div id="pin-count" hidden></div>
         <div id="meter-name"></div>

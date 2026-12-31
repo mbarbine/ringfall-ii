@@ -13,6 +13,7 @@ import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBound
 import {payableSlam} from "./simulation.js";
 import {installAdrenalineSettings,attachAdrenalineBadge} from "./adrenaline-ui.js";
 import "./adrenaline.css";
+import {showRingsideCall} from "./ringside-caption.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
@@ -562,7 +563,7 @@ $("view-angle").onclick = () => {
   label($("view-angle"),"Cam · "+arena.angle);
   storage.set("angle",arena.angle);
 };
-let captionEvent=0;
+let captionFloor=0;
 const frameTimes=new FrameTimeSamples();
 const framePhases=new FramePhaseSamples();
 const captureFrameStats=createFrameCaptureLifecycle(()=>{
@@ -602,7 +603,7 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
 function stopPresentation(){
   captureFrameStats(false);
   if(arena)arena.frameMetricsEnabled=false;
-  intro=celebration=openingPress=null;matchCinema=null;setLetterbox(0);frameTimes.reset();framePhases.reset();captionEvent=0;
+  intro=celebration=openingPress=null;matchCinema=null;setLetterbox(0);frameTimes.reset();framePhases.reset();captionFloor=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
 }
@@ -737,14 +738,7 @@ function updatePresentation(m,p,heat,clutch){
   padLabels.jump.classList.toggle("on-target",!meter.hidden && pin?.defender===seat);
   padLabels.grapple.classList.toggle("on-target",!meter.hidden && (counter || !!lock && lock.owner!==seat));
   for(const key of ["punch","kick"])padLabels[key].classList.toggle("on-target",!!battle && !battle.out);
-  const call=$("broadcast-call");
-  const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw","adrenaline"].includes(e.type));
-  call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
-  if(!pick||pick.n===captionEvent)return;
-  captionEvent=pick.n;
-  const name=displayName(m.players[pick.slot]);
-  const text=({switch:name+" slips behind. Watch the counter!",pressure:name+" has the clutch locked in!",escape:name+" fights free!",submission:name+" gets the tap!",reversal:name+" turns it around!",signature:name+" calls for "+pick.label+"!"})[pick.type]??(name+" · "+pick.label+(heat>=70?"! The house is on its feet!":"!"));
-  call.textContent=text;
+  showRingsideCall($("broadcast-call"),$("feed"),m,heat,captionFloor,settings.captions&&meter.hidden);
 }
 function option(select, val, label) {
   select.add(new Option(label, val));
@@ -2387,7 +2381,7 @@ async function play(
       }
       if(branch) {
         resumeAt(game,branch.point,branch.changes);
-        eventsSeen=captionEvent=game.serial;
+        eventsSeen=captionFloor=game.serial;
         takeover=branch;
       } else if(!options.gymId && !saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
@@ -3516,7 +3510,7 @@ async function online(existing,pass){
         if(!msg.resumed){
           visualAudit?.reset();combatTrace?.reset();combatLiveness?.reset();
         }
-        latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;lastInput="";eventsSeen=latest.serial;
+        latest=msg.match;captionFloor=0;active=false;paused=true;netPrevious=null;lastInput="";eventsSeen=latest.serial;
         syncFrameCapture();
         pwa?.refresh();
         optionalFeedback.reset();
@@ -3888,7 +3882,7 @@ function resetGym(practice,keepPress=false) {
   openingPreparation?.reset();
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);
-  eventsSeen=captionEvent=credit=focusUntil=0;
+  eventsSeen=captionFloor=credit=focusUntil=0;
   optionalFeedback.reset();
   localPrevious=pendingImpact=null;
   arena.snap=true;

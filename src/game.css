@@ -516,9 +516,23 @@ dialog p {
 }
 .touch {display:none}
 #game.eliminated-seat .touch, #game.eliminated-seat #guard-cue {display:none!important}
+/* Share one noninteractive announcement area above the controls. Keeping
+   outcomes first lets the camera and coach retain their existing positions. */
+#match-calls {
+  position:absolute;
+  top:max(104px,16%);
+  left:0;
+  width:100%;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  justify-items:center;
+  gap:4px;
+  pointer-events:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+#feed:empty,#match-calls:has(#broadcast-call[data-repeat]:not([hidden])) #feed[data-outcome=""] {display:none}
 #feed {
-  position: absolute;
-  top: max(104px, 16%);
   width: 100%;
   text-align: center;
   font:
@@ -841,7 +855,7 @@ dialog p {
 }
 
 /* Ringside clock, live captions and entrances */
-#intro,#match-meter,#broadcast-call,#frame-readout {position:absolute;pointer-events:none;background:#10110ff2;box-shadow:0 6px 30px #0005}
+#intro,#match-meter,#frame-readout {position:absolute;pointer-events:none;background:#10110ff2;box-shadow:0 6px 30px #0005}
 /* Match-cinema letterbox: bars ride a single custom property the
    presentation director writes per frame; zero means fully lifted. */
 #letterbox{position:absolute;inset:0;pointer-events:none;z-index:6;--lb:0}
@@ -856,7 +870,20 @@ dialog p {
 .on-beat .window{background:linear-gradient(to right,#403f39 var(--from),#65ecd2 var(--from) var(--until),#403f39 var(--until))}
 .on-beat #meter-name{color:#82efd9}
 #needle{position:absolute;top:-3px;bottom:-3px;width:4px;transform:translateX(-50%);box-shadow:0 0 0 1px #000;background:white}
-#broadcast-call{bottom:88px;left:3vw;max-width:66vw;padding:6px 12px;border-left:3px solid var(--gold);font-size:15px}
+#broadcast-call {
+  max-width:min(42rem,calc(100% - var(--edge) * 2));
+  padding:5px 12px;
+  border-left:3px solid var(--gold);
+  background:#0d0f13eb;
+  box-shadow:0 3px 14px #0005;
+  color:#fff6dd;
+  font:700 clamp(12px,1.16vw,16px)/1.25 Arial,sans-serif;
+  text-align:center;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+}
+#game:has(#intro:not([hidden]),#overlay:not([hidden])) #match-calls {visibility:hidden}
 #frame-readout{z-index:1;bottom:3px;right:2vw;max-width:96vw;box-sizing:border-box;white-space:pre-line;padding:3px;color:#a2d9bd;font:11px monospace}
 #intro{z-index:4;left:6vw;bottom:12vh;right:6vw;border-left:6px solid var(--red);padding:18px;display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
 #intro strong{font-size:clamp(20px,3vw,42px);text-transform:uppercase;font-style:italic;letter-spacing:-.03em}
@@ -1015,13 +1042,15 @@ dialog p {
   .fighter-ui .meter {height:6px;border:0;background:#393b40}
   .fighter-ui .meter.stam {height:3px;margin-top:2px}
   .fighter-ui .fighter-stats {display:block;margin-top:4px;font:700 9px/1.2 Arial,sans-serif;letter-spacing:0;white-space:pre-line;overflow-wrap:break-word;max-width:100%;min-height:2.4em;overflow:hidden}
-  .hud-tag,#venue-name,#crowd-call,#broadcast-call {display:none}
+  .hud-tag,#venue-name,#crowd-call {display:none}
+  #broadcast-call {padding:4px 9px}
   /* Keep the entire center stack inside the 56 px gap between both HP bars. */
   .clock {top:var(--top);padding:0;background:none;width:52px}
   .clock b {font-size:16px}
   #range {font-size:9px;letter-spacing:0}
-  #feed {top:calc(var(--top) + 67px);font-size:17px;pointer-events:none}
-  #game:has(.fighter-ui:nth-child(3)) #feed {top:calc(var(--top) + 93px)}
+  #match-calls {top:calc(var(--top) + 67px)}
+  #feed {font-size:17px;pointer-events:none}
+  #game:has(.fighter-ui:nth-child(3)) #match-calls {top:calc(var(--top) + 93px)}
   #coach {bottom:calc(var(--deck) + 4px);left:var(--edge);right:var(--edge);max-width:none;padding:5px 8px;
     text-align:center;border:none;font:600 12px/1.28 Arial,sans-serif;background:transparent;
     color:#ffe2b2;text-shadow:0 1px 4px black;pointer-events:none;z-index:1}
@@ -1041,7 +1070,7 @@ dialog p {
   #moves-tray {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;gap:4px;
     left:var(--edge);top:var(--context-start,calc(var(--top) + 99px));width:min(388px,calc(100% - 2 * var(--edge)))}
   #game #moves-tray button {width:100%;min-width:44px;height:44px;font-size:12px;border-radius:9px;padding:2px}
-  #game.expanded #feed {visibility:hidden}
+  #game.expanded #match-calls {visibility:hidden}
   #game.expanded #coach {visibility:hidden}
 }
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
@@ -1054,7 +1083,7 @@ dialog p {
   #match-meter {bottom:calc(46px + var(--bottom));width:33vw;left:46%}
   .fighter-ui {max-width:32vw}
   .fighter-ui:nth-child(even) {justify-self:end;width:100%}
-  #feed {top:calc(var(--top) + 45px)}
+  #match-calls {top:calc(var(--top) + 45px)}
 }
 @media (pointer:coarse),(max-width:750px) {
   #game:has(#match-meter:not([hidden])) #coach {visibility:hidden}
@@ -1106,7 +1135,7 @@ dialog p {
 .fighter-ui[data-impact="block"] .meter.stam {outline:1px solid #d1fffa;box-shadow:0 0 8px #72ded1}
 #reserve:not([hidden]) {display:block;font:800 10px/1.4 Arial,sans-serif;color:var(--gold);text-transform:uppercase}
 #feed[data-outcome]:not([data-outcome=""]) {
-  width:fit-content;max-width:87%;left:50%;transform:translateX(-50%);
+  width:fit-content;max-width:87%;
   text-align:center;letter-spacing:0;line-height:1.1;padding:.28em .67em;
   font-size:clamp(12px,1vw,16px);border-left:3px solid currentColor;
   background:linear-gradient(100deg,#111419ec,#111419aa);color:#dadfe4;
@@ -1217,20 +1246,20 @@ dialog p {
   #daily-goals {font-size:13px}
   #daily small {font-size:11px}
   #daily-live:not([hidden]) {position:absolute;top:72px;left:50%;transform:translateX(-50%);font-size:11px;text-shadow:0 1px 4px black}
-  #feed {top:calc(var(--top) + 76px)}
-  #game:has(#daily-live:not([hidden])) #feed {top:calc(var(--top) + 93px)}
-  #game:has(.fighter-ui:nth-child(3)) #feed {top:calc(var(--top) + 146px)}
+  #match-calls {top:calc(var(--top) + 76px)}
+  #game:has(#daily-live:not([hidden])) #match-calls {top:calc(var(--top) + 93px)}
+  #game:has(.fighter-ui:nth-child(3)) #match-calls {top:calc(var(--top) + 146px)}
   #scorecard th,#scorecard td {padding:4px 2px;font-size:11px}
   #scorecard thead th {font-size:9px}
   #game:has(.fighter-ui:nth-child(3)) .fighter-ui .live-score {font-size:8px;padding-block:1px}
 }
 @media (max-height:480px) and (orientation:landscape) {
   #game:has(.fighter-ui:nth-child(3)) .fighter-ui .fighter-stats {display:none}
-  #game:has(.fighter-ui:nth-child(3)) #feed {top:calc(var(--top) + 100px)}
+  #game:has(.fighter-ui:nth-child(3)) #match-calls {top:calc(var(--top) + 100px)}
   #game .fighter-ui .live-score {margin-top:2px;padding-block:1px}
   #game .fighter-ui h3 {font-size:12px}
   #game #daily-live:not([hidden]) {top:46px}
-  #game:has(#daily-live:not([hidden])) #feed {top:calc(var(--top) + 64px)}
+  #game:has(#daily-live:not([hidden])) #match-calls {top:calc(var(--top) + 64px)}
 }
 @media (min-width:751px) and (pointer:fine) {
   #fighters-hud {align-items:end}
@@ -1408,16 +1437,16 @@ dialog p {
 #gym-bar #open-mat-cast {margin-top:4px}
 #gym-bar #open-mat-cast[hidden] {display:none}
 #gym-bar strong {display:block;padding:6px 3px 3px;color:#ffda96;font:800 14px/1.1 Arial,sans-serif}
-#game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top,10px) + 182px)}
-#game:has(#open-mat-cast:not([hidden])) #feed {top:calc(var(--top,10px) + 226px)}
+#game:has(#gym-bar:not([hidden])) #match-calls {top:calc(var(--top,10px) + 182px)}
+#game:has(#open-mat-cast:not([hidden])) #match-calls {top:calc(var(--top,10px) + 226px)}
 #game:has(#gym-bar:not([hidden])) :is(#broadcast-call,#crowd-call,#guard-cue) {display:none}
 @media (pointer:coarse),(max-width:750px) {
   #gym-bar {top:var(--context-start,calc(var(--top) + 99px))}
   #gym-bar select,#gym-bar button {padding:3px 6px;font-size:12px;min-height:44px}
   #gym-bar button {min-width:44px}
   #game.expanded #gym-bar {display:none}
-  #game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top) + 130px)}
-  #game:has(#open-mat-cast:not([hidden])) #feed {top:calc(var(--top) + 178px)}
+  #game:has(#gym-bar:not([hidden])) #match-calls {top:calc(var(--top) + 130px)}
+  #game:has(#open-mat-cast:not([hidden])) #match-calls {top:calc(var(--top) + 178px)}
 }
 @media(max-height:520px) {
   #gym-bar {width:min(455px,90vw);top:var(--context-start,calc(var(--top) + 44px))}
@@ -1450,19 +1479,19 @@ dialog p {
 #race span {padding:4px 13px}
 #race b {font:900 19px/28px monospace;padding:0 9px;background:#362f2f;color:var(--race-color)}
 #race b.scored {background:var(--race-color);color:#200e07}
-#game:has(#race:not([hidden])) #feed {top:calc(var(--top,10px) + 121px)}
+#game:has(#race:not([hidden])) #match-calls {top:calc(var(--top,10px) + 121px)}
 #game:has(#intro:not([hidden]),#replay-strip:not([hidden]),.pin-meter:not([hidden])) #race {visibility:hidden}
 #game #rough [data-control="fly"] {background:linear-gradient(155deg,#294968f7,#142436fa);border-color:#6aa7cf}
 #game #rough [data-control="fly"].pressed-edge {color:#201d18;background:#b4e5ff}
 @media (max-width:750px),(pointer:coarse) {
   #game #race {top:calc(var(--top) + 68px);font-size:12px}
   #game #race b {font-size:16px;line-height:21px}
-  #game:has(#race:not([hidden])) #feed {top:calc(var(--top) + 95px)}
+  #game:has(#race:not([hidden])) #match-calls {top:calc(var(--top) + 95px)}
   #game.expanded #race {visibility:hidden}
 }
 @media (max-height:520px) {
   #game #race {top:calc(var(--top) + 45px);font-size:11px}
-  #game:has(#race:not([hidden])) #feed {top:calc(var(--top) + 70px)}
+  #game:has(#race:not([hidden])) #match-calls {top:calc(var(--top) + 70px)}
 }
 @media (max-width:420px) {
   #game #rough {gap:2px;left:calc(var(--edge) + 62px)}
@@ -1631,7 +1660,7 @@ dialog p {
 
 /* Allow wrapped stats and the active shortcut row to finish above the call. */
 @media (max-width:750px),(pointer:coarse) {
-  #game:not(.expanded):not(:has(#race:not([hidden]),#daily-live:not([hidden]))) #feed {
+  #game:not(.expanded):not(:has(#race:not([hidden]),#daily-live:not([hidden]))) #match-calls {
     top:var(--context-director-top,calc(var(--top) + 96px));
   }
 }

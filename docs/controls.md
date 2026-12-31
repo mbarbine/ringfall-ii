@@ -210,6 +210,10 @@ At 60 ticks per second, a Punch takes 100 ms to reach contact. The shortcuts rea
 
 **Saved matchups:** replay an opening with its seed and designs, or choose a new seed. A shared link exposes the names and designs in its fragment to its recipient. Reusing a seed repeats the opening, not the player's later choices or a guaranteed winner.
 
+## Ringside captions
+
+Turn on **Controls → Ringside captions** for short calls after major events, including throws, reversals, escapes and adrenaline. The line appears below the clock on desktop and touch screens. A hit or block keeps its own result line. Calls leave room for the grip and pin meters and disappear during Training, menus and highlight playback. Turning them off leaves combat results and coaching in place.
+
 ## Recovering the arena display
 
 If **Arena graphics unavailable** appears before a new booking starts, choose **Retry in Performance mode** to try the same booking on a new canvas. In a room, the game keeps the same connection and uses the latest available frame. An imported recording still uses the existing playback entry.
