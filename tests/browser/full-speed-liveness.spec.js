@@ -3,6 +3,11 @@ import {openDeskSection} from "./desk-navigation.mjs";
 import {test,expect} from '@playwright/test';
 import {performance} from 'node:perf_hooks';
 import {readSourceIdentity} from './source-identity.mjs';
+import {pinQuickOpeningSeed} from './quick-opening-booking.mjs';
+
+// DOM snapshots on every key can cost more than an entire escape window.
+// Keep trace calls and attachments, including the actual rendered match.
+test.use({trace:{mode:'retain-on-failure',screenshots:false,snapshots:false,sources:true,attachments:true}});
 
 // Wall time alone cannot cover a trigger on the frozen 60 Hz authority clock.
 const activeMs=30_000,requiredAuthorityTicks=600,authorityHz=60,stallMs=5_000;
@@ -28,7 +33,10 @@ const distribution=values=>{
     p95Ms:sorted[Math.ceil(sorted.length*.95)-1]??null,maxMs:sorted.at(-1)??null};
 };
 
-test('Quick match stays responsive beyond five seconds at normal pace',async({page},info)=>{
+for(const [seed,label] of [
+  [null,'Quick match stays responsive beyond five seconds at normal pace'],
+  [2895473889,'Quick match stays responsive on the recorded submission opening'],
+])test(label,async({page},info)=>{
   test.setTimeout(300_000);
   const errors=[],logs=[],assets=[],samples=[],inputs=[];
   let initial=null,latest=null,renderer=null,startedAt=null,screenshotError=null,renderedAfterOpening=[];
@@ -52,6 +60,7 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
     await openDeskSection(page,"custom-match");
     await page.locator('#player').selectOption('chad');
     await page.locator('#opponent').selectOption('dale');
+    if(seed!==null)await page.evaluate(pinQuickOpeningSeed,seed);
     await page.locator('#quick').click();
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
     await expect(page.locator('#pace')).toHaveText('1×');
@@ -68,21 +77,26 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
       return {userAgent:navigator.userAgent,renderer:gl?gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER):null};
     }),'Renderer identity');
     initial=await read(page);
+    if(seed!==null)expect(initial.gameplay.metadata.seed).toBe(seed);
     startedAt=performance.now();
     let previousAt=startedAt,turn=0;
     while(performance.now()-startedAt<activeMs||
       (latest?.gameplay?.latest?.tick??initial.gameplay.latest.tick)-initial.gameplay.latest.tick<requiredAuthorityTicks){
-      // Neutral attacks retain their intent; guarded footwork keeps ordinary play active.
-      const key=turn%2===0?(turn%4===0?'k':'j'):['a','s','d','w'][Math.floor(turn/2)%4];
-      inputs.push({atMs:performance.now()-startedAt,key,guard:turn%2===1});
+      // Keep fighting a real hold or cover with separate native taps. The
+      // usual guarded steps leave a trapped player idle for most of a count.
+      const observation=(latest??initial).gameplay.latest;
+      const mode=observation.players[0].mode,escape=['held','trapped','covered'].includes(mode);
+      const guard=!escape&&turn%2===1;
+      const key=escape?'k':guard?['a','s','d','w'][Math.floor(turn/2)%4]:turn%4===0?'k':'j';
+      inputs.push({atMs:performance.now()-startedAt,key,guard,escape,mode,tick:observation.tick});
       await bounded(async()=>{
-        if(turn%2===0)await page.keyboard.press(key);
+        if(!guard)await page.keyboard.press(key);
         else{
           await page.keyboard.down('i');await page.keyboard.down(key);
           try{await sleep(300);}finally{await page.keyboard.up(key);await page.keyboard.up('i');}
         }
       },'Keyboard input');
-      await sleep(500);
+      await sleep(escape?85:500);
       latest=await read(page);
       const now=performance.now(),r=latest.gameplay;
       const observedFrame=r?.lastFrame?.index>initial.gameplay.totalFrames;
@@ -90,7 +104,8 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
         poseTick:r?.lastFrame?.poseTick,totalFrames:r?.totalFrames,frameP95Ms:r?.frameP95Ms,
         frameIndex:r?.lastFrame?.index,frameGapMs:observedFrame?r.lastFrame.gapMs:null,drawMs:r?.lastFrame?.drawMs,
         drawP95Ms:r?.drawP95Ms,liveness:r?.liveness});
-      previousAt=now;turn++;
+      previousAt=now;
+      if(!escape)turn++;
       expect(latest.overlay,'match ended before both wall-clock and simulated-time requirements were met').toBe(false);
       expect(latest.pace).toBe('1×');
       expect(r?.metadata?.mode).toBe('singles');
@@ -142,7 +157,7 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
         observationGaps:distribution(samples.map(sample=>sample.sampleGapMs)),
         sampledFrameGaps:distribution(samples.map(sample=>sample.frameGapMs)),
         sampledDrawTimes:distribution(samples.map(sample=>sample.drawMs)),inputs,samples,renderedAfterOpening,
-        initial,latest,errors,logs,assets,screenshotError,
+        initial,latest,errors,logs,assets,screenshotError,openingSeed:seed,
         scope:'Active-combat regression requiring at least 30 wall seconds and 600 authority ticks (10 simulated seconds) at configured 1×. Not cold-start, physical-device, real-time 60 Hz, ten-minute combat or thirty-minute rematch qualification.'},null,2),
       contentType:'application/json',
     });
