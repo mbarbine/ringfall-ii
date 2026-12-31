@@ -19,7 +19,8 @@ function classify(e) {
   if(e.type==="parry")return ["parry",4,27,.13,.82];
   if(e.type==="reversal")return ["reversal",4.3,52,.23,.67];
   if(outer==="block"||inner==="block")return ["guard",2.4,31,.10,.39+.09*force];
-  const ground=groundEventFeedback(e);
+  // Only a recorded string move ID can select an authored ground profile.
+  const ground=typeof e.move==="string"?groundEventFeedback(e):null;
   if(ground){const [duration,strong,weak]=ground.haptic;return ["ground-"+e.move,4.5+force,duration,fit(strong*(.5+.5*force)),fit(weak*(.6+.4*force))];}
   if(heavy.has(e.type)||num(e.slamPower,0)>0)return ["landing",6+load,Math.round(77+91*load),.49+.48*load,.40+.37*load];
   if(e.outcome!=="hit")return null;
