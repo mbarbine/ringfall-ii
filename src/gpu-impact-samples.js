@@ -4,7 +4,8 @@ import {groundEventFeedback} from "./ground-move-catalog.js";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const noise=n=>{const x=Math.sin(n*12.9898+78.233)*43758.5453;return x-Math.floor(x);};
 export function impactKind(event){
- if(!event||!Number.isSafeInteger(event.n)||!Number.isFinite(event.t))return null;
+ // Recorded contact clocks are nonnegative integers; render time may interpolate.
+ if(!event||!Number.isSafeInteger(event.n)||!Number.isSafeInteger(event.t)||event.t<0)return null;
  if(event.outcome==="block")return "guard";
  if(event.outcome==="hit")return ["throw","dive-hit"].includes(event.type)||event.mat?"mat":"strike";
  if(event.outcome)return null;
