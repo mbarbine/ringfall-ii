@@ -2,6 +2,8 @@ import {test,expect} from '@playwright/test';
 import {openDeskSection} from './desk-navigation.mjs';
 import {createMatch,step,cleanInput,currentRules} from '../../src/simulation.js';
 
+test.use({trace:{mode:'retain-on-failure',screenshots:false,snapshots:false}});
+
 // Use an ordinary neutral opening. The opponent earns the throw. No state,
 // viewport data, player motion, DOM labels or clock values are supplied.
 function overpass(){
@@ -46,8 +48,7 @@ function observe(){
 
 for(const [label,width,height,touch] of [['keyboard',1280,800,false],['portrait',390,844,true],['landscape',844,390,true]]){
   test.describe(label,()=>{
-    test.use({viewport:{width,height},deviceScaleFactor:1,hasTouch:touch,isMobile:touch,
-      trace:{mode:'retain-on-failure',screenshots:false,snapshots:false}});
+    test.use({viewport:{width,height},deviceScaleFactor:1,hasTouch:touch,isMobile:touch});
     test('ringside captions share the throw with the outcome and stay clear of live controls',async({page},info)=>{
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
