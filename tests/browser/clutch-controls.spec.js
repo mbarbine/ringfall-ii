@@ -23,6 +23,7 @@ for(const [drill,phone] of [['iron',false],['clutch',true]]){
    const escape=page.locator('.touch').getByRole('button',{name:'Break hold',exact:true});
    await expect(escape).toBeVisible({timeout:25000});
    await expect(page.locator('.touch button:visible')).toHaveCount(1);
+   await expect(page.locator('#game .buttons')).toHaveAccessibleName('Submission actions');
    await expect(page.locator('#meter-name')).toContainText(/Riverbend clutch/i);
    const box=await escape.boundingBox();
    const meter=await page.locator('#match-meter').boundingBox();

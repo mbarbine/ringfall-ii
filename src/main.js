@@ -72,7 +72,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { groundedDefenseCue } from "./grounded-defense-cue.js";
-import { inputCaption, interruptedStrike, visibleWindup } from "./input-feedback.js";
+import { bindPrimaryContext, inputCaption, interruptedStrike, visibleWindup } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
 import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
@@ -492,6 +492,7 @@ const trayHeadbutt=document.querySelector('#moves-tray [data-control="headbutt"]
 const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt",...Object.values(extraKeys),"call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 const showFloorPad=bindFloorPad($("game"),padLabels,input);
+const showPrimaryContext=bindPrimaryContext($("game"),padLabels.punch.closest(".buttons"));
 // Acknowledge physical input independently of the authority's hit result.
 const keyLights=new Map();
 // Mirror only the highlighted climb shortcut on keyboard and pad. All
@@ -2055,6 +2056,7 @@ function paintHud(m = match) {
   }
   // Apply the defender's context last, after standing, object and chase cues.
   showFloorPad(floor);
+  showPrimaryContext(m,p,floor);
   const windup=ws||replay||floor||!mobile.matches?"":visibleWindup(m,p);
   const padRoot=$("game");
   if(windup){

@@ -39,12 +39,21 @@ test('Keyboard rear switch releases into a bridging German',async({page},info)=>
  await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
  await expect(page.locator('#range')).toContainText('m',{timeout:20000});
  const coach=page.locator('#coach');
+ await page.evaluate(()=>{
+  const root=document.querySelector('#game'),buttons=root.querySelector('.buttons'),pairs=window.rearControlGroups=[];
+  new MutationObserver(()=>{
+   if(root.dataset.pair)pairs.push([root.dataset.pair,buttons.getAttribute('aria-label')]);
+  }).observe(root,{attributes:true,attributeFilter:['data-pair']});
+ });
  await page.keyboard.press('l');
  await expect(coach).toContainText('Dodge to switch',{timeout:20000});
  await page.keyboard.press('q');
  await expect(coach).toContainText('bridging suplex',{timeout:20000});
  await page.keyboard.press('y');
  await expect(page.locator('#overlay-title')).toHaveText('Drill complete',{timeout:60000});
+ const labels=await page.evaluate(()=>window.rearControlGroups);
+ expect(labels).toContainEqual(['grip','Grapple actions']);
+ expect(labels).toContainEqual(['throw','Throw actions']);
  expect(errors).toEqual([]);
  if(capture){
   const frames=await page.evaluate(()=>window.readRearFrames());

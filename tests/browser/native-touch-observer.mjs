@@ -15,7 +15,7 @@ export function observeNativeTouch() {
         const game=document.getElementById('game');
         append(outside,{type,at:performance.now(),timeStamp:event.timeStamp,pointerId:event.pointerId,
           x:Math.round(event.clientX),y:Math.round(event.clientY),trusted:event.isTrusted,
-          floor:game.hasAttribute('data-floor'),windup:game.dataset.windup??null});
+          floor:game.hasAttribute('data-floor'),windup:game.dataset.windup??null,pair:game.dataset.pair??null});
       }
       if(!action)return;
       if(type==='pointerdown')active.set(event.pointerId,action);

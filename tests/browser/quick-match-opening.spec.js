@@ -104,10 +104,10 @@ for(const device of ["keyboard","touch"]){
         const batchRecord={batch,before,inputs:[],after:null};progress.push(batchRecord);
         for(let i=0;i<8;i++){
           stage=`batch ${batch} input ${i}`;
-          // A painted attack can retire the standing pair between the
-          // center read and OS delivery. Start the same one-shot tap in a
-          // standing window. Never retry or credit an off-button gesture.
-          if(touch)await page.locator('#game:is([data-floor],[data-windup])').waitFor({state:'detached',timeout:18000});
+          // A lift, grip or painted strike can retire both standing targets
+          // between the center read and OS delivery. Breakfalls and escape
+          // taps have their own controls. Do not retry an off-button tap.
+          if(touch)await page.locator('#game:is([data-floor],[data-windup],[data-pair])').waitFor({state:'detached',timeout:18000});
           const requestedAtMs=performance.now()-began,action=i%2?'punch':'kick';
           pendingInput={batch,index:i,action,requestedAtMs};
           // Record the attempt before reading the target, even on an early result screen.

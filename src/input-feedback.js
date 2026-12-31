@@ -3,6 +3,33 @@ import {moves,moveAt} from "./league.js";
 import {canGuard} from "./kinetic-recovery.js";
 import {inputEffect} from "./input-effect.js";
 
+// Label the visible command group without changing individual controls.
+// A grip can become a submission on the next tick, and a lift can turn
+// into a landing or an escape. Name only the pair that already exists.
+const pairedActions=new Map([
+  ["grip",["held","Grapple actions"]],
+  ["held",["grip","Grapple defense"]],
+  ["carrier",["carried","Carry actions"]],
+  ["carried",["carrier","Carry defense"]],
+  ["throw",["thrown","Throw actions"]],
+  ["thrown",["throw","Throw defense"]]
+]);
+export function bindPrimaryContext(game,buttons){
+  const base=buttons.getAttribute("aria-label");
+  return (m,f,floor)=>{
+    const live=m.version===39 && m.phase==="live" && !m.result && !m.intermission && !f.eliminated;
+    const pair=live && !floor && !m.pin && !m.lock && !m.standCount && pairedActions.get(f.mode);
+    const rival=pair && m.players[f.target];
+    const linked=rival && !rival.eliminated && rival.target===f.slot && rival.mode===pair[0];
+    const name=linked?pair[1]:live && floor?
+      (floor.clutch?"Submission actions":m.pin?"Pin actions":"Ground actions"):base;
+    if(linked){
+      if(game.dataset.pair!==f.mode)game.dataset.pair=f.mode;
+    }else if(game.hasAttribute("data-pair"))game.removeAttribute("data-pair");
+    if(buttons.getAttribute("aria-label")!==name)buttons.setAttribute("aria-label",name);
+  };
+}
+
 // Show pressure only for an attack already being performed in local Singles.
 // This never looks at the CPU's choice, predicts a hit or reserves a counter.
 export function visibleWindup(m,f) {
