@@ -3,7 +3,7 @@
 const safeRootPaths=new Set(["/","/index.html"]);
 const controlCharacter=/\p{Cc}/u;
 const actionKeys=new Set(["room","gym","film","quick","wild"]);
-const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","angle","t","view","rate","source","seed"]);
+const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","frame","angle","t","view","rate","source","seed"]);
 
 export function safeLaunchURL(value,origin) {
   try {
@@ -35,6 +35,9 @@ export function safeLaunchURL(value,origin) {
     if(keys.filter(key=>actionKeys.has(key)).length>1)return null;
     if([...url.searchParams.values()].some(value=>value.length>120||controlCharacter.test(value)))return null;
     if(url.searchParams.has("room")&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.searchParams.get("room")))return null;
+    // Film-room frame links use the same decimal tick syntax as startShot.
+    // Do not admit frame metadata for unrelated launch actions.
+    if(url.searchParams.has("frame")&&(!url.searchParams.get("film")||!/^\d{1,6}$/.test(url.searchParams.get("frame"))))return null;
     url.hash="";
     return url.href;
   } catch { return null; }
