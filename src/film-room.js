@@ -6,6 +6,7 @@ import {Highlight} from "./broadcast.js";
 import {studio} from "./ultra.js";
 
 import {scenes} from "./film-scenes.js";
+import {angles} from "./replay-report.js";
 export {scenes};
 // Generate short demonstrations with the game engine. No player record,
 // unlock, match result, network room or career save is touched.
@@ -70,7 +71,6 @@ function makeExchange(scene) {
   return {film,game};
 }
 
-const angles=["Auto","Side","Reverse","High","Tight"];
 // A link names only a built-in sequence, its integer tick and the camera.
 // Never carry room credentials, a personal booking or a URL fragment.
 export function frameLink(s,href){
@@ -149,6 +149,7 @@ export function transport(get,seek,change){
     $("frame").value="F "+Math.round(s.tick);
   }
   return {
+    freeze(){const s=get();if(s)scrub(s.tick);},
     start(clip,scene,query){
       const s=startShot(clip,scene,query);
       clearLink();

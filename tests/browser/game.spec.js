@@ -101,6 +101,15 @@ test("ordinary singles reaches a result and accepts a rematch", async ({
   }
   await expect(page.locator("#overlay-title")).toContainText(/wins|Time expired/);
   await expect(page.locator("#overlay-text")).toContainText("hits");
+  const original=page.viewportSize();
+  for(const size of [{width:320,height:568},{width:812,height:375},{width:390,height:700}]){
+    await page.setViewportSize(size);
+    await expect(page.getByRole("button",{name:"Review in Motion Lab"})).toBeInViewport({ratio:1});
+    for(const button of await page.locator("#overlay-actions > button").all())
+      await expect(button).toBeInViewport({ratio:1});
+  }
+  if(original)await page.setViewportSize(original);
+  await page.locator("#overlay-actions summary").click();
   await page.getByRole("button",{name:"Timeline",exact:true}).click();
   await expect(page.locator("#overlay-title")).toHaveText("Turning points");
   await expect(page.locator("#overlay-text")).toContainText(/\d+:\d{2}/);

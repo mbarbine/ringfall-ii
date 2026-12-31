@@ -16,7 +16,7 @@ import "./adrenaline.css";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
-import {arenaEvidence} from "./arena-evidence.js";
+import {arenaEvidence,cameraEvidence} from "./arena-evidence.js";
 import {waitForOpeningFrame,createSlowFrameYield,createOpeningPreparationEvidence} from "./opening-frame.js";
 import {createCombatLiveness} from "./combat-liveness.js";
 import {createCombatTrace} from "./combat-trace.js";
@@ -152,6 +152,9 @@ import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
 import {royals,blockParty,royalRole,royalPortraits} from "./royal-card.js";
 import {studio,installStudio,localRate} from "./ultra.js";
+import {arrangeResult} from "./result-card.js";
+import {installReplayFeedback} from "./replay-feedback.js";
+import "./replay-feedback.css";
 import {makeReel,scenes,transport} from "./film-room.js";
 import {slamRate} from "./wear.js";
 import {rushLabels} from "./breakneck.js";
@@ -306,6 +309,7 @@ function refreshLastReplay(){
   });
   return replayRefresh;
 }
+let resultWrite=null;
 function saveLocalReplay(game){
   const capture=replayCapture;replayCapture=null;
   if(!capture)return null;
@@ -315,7 +319,9 @@ function saveLocalReplay(game){
     replayListGeneration++;lastReplay=replayDescriptor(tape);
     resultReplayDeadline=tape.expiresAt;
     syncReplayButton();armReplayCleanup(tape.expiresAt);
-    void replayLibrary.save(tape).then(()=>refreshLastReplay()).catch(()=>{void refreshLastReplay();});
+    const ready=replayLibrary.save(tape).catch(()=>null);
+    resultWrite={id:tape.id,ready};
+    void ready.then(()=>refreshLastReplay());
     return tape.id;
   }catch{return null;}
 }
@@ -331,7 +337,7 @@ async function watchRetainedReplay(id){
   }
   void play(tape.options,tape);
 }
-async function reviewRetainedMotion(id){
+async function reviewRetainedMotion(id,at=null,ready=null){
   const token=epoch,back=restoreOverlay;
   const unavailable=message=>{
     if(token!==epoch)return;
@@ -339,6 +345,8 @@ async function reviewRetainedMotion(id){
       [...(back?[["Back to result",back]]:[]),["Match desk",leave]]);
   };
   try{
+    if(ready)await ready;
+    if(token!==epoch)return;
     const tape=await replayLibrary.get(id);
     if(token!==epoch)return;
     if(!tape||tape.kind!=="command-replay"||tape.schema!==1||tape.v!==39||tape.options.mode!=="singles"||tape.options.ids.length!==2){
@@ -357,7 +365,9 @@ async function reviewRetainedMotion(id){
       unavailable("Finish the pending app update or offline operation before opening Motion Lab.");
       return;
     }
-    location.assign("/motion-lab?"+new URLSearchParams({replay:id}));
+    const query=new URLSearchParams({replay:id});
+    if(Number.isSafeInteger(at)&&at>=0&&at<=tape.through)query.set("at",String(at));
+    location.assign("/motion-lab?"+query);
   }catch{
     unavailable("The recording expired or could not be saved for Motion Lab.");
   }
@@ -1064,6 +1074,21 @@ function resetShot(){
   if(arena){arena.snap=true;arena.poseTick=null;arena.lastShot=null;}
 }
 const filmTools=transport(()=>showing,resetShot,openReel);
+const replayFeedback=installReplayFeedback({
+  agent:!!gameplayEvidence,measure:cameraEvidence,freeze:filmTools.freeze,restore:resetShot,
+  current:()=>showing && !graphicsBlocked && !runtimeBoundary.failure && !replayPlayback?.expired() ? {
+    shot:showing,clip:highlights.best,frame:highlights.at(showing.tick),
+    online:!!ws,quality:arena.quality,reduced:!!settings.reduced,blood:!!blood,
+    build:typeof __FRWF_LAB_REVISION__==="string"?__FRWF_LAB_REVISION__:"",
+    deadline:replay?.expiresAt??resultReplayDeadline
+  }:null,
+  draw:(tick,angle)=>{
+    const clip=highlights.best;
+    resetShot();
+    drawArena(highlights.at(tick),1/60,{...clip.event,frames:clip.frames,reviewAngle:angle,freeze:true,scene:showing.scene});
+    return arena;
+  }
+});
 installStudio(storage,()=>{
   setImpactVolume(audioCtx,studio.hitMix);
   resetShot();
@@ -1107,6 +1132,7 @@ function openImpact(scene,shot) {
   $("replay-strip").hidden = false;
 }
 function closeImpact() {
+  replayFeedback.close();
   if (!showing) return;
   $("game").classList.remove("clean-feed");
   if(sound)muteEffects(audioCtx);
@@ -1192,6 +1218,7 @@ function runCircuit() {
   );
 }
 function overlay(kicker, title, description, actions = []) {
+  $("overlay").classList.remove("match-result");
   $("overlay").classList.toggle("venue-load", title === "Loading the card");
   $("overlay").classList.toggle("victory",!!match?.result&&!ws&&!replay&&match.options.mode!=="training"&&match.result.winner!=null&&!settings.reduced);
   $("overlay-kicker").textContent = kicker;
@@ -1213,6 +1240,7 @@ function switchPage(page) {
   screen = page;
   updateGraphicsNotice();
   if (page !== "game") {
+    replayFeedback.close();
     $("game").classList.remove("clean-feed");
     showing = null;
     $("replay-strip").hidden = true;
@@ -2551,7 +2579,7 @@ function finish() {
       const id=finishedReplayId??replay.id;
       actions.push(["Watch replay",()=>watchRetainedReplay(id)]);
       if((finishedReplayId||replay?.kind==="command-replay")&&m.version===39&&m.options.mode==="singles"&&m.players.length===2)
-        actions.push(["Review in Motion Lab",()=>reviewRetainedMotion(id)]);
+        actions.push(["Review in Motion Lab",()=>reviewRetainedMotion(id,highlights.best?.event?.t,resultWrite?.id===id?resultWrite.ready:null)]);
     }
   }
   if (highlights.best) actions.push(["Impact replay", openImpact]);
@@ -2572,6 +2600,7 @@ function finish() {
       note.textContent=learned.label+" · "+learned.detail;
       $("overlay-text").append(note);
     }
+    arrangeResult($("overlay"),$("overlay-actions"));
     scoreTable($("scorecard"),m,scoreNote || (!replayed && !online && !campaign ? rematchCue(m,seat) : ""));
   };
   restoreOverlay();
@@ -3601,7 +3630,7 @@ $("controls").onclick = () => {releaseRoomInput();$("help").showModal();};
 $("close-help").onclick = () => $("help").close();
 let codeBuffer = "";
 window.addEventListener("keydown", (e) => {
-  if ($("studio").open) return;
+  if ($("studio").open || $("feedback-panel").open) return;
   if(e.code==="F2" && !e.repeat && screen==="game" && !$("help").open){
     e.preventDefault();
     $("game").classList.toggle("clean-feed");

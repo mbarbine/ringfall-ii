@@ -1,4 +1,5 @@
 // edge/fight-lab.js
+import {isFeedbackInbox,feedbackInbox} from "./replay-feedback.js";
 import { runCard, rotation } from "../src/card-lab.js";
 import { currentRules } from "../src/simulation.js";
 import { strategies } from "../src/trials.js";
@@ -116,6 +117,7 @@ export class FightLab {
   async alarm(info={}) {
     return this.exclusive(async()=>{
       try {
+        if(isFeedbackInbox(this.ctx,this.env))return await feedbackInbox(this.ctx.storage);
         const state=await this.ctx.storage.get("channel");
         if(!await this.active(state?.kind==="show"?"show":"lab"))return;
         if(state?.kind==="show")return await rotateShow(this.ctx.storage,Date.now(),state);
@@ -132,6 +134,7 @@ export class FightLab {
   }
 
   async fetch(request) {
+    if(isFeedbackInbox(this.ctx,this.env))return this.exclusive(()=>feedbackInbox(this.ctx.storage,request));
     // Notes read completed cards and own separate cache keys. Optional remote
     // inference must not own the serialization queue for bookings or telemetry.
     const path=new URL(request.url).pathname;
