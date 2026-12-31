@@ -92,3 +92,41 @@ Each ordinary and alternate comparison returned 1 at the promotion gate. All eig
 For the first case the Step Kick at tick 40 had lateral projections of approximately −1.54 × 10⁻¹⁶ and +5.44 × 10⁻¹⁷. The strict sign test read opposite sides of existing wear. That affected a later poise threshold at tick 186. The measured values were 35.873 and 36.476, giving 21 and 14 ticks of stun. A fixed tie to side one recovered the 21-tick result in this example. No alternate preserved all ordinary Node control histories. None entered match, room or archive code.
 
 `65c1f76079939e9f2334d1511843343638722647` integrated `ccb00a2bd7728a61142d77c4cc6d9111c8d8ff37` including private evidence reader changes. All 344 Node 24 Renaissance tests passed. The initial restricted run could not bind a temporary socket in the file inventory test. With that local fixture allowed, 138 refinement video tests and 22 Dockyard Python tests passed. Local main advanced to the merge. This did not start a deployment.
+
+## Bearing interval and the turns into it
+
+`6f0b6f48dd37642d3862f82906d2a9a230cbbcd7` retried the loaded path with a wider starting search. Node 24.24.0 passed 11 support tests. The synthetic stereo jobs yielded 281 and 282 replay ticks. Reopening both cached cameras reproduced the first take byte for byte. Across 263 and 264 projected ticks the fit changed RMS error from 15.84 to 16.23 pixels for the first take and 15.20 to 14.93 for the reverse. The corresponding peak grip gaps were 1.614 and 0.543 mm. Neither camera result can train or serve a policy.
+
+The four ordered pairs in each seat used the [same audit](SUPPORT-STUDY.md). All eight proposals cleared the two-hand load on 14 native observations and 36 interior observations each. There were no newly introduced sampled overlaps. The existing transfer still overlapped during entry and exit. Each cell below counts affected arm samples in the 22 edited transition ticks or their intermediate joins. These are private synthetic tests.
+
+| Holder and receiver | Seat 0 native | Seat 0 between ticks | Seat 1 native | Seat 1 between ticks |
+|---|---:|---:|---:|---:|
+| Chad and Dale | 9 | 35 | 8 | 30 |
+| Chelsea and Wrecking Ball | 8 | 37 | 8 | 28 |
+| Wrecking Ball and Chad | 10 | 39 | 8 | 31 |
+| Dale and Chelsea | 12 | 48 | 5 | 24 |
+
+The transfer comparison and the support comparison each returned 1 for both seats. The fitted wrists departed by as much as 250 mm from recorded goals. Retain the authored targets and withhold this alternative. No performer take was used.
+
+## Jumping and flying knee
+
+`9ded9edc72facc61ad9fdefbb7e0e0eeb2514c62` changed the visual knee arc and boot return. It preserved the command, score and recovery clocks. The measured Sonny block went from 108.4 to 9.2 mm of shin to guard separation. In 61 guarded paths sampled every quarter tick from five ticks before the event through two ticks after it, no earlier sample was closer than the event. The largest event gap was 16.8 mm. The highest observed knee and boot changes were 110.6 and 76.3 mm per quarter tick.
+
+A [separate signed torso check](../../tests/helpers/torso-gap.js) followed 14 unguarded approaches in both directions. Negative values here measure overlap on the sampled rays, not total penetration depth.
+
+| Revision | One tick before, mm | Scored tick, mm | One tick after, mm | Maximum knee step, mm |
+|---|---:|---:|---:|---:|
+| `65c1f76079939e9f2334d1511843343638722647` | −110.8 to 42.5 | −232.4 to −30.1 | −117.7 to 80.3 | 891.3 |
+| `9ded9edc72facc61ad9fdefbb7e0e0eeb2514c62` | 20.6 to 90.4 | −51.1 to −0.7 | 47.5 to 75.5 | 110.6 |
+
+The two neighboring ticks must stay clear and the scored sample must lie between −65 and 15 mm. Eleven of 14 baseline paths failed, compared with none after the change. Fitted rig, guard, knee and approach tests passed 74 of 74 including the moving-opponent sweep. Build, current boundary, art, archives and legacy checks passed. These measurements cannot establish visibility or subjective quality.
+
+## Input identity and refusal
+
+`7c9eaaf41926999d5fef93a927fee55a21e5f397` reconciled the controller and film identity corrections from `7f0e0d96d72efcaf59f132798f49b158a84f9fb3`. All 1,563 focused Node tests passed. `07d1bddca4813dfa3ff742d2c088f4b530324881` added the [pressure test](../../tools/renaissance/standing-pressure.mjs) and a room ingress regression. The focused set passed 212 checks with two opt-in browser tests skipped.
+
+With seed 1, Holly Claw against Dale, a deliberately repeated raw Kick ID supplied straight to the simulation changed the later strike from Post Front Kick to Curb Low Kick. In the actual two-stage room receiver, replaying the first ID through new sequence numbers left both seats identical to the control before and after the second Kick. Local controls issue fresh IDs. No live duplicate-input failure was established, and historical command interpretation was preserved.
+
+All 504 native authority trials reached queue-full on new IDs following a successful standing start. Spending, combat events, positions, queue contents and the next action agreed with controls omitting only the rejected press. In 502 cases the tactical read history reflected the attempted input. This does not establish long-term state equivalence or physical delivery speed.
+
+`10683824c3c8e56c3e9dacc6b161d61f8472cbdb` added the [standing reader](STANDING-PLAY.md#detached-move-evidence). Its focused Node run passed 44 checks, skipping two opt-in browser tests. The reader requires exact state agreement across engines and the complete schedule. It cannot import rehearsal inputs, a prior revision, a modified job or measurements lacking original observation times. Status from a real checker run is separate.
