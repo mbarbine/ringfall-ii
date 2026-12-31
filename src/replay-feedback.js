@@ -73,8 +73,9 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   function clear(){
     if(session){
       clearTimeout(session.timeout);
-      session.abort.abort();
-      session=null;
+      const retired=session;session=null;
+      retired.views.length=0;
+      retired.abort.abort();
     }
     strip.replaceChildren();
     $("extra").open=false;
@@ -93,12 +94,19 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     return !!c&&s.shot===c.shot&&s.clip===c.clip&&
       s.meta.expires>Date.now()&&s.shot.tick===s.meta.tick&&!s.shot.playing;
   }
+  // Retire only the session that failed admission. Late callbacks from an
+  // older dialog must never clear a newly opened report.
+  function admit(s){
+    if(!s||s!==session)return false;
+    if(active(s))return true;
+    close();return false;
+  }
   function display(s){
     strip.replaceChildren();
     for(const v of s.views){
       const a=document.createElement("a"),img=new Image();
       a.href=v.image;a.download="frwf-"+v.tick+"-"+v.angle+".jpg";
-      a.onclick=e=>{if(!active(s)){e.preventDefault();close();}};
+      a.onclick=e=>{if(!admit(s))e.preventDefault();};
       img.src=v.image;img.alt="Save "+v.angle+" frame "+v.tick;
       a.append(img,v.angle+" · "+v.tick);strip.append(a);
     }
@@ -107,7 +115,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     $("more").textContent=!s.views.length?"Retry capture":s.views.length===s.plan.length?"All views added":"Add all angles & ±1 frame";
   }
   async function collect(s,expanded){
-    if(!active(s)||s.busy)return;
+    if(!admit(s)||s.busy)return;
     s.busy=true;
     $("more").disabled=$("send").disabled=$("save").disabled=true;
     try{
@@ -115,7 +123,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
       for(const v of plan.slice(s.views.length)){
         say("Capturing "+v.angle+" · F "+v.tick+"…");
         await new Promise(resolve=>requestAnimationFrame(resolve));
-        if(!active(s))return;
+        if(!admit(s))return;
         s.views.push(snapshot(draw(v.tick,angles.indexOf(v.angle)),v,s.meta.online?null:measure));
       }
       say("Tap a view to save its JPG. Select what you saw.");
@@ -124,7 +132,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     }finally{
       if(s===session){
         s.busy=false;
-        if(active(s))display(s);else close();
+        if(admit(s))display(s);
       }
       if(!session||session===s)restore();
     }
@@ -137,7 +145,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     const meta=describeReplay(c,source);
     if(meta.expires<=Date.now())return;
     const s=session={meta,shot:c.shot,clip:c.clip,views:[],plan:capturePlan(c.shot,true),abort:new AbortController()};
-    s.timeout=setTimeout(close,meta.expires-Date.now());
+    s.timeout=setTimeout(()=>{if(session===s)close();},meta.expires-Date.now());
     $("context").textContent=meta.highlight+" · F "+meta.tick+" · "+meta.angle+
       (meta.scene==="recorded"?"":" · "+(meta.tick-meta.impact>=0?"+":"")+(meta.tick-meta.impact)+" from highlight")+
       " · Recorded here: "+(meta.outcome==="unknown"?"no outcome":meta.outcome);
@@ -147,7 +155,8 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
     return s;
   }
   function report(s){
-    if(!active(s)||s.busy){say("View expired or unavailable.");return null;}
+    if(!admit(s))return null;
+    if(s.busy){say("Capture is still in progress.");return null;}
     const tagsSelected=choices.filter(b=>b.getAttribute("aria-pressed")==="true").map(b=>b.dataset.tag);
     const rating=$("rating").value;
     const data={...s.meta,views:s.views,tags:tagsSelected,note:$("note").value.trim(),
@@ -178,7 +187,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
         redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),
         signal:AbortSignal.any([s.abort.signal,AbortSignal.timeout(15000)])});
       const receipt=await res.json();
-      if(!active(s))return;
+      if(!admit(s))return;
       if(res.status===503&&receipt.error==="Review inbox disabled"){
         $("edit").disabled=false;display(s);
         say("Private inbox not enabled. Save the report for review.");return;
@@ -187,7 +196,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
       $("send").textContent="Sent";
       say("Received · "+receipt.id.slice(0,12)+" · Awaiting review");
     }catch{
-      if(!active(s))return;
+      if(!admit(s))return;
       $("edit").disabled=false;display(s);
       say("Delivery unconfirmed. Save the report or retry.");
     }
@@ -195,7 +204,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   // Only enabled on an explicitly instrumented local game. Never submit on capture.
   if(agent)Object.defineProperty(window,"frwfReplayFeedback",{value:async()=>{
     const s=await open("agent",true).catch(close);
-    if(!active(s)||s.views.length!==s.plan.length)return null;
+    if(!admit(s)||s.views.length!==s.plan.length)return null;
     return structuredClone({...s.meta,views:s.views});
   }});
   return {close};

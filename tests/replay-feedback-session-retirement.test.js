@@ -1,0 +1,98 @@
+// tests/replay-feedback-session-retirement.test.js
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {installReplayFeedback} from "../src/replay-feedback.js";
+import {validReport} from "../src/replay-report.js";
+
+// Host and renderer doubles: exercise the actual feedback controller and report
+// contract, not native gameplay, image quality, or provider retention.
+class Element {
+  children=[];dataset={};value="";open=false;
+  append(...items){this.children.push(...items);}
+  replaceChildren(){this.children=[];}
+  addEventListener(){}
+  setAttribute(k,v){this[k]=v;}
+  getAttribute(k){return this[k];}
+  showModal(){this.open=true;}
+  close(){this.open=false;}
+  checkValidity(){return true;}
+  getContext(){return {drawImage(){},getImageData:()=>({data:[88,45,60,255]})};}
+  toDataURL(){return "data:image/jpeg;base64,/9j/"+"A".repeat(160)+"/9k=";}
+}
+const makeCurrent=()=>({shot:{tick:20,angle:2,impact:20,start:10,end:30,playing:false,scene:"recorded"},
+  clip:{event:{type:"strike",label:"Punch",outcome:"hit"}},
+  frame:{events:[],players:[{id:"chad"},{id:"dale"}],options:{mode:"singles",venue:"dome"},version:39},
+  online:false,quality:"high",reduced:false,blood:true,deadline:Date.now()+60000});
+function host(t){
+  const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
+  const $=name=>get("feedback-"+name),tap=name=>$(name).onclick();
+  const globals={document:{getElementById:get,createElement:()=>new Element(),body:{insertAdjacentHTML(){}}},
+    window:{},Image:Element,requestAnimationFrame:fn=>queueMicrotask(fn)};
+  const previous=Object.entries(globals).map(([k,v])=>{const old=globalThis[k];globalThis[k]=v;return [k,old];});
+  let current=makeCurrent(),draws=0;
+  const controller=installReplayFeedback({current:()=>current,freeze:()=>{},restore:()=>{},draw:()=>{
+    draws++;
+    return {canvas:{width:375,height:690},camera:{position:{toArray:()=>[0,0,1]},
+      quaternion:{toArray:()=>[0,0,0,1]},fov:50},renderer:{getContext:()=>({isContextLost:()=>false})}};
+  }});
+  t.after(()=>{
+    controller.close();
+    for(const [k,old] of previous)if(old===undefined)delete globalThis[k];else globalThis[k]=old;
+  });
+  return {$,tap,close:controller.close,retire:()=>{current=null;},replace:()=>{current=makeCurrent();},
+    draws:()=>draws,deadline:()=>current.deadline,select:()=>$("tags").children[0].onclick()};
+}
+function cleared(h){
+  assert.equal(h.$("panel").open,false,"stale modal must close");
+  assert.equal(h.$("views").children.length,0,"stale screenshot strip must clear");
+  assert.equal(h.$("note").value,"");
+  assert.equal(h.$("context").textContent,"");
+}
+for(const action of ["save","send","more"]){
+  test(`retired replay clears private feedback on ${action} without drawing or submitting`,async t=>{
+    const h=host(t);let sends=0;
+    t.mock.method(globalThis,"fetch",async()=>{sends++;throw Error("unexpected fetch");});
+    await h.tap("open");h.select();h.$("note").value="synthetic note";
+    assert.equal(h.$("views").children.length,1);
+    h.retire();await h.tap(action);
+    assert.equal(sends,0);assert.equal(h.draws(),1);cleared(h);
+  });
+}
+for(const outcome of ["receipt","failure","network rejection"]){
+  test(`retirement during ${outcome} clears panel and aborts the retired session`,async t=>{
+    const h=host(t);let finish,fail,signal;
+    t.mock.method(globalThis,"fetch",(_url,opts)=>{signal=opts.signal;return new Promise((resolve,reject)=>{finish=resolve;fail=reject;});});
+    await h.tap("open");h.select();const pending=h.tap("send");
+    assert.equal(h.$("send").disabled,true);h.retire();
+    if(outcome==="network rejection")fail(Error("network failed"));
+    else finish(outcome==="receipt"?Response.json({id:"a".repeat(64)},{status:201}):Response.json({error:"failure"},{status:500}));
+    await pending;cleared(h);assert.equal(signal.aborted,true);
+  });
+}
+test("a detached screenshot callback cannot close a replacement session",async t=>{
+  const h=host(t);await h.tap("open");const old=h.$("views").children[0];
+  h.close();h.replace();await h.tap("open");let prevented=false;
+  old.onclick({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);assert.equal(h.$("panel").open,true);
+  assert.equal(h.$("views").children.length,1);
+});
+test("an old request completing after reopen cannot clear the replacement",async t=>{
+  const h=host(t);let finish;
+  t.mock.method(globalThis,"fetch",()=>new Promise(resolve=>{finish=resolve;}));
+  await h.tap("open");h.select();const pending=h.tap("send");
+  h.close();h.replace();await h.tap("open");
+  finish(Response.json({id:"a".repeat(64)},{status:201}));await pending;
+  assert.equal(h.$("panel").open,true);assert.equal(h.$("views").children.length,1);
+});
+test("valid expansion and explicit retry retain the original deadline and identical report",async t=>{
+  const h=host(t),sent=[];
+  t.mock.method(globalThis,"fetch",async(_url,opts)=>{
+    sent.push(JSON.parse(opts.body));return sent.length===1?Response.json({error:"Review inbox disabled"},{status:503}):
+      Response.json({id:"a".repeat(64)},{status:201});
+  });
+  await h.tap("open");await h.tap("more");assert.equal(h.draws(),7);assert.equal(sent.length,0);
+  h.select();await h.tap("send");assert.equal(h.$("send").disabled,false);
+  await h.tap("send");assert.equal(h.$("send").disabled,true);
+  assert.deepEqual(sent[0],sent[1]);assert.equal(sent[0].expires,h.deadline());assert.ok(validReport(sent[0]));
+  assert.equal(h.$("panel").open,true);
+});
