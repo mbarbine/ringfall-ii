@@ -60,7 +60,7 @@ test('trace signed axis and body displacements to the actual joint, seat and sam
 test('the extra context check excludes only post-contact elbows, preserving hands and earlier poses',()=>{
   const rows=stored[1],base=guardContext(rows);
   for(const seat of [0,1]){
-    const i=rows.findIndex(r=>r.seat===seat&&r.tick!==r.contact&&r.ticks[0]<r.contact);
+    const i=rows.findIndex(r=>r.seat===seat&&r.ticks[0]<r.contact&&r.ticks.at(-1)>r.contact);
     assert(i>=0);
     const row=rows[i],when=row.ticks.indexOf(row.contact);
     assert(when>0);
@@ -68,7 +68,8 @@ test('the extra context check excludes only post-contact elbows, preserving hand
       const k=role+3*jointOrder.indexOf(joint);
       const changed=frame=>rows.with(i,move(row,[[frame*90+k+2,1]]));
       assert.notEqual(guardContext(changed(0)),base);
-      assert.equal(guardContext(changed(when))===base,joint.endsWith('Forearm'));
+      for(const at of [when,when+1])
+        assert.equal(guardContext(changed(at))===base,joint.endsWith('Forearm'));
     }
   }
 });
