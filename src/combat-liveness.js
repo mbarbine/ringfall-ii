@@ -80,7 +80,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // render service must still be observable; never demand advancing poses.
   if(opening){
    if(!Object.hasOwn(openingChannels,name)||!Number.isFinite(at)||at<lastAt||
-      (name==='render'&&!validTick(tick)))return false;
+      (name==='render'&&!validRenderTick(tick)))return false;
    lastAt=at;
    const c=openingChannels[name];
    c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??openingSince));
