@@ -10,6 +10,7 @@ import {persist,checkpoint,recover,shardOf} from './routes.mjs';
 import {contextIds,contextCard} from './routes-context-cards.mjs';
 import {measureContext,analyzeContext} from './routes-context-audit.mjs';
 import {playKeyboardContext,replyTo} from './routes-context-drive.mjs';
+import {pressureRow,summarizePressure} from './context-pressure.mjs';
 import {directionBundle,referenceProfile} from './direction-bundle.mjs';
 import {keyboardPlan,referenceContextPlan} from './context-play-plan.mjs';
 import {compareContextPlay,contextRequest} from './context-play-evidence.mjs';
@@ -88,7 +89,7 @@ async function immutable(path,value,verify){
 
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},pick:{type:'string',multiple:true},
-    shard:{type:'string'},verify:{type:'boolean'},extended:{type:'boolean'},arithmetic:{type:'string'},forecast:{type:'boolean'}}});
+    shard:{type:'string'},verify:{type:'boolean'},extended:{type:'boolean'},arithmetic:{type:'string'},forecast:{type:'boolean'},refusals:{type:'boolean'}}});
   if(!!v.out===!!v.resume||v.out&&v.verify||v.shard&&v.pick||
     v.pick&&(v.pick.some(id=>!contextIds.includes(id))||new Set(v.pick).size!==v.pick.length))
     throw Error('Choose one output or resume directory and at most one selection method.');
@@ -100,6 +101,8 @@ async function main(){
   const clean=()=>assertCandidate(revision,git('rev-parse','HEAD'),git('status','--porcelain'));
   clean();
   if(v.arithmetic!==undefined&&v.arithmetic!==referenceProfile)throw Error('Unknown private context profile.');
+  if(v.refusals&&(v.forecast||v.pick||v.shard||v.arithmetic))
+    throw Error('Use a complete ordinary context job for refusal evidence.');
   if(v.forecast&&(!v.arithmetic||v.pick||v.shard))
     throw Error('Forecast the complete fixed reference profile without a selection.');
   const bundle=v.arithmetic?await directionBundle(referenceProfile):null;
@@ -116,6 +119,11 @@ async function main(){
     for(const id of ids)for(const seat of [0,1]){
       const {held,sample,plans:original,originalHold}=planContextPair(id,seat,!!v.extended);
       const plans=bundle?original?.map(p=>referenceContextPlan(p,bundle)):original;
+      if(v.refusals){
+        rows.push(held?{id,seat,unplanned:held}:{...pressureRow(sample,plans[0]),originalHold});
+        if(rows.length%50===0)console.log('Checked',rows.length,'seats');
+        continue;
+      }
       if(v.forecast){
         rows.push({id,seat,reason:held,originalHold,plans:(plans??[]).map(p=>({
           reply:p.reply,ticks:p.next,source:digest(p.states),commands:digest(p.tape),comparison:p.comparison}))});
@@ -149,15 +157,16 @@ async function main(){
       console.log(json(row).trim());
     }
   }
-  if(v.verify||v.forecast)await run(null);
+  if(v.verify||v.forecast||v.refusals)await run(null);
   else await withPlayBrowser(run,bundle);
   clean();
-  if(v.forecast){
-    const report=contextForecast(job,rows);
-    await immutable(join(dir,'forecast.json'),report,!!v.verify);
+  if(v.forecast||v.refusals){
+    if(v.refusals)checkInventory(rows);
+    const report=v.refusals?summarizePressure(job,rows):contextForecast(job,rows);
+    await immutable(join(dir,v.refusals?'refusals.json':'forecast.json'),report,!!v.verify);
     const {rows:_,...totals}=report;
     console.log(json(totals).trim());
-    if(totals.differences)process.exitCode=1;
+    if(totals.differences||totals.held)process.exitCode=1;
     return;
   }
   if(v.pick||v.shard)return;

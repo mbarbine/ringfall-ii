@@ -105,3 +105,17 @@ node tools/renaissance/context-play-job.mjs --extended --arithmetic arm-referenc
 The forecast runs the complete seat schedule in Node without a browser. Read `forecast.json` for the exclusions, unplanned rows and changed branches. The source command and full state sequence each have a digest. The comparison keeps the opening result and the first differing command, full state and decision ticks. A difference on a planned branch returns 1 after the report is written. Repeating `--forecast --verify` regenerates the report.
 
 Omit `--forecast` for actual trusted-input observations on the pinned build. The original native plan remains the expected sequence. Each branch requires its own fixed Node agreement and full reference-browser agreement in addition to the usual playback checks. The entry loader verifies the compiled bytes before starting two independent matches. These studies provide no ordinary recording, room, gameplay, qualification or release credit.
+
+## Check repeated commands against an omission control
+
+Use an ordinary clean checkout with one version of Node. Create the directory once and pass `--extended` for every command on it. This CPU pass does not open the browser. The same directory can then collect the ordinary browser shards without `--refusals`.
+
+```sh
+node tools/renaissance/context-play-job.mjs --extended --refusals --out "$PRIVATE/paired"
+node tools/renaissance/context-play-job.mjs --extended --refusals --resume "$PRIVATE/paired" --verify
+node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/paired" --shard 1/8
+```
+
+Both refusal commands return 1 when a trial stays held, even after byte verification. Inspect `refusals.json` for the counts, per-seat fields and hashes. The inventory includes both deliberate misses. An arranged opening, comparison or unplanned edge never enters a trial. The reference profile is ineligible.
+
+Two independent openings must reproduce every state through the original start receipt. Both repeat the same controls with new press IDs until an immediate refusal, for at most 30 ticks. At the first refusal the control removes just that new action and its ID. The comparison follows both versions until the next action, a settled stance or the end of live play, with a 410-tick recovery limit and a 1,024-tick overall limit. It excludes only the issuer's receipt, press, feedback and tactical read fields listed in `context-pressure.mjs`. Changed excluded fields are reported separately. The first eight differences and the last differing tick are retained. Even a single divergent gameplay tick or a refusal on a later action holds the observation. No result proves that a human used the device, that a browser rendered a refusal or that a route is qualified.

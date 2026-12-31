@@ -177,3 +177,9 @@ At `1acee375ca60ac27a285e0ce4c8777cf004ab25c` the [fixed Node comparison](STANDI
 The report digest was `eaca67c8380b794a9087f46929befab58e6e166e21b162c8bdeee5044be58110`. Stepping and serialization took 12.86 s in Node and 10.03 s in Chromium for ordinary calculation, 13.02 and 9.92 s respectively for the reference. Other checks were running. These are workload observations with no performance claim. The comparison shows why the reference cannot be silently applied to saved browser matches.
 
 `0a56838fb852a4c676da474ecc261c2547e8db36` incorporated `4173a814a4ac05dff35e646a325973588ffe94df`, which retains controller edges across incomplete button snapshots. The controls group passed 3,285/3,285. The separate controller and Renaissance selection passed 75 checks with five browser cases skipped.
+
+## Paired reference forecast and upstream replay checks
+
+`ec2a1658e4628c773500957d17f4413dc72256d2` regenerated 478 clean schedules, including the two intentional misses, at 60 Hz in Node. Both passes covered 954 branches and 211,653 ticks without an opening, command, state or decision difference against the original Node forecasts. The other 94 schedules were excluded (80 arranged and 14 comparison). This measures the private calculation in Node. The full trusted-input browser run is separate.
+
+The first focused run exposed a movement packet shared with the source command. Independent copies fixed that test. All 34 focused checks passed with the six local browser cases enabled. `3a4ba03c261682b89f9a304ed61cd8f22e4cef7b` integrated `470f354be83168386556bfa68c3c95af9158c4f2`, including upstream chapter selection and private inventory changes. The selected 26 Node and 141 Python tests passed. These changes added no motion dataset or training run and conferred no release approval.
