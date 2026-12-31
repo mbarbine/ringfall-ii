@@ -137,3 +137,32 @@ test('ten ordered action and kick edges survive partial polls after known releas
  assert.deepEqual(f.input.recentCaptures().map(r=>[r.pressId,r.status]),Array.from({length:10},(_,i)=>[i+1,'dispatched']));
  assert.deepEqual(f.sample(),neutral);
 }));
+
+// A Guard+View chord consumes Guard until a real bumper release, including
+// release observations made between polling callbacks.
+function heldThrow(f){
+ f.pads([pad()]);assert.deepEqual(f.sample(),neutral);
+ f.pads([pad([5,8])]);assert.deepEqual(f.sample(),edge('throw',1));
+ assert.deepEqual(f.sample(),neutral);
+}
+for(const [name,observe] of [['aim',f=>assert.deepEqual(f.input.aim,neutral)],['connect',f=>f.connect(otherPad)],['disconnect',f=>f.disconnect(otherPad)]])test(`bumper release observed by ${name} ends the consumed chord`,()=>fixture(f=>{
+ heldThrow(f);f.pads([pad()]);observe(f);
+ f.pads([pad([5])]);f.key('KeyE');
+ assert.deepEqual(f.sample(),{...edge('action',2),guard:true});
+ assert.deepEqual(f.sample(),{...neutral,guard:true});
+}));
+test('keyboard observation of bumper release restores held Guard before the next poll',()=>fixture(f=>{
+ heldThrow(f);f.pads([pad()]);f.key('KeyE');
+ f.pads([pad([5])]);f.key('KeyK');
+ assert.deepEqual(f.sample(),edge('action',2));
+ assert.deepEqual(f.sample(),{...edge('kick',3),guard:true});
+ assert.deepEqual(f.sample(),{...neutral,guard:true});
+}));
+test('an absent bumper observation cannot release a consumed chord',()=>fixture(f=>{
+ heldThrow(f);f.pads([partialPad([5,8],5)]);assert.deepEqual(f.input.aim,neutral);
+ f.pads([pad([5])]);f.key('KeyE');assert.deepEqual(f.sample(),edge('action',2));assert.deepEqual(f.sample(),neutral);
+}));
+test('archived chord release remains poll-owned',()=>fixture(f=>{
+ f.pads([pad()]);f.sample();f.pads([pad([5,12])]);assert.equal(f.sample().act,'kung');
+ f.pads([pad()]);assert.deepEqual(f.input.aim,neutral);f.pads([pad([5])]);assert.equal(f.input.aim.guard,false);
+},38));
