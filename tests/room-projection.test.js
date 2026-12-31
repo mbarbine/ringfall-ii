@@ -168,11 +168,15 @@ test("resume refreshes every observer's receipt history before restarting compac
   const room=new RingRoom({storage:{get:async()=>card}},{}),old=new Peer(),other=new Peer();
   room.card=card;room.match=m;room.clients=new Map([[0,old],[1,other]]);
   room.seats=new Map([[0,"ticket"],[1,"opponent"]]);room.compact=new Set([0,1]);
+  room.recovery=new Set([0,1]);
   advance(m,24);room.sendFrame();
+  assert.equal(room.bases.length,1);
   advance(m,30);room.leave(0,old,true);
   const action=m.players[0].actionInstance;
-  const response=await room.fetch(new Request("https://room/?v=4&rules=39&resume=ticket"));
+  const response=await room.fetch(new Request("https://room/?v=4&rules=39&resume=ticket&history=3"));
   assert.equal(response.status,101);
+  assert.equal(room.bases.length,0);
+  assert.ok(room.recovery.has(0));
   const fresh=room.clients.get(0),start=fresh.sent.find(row=>row.type==="start");
   const reset=other.sent.findLast(row=>row.type==="frame");
   assert.equal(start.resumed,true);
@@ -190,5 +194,71 @@ test("resume refreshes every observer's receipt history before restarting compac
     assert.deepEqual(after.events,wire(m.events),"the lift call cannot replay after resume");
     assert.deepEqual(after.players.map(cues),snapshot(m,prior.viewer).players.map(cues));
     assert.deepEqual(after.players[0].inputReceipts.map(r=>r.pressId),[1]);
+  }
+});
+
+test("overlapping live deltas retain two missing samples without replaying a cue",()=>{
+  for(const viewer of [0,1]){
+    const m=singles(),room=new RingRoom({},{}),peer=new Peer(),legacy=new Peer();
+    room.match=m;
+    room.clients=new Map([[viewer,peer],[1-viewer,legacy]]);
+    room.compact=new Set([0,1]);room.recovery.add(viewer);
+    let regular=snapshot(m,viewer),plain=snapshot(m,1-viewer);
+    const snapshots=[regular];
+    let previousSerial=0,overlap=0;
+    for(let t=4;t<=64;t+=4){
+      advance(m,t);
+      room.sendFrame();
+      const packet=peer.sent.at(-1).frame,older=legacy.sent.at(-1).frame;
+      assert.equal(room.bases.length,Math.min(t/4,2));
+      assert.deepEqual(older.e,wire(m.events.filter(e=>e.n>previousSerial)));
+      const since=snapshots.at(-3)?.serial??0;
+      assert.deepEqual(packet.e,wire(m.events.filter(e=>e.n>since)));
+      if(packet.e.length>older.e.length)overlap++;
+      const want=snapshot(m,viewer);
+      for(const base of snapshots.slice(-3)){
+        const after=readFrame(base,packet);
+        assert.deepEqual(after.players.map(cues),want.players.map(cues));
+        assert.deepEqual(after.events,want.events);
+        assert.equal(after.serial,want.serial);
+        assert.deepEqual(after.marks,want.marks);
+        assert.deepEqual(after.objects,want.objects);
+        assert.deepEqual(after.spots,want.spots);
+        assert.deepEqual(readFrame(after,packet),after);
+      }
+      if(t>=12&&t<=24&&viewer===1)
+        assert.doesNotMatch(JSON.stringify(packet),/"sling"|"drive"|"pending":true/);
+      regular=readFrame(regular,packet);snapshots.push(regular);
+      plain=readFrame(plain,older);
+      assert.deepEqual(plain.events,wire(m.events));
+      assert.deepEqual(plain.players.map(cues),snapshot(m,1-viewer).players.map(cues));
+      previousSerial=m.serial;
+    }
+    assert.ok(overlap>0);
+  }
+});
+
+test("a skipped focus cancellation survives the recovery window in a four-seat room",()=>{
+  const m=createMatch({rules:39,mode:"tag",ids:["chad","dale","chad","dale"],seed:424});
+  const room=new RingRoom({},{});room.match=m;
+  const bases=m.players.map((_,i)=>{
+    room.clients.set(i,new Peer());room.compact.add(i);room.recovery.add(i);
+    return snapshot(m,i);
+  });
+  for(let t=1;t<=16;t++){
+    step(m,m.players.map(()=>t===1||t===4?{act:t===1?"punch":"kick",pressId:t}:{}));
+    if(t%4)continue;
+    room.sendFrame();
+    if(t===4)room.clearControls(3,"focus-lost");
+    for(const [i,peer] of room.clients){
+      if(t===4)bases[i]=readFrame(bases[i],peer.sent.at(-1).frame);
+      if(t!==16)continue;
+      const after=readFrame(bases[i],peer.sent.at(-1).frame);
+      assert.deepEqual(after.players.map(cues),snapshot(m,i).players.map(cues));
+      const canceled=after.players[3].inputReceipts.filter(r=>r.status==="canceled");
+      assert.deepEqual(canceled.map(r=>[r.tick,r.reason]),[[4,"focus-lost"]]);
+      for(const p of after.players)if(p.slot!==i)
+        assert.ok(p.inputReceipts.every(r=>r.status!=="queued"||r.act===undefined));
+    }
   }
 });

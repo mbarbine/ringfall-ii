@@ -194,6 +194,8 @@ export class RingRoom {
     this.ctx = ctx;
     this.clients = new Map();
     this.compact = new Set();
+    this.recovery = new Set();
+    this.bases = [];
     this.sentHistory = new Set();
     this.sentEvent = 0;
     this.inputs = [{}, {}];
@@ -269,6 +271,7 @@ export class RingRoom {
     }
     this.clients.set(slot, peer);
     if(protocol==="2"||protocol==="3"||protocol==="4")this.compact.add(slot);
+    if(protocol==="4"&&url.searchParams.get("history")==="3")this.recovery.add(slot);
     const ticket=crypto.randomUUID();
     this.seats.set(slot,ticket);this.missing.delete(slot);
     peer.send(JSON.stringify({type:"seat",slot,ticket,capacity:card.ids.length,ranked:!!card.ranked}));
@@ -372,7 +375,7 @@ export class RingRoom {
       this.presses=card.ids.map(()=>[]);
       this.receivedAt=card.ids.map(()=>rules>=30 && rules<=32?null:this.clock());
       this.sentEvent=0;this.sentTick=0;this.sentObjects=this.sentMarks=null;
-      this.sentHistory.clear();
+      this.sentHistory.clear();this.bases.length=0;
       const adrenaline=rules===currentRules?normalizeAdrenalineTuning(card.adrenaline):null;
       this.match=createMatch({
         equipmentPolicy,traversal:meshPolicy,
@@ -463,10 +466,19 @@ export class RingRoom {
   sendFrame(resumedSlot) {
     let full, compact;
     const scoped=this.match.version>=39;
-    const sample=slot=>JSON.stringify({
-      type:"sample",
-      frame:packFrame(this.match,this.sentEvent,this.sentObjects,this.sentMarks,this.sentTick,slot,this.sentHistory),
-    });
+    // Keep two previous delta boundaries, never encoded packets. Repeat
+    // only retained changes against the oldest one for opted-in seats.
+    // Each send still applies the current viewer's projection independently.
+    const base={event:this.sentEvent,objects:this.sentObjects,marks:this.sentMarks,
+      tick:this.sentTick,history:this.sentHistory};
+    if(resumedSlot!=null||!this.recovery.size)this.bases.length=0;
+    const sample=slot=>{
+      const from=scoped&&this.recovery.has(slot)&&this.bases.length?this.bases[0]:base;
+      return JSON.stringify({
+        type:"sample",
+        frame:packFrame(this.match,from.event,from.objects,from.marks,from.tick,slot,from.history),
+      });
+    };
     const snapshot=slot=>JSON.stringify({
       ...(resumedSlot!=null && slot===resumedSlot?{type:"start",resumed:true}:{type:"frame"}),
       match:publicFrame(this.match,slot),
@@ -483,9 +495,12 @@ export class RingRoom {
     this.sentTick = this.match.tick;
     this.sentObjects = this.match.objects;
     this.sentMarks = this.match.marks;
-    // All viewers share the same history boundary, with per-seat redaction
-    // applied at serialization. Keep at most 8 poses and 16 receipts per seat.
-    this.sentHistory.clear();
+    // A full snapshot establishes a fresh press namespace for every seat.
+    if(scoped&&this.recovery.size&&resumedSlot==null){
+      this.bases.push(base);
+      if(this.bases.length>2)this.bases.shift();
+      this.sentHistory=new Set();
+    }else this.sentHistory.clear();
     if(scoped)for(const f of this.match.players) {
       for(const row of f.actionTransitions??[])this.sentHistory.add(row);
       for(const row of f.inputReceipts??[])this.sentHistory.add(row);
@@ -547,7 +562,7 @@ export class RingRoom {
   }
   leave(slot,peer,recover){
     if(this.clients.get(slot)!==peer||this.closed)return;
-    this.clients.delete(slot);this.compact.delete(slot);
+    this.clients.delete(slot);this.compact.delete(slot);this.recovery.delete(slot);
     if(!this.match){
       this.seats.delete(slot);
       if(this.card.ranked||slot===0)this.finish();

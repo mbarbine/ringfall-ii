@@ -110,6 +110,8 @@ export function joinRoom({code,host,onMessage,onLost}){
     url.protocol=location.protocol==="https:"?"wss:":"ws:";
     url.searchParams.set("v","4");
     url.searchParams.set("rules",String(currentRules));
+    // Ask for two overlapping intervals. Older servers ignore the option.
+    url.searchParams.set("history","3");
     if(resume)url.searchParams.set("resume",ticket);
     else if(host)url.searchParams.set("host",host);
     // A match-start callback must never rewind packets already on this socket.

@@ -328,9 +328,13 @@ export function readFrame(prior, packet) {
   if (prior.version === 38) return rules38.readFrame(prior, packet);
   // A change of viewpoint must also scope history retained from the base.
   if(prior.version>=39 && prior.viewer!==packet.viewer)prior=publicFrame(prior,packet.viewer);
+  // Negotiated room deltas can overlap. Events have monotonically increasing
+  // numbers, independent of the (possibly repeated) simulation tick.
+  const fresh=prior.version>=39&&packet.e[0]?.n<=prior.serial
+    ?packet.e.filter(e=>e.n>prior.serial):packet.e;
   return {
     ...prior,
-    ...(prior.version>=39?{viewer:packet.viewer??null,serial:packet.e.at(-1)?.n??prior.serial}:{}),
+    ...(prior.version>=39?{viewer:packet.viewer??null,serial:fresh.at(-1)?.n??prior.serial}:{}),
     ...(prior.version>=39 && (Object.hasOwn(prior,"adrenaline") || Object.hasOwn(packet,"adrenaline"))?
       {adrenaline:publicAdrenaline(packet.adrenaline)}:{}),
     tick:packet.t,lock:packet.lock,
@@ -355,7 +359,7 @@ export function readFrame(prior, packet) {
       });
       return p;
     }),
-    events: [...prior.events, ...packet.e].slice(-24),
+    events: [...prior.events, ...fresh].slice(-24),
     pin: packet.pin,
     standCount: packet.standCount,
     intermission: packet.intermission,
