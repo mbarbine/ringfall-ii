@@ -6,7 +6,7 @@ import {blocksView} from "./audience.js";
 // Reuse one segment per landmark across all the stand and prop tests. A
 // fallen wrestler's head can be nearly two metres from their simulation root.
 const landmarks=["head","chest","pelvis","leftFoot","rightFoot","leftHand","rightHand"];
-const pool=[],targets=[],rays=[],hit=new Vector3(),bounds=new Box3();
+const pool=[],targets=[],rays=[],targetDistances=[],hit=new Vector3(),bounds=new Box3();
 const stages=new WeakMap();
 const frustum=new Frustum(),projection=new Matrix4(),fanBounds=new Sphere();
 
@@ -30,17 +30,19 @@ function frameTargets(actors,players,eye){
       const ray=rays[n]??=new Ray();
       ray.origin.copy(eye);
       ray.direction.subVectors(target,eye).normalize();
+      targetDistances[n]=undefined;
       targets[n++]=target;
     }
   }
-  targets.length=n;
+  targets.length=targetDistances.length=n;
 }
 
+// Only intersecting rays need a distance; reuse it across all boxes in this draw.
 function crosses(box,eye){
   if(box.containsPoint(eye))return true;
   for(let i=0;i<targets.length;i++){
     if(rays[i].intersectBox(box,hit) &&
-       hit.distanceToSquared(eye)<targets[i].distanceToSquared(eye))return true;
+       hit.distanceToSquared(eye)<(targetDistances[i]??=targets[i].distanceToSquared(eye)))return true;
   }
   return false;
 }
