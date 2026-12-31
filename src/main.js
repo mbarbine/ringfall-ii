@@ -3241,6 +3241,8 @@ function restoreGraphics(){
   if(!completed && runtimeBoundary.failure)abandonGraphicsRecovery();
 }
 function serviceInput(){
+  // A task already queued when the page retired may outlive its interval.
+  if(pageRetired)return;
   runtimeBoundary.run("input-timer",()=>match??ground?.m,()=>{
     runtimeBoundary.stage("frame-metrics",syncFrameCapture);
     if(graphicsBlocked)return;
@@ -3811,6 +3813,7 @@ window.addEventListener("pagehide", e => {
     // loss must never open recovery UI or create a replacement canvas.
     if(!e.persisted){
       pageRetired=true;
+      clearInterval(inputTimer);
       epoch++;
       retry=null;
       unbindArena();
@@ -4050,5 +4053,5 @@ deskPrefetch=createDeskPrefetch({
   },
 });
 pwa.whenReady(prefetchDesk);
-setInterval(serviceInput, 8);
+const inputTimer=setInterval(serviceInput, 8);
 requestAnimationFrame(frame);

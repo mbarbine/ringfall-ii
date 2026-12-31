@@ -11,19 +11,26 @@ function section(start,end){
   return main.slice(i,j);
 }
 const entry=section('function frame(){','function networkAvailable(')
-  +section('function serviceInput(){','function serviceInputWork(');
+  +section('function serviceInput(){','function serviceInputWork(')
+  +section('window.addEventListener("pagehide",','window.addEventListener("blur",');
 function fixture(fault){
-  const calls=[],reports=[];
+  const calls=[],reports=[],listeners=new Map();
   const hit=name=>{calls.push(name);if(fault===name)throw Error(name);};
   const boundary=createRuntimeBoundary(f=>reports.push(f));
   const env={runtimeBoundary:boundary,match:{tick:42,version:39,players:[]},ground:null,
-    replayPlayback:null,resultReplayDeadline:null,
+    replayPlayback:null,resultReplayDeadline:null,pageRetired:false,
+    window:{addEventListener:(name,callback)=>listeners.set(name,callback)},
+    saveGroundPosition:()=>hit('save'),releaseRoomInput:()=>hit('release'),
+    sound:true,quietMatch:()=>hit('quiet'),ws:{close:()=>hit('disconnect')},
+    inputTimer:13,clearInterval:id=>hit('timer-'+id),epoch:4,retry:{},
+    unbindArena:()=>hit('unbind'),arena:{},retireSurface:()=>hit('dispose'),
+    arenaRuntime:{close:dispose=>dispose()},
     graphicsBlocked:false,screen:'game',requestAnimationFrame:()=>hit('raf'),
     syncFrameCapture:()=>hit('metrics'),graphicsLost:()=>{hit('graphics');return false;},
     syncCombatLiveness:()=>hit('liveness'),combatLiveness:{sample:kind=>hit(kind)},
     performance:{now:()=>0},drawFrame:()=>hit('draw'),serviceInputWork:()=>hit('work')};
   const api=new Function(...Object.keys(env),entry+'\nreturn {frame,serviceInput};')(...Object.values(env));
-  return {...api,boundary,reports,calls};
+  return {...api,boundary,reports,calls,hide:persisted=>listeners.get('pagehide')({persisted})};
 }
 for(const [method,fault,stage] of [
   ['frame','metrics','frame-metrics'],['frame','graphics','graphics-check'],
@@ -48,6 +55,29 @@ test('healthy frame and input timer retain ordered operations',()=>{
   assert.deepEqual(f.calls,['raf','metrics','graphics','liveness','frame','draw','metrics','liveness','work','input']);
   assert.equal(f.boundary.failure,null);
 });
+test('a cached page retains the input timer and rendering until final exit',()=>{
+  const f=fixture();
+  f.hide(true);
+  assert.deepEqual(f.calls,['save','release','quiet','disconnect']);
+  f.calls.length=0;
+  f.frame();f.serviceInput();
+  assert.deepEqual(f.calls,['raf','metrics','graphics','liveness','frame','draw','metrics','liveness','work','input']);
+  f.calls.length=0;
+  f.hide(false);
+  assert.deepEqual(f.calls,['save','release','quiet','disconnect','timer-13','unbind','dispose']);
+  f.calls.length=0;
+  f.hide(false);
+  f.frame();f.serviceInput();
+  assert.deepEqual(f.calls,[]);
+  assert.equal(f.boundary.failure,null);
+});
+test('a failing departure still silences queued timer and animation work',()=>{
+  const f=fixture('save');
+  assert.throws(()=>f.hide(false),/save/);
+  f.serviceInput();f.frame();
+  assert.deepEqual(f.calls,['save','timer-13','unbind','dispose']);
+});
+
 const loss=section('function loseGraphics(){','function abandonGraphicsRecovery(){');
 for(const fault of ['input','music','crowd','effects','liveness','metrics','notice']){
   test('WebGL loss attempts mandatory cleanup after '+fault+' fails',()=>{
