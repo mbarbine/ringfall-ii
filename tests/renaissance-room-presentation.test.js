@@ -1,7 +1,8 @@
 // Simulate the real four-tick compact cadence through the published decoder.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createRoomPresentation} from "../src/room-presentation.js";
+import {createRoomPresentation,feedContact} from "../src/room-presentation.js";
+import {exchangeLabel} from "../src/exchange.js";
 import {createMatch,step,currentRules} from "../src/simulation.js";
 import {publicFrame,packFrame,readFrame,sampleFrame} from "../src/broadcast.js";
 import {moveAt} from "../src/league.js";
@@ -92,4 +93,47 @@ test("a refused beat, prior card, or prior viewpoint cannot lend a presentation 
   const retired={...b,players:b.players.map(f=>({...f,mode:"ready"}))};
   view.receive(a,retired,0);
   assert.equal(view.sample(a,retired,4,67),retired);
+});
+
+for(const act of ["punch","kick"])test("each seat sees its own simultaneous "+act+" miss at the first displayed outcome",()=>{
+  const m=createMatch({rules:currentRules,mode:"online",ids:["chad","dale"],seed:17});
+  const views=[0,1].map(seat=>wire(publicFrame(m,seat)));
+  while(m.tick<60&&!m.events.some(e=>e.outcome)){
+    const press=m.tick===0?{act,pressId:1}:{};
+    step(m,[{...press},{...press}]);
+  }
+  const attempts=m.events.filter(e=>e.outcome);
+  assert.equal(attempts.length,2);
+  assert.equal(attempts[0].t,attempts[1].t);
+  assert.ok(attempts.every(e=>e.outcome==="short"));
+  const at=attempts[0].t;
+  while(m.tick%4)step(m,[{},{}]);
+  for(const [seat,view] of views.entries()){
+    const next=readFrame(view,wire(packFrame(m,0,null,null,0,seat)));
+    const saved=structuredClone(next);
+    assert.equal(feedContact(sampleFrame(view,next,at-.25),seat),undefined);
+    for(const time of [at,at+.25,m.tick]){
+      const selected=feedContact(sampleFrame(view,next,time),seat);
+      assert.equal(selected.attacker,seat);
+      assert.match(exchangeLabel(selected,seat),/^Out of reach/);
+    }
+    assert.deepEqual(next,saved);
+    assert.equal(feedContact(m,seat),attempts.at(-1));
+  }
+});
+
+test("room miss preference ends at the packet interval and never hides a hit, block or newer action",()=>{
+  const mine={t:10,attacker:0,outcome:"short"},other={t:14,attacker:1,outcome:"miss"};
+  const m={viewer:0,version:currentRules,events:[mine,other]};
+  assert.equal(feedContact(m,0),mine);
+  assert.equal(feedContact({...m,viewer:null},0),other);
+  assert.equal(feedContact({...m,version:38},0),other);
+  assert.equal(feedContact(m,1),other);
+  assert.equal(feedContact({...m,events:[mine,{...other,t:15}]},0).attacker,1);
+  for(const outcome of ["hit","block","evade"]){
+    const impact={...other,outcome};
+    assert.equal(feedContact({...m,events:[mine,impact]},0),impact);
+    assert.equal(feedContact({...m,events:[mine,{...impact,t:11},other]},0),other);
+  }
+  assert.equal(feedContact({...m,events:[mine,other,{t:15,type:"grip"}]},0),undefined);
 });

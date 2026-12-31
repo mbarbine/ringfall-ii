@@ -8,6 +8,25 @@ import {impactPaintDeadline} from "./combat-clock.js";
 import {mountedReceipt} from "./mounted-action.js";
 
 const interval=4;
+const missed=e=>e?.outcome==="short"||e?.outcome==="miss";
+
+// One displayed packet can contain two unanswered attempts. Show each
+// viewer their own miss, regardless of seat order. Leave the event ledger,
+// impact feedback, decision priority and the expiry clock alone.
+export function feedContact(m,seat){
+  const last=m.events.at(-1);
+  if(!last)return;
+  const latest=m.events.findLast(e=>e.t===last.t&&e.outcome);
+  if(m.version!==currentRules||m.viewer!==seat||!Number.isInteger(seat)||
+     latest!==last||!missed(latest)||latest.attacker===seat)return latest;
+  for(let i=m.events.length-2;i>=0;i--){
+    const e=m.events[i];
+    if(latest.t-e.t>interval||!missed(e))break;
+    if(e.attacker===seat)return e;
+  }
+  return latest;
+}
+
 const standing=f=>f?.mode==="attack"&&(f.strikeKey==="P"||f.strikeKey==="K");
 export function createRoomPresentation(){
   let pending=null;

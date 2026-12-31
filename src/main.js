@@ -83,7 +83,7 @@ import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTim
 import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
 import {roomReceiptView,roomMotionView} from "./room-input-readout.js";
-import {createRoomPresentation} from "./room-presentation.js";
+import {createRoomPresentation,feedContact} from "./room-presentation.js";
 const roomPresentation=createRoomPresentation();
 import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
@@ -1529,7 +1529,7 @@ function paintHud(m = match) {
   // Name called strikes in live matches so the player can learn a sequence.
   const training = m.options.mode === "training";
   const feedback = event && m.tick-event.t<(training ? 48 : 29);
-  const contact = feedback && m.events.findLast(e=>e.t===event.t && e.outcome);
+  const contact = feedback && feedContact(m,seat);
   const kind = contact ? (contact.outcome==="hit" && contact.defender===seat ? "taken" : contact.outcome) : "";
   if (feed.dataset.outcome!==kind) feed.dataset.outcome=kind;
   const quiet = (!training && !event?.aerialCatch && ["lift","grip","chain-slam"].includes(event?.type)) ||
