@@ -72,6 +72,7 @@ for(const [label,width,height,touch] of [['keyboard',1280,800,false],['portrait'
       expect(read.first?.text).toMatch(/Dale Damage · Overpass · Drive/i);
       expect(read.first.tick).toBeGreaterThanOrEqual(81);
       expect(read.contact?.hit).toBeTruthy();
+      if(label==='landscape')expect(read.contact.bounds.top).toBeLessThan(read.contact.hit.bottom);
       expect(read.later?.tick).toBeGreaterThan(115);
       expect(read.expired.visible).toBe(false);
       expect(read.issues).toEqual([]);

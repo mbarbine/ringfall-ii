@@ -1254,6 +1254,10 @@ dialog p {
   #game:has(.fighter-ui:nth-child(3)) .fighter-ui .live-score {font-size:8px;padding-block:1px}
 }
 @media (max-height:480px) and (orientation:landscape) {
+  /* Keep two short calls on one line above the thrower's head. */
+  #match-calls:has(#feed[data-outcome]:not([data-outcome=""])) {
+    display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
+  }
   #game:has(.fighter-ui:nth-child(3)) .fighter-ui .fighter-stats {display:none}
   #game:has(.fighter-ui:nth-child(3)) #match-calls {top:calc(var(--top) + 100px)}
   #game .fighter-ui .live-score {margin-top:2px;padding-block:1px}

@@ -563,7 +563,7 @@ $("view-angle").onclick = () => {
   label($("view-angle"),"Cam · "+arena.angle);
   storage.set("angle",arena.angle);
 };
-let captionFloor=0;
+let captionFloor=0,captionUntil=Infinity;
 const frameTimes=new FrameTimeSamples();
 const framePhases=new FramePhaseSamples();
 const captureFrameStats=createFrameCaptureLifecycle(()=>{
@@ -603,7 +603,7 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
 function stopPresentation(){
   captureFrameStats(false);
   if(arena)arena.frameMetricsEnabled=false;
-  intro=celebration=openingPress=null;matchCinema=null;setLetterbox(0);frameTimes.reset();framePhases.reset();captionFloor=0;
+  intro=celebration=openingPress=null;matchCinema=null;setLetterbox(0);frameTimes.reset();framePhases.reset();captionFloor=0;captionUntil=Infinity;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
 }
@@ -738,7 +738,7 @@ function updatePresentation(m,p,heat,clutch){
   padLabels.jump.classList.toggle("on-target",!meter.hidden && pin?.defender===seat);
   padLabels.grapple.classList.toggle("on-target",!meter.hidden && (counter || !!lock && lock.owner!==seat));
   for(const key of ["punch","kick"])padLabels[key].classList.toggle("on-target",!!battle && !battle.out);
-  showRingsideCall($("broadcast-call"),$("feed"),m,heat,captionFloor,settings.captions&&meter.hidden);
+  captionUntil=showRingsideCall($("broadcast-call"),$("feed"),m,heat,captionFloor,settings.captions&&meter.hidden);
 }
 function option(select, val, label) {
   select.add(new Option(label, val));
@@ -3340,7 +3340,9 @@ function drawFrame() {
       pendingImpact = null;
       // Match network sound and damage feedback to the displayed packet time.
       const hudState = ws ? visual : match;
-      if (hudState.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
+      // The label can expire between 30 Hz HUD updates. Refresh it on
+      // the first displayed frame at that tick, including interpolated rooms.
+      if (hudState.events.at(-1)?.n > eventsSeen || hudState.tick>=captionUntil || now-lastHudAt >= 1000/30) {
         lastHudAt=now;
         frameStage("hud",()=>paintHud(hudState));
       }

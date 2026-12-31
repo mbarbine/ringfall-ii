@@ -3,6 +3,7 @@
 import {fighters} from './league.js';
 import {displayName} from './creations.js';
 
+const duration=115;
 const calls=new Set(['signature','break','reversal','submission','escape','pressure',
   'dive-hit','elimination','switch','throw','adrenaline']);
 
@@ -21,7 +22,7 @@ function line(pick,name,heat){
 export function ringsideEvent(m,after){
   // A takeover must never announce an event from the discarded branch.
   // A delayed or interpolated room packet may also include a later event.
-  return m.events.findLast(e=>e.n>after&&e.t<=m.tick&&m.tick-e.t<115&&calls.has(e.type)&&
+  return m.events.findLast(e=>e.n>after&&e.t<=m.tick&&m.tick-e.t<duration&&calls.has(e.type)&&
     Number.isInteger(e.slot)&&Object.hasOwn(fighters,m.players[e.slot]?.id)&&
     typeof e.label==='string'&&e.label.trim());
 }
@@ -30,7 +31,7 @@ export function showRingsideCall(call,feed,m,heat,after,enabled){
   const pick=enabled&&m.options.mode!=='training'&&ringsideEvent(m,after);
   if(!pick){
     if(!call.hidden)call.hidden=true;
-    return;
+    return Infinity;
   }
   const name=displayName(m.players[pick.slot]);
   // Keep the phrase stable as crowd heat drifts between two calls.
@@ -44,6 +45,7 @@ export function showRingsideCall(call,feed,m,heat,after,enabled){
   call.toggleAttribute('data-repeat',!feed.dataset.outcome&&pick===m.events.at(-1)&&
     feed.textContent===pick.label);
   if(call.hidden)call.hidden=false;
+  return pick.t+duration;
 }
 
 const lines=new WeakMap();

@@ -18,19 +18,19 @@ function fixture(){
 
 test('an ordinary CPU throw and splash share the original clock with the outcomes',()=>{
   const {m,advance,feed,call,show,writes}=fixture();
-  advance(80);show();assert.equal(call.hidden,true);
+  advance(80);assert.equal(show(),Infinity);assert.equal(call.hidden,true);
   advance(81);
   const before=JSON.stringify(m);
   const event=ringsideEvent(m,0);
   assert.equal(event.type,'throw');
   assert.equal(event.outcome,'hit');
   feed.textContent=event.label;feed.dataset.outcome='taken';
-  show();assert.equal(call.hidden,false);assert.equal(call.repeat,false);
+  assert.equal(show(),196);assert.equal(call.hidden,false);assert.equal(call.repeat,false);
   assert.match(call.textContent,/Dale Damage · Overpass · Drive!/i);
   show(true,0,100);assert.equal(writes(),1);
   assert.equal(JSON.stringify(m),before);
-  advance(195);show();assert.equal(call.hidden,false);
-  advance(196);show();assert.equal(call.hidden,true);
+  advance(195);assert.equal(show(),196);assert.equal(call.hidden,false);
+  advance(196);assert.equal(show(),Infinity);assert.equal(call.hidden,true);
   advance(220);show();assert.match(call.textContent,/Skyline Frog Splash/);
   assert.equal(writes(),2);
 });
