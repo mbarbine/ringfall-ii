@@ -3,7 +3,7 @@ import {angles,capturePlan,describeReplay,labels,validReport} from "./replay-rep
 
 // Read in the same turn as draw. WebGL may discard its buffer on presentation.
 // No preserveDrawingBuffer, capture stream or match-loop polling.
-function snapshot(arena,view,measure){
+function snapshot(arena,view,measure,maxActors){
   const {canvas,camera,renderer}=arena;
   if(!canvas.width||!canvas.height||renderer.getContext().isContextLost())throw Error("Arena unavailable");
   const copy=document.createElement("canvas");
@@ -19,17 +19,20 @@ function snapshot(arena,view,measure){
     if(image.startsWith("data:image/jpeg;")&&image.length<=132000)
       return {...view,width:copy.width,height:copy.height,image,
         camera:[...camera.position.toArray(),...camera.quaternion.toArray(),camera.fov],
-        landmarks:project(arena,measure)};
+        landmarks:project(arena,measure,maxActors)};
   }
   throw Error("Image too large");
 }
 
 // Retain only numeric projections from the existing camera audit. No design
 // objects or control rectangles. A missing rig cannot invalidate a screenshot.
-function project(arena,measure){
+function project(arena,measure,maxActors){
   try{
-    return measure?.(arena)?.actors.slice(0,16).map(actor=>
-      actor.landmarks.flatMap(point=>[...point.view,...point.ndc]))??[];
+    const actors=measure?.(arena)?.actors;
+    if(!Array.isArray(actors)||actors.length>maxActors)return [];
+    const rows=actors.map(actor=>actor.landmarks.flatMap(point=>[...point.view,...point.ndc]));
+    // Keep actor order intact; discard the optional projection as a unit if invalid.
+    return rows.every(row=>row.length===36&&row.every(Number.isFinite))?rows:[];
   }catch{return [];}
 }
 
@@ -145,7 +148,7 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
         say("Capturing "+v.angle+" · F "+v.tick+"…");
         await new Promise(resolve=>requestAnimationFrame(resolve));
         if(!admit(s))return;
-        s.views.push(snapshot(draw(v.tick,angles.indexOf(v.angle)),v,s.meta.online?null:measure));
+        s.views.push(snapshot(draw(v.tick,angles.indexOf(v.angle)),v,s.meta.online?null:measure,s.meta.actors.length));
       }
       say("Tap a view to save its JPG. Select what you saw.");
     }catch{

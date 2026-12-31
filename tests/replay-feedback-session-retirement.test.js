@@ -26,14 +26,14 @@ const makeCurrent=()=>({shot:{tick:20,angle:2,impact:20,start:10,end:30,playing:
   clip:{event:{type:"strike",label:"Punch",outcome:"hit"}},
   frame:{events:[],players:[{id:"chad"},{id:"dale"}],options:{mode:"singles",venue:"dome"},version:39},
   online:false,quality:"high",reduced:false,blood:true,deadline:Date.now()+60000});
-function host(t){
+function host(t,measure){
   const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   const $=name=>get("feedback-"+name),tap=name=>$(name).onclick();
   const globals={document:Object.assign(new Element(),{getElementById:get,createElement:()=>new Element(),body:{insertAdjacentHTML(){}}}),
     window:new Element(),Image:Element,requestAnimationFrame:fn=>queueMicrotask(fn)};
   const previous=Object.entries(globals).map(([k,v])=>{const old=globalThis[k];globalThis[k]=v;return [k,old];});
   let current=makeCurrent(),draws=0;
-  const controller=installReplayFeedback({current:()=>current,freeze:()=>{},restore:()=>{},draw:()=>{
+  const controller=installReplayFeedback({measure,current:()=>current,freeze:()=>{},restore:()=>{},draw:()=>{
     draws++;
     return {canvas:{width:375,height:690},camera:{position:{toArray:()=>[0,0,1]},
       quaternion:{toArray:()=>[0,0,0,1]},fov:50},renderer:{getContext:()=>({isContextLost:()=>false})}};
@@ -288,3 +288,35 @@ for(const [name,mutate] of [
     assert.equal(sends,0);assert.equal(h.draws(),1);cleared(h);
   });
 }
+
+// Projection is optional evidence: malformed rig measurements must not poison
+// an otherwise valid screenshot report or leak a mismatched actor mapping.
+const rigActor=()=>({landmarks:Array.from({length:6},()=>({view:[1,2,3],ndc:[4,5,6]}))});
+for(const [name,measure,expected] of [
+  ["valid",()=>({actors:[rigActor(),rigActor()]}),2],
+  ["missing",()=>undefined,0],
+  ["nonfinite",()=>{const actor=rigActor();actor.landmarks[0].ndc[0]=NaN;return {actors:[actor]};},0],
+  ["incomplete",()=>({actors:[{landmarks:rigActor().landmarks.slice(0,5)}]}),0],
+  ["extra actors",()=>({actors:[rigActor(),rigActor(),rigActor()]}),0],
+  ["mixed valid and malformed",()=>({actors:[rigActor(),{landmarks:[]}]}),0]
+]){
+  test(`optional ${name} projection preserves a submittable screenshot`,async t=>{
+    const h=host(t,measure),sent=[];
+    t.mock.method(globalThis,"fetch",async(_url,opts)=>{
+      sent.push(JSON.parse(opts.body));return Response.json({id:"a".repeat(64)},{status:201});
+    });
+    await h.tap("open");h.select();await h.tap("send");
+    assert.equal(sent.length,1,"optional rig data must not block explicit feedback");
+    assert.ok(validReport(sent[0]));assert.equal(sent[0].views[0].landmarks.length,expected);
+    if(expected)assert.deepEqual(sent[0].views[0].landmarks[0],rigActor().landmarks.flatMap(p=>[...p.view,...p.ndc]));
+  });
+}
+test("online capture never invokes local rig measurement",async t=>{
+  let calls=0;const h=host(t,()=>{calls++;return {actors:[rigActor()]};}),sent=[];
+  h.mutate(c=>{c.online=true;});
+  t.mock.method(globalThis,"fetch",async(_url,opts)=>{
+    sent.push(JSON.parse(opts.body));return Response.json({id:"a".repeat(64)},{status:201});
+  });
+  await h.tap("open");h.select();await h.tap("send");
+  assert.equal(calls,0);assert.equal(sent.length,1);assert.deepEqual(sent[0].views[0].landmarks,[]);
+});
