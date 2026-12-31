@@ -452,7 +452,7 @@ export class Input {
     this.syncPadOwnership(pad);
     this.padButtons = Array.from(buttons, button => (this.rules?.()??currentRules)>=39 ? button?.pressed : button.pressed);
     this.padDeflected=!!(stickAxis(pad?.axes?.[0])||stickAxis(pad?.axes?.[1]));
-    if (!buttons[5]?.pressed) this.chordHeld = false;
+    if ((this.rules?.()??currentRules)>=39 ? !pad || buttons[5]?.pressed===false : !buttons[5]?.pressed) this.chordHeld = false;
     this.queueMs = null;
     this.lastEdgeAt = null;
     document
@@ -518,7 +518,11 @@ export class Input {
   observePadReleases(pad) {
     if((this.rules?.()??currentRules)<39 || !pad || pad===unavailablePad || !samePad(this.padOwner,pad))return;
     for(let i=0;i<(pad.buttons?.length??0);i++){
-      if(pad.buttons[i]?.pressed===false)this.padButtons[i]=false;
+      if(pad.buttons[i]?.pressed===false){
+        this.padButtons[i]=false;
+        // A real bumper release ends chord consumption even between polls.
+        if(i===5)this.chordHeld=false;
+      }
     }
   }
   // Timers can capture a controller edge while the renderer is stalled,
