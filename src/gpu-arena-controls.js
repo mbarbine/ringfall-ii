@@ -121,7 +121,9 @@ export function arenaControls(root,active,onPress=null){
   // for the previous owner cannot hide a distinguishable selected replacement.
   if(lastPad&&lastPad.index===e.gamepad?.index&&lastPad.id===e.gamepad?.id){
    resetPad();
-   if(!selected||(selected.index===e.gamepad.index&&selected.id===e.gamepad.id))return;
+   // A matching selected snapshot is the new epoch's observed baseline.
+   // A neutral button here must not lose its next fresh press before poll.
+   if(!selected)return;
   }
   // Establish the observed selection baseline immediately; poll alone books
   // attacks. A later fresh edge must not become part of a deferred baseline.
