@@ -8,18 +8,28 @@ import {fresh,privateJob,limited,json} from '../dockyard/workspace.mjs';
 import {assertCandidate} from '../qualification-plan.mjs';
 import {persist,checkpoint,recover,shardOf} from './routes.mjs';
 import {contextIds,contextCard} from './routes-context-cards.mjs';
-import {measureContext} from './routes-context-audit.mjs';
+import {measureContext,analyzeContext} from './routes-context-audit.mjs';
+import {playKeyboardContext,replyTo} from './routes-context-drive.mjs';
 import {keyboardPlan} from './context-play-plan.mjs';
 import {compareContextPlay,contextRequest} from './context-play-evidence.mjs';
 import {digest} from './standing-play-plan.mjs';
 import {sealPlay} from './standing-play-evidence.mjs';
 import {withPlayBrowser} from './standing-play-run.mjs';
 
-export function planContextPair(id,seat){
+export function planContextPair(id,seat,extended=false){
   const card=contextCard(id,seat);
   if(card.origin!=='native'||card.role==='comparison')
     return {held:card.role==='comparison'?'comparison':'arranged-origin'};
-  const sample=measureContext(card),{clean,reply,analysis}=sample;
+  const original=planBranches(measureContext(card));
+  if(!extended||!['analog-or-unmapped','simultaneous'].includes(original.held))return original;
+  const clean=playKeyboardContext(card),response=replyTo(card,clean);
+  const reply=response?playKeyboardContext(card,response):null;
+  const analysis=analyzeContext(card,clean,reply);
+  return {...planBranches({card,clean,reply,analysis}),originalHold:original.held};
+}
+
+function planBranches(sample){
+  const {card,clean,reply,analysis}=sample;
   if(analysis.issues.length)return {held:analysis.issues.join(',')};
   const plans=[keyboardPlan(card,clean,analysis.main)];
   if(reply)plans.push(keyboardPlan(card,reply,analysis.defense));
@@ -39,6 +49,7 @@ export function contextPlaySummary(job,rows){
     observedPairs:observed.length,bothSeats:both.length,branches:branches.length,observedBoth:both,
     fullStateHolds:branches.filter(r=>!r.crossEngine.identical).length,
     unplanned:rows.filter(r=>!r.rows.length).length,rows,
+    alternateAttempts:rows.filter(r=>r.alternate).length,pointerAttempts:rows.filter(r=>r.pointer).length,
     limit:'Keyboard harness at 60 Hz. No latency, occlusion, desk, physical device or release credit.'};
 }
 
@@ -53,7 +64,7 @@ async function immutable(path,value,verify){
 
 async function main(){
   const {values:v}=parseArgs({options:{out:{type:'string'},resume:{type:'string'},pick:{type:'string',multiple:true},
-    shard:{type:'string'},verify:{type:'boolean'}}});
+    shard:{type:'string'},verify:{type:'boolean'},extended:{type:'boolean'}}});
   if(!!v.out===!!v.resume||v.out&&v.verify||v.shard&&v.pick||
     v.pick&&(v.pick.some(id=>!contextIds.includes(id))||new Set(v.pick).size!==v.pick.length))
     throw Error('Choose one output or resume directory and at most one selection method.');
@@ -65,7 +76,8 @@ async function main(){
   const clean=()=>assertCandidate(revision,git('rev-parse','HEAD'),git('status','--porcelain'));
   clean();
   const job={kind:'context-play',schema:1,revision,node:process.version,inventory:digest(contextIds),
-    rules:39,hz:60,port:4206,graphics:'performance',releaseAuthorized:false};
+    rules:39,hz:60,port:4206,graphics:'performance',releaseAuthorized:false,
+    ...(v.extended?{kind:'context-controls',schema:2,controls:'keyboard-v1'}:{})};
   const shard=v.shard&&shardOf(v.shard);
   const ids=contextIds.filter((id,i)=>v.pick?v.pick.includes(id):!shard||shard(i));
   const dir=v.resume?await privateJob(v.resume):await fresh(v.out);
@@ -73,7 +85,7 @@ async function main(){
   const rows=[];
   async function run(collect){
     for(const id of ids)for(const seat of [0,1]){
-      const {held,sample,plans}=planContextPair(id,seat);
+      const {held,sample,plans,originalHold}=planContextPair(id,seat,!!v.extended);
       let row;
       if(held)row={id,seat,status:'held',reason:held,rows:[]};
       else{
@@ -96,6 +108,7 @@ async function main(){
         }
         row=compareContextPlay(sample,plans,receipts);
       }
+      if(originalHold)Object.assign(row,{originalHold,alternate:true,pointer:!!plans?.some(p=>p.pointer)});
       rows.push(row);
       console.log(json(row).trim());
     }

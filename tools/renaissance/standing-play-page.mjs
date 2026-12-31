@@ -197,7 +197,7 @@ window.standingPlay={
       Number.isSafeInteger(request.start)&&request.start>0&&request.start<=1024,'Invalid opening.');
     seat=request.seat;start=request.start;
     if(request.context){
-      check(!request.book&&!request.arithmetic&&!request.pointer,'Unexpected context modifier.');
+      check(!request.book&&!request.arithmetic,'Unexpected context modifier.');
       context=contextFrames(request.context,seat);
       document.querySelector('nav strong').textContent='Paired play';
     }

@@ -10,9 +10,9 @@ import {localCombatCommand} from '../../src/local-combat-context.js';
 import {rushRoute} from '../../src/breakneck.js';
 import {legalLocalSenton} from '../../src/mat-exchange.js';
 import {openContext} from './routes-context-cards.mjs';
-import {verifyContext} from './routes-context-drive.mjs';
+import {verifyContext,verifyKeyboardContext} from './routes-context-drive.mjs';
 import {decisionClock} from './standing-play-clock.mjs';
-import {appendRun,delivery,digest} from './standing-play-plan.mjs';
+import {appendRun,delivery,digest,stickAim} from './standing-play-plan.mjs';
 
 const blank=()=>({x:0,z:0,guard:false,run:false,act:null});
 const active=c=>c.x||c.z||c.guard||c.run||c.act;
@@ -35,7 +35,8 @@ export function keyboardPlan(card,result,audit){
   const ref=[],seq=[0,0];
   const portions={};
   let actual=null;
-  verifyContext(card,result,state=>{
+  const verify=result.controls?verifyKeyboardContext:verifyContext;
+  verify(card,result,state=>{
     ref.push(digest(state));
     const f=state.players[card.seat];
     if(result.start&&state.tick>=result.start.tick&&state.tick<audit.contact.tick&&
@@ -68,11 +69,17 @@ export function keyboardPlan(card,result,audit){
   for(const row of result.tape)for(let n=0;n<row.count;n++){
     const tick=row.tick+n;
     const raw={},packet={};
+    let stick;
     for(const i of [0,1]){
       const source=row.packet[i],edge=result.edges.find(e=>e.tick===tick&&e.slot===i);
       if(source.act&&!edge)throw Error('Unowned context packet.');
       const c=raw[i]={...blank(),...(edge?edge.raw:source)};
-      if(!contextChord(c))return held('analog-or-unmapped');
+      if(!contextChord(c)){
+        const sign=Math.sign(c.x);
+        if(result.controls!=='keyboard-v1'||i!==card.seat||!sign||c.act!=='kick'||c.z||!c.run||c.guard||
+          c.x!==stickAim(sign).x)return held('analog-or-unmapped');
+        stick=sign;
+      }
       if(edge)c.pressId=++seq[i];
       const command=packet[i]=edge?localCombatCommand(m,m.players[i],m.players[1-i],c,
         venues[m.options.venue],rushRoute,canCover,legalLocalSenton):c;
@@ -81,8 +88,8 @@ export function keyboardPlan(card,result,audit){
     const players=[0,1].filter(i=>active(raw[i]));
     if(players.length===2)return held('simultaneous');
     if(players.length)slot=players[0];
-    const keys=contextChord(raw[slot]);
-    appendRun(strokes,tick,{slot,keys});
+    const keys=contextChord(stick?{...raw[slot],x:0}:raw[slot]);
+    appendRun(strokes,tick,{slot,keys,...(stick?{stick}:{})});
     appendRun(tape,tick,{raw,packet});
     advance(m,packet);
     if(m.tick!==tick||digest(m)!==ref[tick])return held('authority-state');
@@ -92,6 +99,6 @@ export function keyboardPlan(card,result,audit){
   if(m.tick!==next||ref.length!==m.tick+1)throw Error('Incomplete context tape.');
   const {edges}=contextDelivery(strokes);
   if(edges.length>512)return held('event-limit');
-  return {status:'planned',options:card.opts,seat:card.seat,local:!!card.exhibition,reply:result.reply,
+  return {status:'planned',pointer:strokes.some(r=>r.value.stick!==undefined),options:card.opts,seat:card.seat,local:!!card.exhibition,reply:result.reply,
     first,start,at,ready,next,shots,actual,origin:ref[0],strokes,tape,states,decisions};
 }

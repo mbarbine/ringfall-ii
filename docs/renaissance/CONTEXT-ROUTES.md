@@ -75,3 +75,18 @@ Use a private output parent outside the checkout and the same Node and Chromium 
 The page accepts a native opening, input owner and observation times. The browser [samples](../../tools/renaissance/context-play-frame.mjs) the same actors and [landmarks](../../tools/renaissance/context-landmarks.mjs) used by the fitted replay. A cast can show approach, grip, start, load, apex, descent, contact, reaction, both wrestlers ready and the next accepted Punch. An earlier reversal can deny the throw before its start. That branch has no throw to measure. A deliberate Grab miss has no paired defense.
 
 The [checks](../../tools/renaissance/context-play-evidence.mjs) require the actual trusted key events, capture and dispatch IDs, matching translated commands, event and HP, exact decision clock, continuous WebGL submissions and exact in-browser replay. Both branches must agree until the detected intervention. Full-state differences across engines remain visible separately. A projected landmark still in frame may be hidden by an object. Neither a wrist target nor a landmark separation proves surface contact. Results are local diagnostics and supply no release, physical device, latency, desktop menu or F acceptance.
+
+### Independent control attempts
+
+Add `--extended` to start a separate schema 2 collection. Repeat that flag on **every** resume, shard and verification. A schema 1 collection remains independent. This option preserves the primary attempt and retries only the `analog-or-unmapped` and `simultaneous` holds from the original seed. It replans the clean branch and its defense together. Both must independently reproduce the alternate commands from the bell. Check `originalHold`, `alternate` and `pointer` on the row before comparing with the primary schedule.
+
+```sh
+node tools/renaissance/context-play-job.mjs --extended --out "$PRIVATE/alternate" --pick pull_out --pick runway_kick
+node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/alternate" --pick pull_out --pick runway_kick --verify
+node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/alternate"
+node tools/renaissance/context-play-job.mjs --extended --resume "$PRIVATE/alternate" --verify
+```
+
+Digital approaches choose full keyboard directions and move one player at a time. The partner can clear the aisle or walk to the apron before the attacker advances. Runway Kick needs a smaller component along the approach. The browser holds the visible pad 24 CSS pixels from center and uses the keyboard for Run and Kick. Each such row requires the actual pointer events. Neither a successful alternate path nor its replay establishes that the original proportional or simultaneous walk can be performed on one keyboard.
+
+An alternate still has to pass the native selection, response and recovery checks. The two deliberate misses have no defense. Arranged scenery and generic comparisons remain unplanned. The separate `fullStateHolds` count covers any tick with a different state across engines, including branches with the same inputs and observable decisions.

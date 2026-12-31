@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {verifyContext,verifyKeyboardContext} from '../tools/renaissance/routes-context-drive.mjs';
 import {contextIds} from '../tools/renaissance/routes-context-cards.mjs';
 import {contextChord,contextDelivery} from '../tools/renaissance/context-play-plan.mjs';
 import {contextRequest,compareContextPlay} from '../tools/renaissance/context-play-evidence.mjs';
@@ -40,6 +41,35 @@ test('the paired camera schedule and commands follow the real Dockyard start and
     assert.throws(()=>contextRequest(sample.card,{...main,seat:1-seat}),/forecast/);
     assert.throws(()=>compareContextPlay(sample,plans,[]),/Incomplete/);
   }
+});
+
+test('extended routes earn a new native result before any keyboard or pointer observation',()=>{
+  for(const [id,seat] of [['aerial',0],['runway_kick',0],['runway_kick',1],['env_chair_sweep',1],['pull_out',1]]){
+    const {sample,originalHold,plans}=planContextPair(id,seat,true);
+    assert.equal(originalHold,'analog-or-unmapped');
+    assert.equal(planContextPair(id,seat).held,originalHold);
+    assert.deepEqual(sample.analysis.issues,[]);
+    assert.equal(sample.analysis.main.contact.move,id);
+    const {card,clean,reply}=sample;
+    assert.equal(clean.controls,'keyboard-v1');
+    assert.throws(()=>verifyContext(card,clean),/Changed/);
+    assert.equal(verifyKeyboardContext(card,clean),clean.authority);
+    assert.equal(verifyKeyboardContext(card,reply),reply.authority);
+    const changed=structuredClone(clean);
+    changed.tape[0].packet[seat].z=.21;
+    assert.throws(()=>verifyKeyboardContext(card,changed),/Changed/);
+    assert.equal(plans.length,2);
+    const pointer=id==='runway_kick';
+    for(const p of plans){
+      const down=contextDelivery(p.strokes).edges.filter(e=>e.type==='pointerdown');
+      assert.equal(contextRequest(card,p).pointer,pointer);
+      assert.deepEqual(down.map(e=>e.code),pointer?[seat?-1:1]:[]);
+    }
+    if(id==='env_chair_sweep')assert.equal(clean.before.custody,'chair');
+  }
+  assert.equal(planContextPair('env_chair_sweep',0,true).originalHold,undefined);
+  assert.equal(planContextPair('env_bin_slam',0,true).held,'arranged-origin');
+  assert.equal(planContextPair('finisher',1,true).held,'comparison');
 });
 
 test('a separate miss, an absent role and a single seat cannot fill in a paired result',()=>{

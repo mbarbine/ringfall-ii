@@ -12,7 +12,7 @@ const visible=p=>vector(p)&&p.every(x=>Math.abs(x)<=1);
 export function contextRequest(card,p){
   if(p.status!=='planned'||p.seat!==card.seat)throw Error('Expected keyboard forecast.');
   const {id,category,kind,role,seat}=card;
-  return {host:'context',seat,device:'keyboard',tick:p.start,observer:{
+  return {host:'context',seat,device:'keyboard',tick:p.start,pointer:p.pointer,observer:{
     first:p.first,shots:p.shots,at:p.at,serial:p.actual.event.n,card:{id,category,kind,role}}};
 }
 

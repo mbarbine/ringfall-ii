@@ -2,6 +2,7 @@
 // No virtual input writes a move, target, receipt, match position or outcome.
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
+import {stickVector} from '../../src/thumbstick.js';
 import {Input} from '../../src/input.js';
 import {canCover,canWriggle} from '../../src/simulation.js';
 import {localCombatCommand} from '../../src/local-combat-context.js';
@@ -23,6 +24,17 @@ const mag=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 function walk(a,b,run=false){
   const d=mag(a,b);
   return d>.001?{x:(b.x-a.x)/d,z:(b.z-a.z)/d,run}:{};
+}
+// Independent keyboard attempts use full digital axes from the opening.
+// Preserve the original proportional walk and its recordings separately.
+function steer(command){
+  const {x=0,z=0}=command;
+  if([0,-1,1].includes(x)&&[0,-1,1].includes(z))return command;
+  if(command.act==='kick'&&command.run&&!z&&Math.abs(x)<.5&&x)
+    return {...command,x:stickVector(Math.sign(x)*24/64,0).x};
+  const reach=Math.hypot(x,z);
+  return {...command,x:Math.abs(x)>=.38*reach?Math.sign(x):0,
+    z:Math.abs(z)>=.38*reach?Math.sign(z):0};
 }
 const subject=f=>({mode:f.mode,move:f.action,inside:f.inside?.id,implement:f.objectMove?.moveId,
   duration:f.duration,target:f.target,instance:f.actionInstance,pressId:f.actionPressId,stamina:f.stamina,
@@ -72,7 +84,11 @@ function arrangeMat(h,card){
     // Brawl has no cover. Move the two controllers to the rope before
     // the takedown, then actually cross during the downed recovery.
     const out={x:side*5.53,z:-2},inside={x:side*4.5,z:-2};
-    until(()=>mag(a,out)<.25&&mag(b,inside)<.25,170,()=>{
+    if(h.digital){
+      until(()=>mag(b,inside)<.18,170,()=>tick({},walk(b,inside)),'apron-lane');
+      tick();
+      until(()=>mag(a,out)<.18,170,()=>tick(walk(a,out)),'apron-crossing');
+    }else until(()=>mag(a,out)<.25&&mag(b,inside)<.25,170,()=>{
       tick(mag(a,out)<.18?{}:walk(a,out),mag(b,inside)<.18?{}:walk(b,inside));
     },'approach-apron');
     h.wait(5);
@@ -98,6 +114,13 @@ function reachPiece(h,card){
   // The second controller leaves a free lane for the pickup. Both walk
   // through ordinary floor collisions and remain explicit for every tick.
   const waiting={x:0,z:piece.z<0?1.18:-1.18};
+  if(h.digital){
+    // Move the partner out of the aisle before changing the input owner.
+    until(()=>mag(b,waiting)<=.16,110,()=>tick({},walk(b,waiting)),'pickup-lane');
+    tick();
+    until(()=>loosePiece(m,a)?.kind===piece.kind,200,()=>tick(walk(a,piece)),'pickup-approach');
+    return;
+  }
   until(()=>loosePiece(m,a)?.kind===piece.kind,200,()=>{
     tick(walk(a,piece),mag(b,waiting)>.16?walk(b,waiting):{});
   },'pickup-approach');
@@ -189,18 +212,19 @@ export function replyTo(card,clean){
   return 'guard';
 }
 
-function record(card,reply){
+function record(card,reply,digital=false){
   const {seat}=card,{m,advance}=openContext(card),a=m.players[seat],b=m.players[1-seat];
   const inputs=m.players.map(()=>inputFor(m));
   const tape=[],edges=[],receipts=[],setupEvents=[],events=[],changes=[],digest=checksum();
   const origin=checksum().update(JSON.stringify(m)).digest('hex');
   const result={reply,origin,opening:copy(m.options),initial:state(m,a,b),tape,edges,receipts,setupEvents,events,changes};
+  if(digital)result.controls='keyboard-v1';
   let previous,watch=false,follow=false;
   const point=()=>({tick:m.tick,digest:digest.copy().digest('hex')});
   const tick=(own={},other={})=>{
     if(m.tick>=tickLimit||m.phase!=='live')throw new Hold('clock-bound');
     const before=m.tick,hp=b.hp,self=a.hp,poiseBefore=b.poise,n=m.serial,seq=m.players.map(f=>f.inputReceiptSeq);
-    const raw={[seat]:own,[1-seat]:other},packet={};
+    const raw={[seat]:digital?steer(own):own,[1-seat]:digital?steer(other):other},packet={};
     for(const slot of [0,1]){
       packet[slot]=dispatch(m,inputs,slot,raw[slot]);
       if(raw[slot].act)edges.push({tick:m.tick+1,slot,raw:raw[slot],sent:packet[slot],
@@ -265,7 +289,7 @@ function record(card,reply){
     result.carry=point();
   }
   try{
-    perform({m,a,b,wait,tick,until,focus,grip,carry},card);
+    perform({m,a,b,wait,tick,until,focus,grip,carry,digital},card);
     const limit=m.tick+410;
     while(!paired(m,a,b)&&m.tick<limit){
       const own=m.lock&&m.lock.owner===seat&&[22,64].includes(m.lock.age)?{act:'action'}:{};
@@ -323,10 +347,27 @@ export function playContext(card,reply=null){
   return r;
 }
 
+export function playKeyboardContext(card,reply=null){
+  if(card.origin!=='native'||card.role==='comparison')throw Error('Expected a native keyboard route.');
+  const r=record(card,reply,true);
+  r.replay=replay(card,r);
+  return r;
+}
+
 // Validate the regenerated native inputs and every observation, in addition to
 // independently replaying the serialized packet stream. Fit only verified runs.
 export function verifyContext(card,result,observe){
-  const rebuilt=record(card,result.reply);
+  return checkContext(card,result,observe,false);
+}
+
+export function verifyKeyboardContext(card,result,observe){
+  if(card.origin!=='native'||card.role==='comparison'||result.controls!=='keyboard-v1')
+    throw Error('Expected a separate keyboard recording.');
+  return checkContext(card,result,observe,true);
+}
+
+function checkContext(card,result,observe,digital){
+  const rebuilt=record(card,result.reply,digital);
   const {replay:hash,...expected}=result;
   if(hash!==result.authority||!isDeepStrictEqual(rebuilt,expected))throw Error('Changed context observations or commands.');
   return replay(card,result,observe);
