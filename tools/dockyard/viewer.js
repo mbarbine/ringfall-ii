@@ -4,6 +4,7 @@ import {venues} from '../../src/league.js';
 import {practiceController} from './practice.js';
 import {practiceReview} from './take-review.js';
 import {landingStudy} from './landing-study.js';
+import {intervalPanel} from './interval.js';
 import {decodeTake,inspectionPacket,maximumTakeBytes} from './take.js';
 import {simulate} from './episode.js';
 import {evaluate,rigCache} from './fit.js';
@@ -54,7 +55,13 @@ names.forEach((s,i)=>$('joint').add(new Option(s,i)));
 const view=()=>Object.fromEntries(['angle','bones','trails','support','contact','mesh','floor','reduced','points']
   .map(k=>[k,k==='angle'?$(k).value:$(k).checked]));
 $('reduced').checked=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const interval=intervalPanel({
+  pause:()=>play(false),
+  seek:(t=tick,q=0)=>seek(t,q),
+  valid:()=>!loading&&!outage&&!practice.active()&&!$('dialog').open&&(!reference||now()<reference.until),fail
+});
 function play(on){
+  if(on&&!$('interval').hidden){interval.close();draw();}
   playing=on;last=performance.now();partial=0;
   $('play').setAttribute('aria-label',playing?'Pause replay':'Play replay');
   $('play').textContent=playing?'Ⅱ Pause':'▶ Play';
@@ -101,6 +108,7 @@ function practiceAvailability(){
   $('practice').title=reference&&!review.approved()?'Remove the local reference before playing':'';
 }
 $('practice').addEventListener('click',()=>{
+  interval.close();
   play(false);
   if(review.approved()){
     $('source').hidden=$('guideLabel').hidden=true;
@@ -112,6 +120,7 @@ const blocked=['seat','approach','reverse','slam','play','openSource','variant',
 function lock(on){
   loading=on;on=on||!!outage;
   practiceAvailability();
+  if(on){interval.close();$('inspectGrips').hidden=true;}
   for(const id of blocked)$(id).disabled=on;
   $('loading').hidden=!on;
 }
@@ -160,6 +169,7 @@ async function build(reversal){
 }
 
 function clearReference(reason='Reference removed.'){
+  interval.close();
   clearLanding();
   review.reset();
   $('sampleFiles').hidden=true;$('sampleError').textContent='';
@@ -212,7 +222,7 @@ function noteState(){
   $('source').dataset.annotate='false';
   if(!editing)return null;
   const ref=sampleReference(packet,ep,tick);
-  const valid=!playing&&!loading&&!$('source').hidden&&!video.seeking&&video.readyState>=2&&
+  const valid=!playing&&!loading&&!interval.between()&&!$('source').hidden&&!video.seeking&&video.readyState>=2&&
     Number.isInteger(ref?.source)&&!ref.hold&&!ref.synthetic&&Number.isFinite(presented)&&
     Math.abs(presented-ref.time)<.001&&Math.abs(video.currentTime-ref.time)<.001&&now()<reference.until;
   const actor=ref?.actors[Number($('actor').value)]?.id,joint=names[Number($('joint').value)];
@@ -470,7 +480,7 @@ function metrics(variant,geometry,ref,contacts){
     actor.fill[j],actor.depth,'Support '+(actor.support?.mode??'unknown'),
     actor.points[j]?.confidence!=null?'Confidence '+Math.round(100*actor.points[j].confidence)+'%':'Confidence unavailable'
   ].join(' · '):'No linked observation. Pose supplied by the scripted control or native performance.';
-  const projection=native&&source&&frame.projection;
+  const projection=native&&source&&!interval.between()&&frame.projection;
   $('note').textContent=(warning?'T '+tick+' · '+warning.code+'. ':'')+
     (variant==='surface'&&cmp.surfaceFit?'Review hold · Wrist offsets up to '+mm(cmp.surfaceFit.maxWristM)+' mm. Original grip goals changed. ':
       native&&cmp.holds.length?'Review hold · '+cmp.holds.join(', ')+'. ':'')+
@@ -623,9 +633,21 @@ function draw(){
     geometry=measurePose(base.actors,base.probes,row,players);
     cache.restore(base.cache.save());
   }
-  const contacts=['native','raw','surface','engine'].includes(variant)?
-    selected().surfaces.frames[tick].map(r=>variant!=='engine'?r.hit:r.old):[];
-  stage.draw(row,ep,settings,players,rows.slice(Math.max(0,tick-30),tick+1).map(r=>r.players),ref,geometry,contacts);
+  const fitted=['native','raw','surface','engine'].includes(variant);
+  const sample=interval.draw(ep,base,rows,tick,!!reference,fitted&&!landing);
+  const contacts=sample?.contacts??(fitted?selected().surfaces.frames[tick].map(r=>variant!=='engine'?r.hit:r.old):[]);
+  if(sample){
+    if(sample.quarter){
+      stage.actors.forEach((a,i)=>applyPose(a,base.rigs[i],sample.local[i]));
+      players=sample.players;
+      geometry=sample.geometry;
+    }
+    settings.inspect=true;
+    if(reference)noteState();
+  }
+  const trail=rows.slice(Math.max(0,tick-30),tick+1).map(r=>r.players);
+  if(sample?.quarter){trail.shift();trail.push(players);}
+  stage.draw(row,ep,settings,players,trail,ref,geometry,contacts);
   trace(rows);
   $('seek').value=tick;$('phase').textContent=row.phase;$('frame').textContent='T '+tick;
   $('clock').textContent=fmt(tick/60)+' / '+fmt((ep.frames.length-1)/60)+' s';
@@ -639,9 +661,22 @@ function draw(){
     line.append(name,mode,document.createTextNode(fmt(p.hp)+' HP'));return line;
   }));
   metrics(variant,geometry,ref,contacts);
+  if(sample?.quarter){
+    const t=tick+sample.quarter/4;
+    $('frame').textContent='T '+t;
+    $('clock').textContent=(t/60).toFixed(4)+' s';
+    $('stamp').textContent='INTERPOLATED · '+sample.quarter+'/4';
+    $('trackLabel').textContent+=' · EVENTS T '+tick;
+  }
 }
 const lastTick=()=>reference?.motion?reference.motion.length-1:ep.frames.length-1;
-function seek(t){play(false);if(!loading){tick=Math.max(0,Math.min(lastTick(),t));draw();}}
+function seek(t,quarter=0){
+  play(false);
+  if(loading)return;
+  tick=Math.max(0,Math.min(lastTick(),t));
+  interval.select(quarter);
+  draw();
+}
 function animate(at){
   if(practice.active()){
     practice.frame(at);

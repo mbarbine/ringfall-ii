@@ -92,10 +92,27 @@
     <div class="timeline"><div id="beats"></div><input aria-label="Simulation tick" id="seek" type="range" value="0" min="0" max="280"></div>
     <div class="controls">
       <button id="prev" aria-label="Previous tick">❮</button><button id="play" disabled>▶ Play</button><button id="next" aria-label="Next tick">❯</button>
-      <output id="clock" aria-live="off">0.00 s</output><span class="spacer"></span>
+      <output id="clock" aria-live="off">0.00 s</output>
+      <button id="inspectGrips" aria-expanded="false" aria-controls="interval" hidden>Inspect hands</button><span class="spacer"></span>
       <label><input id="loop" type="checkbox" checked> Loop</label>
       <select id="rate" aria-label="Review speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
     </div>
+    <section id="interval" aria-label="Hand and forearm clearance" hidden>
+      <div class="controls">
+        <strong id="sampleTitle"></strong><span class="spacer"></span>
+        <button id="backQuarter" aria-label="Back one quarter tick">−¼</button>
+        <button id="nextQuarter" aria-label="Forward one quarter tick">+¼</button>
+      </div>
+      <div id="samples" role="group" aria-label="Pose within this tick">
+        <div aria-hidden="true"><span>Time</span><span>Left</span><span>Right</span></div>
+        <button data-step="0"><strong></strong><span></span><span></span></button>
+        <button data-step="1"><strong>+¼</strong><span></span><span></span></button>
+        <button data-step="2"><strong>+½</strong><span></span><span></span></button>
+        <button data-step="3"><strong>+¾</strong><span></span><span></span></button>
+      </div>
+      <div id="distance" role="status"></div>
+      <p id="intervalNote"></p>
+    </section>
     <div id="liftPhases" hidden role="group" aria-label="Jump to a phase">
       <button data-at="20">Load</button><button data-at="50">Lift</button><button data-at="72">Inversion</button><button data-at="95">Landing</button>
     </div>

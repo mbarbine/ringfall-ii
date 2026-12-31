@@ -109,15 +109,19 @@ export function supportQuery(probes,i,k){
   const a=probes[i],b=probes[1-i];
   b.update();
   const full=indexedTree(b.skin),target=tree(b,'carry');
+  function witnesses(){
+    a.update();
+    return {hand:surfaceDistance(indexedTree(a.armSkin(k,false)),full),
+      arm:surfaceDistance(indexedTree(a.armSkin(k,true)),full)};
+  }
   return {
+    witnesses,
     gap(){
       a.update();
       return surfaceDistance(tree(a,k?'rightHand':'leftHand'),target).gap;
     },
     check(){
-      a.update();
-      const hand=surfaceDistance(indexedTree(a.armSkin(k,false)),full);
-      const arm=surfaceDistance(indexedTree(a.armSkin(k,true)),full);
+      const {hand,arm}=witnesses();
       return {handM:hand.gap,armM:arm.gap};
     }
   };

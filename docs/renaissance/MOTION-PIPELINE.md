@@ -10,6 +10,14 @@
 4. Inspect confidence, crossings, body contact, gaps and source alignment. Choose **Approve for this drill** only if local practice is appropriate, or reject the take. The decision export records scope, revision and deadline. Acceptance applies to the current tab and only to eligible poses. Ordinary game saves and the live registry never read it.
 5. Select **Play the counter**. Let the first exchange complete. Use the other timing to change the outcome. Approving the take can change the matching poses on the first route. Divergence permanently drops the clip for that trial. Inspect the replay from both sides, check the actual result and step back to the first changed pose. Exit to discard the attempt.
 
+## Pause between ticks
+
+In the local exchange, select **Grip detail**, pause near the lift and choose **Inspect hands**. Pick the whole tick, ¼, ½ or ¾. The two small step buttons cross tick boundaries. The main timeline continues to select whole ticks. Try the original fit, guide, rig transfer or skin study. Switch to a different camera to see the same pose. Play, practice and the alternative landing close this view.
+
+The two rows refer to the initiator's left and right arms. A red point marks a sampled surface crossing. Amber shows the nearest point on the other wrestler for a separated pair. **Inside** refers to the wrist or palm, **Cross** to intersecting triangles and **Check** to an uncertain or boundary result. Inspect the hand and forearm distances alongside the point tests. Rounding a very small positive distance to 0.0 mm does not imply intersection. **Clear** applies only to these skinned regions and landmarks at that instant. It cannot establish grip force or clearance throughout the interval.
+
+Intermediate poses interpolate fitted local rotations, positions and morph weights. The adjacent source picture, commands and grip targets stay at the preceding whole tick. The clock label identifies the interpolated pose. Return to a linked whole video frame to annotate it. Changing the track replaces the cached measurements. No subframe, point or label enters practice, a recording or a dataset.
+
 ## Reproduce the offline path
 
 Use a clean checkout, locked JavaScript dependencies and local FFmpeg with ffprobe and libx264. Use an owner-only parent outside any checkout. The following names are fresh examples. Do not redirect command output containing health or source details into a public record.

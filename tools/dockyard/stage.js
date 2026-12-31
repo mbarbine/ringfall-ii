@@ -203,8 +203,9 @@ export async function createStage(canvas,ids=['chad','dale'],venue=venues.dome){
         const patch=proof?.hands.find(h=>h.side===2*k-1);
         layer.grip[k](view.contact&&(patch||p.grip.some(g=>g.side===2*k-1))&&p.bones[hand]);
         const exact=contacts.find(h=>h.slot===i&&h.side===2*k-1);
-        layer.crossing[k](view.contact&&exact?.intersection&&exact.from);
-        layer.loaded[k](view.contact&&!exact?.intersection&&(exact?.to??patch?.to));
+        layer.crossing[k]((view.inspect||view.contact)&&exact?.intersection&&exact.from);
+        layer.loaded[k](view.inspect?exact&&!exact.intersection&&exact.to:
+          view.contact&&!exact?.intersection&&(exact?.to??patch?.to));
         const boot=proof?.boots[k];
         layer.stance[k](view.support&&boot&&Math.abs(boot.y)<=.006&&boot.lowest);
         layer.trail[k](view.trails?trail.map(r=>r[i].bones[hand]):[]);

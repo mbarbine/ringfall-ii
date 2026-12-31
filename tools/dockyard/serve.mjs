@@ -28,7 +28,7 @@ export function serve(port=4179){
       const prefix=['/tools/dockyard/',...(path==='/tools/segment-triangle-distance.mjs'?['/tools/']:[]),'/src/','/node_modules/three/build/',
         '/node_modules/three/examples/jsm/','/public/'].find(x=>path.startsWith(x));
       if(!prefix||path.includes('/.')||path.startsWith('/tools/dockyard/')&&
-        !/^\/tools\/dockyard\/(index\.html|style\.css|surface\.mjs|(?:shot|showcase|viewer|episode|fit|reference|stage|geometry|skin-volume|guide|grip|retarget|native|quality|alignment|shots|practice|decision|landing-study|take|reconstruct|tracking|take-review)\.js)$/.test(path))throw Error();
+        !/^\/tools\/dockyard\/(index\.html|style\.css|(?:surface|support-sweep)\.mjs|(?:interval|shot|showcase|viewer|episode|fit|reference|stage|geometry|skin-volume|guide|grip|retarget|native|quality|alignment|shots|practice|decision|landing-study|take|reconstruct|tracking|take-review)\.js)$/.test(path))throw Error();
       const file=await realpath(resolve(root,'.'+path));
       const modulePath=prefix.startsWith('/node_modules/three/');
       const allowed=modulePath?resolve(three,prefix.slice('/node_modules/three/'.length)):resolve(root,'.'+prefix);
