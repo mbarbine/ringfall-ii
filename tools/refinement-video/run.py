@@ -39,6 +39,13 @@ def fingerprint(inputs: dict) -> str:
 def validate_job_receipt(job: dict, *, completed: bool = False, check_deadline=None) -> set[str]:
     if not isinstance(job, dict) or job.get("schema") != SCHEMA:
         raise ValueError("Unknown job schema.")
+    # This pipeline produces reference-only evidence, never training permission
+    # or a qualified live replacement. Older receipts can be inspected for
+    # structure and bytes, but resuming requires the explicit negative flags.
+    for flag in ("training_eligible", "live_runtime_modified", "animation_replacement_qualified"):
+        if flag in job or not completed:
+            if job.get(flag) is not False:
+                raise ValueError("Job receipt must preserve reference-only scope.")
     inputs = job.get("inputs")
     required_inputs = {"source_sha256", "reference_files", "baseline_sha256", "code", "expires_at",
                        "render_media", "profiles", "support_hints", "native_manifest_sha256"}
