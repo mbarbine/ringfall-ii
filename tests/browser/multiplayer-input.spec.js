@@ -74,6 +74,45 @@ async function quality(page,profile='cinema') {
   await page.getByRole('button',{name:'Back',exact:true}).click();
 }
 
+// Keep both real connections, touch dispatch and the browser's event loop.
+// Delay only callbacks registered by this page, including the already queued
+// frame. The outer safety timer always releases the page on a failed check.
+function installFrameHold(){
+  const request=window.requestAnimationFrame.bind(window);
+  const cancel=window.cancelAnimationFrame.bind(window);
+  const queued=new Map();
+  let armed=false,active=false,start=null,skipped=0;
+  window.requestAnimationFrame=callback=>{
+    const id=request(function deliver(t){
+      if(active){
+        skipped++;
+        queued.set(id,request(deliver));
+        return;
+      }
+      queued.delete(id);
+      callback(t);
+    });
+    return id;
+  };
+  window.cancelAnimationFrame=id=>{
+    cancel(queued.get(id)??id);
+    queued.delete(id);
+  };
+  addEventListener('pointerdown',e=>{
+    if(!armed || e.pointerType!=='touch')return;
+    armed=false;active=true;start=performance.now();
+    setTimeout(()=>{active=false;},3000);
+  },true);
+  window.holdDisplay={
+    arm(){armed=true;},
+    release(){
+      const observation={active,start,skipped,end:performance.now()};
+      active=false;
+      return observation;
+    }
+  };
+}
+
 function installRoomPad(){
   const pad={id:'Local controller',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],
     buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
@@ -127,7 +166,7 @@ const seatReport=page=>page.evaluate(()=>({
   trace:window.frwfCombatTrace?.(),liveness:window.frwfGameplayEvidence?.(true)?.liveness,
   arenaAvailable:window.frwfArenaEvidence?.()!=null
 })).catch(()=>null);
-async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides,delayed=false,padSeat=null}) {
+async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur,mobileHost=false,overrides,delayed=false,padSeat=null,frameHold=false}) {
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
   const mixed=padSeat!==null,mobileGuest=!mixed&&!mobileHost;
   const guestContext=await browser.newContext({baseURL,viewport:mobileGuest?{width:390,height:844}:{width:1280,height:800},
@@ -139,6 +178,7 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
   const both=fn=>Promise.all([host,guest].map(fn));
   try {
     if(delayed)await both(p=>p.addInitScript(installDeliveryProbe));
+    if(frameHold)await guest.addInitScript(installFrameHold);
     if(mixed)await [host,guest][padSeat].addInitScript(installRoomPad);
     await host.goto('/?mode=online&combatTrace=1&gameplayEvidence=1#custom-match');
     await quality(host);
@@ -224,7 +264,19 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
       for(let cycle=1;cycle<3;cycle++) {
         for(const [page,room,touch] of [[host,hostRoom,mobileHost],[guest,guestRoom,!mobileHost]]) {
           await expect.poll(()=>room.latest?.players[room.seat]?.mode,{timeout:10000}).toBe('ready');
+          const hold=frameHold&&page===guest&&cycle===1;
+          if(hold)await page.evaluate(()=>window.holdDisplay.arm());
           const decision=await attack(page,room,{touch,act:cycle===1?'kick':'punch'});
+          if(hold){
+            const interval=await page.evaluate(()=>window.holdDisplay.release());
+            const observed=(await seatReport(page)).trace.rows.find(r=>r.pressId===decision.pressId);
+            expect(interval.active).toBe(true);
+            expect(interval.skipped).toBeGreaterThan(1);
+            expect(observed.start.atMs).toBeGreaterThanOrEqual(interval.start);
+            expect(observed.presentation.atMs).toBeLessThan(interval.end);
+            expect(observed.end.atMs).toBeLessThan(interval.end);
+            await info.attach('held-guest-display',{body:JSON.stringify(interval),contentType:'application/json'});
+          }
           results.push({cycle,seat:room.seat,input:touch?'touch':'keyboard',decision});
           expect(decision.status,JSON.stringify(decision)).toBe('started');
         }
@@ -263,9 +315,10 @@ async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobby
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
       mobileHost,hostEvidence:await seatReport(host),guestEvidence:await seatReport(guest),
-      scenario:mixed?'overlapping-controller-'+padSeat:delayed?'delayed-sample-callbacks':requireLobbyBlur?'lobby-focus-loss':'immediate-join',
+      scenario:frameHold?'touch-guest-frame-hold':mixed?'overlapping-controller-'+padSeat:delayed?'delayed-sample-callbacks':requireLobbyBlur?'lobby-focus-loss':'immediate-join',
       ...(delayed?{delivery:await both(p=>p.evaluate(()=>window.roomDelivery?.read()).catch(()=>null))}:{}),
-      scope:mixed?'Local Worker, virtual standard gamepad and Chromium keyboard in independent desktop contexts.':
+      scope:frameHold?'Local Worker and touch guest with animation callbacks withheld during the second press. No physical scanout claim.':
+        mixed?'Local Worker, virtual standard gamepad and Chromium keyboard in independent desktop contexts.':
         delayed?'Local Worker, delayed, dropped, duplicated and out-of-order compact sample callbacks. Commands unchanged. Browser touch emulation.':
         requireLobbyBlur
         ?'Real local Worker with genuine lobby focus loss and a new neutral release, independent keyboard/touch browser contexts. No native GPU or physical phone claim.'
@@ -290,6 +343,10 @@ test('desktop host and mobile guest can both attack through independent v4 conne
 
 test('desktop host and mobile guest can both attack immediately after joining',async({page,browser,baseURL},info)=>{
   await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false});
+});
+
+test('a touch guest still submits its kick while animation callbacks are withheld',async({page,browser,baseURL},info)=>{
+  await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false,frameHold:true});
 });
 
 test('desktop host and touch guest paint through delayed and reordered room samples',async({page,browser,baseURL},info)=>{
