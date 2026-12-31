@@ -245,3 +245,52 @@ test('a reversed size mismatch can clear both hands without exporting a new targ
     assert.equal(JSON.stringify(track.frames.map(r=>r.local)),before);
   }finally{actors.forEach(a=>a.release());}
 });
+
+test('early entry competes on thirteen identical free frames and all quarter steps',async()=>{
+  const ids=['chad','dale'];
+  await preload(ids);
+  const ep=simulate({ids,seat:0,approach:true}),actors=ids.map(fittedActor);
+  const authority=()=>JSON.stringify(ep.frames.map(f=>[f.match,f.events,f.commands]));
+  const tape=authority();
+  try{
+    const base=finish(bakeBase(ep,actors)),track=finish(fitTrack(ep,base,null));
+    const before=JSON.stringify(track.frames.map(f=>f.local));
+    assert.throws(()=>supportPlan(ep,base,track,{earlyEntry:'true'}),/entry choice/);
+    const {report:r,candidate}=studySupport(ep,base,track,null,{earlyEntry:true});
+    assert.equal(r.start,r.first-13);assert.equal(r.end,r.last+14);
+    assert.equal(r.entryCandidates.length,8);
+    assert.equal(r.sweep.loaded,36);
+    assert.equal(r.sweep.loadedFailures,0);
+    assert.equal(r.sweep.transitions,174);
+    assert.equal(r.sweep.addedOverlaps,0);
+    assert.equal(r.sweep.occupied.length,r.sweep.transitionOverlaps);
+    assert.equal(r.applied,true);
+    assert.equal(r.noNewSampledOverlap,true);
+    const entries=[r.entryLinks,r.transitions.find(t=>t.direction<0)];
+    for(const [k,{early,overlaps,linkOverlaps}] of entries.entries()){
+      assert.equal(early.short,9);
+      assert.equal(early.span,14);
+      assert.equal(early.shortLinks.length,9);
+      assert.deepEqual(early.beforeLinks.slice(0,9),early.shortLinks);
+      assert.equal(early.beforeLinks.length,14);
+      assert.equal(early.candidates.length,13);
+      assert.ok(early.candidates.every(c=>c.total>0&&c.clear<=c.total));
+      assert.ok(early.attempts>0&&early.attempts<=24);
+      assert.equal(early.improved,true);
+      assert.ok(overlaps.native<early.before.native&&overlaps.between<early.before.between);
+      assert.ok(linkOverlaps.every((n,j)=>n<=early.beforeLinks[j]));
+      const side=2*k-1;
+      assert.equal(overlaps.between,r.sweep.occupied.filter(p=>p.side===side&&p.tick<r.first).length);
+      assert.equal(overlaps.native,r.changes.filter(p=>p.side===side&&p.t<r.first&&
+        (!p.armM||!p.handM||p.inside)).length);
+    }
+    assert.ok(r.sweep.occupied.length>0&&r.unresolvedTransitions>0);
+    assert.ok(r.holds.includes('between-tick transition overlaps')&&r.holds.includes('transition overlaps'));
+    assert.ok(r.holds.includes('different support targets'));
+    assert.equal(r.canPublish,false);
+    assert.equal(r.trainingEligible,false);
+    assert.equal(verifyPlayback(ep,candidate).testedTicks,ep.frames.length);
+    assert.equal(before,JSON.stringify(track.frames.map(f=>f.local)));
+    assert.equal(authority(),tape);
+  }finally{actors.forEach(a=>a.release());}
+});

@@ -38,7 +38,8 @@ export function bindTake(take,ep){
   return {...take.guide,frames};
 }
 
-export async function comparePair(take,ids,dir,{supportStudy=false}={}){
+export async function comparePair(take,ids,dir,{supportStudy=false,earlyEntry=false}={}){
+  if(earlyEntry&&!supportStudy)throw Error('Early entry requires a support study.');
   if(take.header.source!=='engine-simulation'||take.header.revision!==revision()||
      !(Date.now()<Date.parse(take.header.expiresAt)))throw Error('Use current synthetic footage only.');
   const {seat,approach}=take.header;
@@ -54,7 +55,7 @@ export async function comparePair(take,ids,dir,{supportStudy=false}={}){
     // Retain only a detached record of the fit and a cold, reverse seek.
     let study;
     if(supportStudy){
-      const {report,candidate}=studySupport(ep,base,track,guide);
+      const {report,candidate}=studySupport(ep,base,track,guide,{earlyEntry});
       study={...report,playback:candidate?verifyPlayback(ep,candidate):null};
     }
     if(identity(ep)!==authority||identity(simulate({ids,seat,approach}))!==authority)
@@ -82,8 +83,9 @@ export async function comparePair(take,ids,dir,{supportStudy=false}={}){
   }finally{actors.forEach(a=>a.release());}
 }
 async function main(){
-  const {values:v}=parseArgs({options:{take:{type:'string'},out:{type:'string'},gate:{type:'boolean'},support:{type:'boolean'}}});
-  if(!v.take||!v.out)throw Error('Use --take /path/take.frwm --out NEW_DIRECTORY [--support] [--gate].');
+  const {values:v}=parseArgs({options:{take:{type:'string'},out:{type:'string'},gate:{type:'boolean'},support:{type:'boolean'},'early-entry':{type:'boolean'}}});
+  if(v['early-entry']&&!v.support)throw Error('Use --early-entry with --support.');
+  if(!v.take||!v.out)throw Error('Use --take /path/take.frwm --out NEW_DIRECTORY [--support [--early-entry]] [--gate].');
   const take=await decodeTake(await limited(v.take,maximumTakeBytes,true));
   const dir=await fresh(v.out);
   const report={schema:1,kind:'renaissance-pairs',revision:take.header.revision,source:take.sha256,
@@ -91,7 +93,7 @@ async function main(){
     canPublish:false,trainingEligible:false,rows:[]};
   for(const ids of pairs){
     let row;
-    try{row=await comparePair(take,ids,dir,{supportStudy:v.support});}
+    try{row=await comparePair(take,ids,dir,{supportStudy:v.support,earlyEntry:v['early-entry']});}
     catch(e){row={ids,seat:take.header.seat,failed:true,reason:e.message.slice(0,180)};}
     report.rows.push(row);
     console.log(json({ids,failure:row.reason,holds:row.holds,counters:row.counterAges,

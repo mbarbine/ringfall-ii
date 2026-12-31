@@ -39,7 +39,7 @@ export function sweepGrip({first,last,start,end},measure){
     throw Error('Invalid support sweep interval');
   const result={intervals:end-start+2,interiorPerInterval:3,loaded:0,transitions:0,
     minGapM:Infinity,maxGapM:0,minArmM:Infinity,minHandM:Infinity,
-    loadedFailures:0,transitionOverlaps:0,addedOverlaps:0,problems:[]};
+    loadedFailures:0,transitionOverlaps:0,addedOverlaps:0,occupied:[],problems:[]};
   for(let t=start-1;t<=end;t++)for(const u of [.25,.5,.75]){
     const loaded=t>=first&&t<last;
     const rows=measure(t,u);
@@ -60,7 +60,10 @@ export function sweepGrip({first,last,start,end},measure){
         result.loadedFailures++;
       }else{
         result.transitions++;
-        if(overlap)result.transitionOverlaps++;
+        if(overlap){
+          result.transitionOverlaps++;
+          result.occupied.push({tick:t+u,side:2*k-1,armM,handM,wristHeld,palmHeld,added});
+        }
         if(!added)continue;
         result.addedOverlaps++;
       }

@@ -44,6 +44,7 @@ test('quarter ticks inspect both joins, count both hands and separate additions 
   assert.equal(r.loaded,12);assert.equal(r.transitions,30);
   assert.equal(r.loadedFailures,2);assert.equal(r.maxGapM,.0041);
   assert.equal(r.addedOverlaps,1);assert.equal(r.transitionOverlaps,2);
+  assert.deepEqual(r.occupied.map(p=>[p.tick,p.side,p.added]),[[3.25,-1,false],[9.75,1,true]]);
   assert.deepEqual(r.problems.map(p=>[p.tick,p.side,p.loaded]),[[6.5,-1,true],[7.75,1,true],[9.75,1,false]]);
 });
 

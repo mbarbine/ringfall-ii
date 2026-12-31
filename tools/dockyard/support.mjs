@@ -10,6 +10,7 @@ import {applyPose,capturePair,finish} from './native.js';
 import {gripNodes,applySkin} from './grip.js';
 import {supportQuery,checkSurfaces} from './surface.mjs';
 import {inspectCarryTargets} from './support-goals.mjs';
+import {addEntryChoices} from './support-entry.mjs';
 import {inspectHandVolume} from './skin-volume.js';
 import {audit} from './fit.js';
 import {summarize,compareMotion} from './quality.js';
@@ -158,7 +159,7 @@ const occupied=h=>h.inside||!h.handM||!h.armM;
 // Index fingers and joints by the exact bind rig. Interpolate the edited
 // local endpoint rotations themselves. Interpolating corrections separately
 // from their underlying poses would sample a different trajectory.
-function traceLinks(base,track,layers,tick,d,loaded,budget=8){
+function traceLinks(base,track,layers,tick,d,loaded,budget=8,{record,limit}={}){
   const {actors,rigs,probes}=base;
   const first=layers[0]?.[0];
   if(!first||layers.some(row=>!row.length))return {path:null,attempts:0,probes:0,misses:null};
@@ -196,7 +197,8 @@ function traceLinks(base,track,layers,tick,d,loaded,budget=8){
         if(!after.handM||!after.armM||after.inside)return false;
       }else{
         const hand=inspect();
-        if(newOverlap(hand,sample.before))return null;
+        record?.set(key,hand);
+        if(newOverlap(hand,sample.before)||limit&&newOverlap(hand,limit.get(key)))return null;
         if(occupied(hand))overlaps++;
       }
     }
@@ -292,6 +294,42 @@ function rampPath(base,track,edge,tick,end,d,direct=false){
   return {...traceLinks(base,track,layers,tick,d,false),accepted};
 }
 
+// Compare the short entry and the extended entry on the very same ticks.
+// Identity layers retain every inherited collision on the five earlier
+// frames. A different link cannot introduce a new category of overlap on a
+// sample that was already occupied by the old hand or arm.
+function earlyApproach(base,track,ramp,tick,span){
+  const short=ramp.path.length-1,{i,k}=ramp.path[0],{actors,probes}=base;
+  const arm=actors[i].contacts[k].arm;
+  const path=ramp.path.slice(0,-1);
+  const neutral=()=>({i,k,cost:0,offset:new Vector3(),q:path[0].q.map(()=>identity),name:'carry'});
+  for(let j=short;j<span;j++){
+    restore(base,track.frames[tick-j]);
+    const b=interference(supportQuery(probes,i,k),probes[1-i].skin,arm);
+    path.push({...neutral(),occupied:occupied(b),cost:(b.inside?1:0)+(b.handM?0:.4)+(b.armM?0:.2)});
+  }
+  path.push(neutral());
+  const observations=new Map();
+  const baseline=traceLinks(base,track,path.map(p=>[p]),tick,-1,false,1,{record:observations});
+  if(!baseline.path||baseline.misses||observations.size!==3*span)
+    throw Error('Incomplete extended entry reference');
+  const layers=path.map(p=>[p]);
+  for(let j=1;j<span;j++){
+    if(!path[j].occupied&&!baseline.linkOverlaps[j-1]&&!baseline.linkOverlaps[j])continue;
+    restore(base,track.frames[tick-j]);
+    const sample=supportQuery(probes,i,k);
+    const inspect=()=>interference(sample,probes[1-i].skin,arm);
+    addEntryChoices({actors,path,layers,j,short,rotationRad,inspect,newOverlap});
+  }
+  const trial=traceLinks(base,track,layers,tick,-1,false,24,{limit:observations});
+  const improved=preferRamp(baseline,trial);
+  return {...ramp,...(improved?trial:baseline),initialOverlaps:baseline.overlaps,
+    early:{improved,short,span,shortOverlaps:ramp.overlaps,shortLinks:ramp.linkOverlaps,
+      before:baseline.overlaps,beforeLinks:baseline.linkOverlaps,
+      attempts:trial.attempts,probes:trial.probes,misses:trial.misses,trial:trial.overlaps,
+      candidates:layers.slice(1,-1).map(layer=>({total:layer.length,clear:layer.filter(p=>!p.occupied).length}))}};
+}
+
 function interference(sample,skin,arm){
   const {handM,armM}=sample.check();
   const {wrist,palm}=inspectHandVolume(skin,arm);
@@ -304,7 +342,8 @@ function newOverlap(a,b){
     (a.wristHeld&&!b.wristHeld)||(a.palmHeld&&!b.palmHeld);
 }
 
-export function supportPlan(ep,base,track){
+export function supportPlan(ep,base,track,{earlyEntry=false}={}){
+  if(typeof earlyEntry!=='boolean')throw Error('Expected an entry choice');
   if(track.variant!=='transfer'||ep.reversal||track.frames.length!==ep.frames.length||
       track.frames.some((f,t)=>f.tick!==t||f.local.some((l,j)=>l.id!==base.actors[j]?.id)))
     throw Error('Expected an unmodified Slam transfer');
@@ -369,9 +408,10 @@ export function supportPlan(ep,base,track){
   const report={first,last,extended,retried,rejected:counts,candidates:layers.map(hand=>hand.map(r=>r.length)),
     paths:paths.map(Boolean),changes:[],applied:false};
   if(paths.some(path=>!path))return {report,plan:null};
-  report.start=first-8;
+  const span=earlyEntry?14:9;
+  report.start=first-span+1;
   report.end=last+14;
-  const ramps=[[first,-1,9],[last,1,15]];
+  const ramps=[[first,-1,span],[last,1,15]];
   for(const [edge,d,end] of ramps){
     for(let j=1;j<end;j++){
       const t=edge+d*j;
@@ -397,8 +437,18 @@ export function supportPlan(ep,base,track){
       }
     }
   }
-  const measured=({attempts,probes,misses,overlaps,initialOverlaps,linkOverlaps})=>
-    ({attempts,probes,misses,overlaps,initialOverlaps,linkOverlaps});
+  const measured=({attempts,probes,misses,overlaps,initialOverlaps,linkOverlaps,early})=>
+    ({attempts,probes,misses,overlaps,initialOverlaps,linkOverlaps,...(early?{early}:{})});
+  function compareEntry(ramp,k){
+    if(!earlyEntry)return ramp;
+    if(!ramp.path||ramp.misses||!ramp.overlaps){
+      report.blockedEntry={side:2*k-1,short:measured(ramp)};
+      return null;
+    }
+    return earlyApproach(base,track,ramp,first,span);
+  }
+  entry=compareEntry(entry,0);
+  if(!entry)return {report,plan:null};
   report.bearingLinks=search.map(measured);
   report.entryLinks=measured(entry);
   report.entryCandidates=entry.accepted;
@@ -411,19 +461,23 @@ export function supportPlan(ep,base,track){
   // Retain it unless a wider arc improves measured clearance.
   function seek(edge,d,end,k){
     const arm=plan[edge][k];
-    let ramp=rampPath(base,track,arm,edge,end,d,true);
+    const originalEnd=d<0?9:end;
+    let ramp=rampPath(base,track,arm,edge,originalEnd,d,true);
     const initial=measured(ramp);
     const search=!ramp.path||!!ramp.misses||!!ramp.overlaps?.native||!!ramp.overlaps?.between;
     if(search){
-      const retry=rampPath(base,track,arm,edge,end,d);
+      const retry=rampPath(base,track,arm,edge,originalEnd,d);
       if(preferRamp(ramp,retry))ramp=retry;
     }
+    if(d<0)ramp=compareEntry(ramp,k);
+    if(!ramp)return null;
     report.transitions.push({direction:d,side:2*k-1,search,initial,connected:!!ramp.path,candidates:ramp.accepted,...measured(ramp)});
     return ramp;
   }
   report.transitions=[];
   for(const [edge,d,end] of ramps){
     const arms=[d<0?entry:seek(edge,d,end,0),seek(edge,d,end,1)];
+    if(arms.some(r=>!r))return {report,plan:null};
     for(let j=1;j<end;j++){
       const t=edge+d*j;
       restore(base,track.frames[t]);
@@ -507,8 +561,8 @@ function verifySupport(ep,base,transfer,candidate,report){
 
 // Keep the transfer export independent. Even a successful new support
 // path remains a private reauthoring study with a goal-displacement hold.
-export function studySupport(ep,base,transfer,guide){
-  const {report,plan}=supportPlan(ep,base,transfer);
+export function studySupport(ep,base,transfer,guide,options){
+  const {report,plan}=supportPlan(ep,base,transfer,options);
   report.original=transfer.surfaces.summary.carry;
   report.targets=inspectCarryTargets(base,transfer,ep.seat,report,restore);
   report.canPublish=false;
@@ -538,6 +592,18 @@ export function studySupport(ep,base,transfer,guide){
   comparison.holds.push('different support targets');
   const unresolved=auditResult.changes.filter(r=>!r.loaded&&(r.inside||!r.handM||!r.armM));
   report.unresolvedTransitions=unresolved.length;
+  if(report.entryLinks.early){
+    // The graph scores a single arm at a time. Recheck the two edited arms
+    // together from the final serialized poses, including both outer joins.
+    const entries=[report.entryLinks,report.transitions.find(t=>t.direction===-1)];
+    for(const [k,r] of entries.entries()){
+      const same=p=>p.side===2*k-1;
+      const native=unresolved.filter(p=>same(p)&&p.t<report.first).length;
+      const between=sweep.occupied.filter(p=>same(p)&&p.tick<report.first).length;
+      if(!r?.early||native!==r.overlaps.native||between!==r.overlaps.between)
+        throw Error('Early entry replay mismatch');
+    }
+  }
   if(unresolved.length)comparison.holds.push('transition overlaps');
   report.noNewSampledOverlap=!sweep.loadedFailures&&!sweep.addedOverlaps&&!auditResult.problems.length;
   if(sweep.loadedFailures)comparison.holds.push('between-tick loaded contact');
