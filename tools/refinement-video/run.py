@@ -82,6 +82,15 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
     original = verify_reference(reference, source)
     expires = original["private_raw_reference_delete_no_later_than_utc"]
     require_live(expires)
+
+    def live_read(reader, *args):
+        # Fingerprinting can be expensive; do not start another input read
+        # or create a job after the original private-data deadline.
+        require_live(expires)
+        value = reader(*args)
+        require_live(expires)
+        return value
+
     if (native_repo is None) != (native_manifest is None):
         raise ValueError("Native execution needs both the repository and exact source manifest.")
     if out == reference or out.is_relative_to(reference) or source.is_relative_to(out) or baseline.is_relative_to(out):
@@ -99,30 +108,31 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         selected = [item for item in original["clips"] if item.get("id") == selected_id]
         if not isinstance(selected_id, str) or not selected_id or len(selected) != 1:
             raise ValueError("Comparison clip must identify exactly one reference clip; choose --comparison-clip explicitly when E01 is absent.")
-        selected_clip = load_json(contained(reference, selected[0]["clip_path"]))
+        selected_clip = live_read(load_json, contained(reference, selected[0]["clip_path"]))
         if selected_clip.get("id") != selected_id:
             raise ValueError("Selected reference clip identity does not match its manifest.")
         _, actors, _ = load_clip(selected_clip)
         validate_pair_actors(actors)
-        binding = load_json(comparison_binding_path) if comparison_binding_path is not None else None
+        binding = live_read(load_json, comparison_binding_path) if comparison_binding_path is not None else None
         if comparison_binding_path is not None:
             validate_binding(binding, selected_id, actors)
         comparison = {"reference_clip_id": selected_id, "binding": binding}
-    support_hints = load_json(support_hints_path) if support_hints_path else None
+    support_hints = live_read(load_json, support_hints_path) if support_hints_path else None
     if support_hints is not None:
         if support_hints.get("schema") != "frwf2.authored-support-hints.v1" or support_hints.get("source_sha256") != original["source"]["sha256"] or support_hints.get("expires_at") != expires:
             raise ValueError("Support assumptions must identify the same source and original expiry.")
         if not set(support_hints.get("clips", {})).issubset({x["id"] for x in original["clips"]}):
             raise ValueError("Support assumptions refer to unknown clips.")
     directory = Path(__file__).parent
-    code = {p.name: digest(p) for p in sorted(directory.iterdir()) if p.suffix in {".py", ".mjs", ".html"}}
-    inputs = {"source_sha256": digest(source), "reference_files": inventory(reference),
-              "baseline_sha256": digest(baseline), "code": code, "expires_at": expires,
+    code = {p.name: live_read(digest, p) for p in sorted(directory.iterdir()) if p.suffix in {".py", ".mjs", ".html"}}
+    inputs = {"source_sha256": live_read(digest, source), "reference_files": live_read(inventory, reference),
+              "baseline_sha256": live_read(digest, baseline), "code": code, "expires_at": expires,
               "render_media": render_media, "profiles": profiles,
               "support_hints": support_hints,
-              "native_manifest_sha256": digest(native_manifest) if native_manifest else None,
+              "native_manifest_sha256": live_read(digest, native_manifest) if native_manifest else None,
               "comparison": comparison}
     identity = fingerprint(inputs)
+    require_live(expires)
     path = out / "job.json"
     if out.exists() and any(out.iterdir()):
         if not resume or not path.is_file():
@@ -152,6 +162,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         target = out / name
         if previous and previous.get("status") == "complete":
             verify_inventory(target, previous["artifacts"])
+            require_live(expires)
             previous["last_access"] = "reused_after_checksum_verification"
             write_json(path, job)
             return previous["result"]
@@ -161,11 +172,15 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             shutil.rmtree(target)
         job["stages"][name] = {"status": "running", "started_at": datetime.now(timezone.utc).isoformat()}
         write_json(path, job)
+        require_live(expires)
         start = time.monotonic()
         result = action(target)
         require_live(expires)
-        job["stages"][name].update({"status": "complete", "elapsed_s": round(time.monotonic()-start, 3),
-                                    "artifacts": inventory(target), "result": result})
+        elapsed = round(time.monotonic()-start, 3)
+        artifacts = inventory(target)
+        require_live(expires)
+        job["stages"][name].update({"status": "complete", "elapsed_s": elapsed,
+                                    "artifacts": artifacts, "result": result})
         write_json(path, job)
         print(json.dumps({"stage": name, "status": "complete", "elapsed_s": job["stages"][name]["elapsed_s"]}), flush=True)
         return result
@@ -189,6 +204,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             stage("comparison", lambda p: run_compare(out/"motion/clips"/f"{comparison['reference_clip_id']}.json",
                                                        out/"native", p, comparison["binding"]))
         stage("review", lambda p: run_review(reference, out/"motion", out/"video", p, render_media=render_media))
+        require_live(expires)
         job["status"] = "complete"
         finished = datetime.now(timezone.utc).isoformat()
         job.setdefault("completed_at", finished)
@@ -220,6 +236,7 @@ def verify_job(out: Path) -> dict:
     if (out/".running").exists():
         raise ValueError("A running job cannot be verified as a finished artifact.")
     for name, stage in job["stages"].items():
+        require_live(job["expires_at"])
         verify_inventory(out/name, stage["artifacts"])
     require_live(job["expires_at"])
     return {"status": "verified", "stages": len(job["stages"]), "input_fingerprint": job["input_fingerprint"],
