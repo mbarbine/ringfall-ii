@@ -19,10 +19,12 @@ def _file_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
 
 
 @contextmanager
-def _regular_reader(path: Path, mode: str, **kwargs):
+def _regular_reader(path: Path, mode: str, *, expected: os.stat_result | None = None, **kwargs):
     # Bind the read to the inspected inode. Nonblocking/no-follow flags also
     # guard a FIFO or link substituted between inspection and open on POSIX.
     before = path.lstat()
+    if expected is not None and _file_identity(before) != _file_identity(expected):
+        raise ValueError("Evidence file changed after inventory inspection.")
     if not stat.S_ISREG(before.st_mode):
         raise ValueError("Evidence reader requires a regular file.")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
@@ -45,8 +47,12 @@ def _regular_reader(path: Path, mode: str, **kwargs):
 
 
 def digest(path: Path) -> str:
+    return _digest(path)
+
+
+def _digest(path: Path, *, expected: os.stat_result | None = None) -> str:
     h = hashlib.sha256()
-    with _regular_reader(path, "rb") as f:
+    with _regular_reader(path, "rb", expected=expected) as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
@@ -181,7 +187,7 @@ def inventory(root: Path, *, exclude: set[str] | None = None) -> dict[str, dict]
                 elif not stat.S_ISREG(info.st_mode):
                     raise ValueError("Artifact inventory contains a non-regular filesystem entry.")
                 elif path.name not in excluded:
-                    entries[str(path.relative_to(root))] = {"bytes": info.st_size, "sha256": digest(path)}
+                    entries[str(path.relative_to(root))] = {"bytes": info.st_size, "sha256": _digest(path, expected=info)}
     except OSError as error:
         raise ValueError("Artifact inventory could not inspect the complete directory.") from error
     return dict(sorted(entries.items(), key=lambda item: Path(item[0])))
