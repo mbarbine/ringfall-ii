@@ -47,6 +47,12 @@ export function arenaControls(root,active,onPress=null){
   for(const i of Object.keys(padActions))if(pressed(pad,i))padHeld.add(i);
   return true;
  };
+ // A successful auxiliary observation can rearm a released button without
+ // reserving newly pressed buttons. Only poll books controller attacks.
+ const observePad=pad=>{
+  if(adoptPad(pad))return;
+  for(const i of padHeld)if(pad.buttons[i]?.pressed===false)padHeld.delete(i);
+ };
  // Capture continuous modifiers at the physical edge, not the previous frame.
  // An observed replacement must not defer its baseline until the next poll:
  // a new button pressed after this observation is a fresh eligible edge.
@@ -56,7 +62,7 @@ export function arenaControls(root,active,onPress=null){
   // pad modifiers without discarding the known edge baseline; poll owns recovery.
   if(pad===undefined)return aim({x:0,z:0,run:false,guard:false});
   if(!pad){resetPad();return aim();}
-  adoptPad(pad);
+  observePad(pad);
   return aim(padAim(pad));
  };
  on(window,"keydown",e=>{
@@ -111,7 +117,7 @@ export function arenaControls(root,active,onPress=null){
   }
   // Establish the observed selection baseline immediately; poll alone books
   // attacks. A later fresh edge must not become part of a deferred baseline.
-  if(selected)adoptPad(selected);
+  if(selected)observePad(selected);
   // An unavailable snapshot on an unrelated slot is not evidence that the
   // selected device departed. The next poll resolves absence or replacement.
   else if(lastPad?.index===e.gamepad?.index)resetPad();
@@ -125,7 +131,7 @@ export function arenaControls(root,active,onPress=null){
   // selected replacement now, even if this notification names another pad.
   // Never adopt a stale snapshot of the disconnected device or clear a still
   // observed owner on an unrelated notification with no usable snapshot.
-  if(selected&&(selected.index!==departed?.index||selected.id!==departed?.id))adoptPad(selected);
+  if(selected&&(selected.index!==departed?.index||selected.id!==departed?.id))observePad(selected);
  });
  on(root,"pointerdown",e=>{
   if(!accepting())return;

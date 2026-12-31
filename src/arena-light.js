@@ -62,7 +62,7 @@ export function directLights(arena,m,venue,fill,heat,beat,wash) {
   // so faces at ringside don't lose their light beyond the ropes.
   if(m.version>=39 && !m.showground){
     let x=0,z=0,count=0;
-    for(const f of m.players)if(!f.eliminated && Number.isFinite(f.x+f.z)){
+    for(const f of m.players)if(f!=null && !f.eliminated && Number.isFinite(f.x+f.z)){
       x+=f.x;z+=f.z;count++;
     }
     fill.position.set(x/(count||1)+side*1.72,2.51,z/(count||1)+1.88);
