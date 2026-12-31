@@ -39,6 +39,27 @@ function restore(base,frame){
 // around the turning load. The goal at 340 mm is a ray bound for the IK
 // solver. The measured wrist must still fit the original 250 mm envelope.
 // Search the near and far side of the patch, keeping positive clearance.
+// Follow the initial roll for the first two of six equal intervals. Also
+// offer a route back toward the neutral support for the remaining lift.
+function openingRoutes(u){
+  const frame=Math.min(1,u*6);
+  const mix=(a,b,w)=>a.map((x,j)=>x+(b[j]-x)*w);
+  const rows=[];
+  for(const [a,b,c] of [
+    [[1.14878,.69927,-.48996,.92544,.96457,1.21438],[1.31141,.63514,-.74144,1.43636,.96926,1.14846],[1.18196,.53243,-.80656,.94222,.88329,1.10546]],
+    [[1.19,.48667,-.992,.70143,.77455,.97],[1.17031,.52469,-.90128,1.20837,.82165,1.21923],[1.17991,.71737,-.85684,.71899,.90135,1.16446]],
+    [[1.14878,.69927,-.48996,.92544,.96457,1.21438],[1.0405,.62322,-.6714,1.39214,.94573,1.159]],
+    [[1.14878,.69927,-.48996,.92544,.96457,1.21438],[1.00063,.47026,-.50389,1.04245,.97894,1.15062]],
+    [[1.23417,.7406,-.22407,-.40514,.92307,.77515],[1.33409,.76532,-.27396,-.23335,.99891,.77838]],
+    [[1.22039,.76342,-.13335,-.16857,.93626,.76223],[1.33409,.76532,-.27396,-.23335,.99891,.77838]],
+    [[1.44778,1.00827,-.25096,-.59256,.95157,.71938],[1.25091,.93403,-.28984,-.42358,1,.80246]],
+    [[1.111,.74,-.643,.951,.793,1.126],[1.111,.74,-.643,.951,.793,1.126]],
+  ]){
+    const v=c&&u>1/6?mix(b,c,Math.min(1,6*u-1)):mix(a,b,frame);
+    rows.push(v,mix(v,[.32,1,-.10,.46,.84,.22],smooth((6*u-1)/5)));
+  }
+  return rows;
+}
 function outsideRoutes(k,u){
   if(k)return [[1,.12,.04,.71,.76,.026],[1,.27,.20,.88,.93,0],
     [1,.12,.04,.54,.86,.09],[1,.16,.16,.58,.77,-.02]];
@@ -65,7 +86,7 @@ function outsideRoutes(k,u){
 
 // Probe below the load on the low side, toward the shoulder on the high
 // side. Keep both endpoints outside the full skin.
-function choices(base,i,k,u,counts,outside=false){
+function choices(base,i,k,u,counts,route='direct',separation=.0025){
   const {actors,probes}=base;
   const actor=actors[i],{arm,side}=actor.contacts[k],{upper,lower,tip}=arm;
   const c=gripNodes(actor,k,true),initial=c.map(b=>b.quaternion.clone());
@@ -100,8 +121,7 @@ function choices(base,i,k,u,counts,outside=false){
     // Trace inwards. The nearest triangle can be on the opposite side
     // of a closed body, so a positive unsigned gap alone never suffices.
     // Leave room for the wrist to arc inward between two frames.
-    const separation=.0025;
-    let high=outside ? .34 : moveM,low=0;
+    let high=route==='direct'?moveM:.34,low=0;
     if(probe(high)<separation)return reject('reach');
     for(let j=0;j<10;j++){
       const mid=(low+high)/2;
@@ -122,7 +142,7 @@ function choices(base,i,k,u,counts,outside=false){
       cost:sq(offset.length())+sq(palmM)+.028*sq(swivel)});
   }
   const low=k===0;
-  const paths=outside?outsideRoutes(k,u):low?[
+  const paths=route==='opening'?openingRoutes(u):route==='outside'?outsideRoutes(k,u):low?[
     [.3,-.1],[.45,-.1],[.55,.10],[.45,.15],[.22,.32],[0,.1],[.32,-.35]
   ].flatMap(([x,z])=>[1-.64*u,.93-.71*u].map(s=>[x,1,z,.46,.84,s])):[
     [1,0,0,.3,.84],[1,.05,-.18,.3,.84],[1,.1,.12,.3,.84],[1,0,-.28,.38,.84]
@@ -135,7 +155,7 @@ function choices(base,i,k,u,counts,outside=false){
 // Index fingers and joints by the exact bind rig. Interpolate the edited
 // local endpoint rotations themselves. Interpolating corrections separately
 // from their underlying poses would sample a different trajectory.
-function traceLinks(base,track,layers,tick,d,loaded){
+function traceLinks(base,track,layers,tick,d,loaded,budget=8){
   const {actors,rigs,probes}=base;
   const first=layers[0]?.[0];
   if(!first||layers.some(row=>!row.length))return {path:null,attempts:0,probes:0,misses:null};
@@ -174,7 +194,7 @@ function traceLinks(base,track,layers,tick,d,loaded){
     }
     return true;
   }
-  return connectedPath(layers,accept);
+  return connectedPath(layers,accept,budget);
 }
 
 // An arm that simply fades its local rotations can swing the wrist back
@@ -299,7 +319,7 @@ export function supportPlan(ep,base,track){
     }
     for(const [j,frame] of window.entries()){
       restore(base,frame);
-      const extra=choices(base,i,k,j/(window.length-1),counts[k],true);
+      const extra=choices(base,i,k,j/(window.length-1),counts[k],'outside');
       if(!j)starts[k]=extra;
       if(replaceFirst&&j===0)layers[k][j]=extra;
       else layers[k][j].push(...extra);
@@ -313,8 +333,30 @@ export function supportPlan(ep,base,track){
     const retry=extend(k,false);
     if(!search[k].path||retry.path&&retry.misses<search[k].misses)search[k]=retry;
   }
+  const retried=[];
+  for(const k of [0,1]){
+    if(!search[k].path||!search[k].misses)continue;
+    // Whole frames can be clear even when the fingertips cut a corner
+    // between them. Reserve more clearance inside the same patch and
+    // refit the elbow through the initial roll. Keep the successful nodes
+    // on later frames available for a return to the shorter path. Reuse
+    // the original start when the wider search finds none.
+    const spread=[];
+    for(const [j,frame] of window.entries()){
+      restore(base,frame);
+      const u=j/(window.length-1);
+      const fresh=choices(base,i,k,u,counts[k],k?'outside':'opening',k?.00345:.0033);
+      const row=j||!fresh.length?fresh.concat(layers[k][j]):fresh;
+      spread.push(row.filter((p,n)=>row.findIndex(v=>v.offset.distanceToSquared(p.offset)<1e-14&&angle(p.q,v.q)<1e-7)===n));
+    }
+    const probe=traceLinks(base,track,spread,first,1,true,64);
+    const improved=!!probe.path&&probe.misses<search[k].misses;
+    retried.push({side:2*k-1,improved,previous:search[k].misses,misses:probe.misses,
+      attempts:probe.attempts,probes:probe.probes,candidates:spread.map(r=>r.length)});
+    if(improved)search[k]=probe;
+  }
   const paths=search.map(r=>r.path);
-  const report={first,last,extended,rejected:counts,candidates:layers.map(hand=>hand.map(r=>r.length)),
+  const report={first,last,extended,retried,rejected:counts,candidates:layers.map(hand=>hand.map(r=>r.length)),
     paths:paths.map(Boolean),changes:[],applied:false};
   if(paths.some(path=>!path))return {report,plan:null};
   report.start=first-8;

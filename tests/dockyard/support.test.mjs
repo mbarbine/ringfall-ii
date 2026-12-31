@@ -147,7 +147,15 @@ test('a reversed size mismatch can clear both hands without exporting a new targ
     assert.equal(report.candidate.volume.after.uncertain,0);
     assert.equal(report.sweep.loaded,36);
     assert.equal(report.sweep.transitions,144);
-    assert.equal(report.noNewSampledOverlap,!report.sweep.addedOverlaps&&!report.sweep.loadedFailures);
+    const retry=report.retried.find(row=>row.side===-1);
+    assert.ok(retry?.improved);
+    assert.ok(retry.previous>0 && retry.misses===0);
+    assert.ok(retry.attempts>0 && retry.attempts<=64 && retry.probes>=6);
+    assert.ok(retry.candidates.length===7 && retry.candidates.every(n=>n>0));
+    assert.equal(report.sweep.loadedFailures,0);
+    assert.equal(report.sweep.addedOverlaps,0);
+    assert.ok(report.sweep.transitionOverlaps>0);
+    assert.equal(report.noNewSampledOverlap,true);
     assert.equal(report.holds.includes('between-tick loaded contact'),report.sweep.loadedFailures>0);
     assert.equal(report.holds.includes('between-tick new transition overlap'),report.sweep.addedOverlaps>0);
     assert.ok(report.holds.includes('different support targets'));
