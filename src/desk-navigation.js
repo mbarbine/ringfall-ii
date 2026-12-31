@@ -6,14 +6,19 @@ export function parseRoomInvite(value,origin) {
   if(typeof value!=="string"||value.length>512)return null;
   const text=value.trim();
   // Allow surrounding paste whitespace, but never let URL parsing erase embedded controls.
-  if(/[\u0000-\u001f]/.test(text)||/[\ud800-\udfff]/u.test(text))return null;
+  if(/\p{Cc}/u.test(text)||/[\ud800-\udfff]/u.test(text))return null;
   if(roomCode.test(text))return text.toLowerCase();
   try {
+    // Require the written authority and route to identify the same invitation before normalization.
+    const address=text.split(/[?#]/,1)[0];
+    const explicit=address.match(/^https?:\/\/([^/]+)(\/.*)?$/i);
+    if(!explicit||address.includes("\\")||explicit[1].includes("@")||
+      !["","/","/index.html"].includes(explicit[2]??""))return null;
     const url=new URL(text);
     if(!["http:","https:"].includes(url.protocol)||url.origin!==origin||url.username||url.password)return null;
     if(!["/","/index.html"].includes(url.pathname)||url.searchParams.getAll("room").length!==1)return null;
     // Do not admit lossy query decoding; preserve legacy well-formed shortcut metadata.
-    if(/[\u0000-\u001f]/.test(decodeURIComponent(url.search)))return null;
+    if(/\p{Cc}/u.test(decodeURIComponent(url.search)))return null;
     const code=url.searchParams.get("room");
     return roomCode.test(code??"")?code.toLowerCase():null;
   } catch {return null;}
