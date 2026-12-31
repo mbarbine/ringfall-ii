@@ -13,8 +13,8 @@ import {openDeskSection} from '../../tests/browser/desk-navigation.mjs';
 import {createLatencyLedger,latencyTarget} from './latency.mjs';
 
 const {values:v}=parseArgs({options:{mode:{type:'string'},quality:{type:'string'},
-  out:{type:'string'},root:{type:'string',default:'.'}}});
-const responsive=v.mode==='responsiveness';
+  'draw-timing':{type:'boolean',default:false},out:{type:'string'},root:{type:'string',default:'.'}}});
+const responsive=v.mode==='responsiveness',drawTiming=v['draw-timing'];
 v.quality??=responsive?'auto':'cinema';
 const plans={benchmark:[30000,600,'standard'],combat:[600000,36000,'ironman-5'],rematch:[1800000,0,'sprint'],
   responsiveness:[0,0,'standard']};
@@ -29,7 +29,7 @@ const runtime=responsive?await import(pathToFileURL(join(root,'src/simulation.js
 const latency=responsive?createLatencyLedger(runtime.HZ,runtime.DT):null;
 const result={schema:1,kind:'renaissance-endurance',mode:v.mode,revision,
   indexSha256:createHash('sha256').update(asset).digest('hex'),quality:v.quality,format,
-  desktop:{width:960,height:540},input:'Playwright keyboard',venue:'dome',ids:['chad','dale'],authorityHz:runtime?.HZ??60,wallTargetMs:duration,
+  drawTiming,desktop:{width:960,height:540},input:'Playwright keyboard',venue:'dome',ids:['chad','dale'],authorityHz:runtime?.HZ??60,wallTargetMs:duration,
   tickTarget:minTicks,errors:[],cards:[],rematches:0,passed:false,startedAt:new Date().toISOString()};
 if(responsive){
   result.eligibleTarget=latencyTarget;
@@ -74,7 +74,7 @@ try{
   page.on('response',r=>{
     if(r.status()>=400&&/\.(glb|gltf|wasm)(?:[?#]|$)/i.test(r.url()))result.errors.push('Asset failure '+r.status());
   });
-  await page.goto(origin+'/?gameplayEvidence=1&combatTrace=1&visualAudit=1');
+  await page.goto(origin+'/?gameplayEvidence=1&combatTrace=1&visualAudit=1'+(drawTiming?'&drawTiming=1':''));
   await page.locator('#controls').click();
   await page.locator('#graphics').selectOption(v.quality);
   await page.locator('#entrances').uncheck();
@@ -110,7 +110,10 @@ try{
     for(;;){
       const state=await bounded(page.evaluate(responsive=>{
         const r=window.frwfGameplayEvidence(true),trace=window.frwfCombatTrace?.();
-        const heartbeats=Object.values(r.liveness.channels);
+        const channels=r.liveness.channels,heartbeats=Object.values(channels);
+        const gapSources={clock:r.maxClockStallMs,frame:r.maxFrameGapMs,
+          ...Object.fromEntries(Object.entries(channels).map(([name,c])=>['heartbeat-'+name,c.maxGapMs])),
+          authorityProgress:channels.authority.maxProgressGapMs,renderProgress:channels.render.maxProgressGapMs};
         return {tick:r.latest?.tick,frames:r.totalFrames,pace:document.querySelector('#pace').textContent,
           overlay:!document.querySelector('#overlay').hidden,phase:r.latest?.phase,seed:r.metadata?.seed,
           invalid:r.invalid+window.frwfVisualAudit().invalid,faults:r.faults.length,
@@ -119,7 +122,7 @@ try{
           keyboardToObservedP95Ms:trace?.inputToObservedStartP95Ms,
           immediateStrikeP95Ms:trace?.immediateStrikeP95Ms,immediateStrikeSamples:trace?.immediateStrikeSamples,
           startToPoseP95Ms:trace?.observedStartToPresentationP95Ms,
-          frameP95Ms:r.frameP95Ms,drawP95Ms:r.drawP95Ms,
+          frameP95Ms:r.frameP95Ms,drawP95Ms:r.drawP95Ms,gapSources,
           maxGapMs:Math.max(r.maxClockStallMs,r.maxFrameGapMs,...heartbeats.map(c=>Math.max(c.maxGapMs,c.maxProgressGapMs??0))),
           ...(responsive?{mode:r.metadata?.mode,visible:!document.hidden,losses:r.graphics.losses,
             active:r.liveness.active,channels:Object.fromEntries(Object.entries(r.liveness.channels)
@@ -134,6 +137,12 @@ try{
         latency.observe(state,state.capture,now);
         delete state.capture;
       }
+      card.peakGaps??={};
+      for(const [key,ms] of Object.entries(state.gapSources)){
+        requireThat(Number.isFinite(ms)&&ms>=0,'Invalid gap measurement for '+key);
+        card.peakGaps[key]=Math.max(card.peakGaps[key]??0,ms);
+      }
+      delete state.gapSources;
       card.samples.push({...state,elapsedMs});
       if(total+elapsedMs-lastProgress>30000){
         lastProgress=total+elapsedMs;
@@ -172,6 +181,11 @@ try{
       await wait(425);
     }
     summarise(card);
+    requireThat(card.maxGapMs===Math.max(...Object.values(card.peakGaps)),'Missing heartbeat peak attribution.');
+    if(drawTiming){
+      card.timing=await bounded(page.evaluate(()=>window.frwfDrawTiming?.()??null));
+      requireThat(card.timing?.frames>0&&card.timing.invalid===0,'No complete arena draw timings.');
+    }
     requireThat(card.ticks>0&&card.frames>1&&card.samples.at(-1).attempted>0,'Insufficient action evidence.');
     if(card.samples.some(s=>s.traceCard!=null)){
       requireThat(card.samples.some(s=>s.articulated),'No articulated action in the trace.');
@@ -199,6 +213,6 @@ finally{
   for(const card of result.cards)summarise(card);
   await writeFile(join(out,'endurance.json'),JSON.stringify(result)+'\n',{flag:'wx',mode:0o600});
   console.log(JSON.stringify({...result,...(responsive?{latency:{...result.latency,rows:undefined}}:{}),
-    cards:result.cards.map(({samples,...summary})=>summary)}));
+    cards:result.cards.map(({samples,timing,...summary})=>summary)}));
   await browser?.close();await server?.close();
 }

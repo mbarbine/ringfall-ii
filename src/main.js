@@ -16,6 +16,7 @@ import "./adrenaline.css";
 import {showRingsideCall} from "./ringside-caption.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
+import {createDrawTiming} from "./arena-draw-timing.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
 import {arenaEvidence} from "./arena-evidence.js";
 import {waitForOpeningFrame,createSlowFrameYield,createOpeningPreparationEvidence} from "./opening-frame.js";
@@ -28,6 +29,8 @@ const visualAudit=combatTrace||reviewParams?.get("visualAudit")==="1" ? createVi
 if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
 if(combatTrace)Object.defineProperty(window,"frwfCombatTrace",{value:()=>combatTrace.report()});
 const gameplayEvidence=reviewParams?.get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
+const drawTiming=gameplayEvidence&&reviewParams.get("drawTiming")==="1"?createDrawTiming():null;
+if(drawTiming)Object.defineProperty(window,"frwfDrawTiming",{value:()=>ws?null:drawTiming.report()});
 const combatLiveness=gameplayEvidence||combatTrace?createCombatLiveness():null;
 const openingPreparation=gameplayEvidence?createOpeningPreparationEvidence():null;
 if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
@@ -43,7 +46,10 @@ function syncCombatLiveness(admitFirstStep=false){
   !paused && !intro && !showing && !document.hidden && !replay && !ground &&
   (!ws||match.viewer===seat&&match.players[seat]?.slot===seat),performance.now(),admitFirstStep,ws??match);
 }
-function suspendCombatLiveness(){combatLiveness?.activity(false,performance.now());}
+function suspendCombatLiveness(){
+ combatLiveness?.activity(false,performance.now());
+ drawTiming?.suspend();
+}
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
@@ -2142,6 +2148,7 @@ function beginView() {
   if(visualAudit){visualAudit.reset();combatTrace?.reset();}
   gameplayEvidence?.reset();
   combatLiveness?.reset();
+  drawTiming?.reset();
   openingPreparation?.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
@@ -3331,12 +3338,15 @@ function drawFrame() {
           sampleFrame(previous,match,previous.tick+credit/DT);
       const evidenceActive=gameplayEvidence&&!ws&&!replay&&visual.phase==="live";
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
+      const timing=drawTiming&&evidenceActive&&match.version===currentRules&&match.players.length===2?drawTiming:null;
       const drawAt=evidenceActive?performance.now():0;
-      runtimeBoundary.stage("render",()=>drawArena(visual, dt));
+      timing?.begin(drawAt);
+      runtimeBoundary.stage("render",()=>timing?drawArena(visual,dt,null,null,timing):drawArena(visual, dt));
       if(graphicsLost())return;
       if(slowCard)slowFrames.submitted(slowCard,elapsed);
       if(combatLiveness && !replay && visual.phase==="live"){
         const done=performance.now();
+        timing?.end(done,arena,match,visual);
         combatLiveness.sample("render",done,visual.tick);
         if(evidenceActive)runtimeBoundary.stage("diagnostics",()=>gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt));
       }
@@ -3913,6 +3923,7 @@ function resetGym(practice,keepPress=false) {
   if(visualAudit){visualAudit.reset();combatTrace?.reset();}
   gameplayEvidence?.reset();
   combatLiveness?.reset();
+  drawTiming?.reset();
   openingPreparation?.reset();
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);

@@ -606,7 +606,7 @@ export class Arena {
     }
     return q;
   }
-  draw(m, dt, replayEvent = null, tabletop = null) {
+  draw(m, dt, replayEvent = null, tabletop = null, timing = null) {
     if (!m || !this.actors.length) return;
     invalidateCinemaEvidence(this.cinemaEvidence);
     const immersive=m.version>=39;
@@ -668,12 +668,14 @@ export class Arena {
     beginCinemaEvidence(this.cinemaEvidence,this.presentationFrame,this.angle);
     if(m.royalArrival!=null)this.arrival??=royalArrival(this.scene);
     this.arrival?.(this.actors,m.players,m.royalArrival,this.minimizeMotion.matches);
+    timing?.mark("prepare");
     if (this.poseTick !== poseTick) {
       this.poseTick = poseTick;
       for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
       if(replayEvent?.frames && !this.minimizeMotion.matches)
         this.impactFX.primeReplay(m,this.actors,replayEvent.frames,frame=>this.poseOnDeck(frame));
       const q=this.poseOnDeck(m,house);
+      timing?.mark("pose");
       if(q)for(const layer of this.deck)layer.morphTargetInfluences=q;
       for(const [i,actor] of this.actors.entries()){
         const f=m.players[i];
@@ -686,7 +688,8 @@ export class Arena {
       }
       shadeContact(this.actors,m);
       this.deflection=q;
-    }
+    }else timing?.mark("pose");
+    timing?.mark("gear");
     drawEquipment(this.decoration?.equipment,m,this.actors,this.minimizeMotion.matches);
     liveVenue(this, m);
     this.showLight(this,house,venues[this.venueId],tabletop);
@@ -702,8 +705,10 @@ export class Arena {
       if(rail)this.rim.intensity+=.95*Math.sin(Math.PI*(m.tick-rail.t)/36);
     }
     this.decoration?.equipment?.stains?.draw(m,this.blood,venues[this.venueId],this.deflection);
+    timing?.mark("venue");
     crowdReaction(this.decoration,house,this.minimizeMotion.matches,this.actors,
       this.quality==="performance" || (!still && !this.renderer.shadowMap.enabled));
+    timing?.mark("crowd");
     this.impactFX.draw(
       m,
       this.actors,
@@ -711,6 +716,7 @@ export class Arena {
       this.blood,
       this.quality==="performance" || (!still && !this.renderer.shadowMap.enabled),
     );
+    timing?.mark("impact");
     const live = m.players.filter((f) => !f.eliminated);
     const cx = live.reduce((n, f) => n + f.x, 0) / Math.max(1, live.length),
       cz = live.reduce((n, f) => n + f.z, 0) / Math.max(1, live.length);
@@ -1223,9 +1229,12 @@ export class Arena {
     }
     // Resolve occlusion from the final camera, including reverse replays,
     // static broadcasts, recoil, dolly and corner clearance.
+    timing?.mark("camera");
     if(this.decoration)arenaSightlines(this,m,tabletop);
     this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
+    timing?.mark("visibility");
     this.renderPresentation(replayEvent,tabletop);
+    timing?.mark("submit");
   }
   renderPresentation(replayEvent,tabletop) {
     // An external lab can pose the complete scene for asynchronous shader
