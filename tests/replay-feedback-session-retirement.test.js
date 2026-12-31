@@ -30,7 +30,7 @@ function host(t){
   const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   const $=name=>get("feedback-"+name),tap=name=>$(name).onclick();
   const globals={document:{getElementById:get,createElement:()=>new Element(),body:{insertAdjacentHTML(){}}},
-    window:{},Image:Element,requestAnimationFrame:fn=>queueMicrotask(fn)};
+    window:new Element(),Image:Element,requestAnimationFrame:fn=>queueMicrotask(fn)};
   const previous=Object.entries(globals).map(([k,v])=>{const old=globalThis[k];globalThis[k]=v;return [k,old];});
   let current=makeCurrent(),draws=0;
   const controller=installReplayFeedback({current:()=>current,freeze:()=>{},restore:()=>{},draw:()=>{
@@ -203,4 +203,26 @@ test("repeated open does not replace a still-open report",async t=>{
   const h=host(t);await h.tap("open");h.$("note").value="keep this";
   await h.tap("open");assert.equal(h.draws(),1);
   assert.equal(h.$("note").value,"keep this");assert.equal(h.$("panel").open,true);
+});
+
+// A cached page can suspend its timers and retain a live document. Do not
+// preserve application-owned private feedback across navigation.
+test("pagehide retires private feedback and aborts an in-flight submission",async t=>{
+  const {h,created,revoked}=downloadHost(t);let finish,signal;
+  t.mock.method(globalThis,"fetch",(_url,opts)=>{signal=opts.signal;return new Promise(resolve=>{finish=resolve;});});
+  await h.tap("open");h.select();h.tap("save");const pending=h.tap("send");
+  window.emit("pagehide");
+  const released=[...revoked],aborted=signal.aborted,closed=!h.$("panel").open;
+  finish(Response.json({id:"a".repeat(64)},{status:201}));await pending;
+  assert.deepEqual(released,created.map(x=>x.url));assert.equal(aborted,true);
+  assert.equal(closed,true);cleared(h);
+});
+test("pagehide retirement allows a fresh report without inheriting observations",async t=>{
+  const h=host(t);await h.tap("open");h.select();h.$("note").value="previous report";
+  window.emit("pagehide");window.emit("pagehide");
+  const retired=!h.$("panel").open;
+  await h.tap("open");
+  assert.equal(retired,true);assert.equal(h.draws(),2);
+  assert.equal(h.$("panel").open,true);assert.equal(h.$("note").value,"");
+  assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"false");
 });

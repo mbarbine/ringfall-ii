@@ -98,6 +98,9 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
   panel.addEventListener("close",()=>{if(!panel.open)clear();});
   panel.addEventListener("keydown",e=>e.stopPropagation());
   $("close").onclick=close;
+  // A back/forward-cached page can suspend expiry timers. Retire private
+  // feedback before navigation, without discarding the underlying replay.
+  window.addEventListener?.("pagehide",()=>{if(session)close();});
 
   function active(s){
     if(!s||s!==session||!panel.open)return false;
