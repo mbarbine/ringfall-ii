@@ -132,8 +132,8 @@ export function validPlaybackTrim(clip) {
 
 /** No simulation controls here: a replay-only timing multiplier and camera hint. */
 export function highlightFrame(clip,tick,cinematic) {
-  // Interpolated render ticks are valid, but never direct a frame before the trim.
-  if (!validPlaybackTrim(clip) || !Number.isFinite(tick) || tick<clip.start) return null;
+  // Keep the exact terminal frame, but never direct a frame outside the trim.
+  if (!validPlaybackTrim(clip) || !Number.isFinite(tick) || tick<clip.start || tick>clip.end) return null;
   const delta = tick-clip.tick, profile=cameraProfile(clip);
   const [,hold,,min,angle,cutLead]=profile;
   const phase = tick>=clip.end?"end":delta < -cutLead?"setup":delta<=Math.max(hold,12)?"contact":"aftermath";
