@@ -4,17 +4,20 @@ import {groundEventFeedback} from "./ground-move-catalog.js";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const noise=n=>{const x=Math.sin(n*12.9898+78.233)*43758.5453;return x-Math.floor(x);};
 export function impactKind(event){
- // Recorded contact clocks are nonnegative integers; render time may interpolate.
- if(!event||!Number.isSafeInteger(event.n)||!Number.isSafeInteger(event.t)||event.t<0)return null;
+ // Recorded serials and clocks are nonnegative integers; render time may interpolate.
+ if(!event||!Number.isSafeInteger(event.n)||event.n<0||!Number.isSafeInteger(event.t)||event.t<0)return null;
  if(event.outcome==="block")return "guard";
  if(event.outcome==="hit")return ["throw","dive-hit"].includes(event.type)||event.mat?"mat":"strike";
  if(event.outcome)return null;
  return null;
 }
+// A recorded string ID alone may select a specialized ground effect.
+export const impactGroundFeedback=event=>typeof event?.move==="string"?groundEventFeedback(event):null;
 export function impactSamples(packet,tick,blood=true,reduced=false){
+ if(!packet)return [];
  const {event,origin,floor}=packet,kind=impactKind(event);
  if(!kind||!origin||![origin.x,origin.y,origin.z,floor,tick].every(Number.isFinite)||reduced)return [];
- const ground=groundEventFeedback(event);
+ const ground=impactGroundFeedback(event);
  const t=(tick-event.t)/60,life=ground?.life??(kind==="guard"?.19:kind==="mat"?.46:.38);
  if(t<0||t>=life)return [];
  const strength=clamp(Number.isFinite(event.impulse)?event.impulse:.8,.25,1.6);
