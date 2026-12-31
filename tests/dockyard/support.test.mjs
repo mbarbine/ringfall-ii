@@ -5,10 +5,40 @@ import {preload,fittedActor} from '../../tools/grip-continuity.mjs';
 import {simulate} from '../../tools/dockyard/episode.js';
 import {finish,bakeBase,fitTrack} from '../../tools/dockyard/native.js';
 import {verifyPlayback} from '../../tools/dockyard/review.mjs';
+import {connectedPath} from '../../tools/dockyard/support-path.mjs';
 import {supportPath,supportPlan,studySupport} from '../../tools/dockyard/support.mjs';
 
 const sample=(x,cost=0,angle=0)=>({i:0,k:1,offset:new Vector3(x,0,0),cost,
   q:[new Quaternion().setFromAxisAngle(new Vector3(0,1,0),angle)]});
+
+test('a bad intermediate contact removes only that link and keeps the other endpoints',()=>{
+  const a=sample(.03),b=sample(.032),c=sample(.034),d=sample(.033),alternate=sample(.04,.012);
+  const probes=[];
+  const result=connectedPath([[a],[b,alternate],[c],[d]],(from,to,j)=>{
+    probes.push([from,to,j]);
+    return !(from===a&&to===b);
+  });
+  assert.deepEqual(result.path,[a,alternate,c,d]);
+  assert.equal(result.misses,0);
+  assert.equal(result.attempts,2);
+  assert.equal(probes.filter(([from,to])=>from===c&&to===d).length,1);
+  assert.equal(result.probes,5);
+});
+
+test('identical endpoint objects at two times require two observations and a failed search stays visible',()=>{
+  const a=sample(.01),b=sample(.02),other=sample(.015,.1);
+  const rows=[[a],[b],[a],[b,other]];
+  const measured=connectedPath(rows,(_from,to,t)=>!(t===2&&to===b));
+  assert.equal(measured.misses,0);
+  assert.equal(measured.path.at(-1),other);
+  const held=connectedPath(rows,()=>false,1);
+  assert.equal(held.misses,3);
+  assert.equal(held.attempts,1);
+  assert.equal(held.path.length,4);
+  assert.deepEqual(connectedPath([[a],[],[b]],()=>true),{path:null,attempts:0,probes:0,misses:null});
+  for(const limit of [NaN,1.2,0,65])assert.throws(()=>connectedPath(rows,()=>true,limit));
+  assert.throws(()=>connectedPath(rows,()=>undefined),/Missing link/);
+});
 
 test('a connected support path can reject the cheapest isolated candidate',()=>{
   const nearest=sample(.025),far=sample(.105,.01),last=sample(.152);
@@ -59,6 +89,16 @@ test('replacement support clears the loaded skin and charges the displaced origi
     assert.equal(report.applied,true);
     assert.equal(report.entryConnected,true);
     assert.equal(report.entryCandidates.length,8);
+    assert.deepEqual(report.transitions.map(r=>[r.direction,r.side,r.connected]),[[-1,1,true],[1,-1,true],[1,1,true]]);
+    assert.equal(report.sweep.loaded,36);
+    assert.equal(report.sweep.transitions,144);
+    assert.equal(report.sweep.loadedFailures,0);
+    assert.equal(report.sweep.addedOverlaps,0);
+    assert.equal(report.noNewSampledOverlap,true);
+    assert.ok(report.sweep.minGapM>=.0006-1e-7&&report.sweep.maxGapM<=.004);
+    assert.ok(report.sweep.minArmM>0&&report.sweep.minHandM>0);
+    assert.ok(report.sweep.transitionOverlaps>0);
+    assert.ok(report.holds.includes('between-tick transition overlaps'));
     assert.ok(report.entryCandidates.every(n=>n>=1&&n<=75));
     for(const c of report.changes.filter(r=>!r.loaded)){
       assert.ok(!c.palmHeld||c.originalPalmHeld);
@@ -85,5 +125,34 @@ test('replacement support clears the loaded skin and charges the displaced origi
     assert.equal(JSON.stringify(track.frames.map(r=>r.local)),before);
     assert.equal(authority(),start);
     assert.throws(()=>studySupport(ep,base,candidate,null),/unmodified/);
+  }finally{actors.forEach(a=>a.release());}
+});
+
+test('a reversed size mismatch can clear both hands without exporting a new target',async()=>{
+  const ids=['wrecking_ball','chad'];
+  await preload(ids);
+  const ep=simulate({ids,seat:1,approach:true}),actors=ids.map(fittedActor);
+  try{
+    const base=finish(bakeBase(ep,actors)),track=finish(fitTrack(ep,base,null));
+    const before=JSON.stringify(track.frames.map(r=>r.local));
+    const {report,candidate}=studySupport(ep,base,track,null);
+    assert.ok(report.extended.includes(0));
+    assert.ok(report.extended.includes(1));
+    assert.deepEqual(report.paths,[true,true]);
+    assert.equal(report.entryConnected,true);
+    assert.equal(report.applied,true);
+    assert.equal(report.candidate.pairs,14);
+    assert.equal(report.candidate.afterIntersections,0);
+    assert.equal(report.candidate.volume.after.buried,0);
+    assert.equal(report.candidate.volume.after.uncertain,0);
+    assert.equal(report.sweep.loaded,36);
+    assert.equal(report.sweep.transitions,144);
+    assert.equal(report.noNewSampledOverlap,!report.sweep.addedOverlaps&&!report.sweep.loadedFailures);
+    assert.equal(report.holds.includes('between-tick loaded contact'),report.sweep.loadedFailures>0);
+    assert.equal(report.holds.includes('between-tick new transition overlap'),report.sweep.addedOverlaps>0);
+    assert.ok(report.holds.includes('different support targets'));
+    assert.equal(report.canPublish,false);assert.equal(report.trainingEligible,false);
+    assert.equal(verifyPlayback(ep,candidate).testedTicks,ep.frames.length);
+    assert.equal(JSON.stringify(track.frames.map(r=>r.local)),before);
   }finally{actors.forEach(a=>a.release());}
 });

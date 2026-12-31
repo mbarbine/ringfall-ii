@@ -12,6 +12,9 @@ import {supportQuery,checkSurfaces} from './surface.mjs';
 import {inspectHandVolume} from './skin-volume.js';
 import {audit} from './fit.js';
 import {summarize,compareMotion} from './quality.js';
+import {betweenPoses,sweepGrip} from './support-sweep.mjs';
+import {connectedPath,moveM,shiftM,stepRad,angle} from './support-path.mjs';
+export {supportPath} from './support-path.mjs';
 
 const pos=b=>b.getWorldPosition(new Vector3());
 const rot=b=>b.getWorldQuaternion(new Quaternion());
@@ -19,8 +22,7 @@ const sq=x=>x*x;
 const identity=new Quaternion();
 // Search bounds for reauthoring only. The transfer and historical
 // experimental surface-fit envelopes remain unchanged.
-const gapM=.004,clearM=.0006,moveM=.25,rotationRad=.72,shiftM=.06,stepRad=.32;
-const angle=(a,b)=>Math.max(...a.map((q,j)=>q.angleTo(b?.[j]??identity)));
+const gapM=.004,clearM=.0006,rotationRad=.72;
 const edits=frame=>frame.players.map(p=>p.edits.slice());
 
 function restore(base,frame){
@@ -30,10 +32,40 @@ function restore(base,frame){
   });
 }
 
-// Candidates are expressed in the holder's moving frame, independent of
-// seat and facing. Probe below the load on the low side, toward the
-// shoulder on the high side. Keep both endpoints outside the full skin.
-function choices(base,i,k,u,counts){
+// Search directions from a finite sweep on the original paired rigs.
+// Each row is [back, down, across, turn radians, finger curl, elbow swivel].
+// All actors and seats get the same choices in the holder's own frame.
+// When a buried hand cannot leave on a short normal, move the elbow
+// around the turning load. The goal at 340 mm is a ray bound for the IK
+// solver. The measured wrist must still fit the original 250 mm envelope.
+// Search the near and far side of the patch, keeping positive clearance.
+function outsideRoutes(k,u){
+  if(k)return [[1,.12,.04,.71,.76,.026],[1,.27,.20,.88,.93,0],
+    [1,.12,.04,.54,.86,.09],[1,.16,.16,.58,.77,-.02]];
+  const routes=[];
+  for(const [back,down,across,turn,curl,swivel] of [
+    [1.19,.56,-.83,1.03,.93,1.19],[1.28,.63,-.81,1.18,.52,.76],
+    [1.111,.74,-.643,.951,.793,1.126],[1.287,.81,-.184,-.323,.95,.724],
+    [1.146,.489,-.161,-.167,.537,1.079],[.988,.501,-.423,1.195,.963,1.219],
+    [.765,.612,-.682,.694,.698,.936],[.64,.458,-.38,.414,.946,.84],
+    [.823,.841,-.637,.292,.938,1.074]
+  ]){
+    routes.push([back,down,across,turn,curl,swivel]);
+    for(const delay of [0,.12]){
+      const w=smooth((u-delay)/(1-delay));
+      const mix=(a,b)=>a+(b-a)*w;
+      routes.push([mix(back,.32),mix(down,1),mix(across,-.1),mix(turn,.46),
+        mix(curl,.84),mix(swivel,.22)]);
+    }
+  }
+  for(const s of [.85,1.10,1.23])
+    routes.push([.7,.64,-.43,.70,.82,s-.56*u],[.54,.87,-.28,.66,.74,s-.66*u]);
+  return routes;
+}
+
+// Probe below the load on the low side, toward the shoulder on the high
+// side. Keep both endpoints outside the full skin.
+function choices(base,i,k,u,counts,outside=false){
   const {actors,probes}=base;
   const actor=actors[i],{arm,side}=actor.contacts[k],{upper,lower,tip}=arm;
   const c=gripNodes(actor,k,true),initial=c.map(b=>b.quaternion.clone());
@@ -67,11 +99,13 @@ function choices(base,i,k,u,counts){
     }
     // Trace inwards. The nearest triangle can be on the opposite side
     // of a closed body, so a positive unsigned gap alone never suffices.
-    let high=moveM,low=0;
-    if(probe(high)<clearM)return reject('reach');
+    // Leave room for the wrist to arc inward between two frames.
+    const separation=.0025;
+    let high=outside ? .34 : moveM,low=0;
+    if(probe(high)<separation)return reject('reach');
     for(let j=0;j<10;j++){
       const mid=(low+high)/2;
-      if(probe(mid)<clearM)low=mid;else high=mid;
+      if(probe(mid)<separation)low=mid;else high=mid;
     }
     const gap=probe(high);
     if(gap<clearM||gap>gapM)return reject('patch');
@@ -88,7 +122,7 @@ function choices(base,i,k,u,counts){
       cost:sq(offset.length())+sq(palmM)+.028*sq(swivel)});
   }
   const low=k===0;
-  const paths=low?[
+  const paths=outside?outsideRoutes(k,u):low?[
     [.3,-.1],[.45,-.1],[.55,.10],[.45,.15],[.22,.32],[0,.1],[.32,-.35]
   ].flatMap(([x,z])=>[1-.64*u,.93-.71*u].map(s=>[x,1,z,.46,.84,s])):[
     [1,0,0,.3,.84],[1,.05,-.18,.3,.84],[1,.1,.12,.3,.84],[1,0,-.28,.38,.84]
@@ -98,56 +132,69 @@ function choices(base,i,k,u,counts){
   return out;
 }
 
-// One shortest path through *all* bearing ticks. A single missing hand
-// invalidates the two-hand proposal. Never patch a hole by interpolating
-// between two unrelated contacts.
-export function supportPath(layers){
-  if(!layers.length)return null;
-  let previous=[];
-  const start=layers[0][0];
-  for(const [t,layer] of layers.entries()){
-    const next=[];
-    for(const p of layer){
-      if(!Number.isFinite(p.cost)||p.cost<0||!p.offset?.isVector3||!(p.offset.length()<=moveM)||
-          ![0,1].includes(p.i)||![0,1].includes(p.k)||p.i!==start.i||p.k!==start.k||
-          !p.q?.length||p.q.length!==start.q.length||
-          p.q.some(q=>!q.isQuaternion||!(Math.abs(q.lengthSq()-1)<1e-6)))
-        throw Error('Invalid support candidate');
-      let best=null;
-      if(!t)best={p,total:p.cost};
-      for(const node of previous){
-        const dist=node.p.offset.distanceTo(p.offset),turn=angle(node.p.q,p.q);
-        if(dist>shiftM||turn>stepRad)continue;
-        const total=node.total+p.cost+10*sq(dist)+.12*sq(turn);
-        if(!best||total<best.total)best={p,total,parent:node};
-      }
-      if(best)next.push(best);
-    }
-    if(!next.length)return null;
-    previous=next;
+// Index fingers and joints by the exact bind rig. Interpolate the edited
+// local endpoint rotations themselves. Interpolating corrections separately
+// from their underlying poses would sample a different trajectory.
+function traceLinks(base,track,layers,tick,d,loaded){
+  const {actors,rigs,probes}=base;
+  const first=layers[0]?.[0];
+  if(!first||layers.some(row=>!row.length))return {path:null,attempts:0,probes:0,misses:null};
+  const {i,k}=first,actor=actors[i],arm=actor.contacts[k].arm;
+  const indices=gripNodes(actor,k,true).map(b=>rigs[i].order.findIndex(n=>actor.bones[n]===b));
+  if(indices.includes(-1)||new Set(indices).size!==indices.length)throw Error('Unknown grip bone');
+  const samples=new Map();
+  function endpoint(frame,p){
+    const {bones}=frame.local[i];
+    return indices.map((index,j)=>new Quaternion(...bones[index]).multiply(p.q[j]).normalize());
   }
-  let node=previous.reduce((a,b)=>a.total<=b.total?a:b);
-  const path=[];
-  while(node){path.push(node.p);node=node.parent;}
-  return path.reverse();
+  function accept(a,b,j){
+    const t=tick+d*j+(d<0?-1:0);
+    const left=track.frames[t],right=track.frames[t+1];
+    if(left?.tick!==t||right?.tick!==t+1)throw Error('Incomplete grip join');
+    const from=endpoint(left,d>0?a:b),to=endpoint(right,d>0?b:a);
+    for(const u of [.5,.25,.75]){
+      const key=t+u;
+      if(!samples.has(key)){
+        const pair=left.local.map((pose,slot)=>betweenPoses(pose,right.local[slot],u));
+        samples.set(key,{pair});
+      }
+      const sample=samples.get(key);
+      actors.forEach((target,slot)=>applyPose(target,rigs[slot],sample.pair[slot]));
+      const query=supportQuery(probes,i,k);
+      const inspect=()=>interference(query,probes[1-i].skin,arm);
+      if(!loaded)sample.before??=inspect();
+      indices.forEach((index,l)=>actor.bones[rigs[i].order[index]].quaternion.slerpQuaternions(from[l],to[l],u));
+      actor.root.updateMatrixWorld(true);
+      if(loaded){
+        const gap=query.gap();
+        if(!(gap>=clearM-1e-7&&gap<=gapM))return false;
+        const after=inspect();
+        if(!after.handM||!after.armM||after.inside)return false;
+      }else if(newOverlap(inspect(),sample.before))return false;
+    }
+    return true;
+  }
+  return connectedPath(layers,accept);
 }
 
 // An arm that simply fades its local rotations can swing the wrist back
 // through the load as the torso turns. Ease a world correction from the
 // original wrist, then follow the receiver until the original arm is clear.
-function transition(base,edge,d,step,end,control=[.19,0,-.76]){
+function transition(base,edge,d,step,end,control){
   const {i,k}=edge,a=base.actors[i],arm=a.contacts[k].arm;
   const {upper,lower,tip}=arm,nodes=gripNodes(a,k,true),before=nodes.map(b=>b.quaternion.clone());
   const weight=d<0?(step>3?smooth(4/7)*(1-(step-3)/(end-3)):smooth(1-step/7)):
     1-smooth((step-(end-5))/5);
   const offset=edge.offset.clone().multiplyScalar(weight);
-  if(!k&&d<0){
-    const arc=new Vector3(...control).applyQuaternion(a.root.quaternion);
+  const lowEntry=!k&&d<0;
+  const arc=new Vector3(...(control??(lowEntry?[.19,0,-.76]:[0,0,0]))).applyQuaternion(a.root.quaternion);
+  if(lowEntry){
     offset.addScaledVector(arc,edge.offset.length()*Math.min(step/3,(end-step)/(end-3)));
-    // Limit the requested wrist shift before IK. The actual result still
-    // has to pass the post-seek envelope and skin checks.
-    offset.clampLength(0,moveM-1e-7);
+  }else{
+    offset.addScaledVector(arc,Math.min(1,step/3,(end-step)/5));
   }
+  // The actual result must pass the post-seek envelope and skin checks.
+  offset.clampLength(0,moveM-1e-7);
   const target=pos(tip).add(offset),axis=target.clone().sub(pos(upper)).normalize();
   const pole=pos(lower).sub(pos(upper)).applyAxisAngle(axis,weight*edge.swivelAngle);
   try{
@@ -161,25 +208,38 @@ function transition(base,edge,d,step,end,control=[.19,0,-.76]){
   }
 }
 
-// Route the lower hand around the turning load instead of blending through
-// its interior. Each arc is in the holder's coordinate frame. The first
-// layer continues the selected load and the last returns to zero change.
-// A pre-existing overlap is a cost and a hold. A new overlap is forbidden.
-function entryPath(base,track,edge,tick,end){
+// Both releases and the upper-hand approach use offsets in metres.
+// The lower approach uses arcs scaled to the reach at first contact.
+function shoulderRoutes(){
+  const arcs=[[0,0,0]];
+  for(const m of [.04,.08,.12]){
+    for(const sign of [-1,1]){
+      const x=sign*m;
+      arcs.push([x,-.05,0],[x,.05,0],[x,0,0],[0,x,0],[0,0,x],[x,0,-m*.5],[x,0,m*.5]);
+    }
+  }
+  return arcs;
+}
+
+// Route around the turning load. The first layer continues the selected
+// contact and the last returns to zero change. A pre-existing overlap is
+// a cost and a hold. A new overlap is forbidden.
+function rampPath(base,track,edge,tick,end,d,direct=false){
   const {i,k}=edge,{actors,probes}=base,arm=actors[i].contacts[k].arm;
-  const arcs=[];
-  for(const x of [.2,.3,.4,.5,.6])for(const y of [-.1,0,.1])
+  const lowEntry=!k&&d<0;
+  const arcs=lowEntry?[]:direct?[[0,0,0]]:shoulderRoutes();
+  if(lowEntry)for(const x of [.2,.3,.4,.5,.6])for(const y of [-.1,0,.1])
     for(const z of [-.45,-.55,-.65,-.75,-.85])arcs.push([x,y,z]);
   const layers=[[edge]],accepted=[];
   for(let j=1;j<end;j++){
-    const row=track.frames[tick-j];
+    const row=track.frames[tick+d*j];
     restore(base,row);
     const sample=supportQuery(probes,i,k),wrist=pos(arm.tip);
     const inspect=()=>interference(sample,probes[1-i].skin,arm);
     const b=inspect(),layer=[];
     for(const arc of arcs){
       restore(base,row);
-      const p=transition(base,edge,-1,j,end,arc);
+      const p=transition(base,edge,d,j,end,arc);
       if(angle(p.q.slice(0,3))>rotationRad)continue;
       applySkin(actors,[p],[[],[]]);
       p.offset=pos(arm.tip).sub(wrist);
@@ -190,12 +250,16 @@ function entryPath(base,track,edge,tick,end){
       p.cost=sq(p.offset.length())+(a.inside?1:0)+(a.handM?0:.4)+(a.armM?0:.2);
       layer.push(p);
     }
+    if(!lowEntry&&!direct&&layers.at(-1).some(prev=>prev.offset.length()<=shiftM&&angle(prev.q)<=stepRad)){
+      layer.push({i,k,name:'carry',cost:(b.inside?1:0)+(b.handM?0:.4)+(b.armM?0:.2),
+        offset:new Vector3(),q:edge.q.map(()=>identity)});
+    }
     accepted.push(layer.length);
     layers.push(layer);
     if(!layer.length)break;
   }
   layers.push([{i,k,cost:0,offset:new Vector3(),q:edge.q.map(()=>identity)}]);
-  return {path:supportPath(layers),accepted};
+  return {...traceLinks(base,track,layers,tick,d,false),accepted};
 }
 
 function interference(sample,skin,arm){
@@ -226,32 +290,115 @@ export function supportPlan(ep,base,track){
     for(const k of [0,1])
       layers[k].push(choices(base,i,k,j/(window.length-1),counts[k]));
   }
-  const paths=layers.map(supportPath);
-  const report={first,last,rejected:counts,candidates:layers.map(hand=>hand.map(r=>r.length)),
+  const starts=[];
+  function extend(k,replaceFirst){
+    if(starts[k]){
+      if(!replaceFirst)throw Error('Repeated support search');
+      layers[k][0]=starts[k];
+      return traceLinks(base,track,layers[k],first,1,true);
+    }
+    for(const [j,frame] of window.entries()){
+      restore(base,frame);
+      const extra=choices(base,i,k,j/(window.length-1),counts[k],true);
+      if(!j)starts[k]=extra;
+      if(replaceFirst&&j===0)layers[k][j]=extra;
+      else layers[k][j].push(...extra);
+    }
+    return traceLinks(base,track,layers[k],first,1,true);
+  }
+  const search=layers.map(rows=>traceLinks(base,track,rows,first,1,true)),extended=[];
+  for(const k of [0,1]){
+    if(search[k].path&&!search[k].misses)continue;
+    extended.push(k);
+    const retry=extend(k,false);
+    if(!search[k].path||retry.path&&retry.misses<search[k].misses)search[k]=retry;
+  }
+  const paths=search.map(r=>r.path);
+  const report={first,last,extended,rejected:counts,candidates:layers.map(hand=>hand.map(r=>r.length)),
     paths:paths.map(Boolean),changes:[],applied:false};
   if(paths.some(path=>!path))return {report,plan:null};
+  report.start=first-8;
+  report.end=last+14;
+  const ramps=[[first,-1,9],[last,1,15]];
+  for(const [edge,d,end] of ramps){
+    for(let j=1;j<end;j++){
+      const t=edge+d*j;
+      if(t<=0||!ep.frames[t]||ep.frames[t].geometry.some(g=>g.hands.length)){
+        report.blockedRamp=t;
+        return {report,plan:null};
+      }
+    }
+  }
+  // A viable loaded path can still thread through the rival on approach.
+  // Try another starting contact, then rebuild the entire bearing interval.
+  let entry=rampPath(base,track,paths[0][0],first,9,-1);
+  if(!entry.path||entry.misses){
+    const alternate=extend(0,true);
+    report.retryCandidates=layers[0].map(r=>r.length);
+    if(alternate.path){
+      const retry=rampPath(base,track,alternate.path[0],first,9,-1);
+      if(retry.path&&(!entry.path||alternate.misses+retry.misses<search[0].misses+entry.misses)){
+        paths[0]=alternate.path;
+        search[0]=alternate;
+        if(!extended.includes(0))extended.push(0);
+        entry=retry;
+      }
+    }
+  }
+  const measured=({attempts,probes,misses})=>({attempts,probes,misses});
+  report.bearingLinks=search.map(measured);
+  report.entryLinks=measured(entry);
+  report.entryCandidates=entry.accepted;
+  report.entryConnected=!!entry.path;
   const plan=ep.frames.map(()=>[]);
   for(const [j,{tick:t}] of window.entries()){
     for(const hand of paths)plan[t].push(hand[j]);
   }
-  report.start=first-8;
-  report.end=last+14;
-  for(const [edge,d,end] of [[first,-1,9],[last,1,15]]){
+  // Preserve a connected direct release or approach. Only search the
+  // larger set when the straight correction cannot reach both ends.
+  function seek(edge,d,end,k){
+    const arm=plan[edge][k];
+    let ramp=rampPath(base,track,arm,edge,end,d,true);
+    const search=!ramp.path||!!ramp.misses;
+    if(search){
+      const retry=rampPath(base,track,arm,edge,end,d);
+      if(!ramp.path||retry.path&&retry.misses<ramp.misses)ramp=retry;
+    }
+    report.transitions.push({direction:d,side:2*k-1,search,connected:!!ramp.path,candidates:ramp.accepted,...measured(ramp)});
+    return ramp;
+  }
+  report.transitions=[];
+  for(const [edge,d,end] of ramps){
+    const arms=[d<0?entry:seek(edge,d,end,0),seek(edge,d,end,1)];
     for(let j=1;j<end;j++){
       const t=edge+d*j;
-      if(!plan[t]||!t||ep.frames[t].geometry.some(g=>g.hands.length)){
-        report.blockedRamp=t;
-        return {report,plan:null};
-      }
       restore(base,track.frames[t]);
-      plan[t]=plan[edge].map(p=>transition(base,p,d,j,end));
+      plan[t]=arms.map(({path},k)=>path?path[j]:transition(base,plan[edge][k],d,j,end));
     }
   }
-  const entry=entryPath(base,track,plan[first][0],first,9);
-  report.entryCandidates=entry.accepted;
-  report.entryConnected=!!entry.path;
-  if(entry.path)for(let j=1;j<9;j++)plan[first-j][0]=entry.path[j];
   return {report,plan};
+}
+
+function supportHands(base,i){
+  return [0,1].map(k=>{
+    const {arm}=base.actors[i].contacts[k],sample=supportQuery(base.probes,i,k);
+    return {...interference(sample,base.probes[1-i].skin,arm),gap:sample.gap(),wrist:pos(arm.tip),
+      q:[arm.upper,arm.lower,arm.tip].map(b=>b.quaternion.clone())};
+  });
+}
+
+function inspectBetween(base,i,transfer,candidate,report){
+  return sweepGrip(report,(t,u)=>{
+    function sample(track){
+      const a=track.frames[t],b=track.frames[t+1];
+      if(a?.tick!==t||b?.tick!==t+1)throw Error('Missing pose beside the support interval');
+      base.actors.forEach((actor,j)=>applyPose(actor,base.rigs[j],betweenPoses(a.local[j],b.local[j],u)));
+      return supportHands(base,i);
+    }
+    const before=sample(transfer),after=sample(candidate);
+    return after.map((hand,k)=>({...hand,added:newOverlap(hand,before[k]),
+      clear:hand.gap>=clearM-1e-7&&hand.gap<=gapM}));
+  });
 }
 
 // Evaluate all edited samples from their serialized local bone rotations.
@@ -267,11 +414,7 @@ function verifySupport(ep,base,transfer,candidate,report){
     const loaded=t>=report.first&&t<=report.last;
     function measure(source){
       restore(base,source);
-      return [0,1].map(k=>{
-        const c=base.actors[i].contacts[k],{arm}=c,sample=supportQuery(base.probes,i,k);
-        return {...interference(sample,base.probes[1-i].skin,arm),gap:sample.gap(),wrist:pos(arm.tip),
-          q:[arm.upper,arm.lower,arm.tip].map(b=>b.quaternion.clone())};
-      });
+      return supportHands(base,i);
     }
     const before=measure(original),after=measure(frame);
     for(const k of [0,1]){
@@ -300,6 +443,7 @@ function verifySupport(ep,base,transfer,candidate,report){
         originalInside:b.inside,originalWristHeld:b.wristHeld,originalPalmHeld:b.palmHeld,originalHandM:b.handM,originalArmM:b.armM,goalErrorM:loaded?patch.goalErrorM:null});
     }
   }
+  if(report.transitions.some(r=>!r.connected))problems.push({reason:'no continuous arm transition'});
   if(!report.entryConnected)problems.push({reason:'no continuous entry'});
   peakStepM=Math.max(peakStepM,...previous.map(p=>p.length()));
   if(!(peakM<=moveM+1e-7&&peakStepM<=shiftM+1e-7&&peakTurn<=rotationRad+1e-7))
@@ -331,6 +475,8 @@ export function studySupport(ep,base,transfer,guide){
   const surfaces=finish(checkSurfaces(ep,base,{frames},applyPose));
   const candidate={frames,rigs:base.rigs,quality,metrics,comparison,surfaces,variant:'replacement-support'};
   const auditResult=verifySupport(ep,base,transfer,candidate,report);
+  const sweep=inspectBetween(base,ep.seat,transfer,candidate,report);
+  report.sweep=sweep;
   const carry=surfaces.summary.carry;
   if(carry.pairs!==report.original.pairs||carry.afterIntersections||carry.afterMaxM>gapM||
       carry.volume.after.buried||carry.volume.after.uncertain)throw Error('Support replay mismatch');
@@ -338,6 +484,10 @@ export function studySupport(ep,base,transfer,guide){
   const unresolved=auditResult.changes.filter(r=>!r.loaded&&(r.inside||!r.handM||!r.armM));
   report.unresolvedTransitions=unresolved.length;
   if(unresolved.length)comparison.holds.push('transition overlaps');
+  report.noNewSampledOverlap=!sweep.loadedFailures&&!sweep.addedOverlaps&&!auditResult.problems.length;
+  if(sweep.loadedFailures)comparison.holds.push('between-tick loaded contact');
+  if(sweep.addedOverlaps)comparison.holds.push('between-tick new transition overlap');
+  if(sweep.transitionOverlaps)comparison.holds.push('between-tick transition overlaps');
   if(auditResult.problems.length)comparison.holds.push('transition or offset failure');
   Object.assign(report,auditResult,{candidate:carry,holds:comparison.holds,jerkChangePct:comparison.jerkChangePct,
     applied:!auditResult.problems.length});
