@@ -254,3 +254,21 @@ test("visibility transitions preserve valid observations and original expiry",as
   assert.equal(h.$("note").value,"keep observation");
   assert.equal(h.$("tags").children[0].getAttribute("aria-pressed"),"true");
 });
+
+// Repeated open must distinguish a valid active report from stale private data.
+test("repeated open replaces an in-place changed replay context",async t=>{
+  const h=host(t);await h.tap("open");h.select();h.$("note").value="old observation";
+  h.mutate(c=>{c.shot.tick=21;});await h.tap("open");
+  assert.equal(h.draws(),2);assert.match(h.$("context").textContent,/F 21/);
+  assert.equal(h.$("note").value,"");assert.equal(h.$("panel").open,true);
+});
+test("repeated open retires private feedback when the replay is gone",async t=>{
+  const h=host(t);await h.tap("open");h.retire();await h.tap("open");
+  assert.equal(h.draws(),1);cleared(h);
+});
+test("repeated open retires expired downloads even before timers fire",async t=>{
+  const {h,created,revoked}=downloadHost(t);
+  h.mutate(c=>{c.deadline=Date.now()+200;});await h.tap("open");h.select();h.tap("save");
+  t.mock.timers.setTime(Date.now()+201);await h.tap("open");
+  assert.deepEqual(revoked,created.map(x=>x.url));assert.equal(h.draws(),1);cleared(h);
+});
