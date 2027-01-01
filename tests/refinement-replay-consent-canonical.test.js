@@ -48,3 +48,40 @@ test('canonical signature with changed consent payload still fails authenticatio
   await assert.rejects(produceLocalReplay(bytes,opts({...receipt,payload:{...payload,split:'development'}},async()=>{calls++;return 'withdrawn';})),/Consent authority signature invalid/);
   assert.equal(calls,0);
 });
+
+// Sign the original bytes, including malformed encodings, to isolate the decoding boundary.
+const actorToken = Buffer.from('"chad"');
+const actorOffset = bytes.indexOf(actorToken);
+assert(actorOffset >= 0);
+function encodedTape(actorBytes) {
+  return Buffer.concat([bytes.subarray(0,actorOffset),Buffer.from('"ch'),actorBytes,Buffer.from('ad"'),bytes.subarray(actorOffset+actorToken.length)]);
+}
+function signedBytes(raw) {
+  const body={...payload,tapeSha256:hash(raw)};
+  return {payload:body,signature:sign(null,consentMessage(body),consent.privateKey).toString('base64url')};
+}
+for(const [name,sequence] of [
+  ['lone continuation',[0x80]],
+  ['overlong encoding',[0xc0,0xaf]],
+  ['encoded surrogate',[0xed,0xa0,0x80]],
+  ['truncated sequence',[0xe2,0x82]],
+  ['out of range code point',[0xf4,0x90,0x80,0x80]],
+  ['invalid leading byte',[0xff]],
+]) {
+  test(`reject ${name} in signed raw replay bytes before consent lookup`,async()=>{
+    const raw=encodedTape(Buffer.from(sequence));
+    // The legacy lossy decode yields parseable JSON and a structurally valid tape.
+    assert.doesNotThrow(()=>validateReplayTape(JSON.parse(raw.toString('utf8')),39));
+    let calls=0;
+    await assert.rejects(produceLocalReplay(raw,opts(signedBytes(raw),async()=>{calls++;return 'withdrawn';})),/Invalid UTF-8 replay bytes/);
+    assert.equal(calls,0);
+  });
+}
+for(const [name,sequence] of [['literal replacement character',[0xef,0xbf,0xbd]],['valid multibyte character',[0xc3,0xa9]]]) {
+  test(`accept ${name} at UTF-8 preflight with the original signed digest`,async()=>{
+    const raw=encodedTape(Buffer.from(sequence)), signed=signedBytes(raw), calls=[];
+    await assert.rejects(produceLocalReplay(raw,opts(signed,async entry=>{calls.push(entry);return 'withdrawn';})),/Consent withdrawn or unavailable/);
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].tapeSha256,hash(raw));
+  });
+}
