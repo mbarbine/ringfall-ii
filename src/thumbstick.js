@@ -137,5 +137,5 @@ export function bindStick(el, active, onAim, onFlick) {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") reset();
   });
-  return {stick,reset,markSampled(){if(stick.x||stick.z)sampled=true;}};
+  return {stick,reset,retireUnavailable,markSampled(){if(stick.x||stick.z)sampled=true;}};
 }
