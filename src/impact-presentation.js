@@ -56,7 +56,9 @@ export function selectImpactWash(events, tick, players) {
     const event = events[i];
     if (!authorityTick(event?.t)) continue;
     const age = tick - event.t;
-    if (age >= 32) continue;
+    // Valid receipt clocks are nondecreasing, so every earlier valid
+    // receipt is also expired once this boundary is reached.
+    if (age >= 32) break;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
     // Nested contact receipts can reject an otherwise heavy landing envelope.
     if (event.contact && (cueOutcome(event.contact) ||
