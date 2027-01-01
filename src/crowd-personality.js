@@ -2,6 +2,7 @@
 import {spectator} from "./audience.js";
 
 const clamp=(value,low=0,high=1)=>Math.max(low,Math.min(high,value));
+const finite=(value,fallback=0)=>Number.isFinite(value)?value:fallback;
 
 // A booking fills four supporter sections without making every neighbour
 // identical. These cosmetic identities never draw from the match RNG.
@@ -43,8 +44,9 @@ export function crowdMood(cue,fan,tag=false) {
 // final joint limits after all idle, impact and allegiance contributions.
 export function applyFanEmotion(pose,read,amount=1,reduced=false) {
   if(!read || reduced)return pose;
-  const gain=clamp(amount,0,1.4),strength=clamp(read.strength*gain);
-  const beat=read.rhythm??.5;
+  // Reject invalid cosmetic scalars independently; preserve other authored cues.
+  const gain=clamp(finite(amount),0,1.4),strength=clamp(finite(read.strength)*gain);
+  const beat=finite(read.rhythm,.5);
   const mood=read.mood;
   if(mood==="applaud" || mood==="respect" || mood==="relief") {
     const praise=strength*(mood==="respect"?.46:1);
@@ -53,7 +55,7 @@ export function applyFanEmotion(pose,read,amount=1,reduced=false) {
     pose.leftElbow+=.16*praise;pose.rightElbow+=.19*praise;
     if(mood==="relief")pose.lean+=.12*praise;
   } else if(mood==="rally" || mood==="celebrate") {
-    const lift=Math.max(strength,read.celebrate??0)*(.66+.34*beat);
+    const lift=Math.max(strength,finite(read.celebrate))*(.66+.34*beat);
     pose.right+=.55*lift;pose.rightForward+=.69*lift;
     pose.rightElbow+=.24*lift;pose.lean-=.08*lift;
     pose.leftForward+=.24*lift;pose.leftElbow+=.27*lift;
@@ -67,7 +69,8 @@ export function applyFanEmotion(pose,read,amount=1,reduced=false) {
     pose.rightForward+=.43*strength;
     pose.rightElbow+=.22*strength;pose.lean+=.08*strength;
   } else if(mood==="anticipate") {
-    pose.lean+=.045*read.anticipation;pose.crouch+=.018*read.anticipation;
+    const anticipation=finite(read.anticipation);
+    pose.lean+=.045*anticipation;pose.crouch+=.018*anticipation;
   }
   pose.left=clamp(pose.left,-1.45,1.45);pose.right=clamp(pose.right,-1.45,1.45);
   pose.leftForward=clamp(pose.leftForward,0,2.75);pose.rightForward=clamp(pose.rightForward,0,2.75);
