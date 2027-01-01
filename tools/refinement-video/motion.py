@@ -420,6 +420,19 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
     local_directions=[{(b,c):(first.T@(start[a,c]-start[a,b]),last.T@(end[a,c]-end[a,b]))
                        for b,c in articulated_bones}
                       for a,(first,last) in enumerate(frame_pairs)]
+    # Rig geometry and endpoint hip angles are invariant across output ticks.
+    geometry=[({(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])},
+               rig["shoulder_width_m"]/2,rig["hip_width_m"]/2,np.asarray(rig["joint_radii_m"]))
+              for rig in rigs]
+    hip_arcs=[]
+    for a,frames in enumerate(frame_pairs):
+        angles=[]
+        for pose,frame in zip((start[a],end[a]),frames):
+            axis=_unit(pose[9]-pose[12],-frame[:,0])
+            angles.append(math.atan2(np.dot(axis,frame[:,2]),np.dot(axis,frame[:,0])))
+        difference=angles[1]-angles[0]
+        # Preserve the signed half-turn convention when endpoints are reversed.
+        hip_arcs.append((angles[0],math.atan2(math.sin(difference),math.cos(difference))))
     if root_tangents is not None:
         # Monotone quintic control points bound each axis to its anchor interval.
         delta=end[:,0]-start[:,0]
@@ -433,30 +446,22 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
     for j in indices:
         u=j/count;eased=6*u**5-15*u**4+10*u**3
         q=np.empty_like(start);lift=[]
-        for a,rig in enumerate(rigs):
+        for a,(lengths,shoulder_half,hip_half,radii) in enumerate(geometry):
             q[a,0]=start[a,0]*(1-eased)+end[a,0]*eased
             if root_tangents is not None:
                 q[a,0]+=first[a]*(u-6*u**3+8*u**4-3*u**5)+last[a]*(-4*u**3+7*u**4-3*u**5)
             basis=rotations[a]([eased]).as_matrix()[0]
-            lengths={(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])}
             q[a,1]=q[a,0]+basis[:,1]*lengths[0,1]
             q[a,2]=q[a,1]+(basis@_slerp_vector(*local_directions[a][1,2],eased))*lengths[1,2]
-            q[a,3]=q[a,1]-basis[:,0]*rig["shoulder_width_m"]/2
-            q[a,6]=q[a,1]+basis[:,0]*rig["shoulder_width_m"]/2
-            angles=[]
-            for pose,frame in zip((start[a],end[a]),frame_pairs[a]):
-                axis=_unit(pose[9]-pose[12],-frame[:,0])
-                angles.append(math.atan2(np.dot(axis,frame[:,2]),np.dot(axis,frame[:,0])))
-            difference=angles[1]-angles[0]
-            # atan2 preserves the sign of a half-turn when endpoints are reversed.
-            delta=math.atan2(math.sin(difference),math.cos(difference))
-            angle=angles[0]+eased*delta
+            q[a,3]=q[a,1]-basis[:,0]*shoulder_half
+            q[a,6]=q[a,1]+basis[:,0]*shoulder_half
+            angle=hip_arcs[a][0]+eased*hip_arcs[a][1]
             hipaxis=basis[:,0]*math.cos(angle)+basis[:,2]*math.sin(angle)
-            q[a,9]=q[a,0]+hipaxis*rig["hip_width_m"]/2
-            q[a,12]=q[a,0]-hipaxis*rig["hip_width_m"]/2
+            q[a,9]=q[a,0]+hipaxis*hip_half
+            q[a,12]=q[a,0]-hipaxis*hip_half
             for b,c in [(3,4),(4,5),(6,7),(7,8),(9,10),(10,11),(12,13),(13,14)]:
                 q[a,c]=q[a,b]+(basis@_slerp_vector(*local_directions[a][b,c],eased))*lengths[b,c]
-            correction=max(0.,float(np.max(np.asarray(rig["joint_radii_m"])-q[a,:,1])))
+            correction=max(0.,float(np.max(radii-q[a,:,1])))
             q[a,:,1]+=correction;lift.append(correction)
         values.append(q);lifts.append(lift)
     return np.asarray(values),np.asarray(lifts)
