@@ -227,7 +227,11 @@ test('contact evidence retains loss and participants, and lifetime totals surviv
  assert.equal(a.report().events[0].defender,1);
  m.events=[{n:2,t:2,type:'block',outcome:'block',attacker:1,defender:0,loss:.25}];
  a.authority(m);
+ assert.equal(a.report(true).impactIntegrity.observed,1,'A future contact must not advance the event count');
+ assert.equal(a.report().events[0].n,1);
+ m.tick=2;a.authority(m);
  assert.equal(a.report().events.length,1);
+ assert.equal(a.report().events[0].n,2);
  const r=a.report(true).impactIntegrity;
  assert.equal(r.observed,2);assert.equal(r.hitLoss,4.25);assert.equal(r.blockLoss,.25);
  assert.equal(r.missing,0);assert.equal(r.duplicates,0);
