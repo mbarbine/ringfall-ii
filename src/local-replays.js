@@ -6,7 +6,7 @@ import {createReplayRecorder,createReplayCursor,validateReplayTape,verifyReplayS
 export function createLocalReplayCapture({options,match,desk,makeClip}){
   let recorder;
   try{recorder=createReplayRecorder(options,match);}catch{return null;}
-  let valid=true,seen=match.serial??0,marksValid=true,sealed=false,recording=false;
+  let valid=true,seen=match.serial??0,marksValid=true,sealed=false,recording=false,observing=false;
   return {
     changes:recorder.changes,
     record(tick,command){
@@ -17,16 +17,19 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
     },
     observe(game){
       if(!valid||sealed||!marksValid)return;
+      // An incomplete observation cannot certify a nested selection.
+      if(observing){marksValid=false;return;}
+      observing=true;
       try{
         if(game.serial===seen&&!game.result)return;
         const delta=game.events.filter(e=>e.n>seen);
         for(const event of delta){if(event.n!==seen+1)throw Error('Incomplete replay event history');seen=event.n;}
         if(game.serial!==seen)throw Error('Incomplete replay event history');
         desk.observe(game.tick,delta,game.result);
-      }catch{marksValid=false;}
+      }catch{marksValid=false;}finally{observing=false;}
     },
     finish(game,{id,now=Date.now()}={}){
-      if(!valid||sealed||recording||game.phase!=='result')return null;
+      if(!valid||sealed||recording||observing||game.phase!=='result')return null;
       // Seal before optional callbacks: terminal capture cannot admit more commands
       // or repeat highlight work, even if the first finalization fails.
       sealed=true;
