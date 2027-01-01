@@ -129,12 +129,24 @@ export function bindStick(el, active, onAim, onFlick) {
     if(matches.length===1 && live.length===1 && Number.isInteger(matches[0].identifier) &&
        live[0].identifier===matches[0].identifier)touchIdentifier=matches[0].identifier;
   },{capture:true,passive:true});
+  // Continued activity on another finger can reveal an undelivered release.
+  // Only a correlated identity and a complete live-contact list prove absence.
+  window.addEventListener("touchmove",e=>{
+    if(retireUnavailable())return;
+    if(pointerType==="touch" && touchIdentifier!==undefined && e.touches &&
+       !Array.from(e.touches).some(t=>t.identifier===touchIdentifier))reset();
+  },{capture:true,passive:true});
   // Safari may end a touch without delivering the expected pointer release.
   // Do not clear steering when the other thumb lets go of an action button.
   const endTouch = e => {
     if(retireUnavailable())return;
-    if (pointerType === "touch" && !Array.from(e.touches).some(touch => touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier))
-      reset(e.type==="touchend" && !e.defaultPrevented?e.timeStamp:undefined);
+    if(pointerType!=="touch" || !e.touches)return;
+    const ownsTouch=touch=>touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier;
+    if(Array.from(e.touches).some(ownsTouch))return;
+    // Absence proves retirement, not that this event ended the initiating contact.
+    // Keep the legacy target fallback when no identifier or change list is available.
+    const releasedOwner=e.changedTouches==null ? touchIdentifier===undefined : Array.from(e.changedTouches).some(ownsTouch);
+    reset(e.type==="touchend" && !e.defaultPrevented && releasedOwner?e.timeStamp:undefined);
   };
   for (const event of ["touchend","touchcancel"])
     window.addEventListener(event, endTouch, {capture:true,passive:true});
