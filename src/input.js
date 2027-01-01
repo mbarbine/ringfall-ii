@@ -37,8 +37,13 @@ const touchOwner=({control,element})=>controlAvailable(element) &&
 const knownPointerDevice=kind=>kind==="mouse" || kind==="pen" || kind==="touch";
 const changedPointerDevice=(touch,e)=>knownPointerDevice(touch.pointerType) &&
   knownPointerDevice(e.pointerType) && touch.pointerType!==e.pointerType;
-const primaryButtonReleased=e=>(e.pointerType==="mouse" || e.pointerType==="pen") &&
+const chordDevice=kind=>kind==="mouse" || kind==="pen";
+const primaryButtonReleased=e=>chordDevice(e.pointerType) &&
   Number.isInteger(e.buttons) && e.buttons>=0 && (e.buttons & 1)===0;
+// A final secondary up proves the primary contact ended earlier. Never
+// translate that cancellation into a deliberate Guard-slide attack.
+const secondaryLift=(touch,e)=>(chordDevice(touch.pointerType)||chordDevice(e.pointerType)) &&
+  Number.isInteger(e.button) && e.button>0;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
 const padAxesKnown=pad=>Number.isFinite(pad?.axes?.[0]) && Number.isFinite(pad?.axes?.[1]);
 const unavailablePad=Symbol("unavailable-pad");
@@ -221,7 +226,7 @@ export class Input {
       // A previous target can report capture loss after this button has
       // already acquired the pointer. Keep the new owner's hold.
       if(e.type==="lostpointercapture" && el.hasPointerCapture?.(e.pointerId))return;
-      const lifted=e.type==="pointerup" && touchOwner(touch) && !changedPointerDevice(touch,e);
+      const lifted=e.type==="pointerup" && touchOwner(touch) && !changedPointerDevice(touch,e) && !secondaryLift(touch,e);
       if (lifted && !e.defaultPrevented && k==="guard" && active()) {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
