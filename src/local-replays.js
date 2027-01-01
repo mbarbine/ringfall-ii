@@ -32,10 +32,13 @@ export function createLocalReplayCapture({options,match,desk,makeClip}){
       sealed=true;
       if(!game.result)return null;
       const terminalTick=game.tick;
+      // The command tape can survive an incomplete event history, but its
+      // highlight selection must cover the final authority serial.
+      const completeMarks=marksValid&&game.serial===seen;
       const tape=recorder.finish(game,{id,now});
       let marks=[];
       try{
-        if(marksValid){
+        if(completeMarks){
           // Pin the selected rows before calling optional clip builders.
           for(const mark of [...desk.rows]){
             try{const clip=makeClip(mark,terminalTick);if(clip)marks.push(projectReplayHighlight(clip));}
