@@ -91,9 +91,16 @@ export function createPwaController({
   const canNavigate=()=>!disposed&&admitted&&!lease&&!committed&&!(pendingClear&&!pendingClear.finished);
   const snapshot=()=>JSON.parse(JSON.stringify({...state,updateLocked:!admitted||!!lease||committed,busy:!!maintenance,reloadReady:reloadReady(),
     recoveryAvailable:!!(state.admission==="error"||pendingClear?.timedOut||pendingDownload?.timedOut||lease?.timedOut),recovering:!!(recoveryTask||admissionTask)}));
+  let drainingReady=false;
   const runReady=()=>{
-    if(!canNavigate()||maintenance)return;
-    for(const action of [...readyCallbacks]){readyCallbacks.delete(action);action();if(!canNavigate()||maintenance)break;}
+    if(drainingReady||!canNavigate()||maintenance)return;
+    drainingReady=true;
+    try {
+      while(canNavigate()&&!maintenance&&readyCallbacks.size) {
+        const action=readyCallbacks.values().next().value;
+        readyCallbacks.delete(action);action();
+      }
+    } finally {drainingReady=false;}
   };
   const notify=()=>{if(!disposed){onState(snapshot());runReady();}};
   const syncLock=()=>onUpdateLock(!admitted||!!lease||committed);
