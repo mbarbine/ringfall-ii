@@ -1,5 +1,11 @@
 # FRWF2 documentation hub
 
+## Open-source release notes
+
+- The [public roadmap](../ROADMAP.md) is the distilled roadmap; the complete engineering ledger is archived at [ROADMAP-LEDGER.md](ROADMAP-LEDGER.md).
+- The pre-open-source README status ledger is archived inside [CURRENT-STATE.md](CURRENT-STATE.md#archived-readme-status-ledger-through-2027-01-01).
+- The `heritage/` submodule references the owner's private first-generation FRWF repository, kept as a preservation pointer; it is not part of the public release and will not resolve for public visitors.
+
 ## Current modernization entry points
 
 - [Project Renaissance](renaissance/README.md) connects the [execution ledger](renaissance/EXECUTION-LEDGER.md), working paths, research decisions, offline measurements and R00–R13 evidence requirements.
