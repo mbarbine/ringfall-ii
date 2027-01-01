@@ -20,8 +20,8 @@ export function bindStick(el, active, onAim, onFlick) {
     reset();
     return true;
   }
-  const primaryReleased=e=> (pointerType==="mouse" || pointerType==="pen" ||
-    (pointerType==="touch" && Number.isInteger(e.buttons))) && (e.buttons & 1)===0;
+  const primaryReleased=(e,kind=pointerType)=> (kind==="mouse" || kind==="pen" ||
+    (kind==="touch" && Number.isInteger(e.buttons))) && (e.buttons & 1)===0;
   // Reject invalid geometry or coordinates before they can poison aim consumers.
   function position(e,rect){
     if(![rect.left,rect.top,rect.width,rect.height,e.clientX,e.clientY].every(Number.isFinite) ||
@@ -71,14 +71,17 @@ export function bindStick(el, active, onAim, onFlick) {
   }
   el.addEventListener("pointerdown", e=>{
     // Respect another control that already claimed this initiating press.
-    if (!attached() || !active() || e.defaultPrevented || pointer!=null || e.button !== 0) return;
-    e.preventDefault();
-    bounds = el.getBoundingClientRect();
-    if (!position(e,bounds)) return;
+    if (!attached() || !active() || e.defaultPrevented || pointer!=null || e.button !== 0 ||
+        primaryReleased(e,e.pointerType)) return;
+    const nextBounds = el.getBoundingClientRect();
+    if (!position(e,nextBounds)) return;
     // An inactive pointer has no future release to observe. Other capture
     // failures can still use the global movement/release fallback.
     try { el.setPointerCapture(e.pointerId); }
     catch (error) { if (error?.name === "NotFoundError") return; }
+    // Claim only an admissible press; a rejected sample must not starve another control.
+    e.preventDefault();
+    bounds = nextBounds;
     pointer = e.pointerId;
     pointerType = e.pointerType;
     if(pointerType==="touch")pendingTouch={target:e.target,x:e.clientX,y:e.clientY};
