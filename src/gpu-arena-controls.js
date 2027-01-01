@@ -143,10 +143,20 @@ export function arenaControls(root,active,onPress=null){
   if(selected&&(selected.index!==departed?.index||selected.id!==departed?.id))observePad(selected);
   else if(selected===null)resetPad();
  });
+ const knownPointerDevice=kind=>kind==="mouse"||kind==="pen"||kind==="touch";
+ const retireObservedPointer=e=>{
+  const owner=touch.get(e.pointerId);
+  if(!owner)return;
+  const changed=knownPointerDevice(owner.pointerType)&&knownPointerDevice(e.pointerType)&&owner.pointerType!==e.pointerType;
+  const released=(e.pointerType==="mouse"||e.pointerType==="pen")&&Number.isSafeInteger(e.buttons)&&e.buttons>=0&&(e.buttons&1)===0;
+  if(changed||released)touch.delete(e.pointerId);
+ };
  // A new primary down proves an earlier lifetime of the same pointer ended.
  // Release only its continuous hold; already captured attacks stay queued.
  on(window,"pointerdown",e=>{
-  if(accepting()&&e.button===0&&e.buttons===1)touch.delete(e.pointerId);
+  if(!accepting())return;
+  if(e.button===0&&e.buttons===1)touch.delete(e.pointerId);
+  else retireObservedPointer(e);
  },{capture:true});
  on(root,"pointerdown",e=>{
   if(!accepting())return;
@@ -208,7 +218,7 @@ export function arenaControls(root,active,onPress=null){
  // Mouse and pen may release the initiating contact outside the window.
  // Reentry can report the released button before any pointermove is delivered.
  for(const event of ["pointermove","pointerover"])on(window,event,e=>{
-  if((e.pointerType==="mouse"||e.pointerType==="pen")&&(e.buttons&1)===0)releasePointer(e);
+  if(touch.has(e.pointerId)&&accepting())retireObservedPointer(e);
  },{capture:true});
  function poll(){
   const pad=readPad();
