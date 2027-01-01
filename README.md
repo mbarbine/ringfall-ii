@@ -354,7 +354,7 @@ The daily card rotates at UTC midnight. Earn a star for reaching the hit target,
 
 ## Online wrestling and shared creations
 
-- **Private rooms on main** support two to six people, including the host. Choose **Play with friends → Room size**, select the wrestlers if desired and share the same guest link with everyone. The match opens when all seats are filled. Use the same updated game build on every device. The new sizes require a compatible client and Worker.
+- **Private rooms on main** support two to six people, including the host. Choose **Play with friends → Room size**, select the wrestlers if desired and share the same guest link with everyone. The match opens when all seats are filled. Use the same updated game build on every device. The new sizes require a compatible client and Worker. [Browser timing and physical phone checks remain open](ROADMAP.md#local-results-and-remaining-checks).
 - **Two players** wrestle one on one. **Three or five players** enter a battle royal. **Four or six players** wrestle in teams of two or three. Everyone fights at once. The host leads red and guests alternate blue and red in join order. A teammate can save a pin or assist a grapple.
 - **Rematches** require a vote from every player within 90 seconds of a normal result. Private room sizes do not change ranked singles.
 - **A lost connection** pauses play. The tab automatically tries to reclaim its seat within 12 seconds. Keep the tab open. Leaving ends a singles or team match by forfeit and a battle royal as a no contest. Switching tabs preserves the seat. Reloading loses its temporary ticket.

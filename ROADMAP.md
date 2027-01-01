@@ -14,7 +14,18 @@ Source on main supports private rooms of two through six players. Ranked play st
 - Set `FRWF_ROOM_TRIOS_PRESENTATION=1` to additionally test six rendered arenas. Three keyboard and three emulated touch players must each send one attack, observe the matching server decision, display at least two attack frames and return to ready. The browser queue, capture-to-dispatch interval and observed start must each be within 100 ms. The test reports each seat separately.
 - Run `node tools/room-broadcast-benchmark.mjs` to compare packet preparation and serialization against independent per-viewer projection. The benchmark verifies identical packets before reporting timings. It excludes connection latency and GPU work.
 
-**Qualification remains open.** Six local browser contexts sharing software graphics showed delayed touch delivery and missed attack frames. Verify input latency, visible motion and recovery on independent hardware, including a physical phone. Production deployment remains with the owner.
+### Local results and remaining checks
+
+The five-minute local run used the Worker, socket client and test from `ca3d9442f41891eecf5fa52d14ac387a28ddb2c1`. All 47 checks passed, including the rematch. The browser entry point and stylesheet differed from that revision and were outside this test. All 24 six-player attacks started. The 95th percentile from sending the command to receiving the server decision was 75 ms on loopback. This excludes device input and rendering.
+
+On `0fc6e82c7142b72584cd882af071540d65412cfc`, 4,177 focused tests passed. Both graphics checks below ran in Chromium with shared software rendering.
+
+| Check | What passed | What failed |
+| --- | --- | --- |
+| Six players, Performance graphics | Each player sent one command, received one matching start and returned to ready. Dispatch took under 1 ms after capture. | All six observed starts exceeded 100 ms. Two touch players recorded only one attack frame each. |
+| Desktop host and emulated phone, Cinema graphics | The host's punch started after the guest joined. The final trace recorded five attack frames and recovery. | The 15-second recovery check timed out. The guest attack was never reached. |
+
+**Qualification remains open.** Repeat on independent, hardware-accelerated devices including a physical phone. Check both host directions, input latency, motion and recovery. Production deployment remains with the owner.
 
 ## Current state — December 29, 2026
 
