@@ -74,7 +74,7 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
     return unavailable;
   };
   const check=()=>{if(expired())throw Error('Replay retention has expired');};
-  check();verifyReplayStart(admitted,match);
+  check();verifyReplayStart(admitted,match);check();
   let nextTick=0,awaiting=false,closed=false;
   const requireSequence=valid=>{
     if(!valid){closed=true;throw Error('Replay authority sequence mismatch');}
@@ -89,8 +89,8 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
       check();requireSequence(!closed&&awaiting&&priorTick===nextTick);
       try{
         const finished=verifyReplayStep(admitted,game,nextTick);
-        // Terminal authority verification may cross the original retention deadline.
-        if(finished)check();
+        // Every authority verification may cross the original retention deadline.
+        check();
         nextTick++;awaiting=false;closed=finished;return finished;
       }catch(error){closed=true;throw error;}
     },
