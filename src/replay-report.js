@@ -17,6 +17,11 @@ const text = (value,max) => typeof value==="string" && value.length<=max && !/[\
 const fields = (value,keys) => !!value && typeof value==="object" && !Array.isArray(value) &&
   keys.split(" ").every(k=>Object.hasOwn(value,k)) &&
   Object.keys(value).length===keys.split(" ").length;
+// Sparse or inherited array slots must not become missing evidence on JSON serialization.
+function everyOwnSlot(values,predicate){
+  for(let i=0;i<values.length;i++)if(!Object.hasOwn(values,i)||!predicate(values[i],i))return false;
+  return true;
+}
 export function capturePlan({tick,angle,start,end},expanded) {
   const views=[{tick,angle:angles[angle]}];
   if(expanded){
@@ -61,13 +66,13 @@ export function validReport(r,now=Date.now()){
     !(r.build==="unknown"||typeof r.build==="string"&&/^[a-f0-9]{40}$/.test(r.build))||
     ![r.rules,r.tick,r.impact].every(integer)||![r.venue,r.mode,r.scene,r.quality,r.move,r.event,r.outcome,r.highlightOutcome].every(word)||
     ![r.online,r.reduced,r.blood].every(v=>typeof v==="boolean")||
-    !Array.isArray(r.actors)||!r.actors.length||r.actors.length>16||!r.actors.every(word)||
+    !Array.isArray(r.actors)||!r.actors.length||r.actors.length>16||!everyOwnSlot(r.actors,word)||
     !text(r.highlight,96)||!text(r.note,240)||!angles.includes(r.angle)||
     !(r.rating===null||Number.isFinite(r.rating)&&r.rating>=0&&r.rating<=10&&Number.isInteger(r.rating*2))||
     !Array.isArray(r.tags)||!r.tags.length||r.tags.length>Object.keys(labels).length||
-    new Set(r.tags).size!==r.tags.length||!r.tags.every(t=>word(t)&&Object.hasOwn(labels,t))||
+    new Set(r.tags).size!==r.tags.length||!everyOwnSlot(r.tags,t=>word(t)&&Object.hasOwn(labels,t))||
     (r.tags.includes("retest")&&r.tags.length!==1)||
-    !Array.isArray(r.contacts)||r.contacts.length>6||!r.contacts.every(c=>
+    !Array.isArray(r.contacts)||r.contacts.length>6||!everyOwnSlot(r.contacts,c=>
       fields(c,"tick type move outcome attacker defender")&&integer(c.tick)&&c.tick<=r.tick&&c.tick>=r.tick-5&&
       [c.type,c.move,c.outcome].every(word)&&[c.attacker,c.defender].every(n=>n===null||integer(n)&&n<16))||
     !Array.isArray(r.views)||!r.views.length||r.views.length>7)return false;
@@ -77,12 +82,12 @@ export function validReport(r,now=Date.now()){
       [le.type,le.move,le.outcome].every(word)))return false;
   }
   const seen=new Set();
-  return r.views.every((v,i)=>{
+  return everyOwnSlot(r.views,(v,i)=>{
     if(!fields(v,"tick angle image width height camera landmarks")||!integer(v.tick)||!angles.includes(v.angle)||
       !integer(v.width)||!integer(v.height)||Math.min(v.width,v.height)<1||Math.max(v.width,v.height)>1280||
       !Array.isArray(v.landmarks)||v.landmarks.length>(r.online?0:r.actors.length)||
-      !v.landmarks.every(row=>Array.isArray(row)&&row.length===36&&row.every(Number.isFinite))||
-      !Array.isArray(v.camera)||v.camera.length!==8||!v.camera.every(Number.isFinite)||
+      !everyOwnSlot(v.landmarks,row=>Array.isArray(row)&&row.length===36&&everyOwnSlot(row,Number.isFinite))||
+      !Array.isArray(v.camera)||v.camera.length!==8||!everyOwnSlot(v.camera,Number.isFinite)||
       typeof v.image!=="string"||v.image.length<128||v.image.length>132000||
       !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(v.image)||
       (!i&&(v.tick!==r.tick||v.angle!==r.angle))||Math.abs(v.tick-r.tick)>1||
