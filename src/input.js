@@ -103,13 +103,14 @@ export class Input {
     this.lastEdgeAt = null;
     this.active = active;
     this.rules = rules;
-    const {stick,reset,markSampled} = bindStick(document.getElementById("stick"),active,onAim,flick=>{
+    const {stick,reset,retireUnavailable,markSampled} = bindStick(document.getElementById("stick"),active,onAim,flick=>{
       this.touchFlick=flick && this.rules()>=39 ? {...flick,at:performance.now()} : null;
       if(this.touchFlick && this.onPress)queueMicrotask(this.onPress);
     });
     this.markStickSampled=markSampled;
     this.stick = stick;
     this.resetStick = reset;
+    this.retireStick = retireUnavailable;
     const tray = document.getElementById("moves-tray");
     const more = document.getElementById("more-moves");
     this.openTray = open => {
@@ -552,13 +553,18 @@ export class Input {
     // A chord can end while the pause menu or a different tab has focus.
     if (modern ? !pad || buttons[5]?.pressed===false : !buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
-      // A closed gameplay gate retires physical keyboard ownership. Reopening
-      // it must not restore steering or modifiers from a previous input epoch.
-      if(modern)this.held.clear();
+      // A closed gameplay gate ends keyboard and pointer ownership together.
+      // A reopened gate must require a fresh physical contact for modifiers.
+      if(modern){
+        this.held.clear();
+        for(const {element} of this.touches?.values()??[])element.classList.remove("held");
+        this.touches?.clear();
+      }
       this.moveCapture=this.touchFlick=this.padFlick=null;
       discardCaptures(this,"input-inactive");
       this.guardTap = 0;
       this.clickGuard = false;
+      if(modern)this.retireStick?.();
     }
     // A timer poll only needs button edges and unsampled stick motion.
     // Avoid constructing keyboard/touch controls 125 times/s without a pad.

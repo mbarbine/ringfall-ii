@@ -112,7 +112,13 @@ export function bindStick(el, active, onAim, onFlick) {
   // Pointer and Touch identifiers are different namespaces. Correlate only
   // an unambiguous initiating contact; otherwise retain the target fallback.
   window.addEventListener("touchstart",e=>{
-    if(retireUnavailable() || !pendingTouch)return;
+    if(retireUnavailable())return;
+    // A subsequent complete touchstart can prove an identified contact ended
+    // even if its release was lost. A changed identifier is a new lifetime.
+    if(pointerType==="touch" && touchIdentifier!==undefined && e.touches && e.changedTouches &&
+       (!Array.from(e.touches).some(t=>t.identifier===touchIdentifier) ||
+        Array.from(e.changedTouches).some(t=>t.identifier===touchIdentifier))){reset();return;}
+    if(!pendingTouch)return;
     const {target,x,y}=pendingTouch;
     pendingTouch=undefined;
     // A later touch at the same coordinates is not proof of identity.
@@ -137,5 +143,5 @@ export function bindStick(el, active, onAim, onFlick) {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") reset();
   });
-  return {stick,reset,markSampled(){if(stick.x||stick.z)sampled=true;}};
+  return {stick,reset,retireUnavailable,markSampled(){if(stick.x||stick.z)sampled=true;}};
 }
