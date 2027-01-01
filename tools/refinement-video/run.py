@@ -118,16 +118,29 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
         raise ValueError("Output must not contain or overwrite its inputs.")
     if native_repo is not None and out.is_relative_to(native_repo.resolve()):
         raise ValueError("Private generated evidence must be outside the Git repository.")
-    original = verify_reference(reference, source, check_deadline=check_deadline)
+    reference_observations = {}
+    original = verify_reference(reference, source, check_deadline=check_deadline,
+                                _observed=reference_observations)
     expires = original["private_raw_reference_delete_no_later_than_utc"]
-    check_deadline(expires)
 
-    def live_read(reader, *args):
+    def check_reference_evidence():
+        # Retain the original reference-only scope and source observations across
+        # fingerprinting, tool probes, stage execution and publication.
+        check_deadline(expires)
+        try:
+            verify_inventory_identity(reference_observations)
+        except ValueError as error:
+            raise ValueError("Previously verified reference evidence changed.") from error
+        check_deadline(expires)
+
+    check_reference_evidence()
+
+    def live_read(reader, *args, **kwargs):
         # Fingerprinting can be expensive; do not start another input read
         # or create a job after the original private-data deadline.
-        check_deadline(expires)
-        value = reader(*args)
-        check_deadline(expires)
+        check_reference_evidence()
+        value = reader(*args, **kwargs)
+        check_reference_evidence()
         return value
 
     if (native_repo is None) != (native_manifest is None):
@@ -160,7 +173,17 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             raise ValueError("Support assumptions refer to unknown clips.")
     directory = Path(__file__).parent
     code = {p.name: live_read(digest, p) for p in sorted(directory.iterdir()) if p.suffix in {".py", ".mjs", ".html"}}
-    inputs = {"source_sha256": live_read(digest, source), "reference_files": live_read(inventory, reference),
+    source_sha256 = live_read(digest, source)
+    if source_sha256 != original["source"]["sha256"]:
+        raise ValueError("Previously verified reference evidence changed.")
+    inventory_observations = {}
+    reference_files = live_read(inventory, reference, _observed=inventory_observations)
+    # Keep the original validated identities; extend coverage to all other
+    # fingerprinted reference bytes without replacing the earlier observations.
+    for observed_path, info in inventory_observations.items():
+        reference_observations.setdefault(observed_path, info)
+    check_reference_evidence()
+    inputs = {"source_sha256": source_sha256, "reference_files": reference_files,
               "baseline_sha256": live_read(digest, baseline), "code": code, "expires_at": expires,
               "render_media": render_media, "profiles": profiles,
               "support_hints": support_hints,
@@ -182,7 +205,7 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
     fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
         os.close(fd)
-        check_deadline(expires)
+        check_reference_evidence()
         occupied = any(entry != lock for entry in out.iterdir())
         if occupied:
             if not resume or not path.is_file():
@@ -219,11 +242,11 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
     def check_stage_evidence():
         # Bind job completion to all earlier stage observations without hashing
         # the private artifact bytes again. This is not an atomic snapshot.
-        check_deadline(expires)
+        check_reference_evidence()
         for observed in observed_stages:
             check_deadline(expires)
             verify_inventory_identity(observed)
-        check_deadline(expires)
+        check_reference_evidence()
 
     def stage(name: str, action):
         nonlocal active_stage

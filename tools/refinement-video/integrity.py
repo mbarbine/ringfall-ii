@@ -188,10 +188,12 @@ def deadline_guard(check=None):
     return check_deadline
 
 
-def verify_reference(reference: Path, source: Path, *, check_deadline=None) -> dict:
+def verify_reference(reference: Path, source: Path, *, check_deadline=None,
+                     _observed: dict[Path, os.stat_result] | None = None) -> dict:
     if check_deadline is None:
         check_deadline = deadline_guard()
     inspected: dict[Path, tuple[int, int, int, int, int]] = {}
+    observations: dict[Path, os.stat_result] = {}
 
     def observe(path: Path) -> Path:
         try:
@@ -201,6 +203,7 @@ def verify_reference(reference: Path, source: Path, *, check_deadline=None) -> d
         identity = _file_identity(info)
         if not stat.S_ISREG(info.st_mode) or inspected.setdefault(path, identity) != identity:
             raise ValueError("Reference artifact changed during verification.")
+        observations.setdefault(path, info)
         return path
 
     directories: dict[Path, tuple[int, int, int, int, int]] = {}
@@ -209,6 +212,7 @@ def verify_reference(reference: Path, source: Path, *, check_deadline=None) -> d
         identity = _file_identity(info)
         if not stat.S_ISDIR(info.st_mode) or directories.setdefault(path, identity) != identity:
             raise ValueError("Reference directory changed during verification.")
+        observations.setdefault(path, info)
 
     def artifact(relative: str, *, optional: bool = False) -> Path | None:
         return _reference_artifact(reference, relative, optional=optional, observe_directory=observe_directory)
@@ -253,6 +257,8 @@ def verify_reference(reference: Path, source: Path, *, check_deadline=None) -> d
     except OSError as error:
         raise ValueError("Reference directory changed during verification.") from error
     check_deadline(deadline)
+    if _observed is not None:
+        _observed.update(observations)
     return manifest
 
 
