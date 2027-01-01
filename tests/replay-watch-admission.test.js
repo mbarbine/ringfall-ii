@@ -14,7 +14,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture({write=null,get=async()=>tape,screen='desk'}={}){
   const reads=[],plays=[],overlays=[],message={textContent:''};let refreshed=0,synced=0;
-  const context={epoch:1,resultWrite:write,screen,replayLibrary:{get:id=>{reads.push(id);return get(id);}},
+  const context={epoch:1,retainedReplayRequest:0,resultWrite:write,screen,replayLibrary:{get:id=>{reads.push(id);return get(id);}},
     play:(...args)=>{plays.push(args);return Promise.resolve();},overlay:(...args)=>overlays.push(args),leave(){},
     syncReplayButton(){synced++;},refreshLastReplay(){refreshed++;},$:()=>message};
   const watch=runInNewContext(entry+'\nwatchRetainedReplay',context);

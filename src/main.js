@@ -322,7 +322,7 @@ function refreshLastReplay(){
   });
   return replayRefresh;
 }
-let resultWrite=null;
+let resultWrite=null,retainedReplayRequest=0;
 function saveLocalReplay(game){
   const capture=replayCapture;replayCapture=null;
   if(!capture)return null;
@@ -340,17 +340,17 @@ function saveLocalReplay(game){
 }
 async function watchRetainedReplay(id){
   if(!id)return;
-  const token=epoch;
+  const token=epoch,request=++retainedReplayRequest;
   // The result button is available before its private recording has settled.
   // Wait only for that recording; a failed write may still leave a fallback.
   const ready=resultWrite?.id===id?resultWrite.ready:null;
   if(ready){
     try{await ready;}catch{/* Availability is decided by the subsequent read. */}
-    if(token!==epoch)return;
+    if(token!==epoch||request!==retainedReplayRequest)return;
   }
   let tape;
   try{tape=await replayLibrary.get(id);}catch{/* Show the ordinary unavailable state. */}
-  if(token!==epoch)return;
+  if(token!==epoch||request!==retainedReplayRequest)return;
   if(!tape){
     syncReplayButton();void refreshLastReplay();
     if(screen==="desk")$("setup-message").textContent="That replay has expired or is unavailable.";
@@ -360,17 +360,17 @@ async function watchRetainedReplay(id){
   void play(tape.options,tape);
 }
 async function reviewRetainedMotion(id,at=null,ready=null){
-  const token=epoch,back=restoreOverlay;
+  const token=epoch,request=++retainedReplayRequest,back=restoreOverlay;
   const unavailable=message=>{
-    if(token!==epoch)return;
+    if(token!==epoch||request!==retainedReplayRequest)return;
     overlay("Motion Lab","Review unavailable",message,
       [...(back?[["Back to result",back]]:[]),["Match desk",leave]]);
   };
   try{
     if(ready)await ready;
-    if(token!==epoch)return;
+    if(token!==epoch||request!==retainedReplayRequest)return;
     const tape=await replayLibrary.get(id);
-    if(token!==epoch)return;
+    if(token!==epoch||request!==retainedReplayRequest)return;
     if(!tape||tape.kind!=="command-replay"||tape.schema!==1||tape.v!==39||tape.options.mode!=="singles"||tape.options.ids.length!==2){
       unavailable("This review needs an unexpired recording of a two-fighter singles bout.");
       return;
@@ -378,7 +378,7 @@ async function reviewRetainedMotion(id,at=null,ready=null){
     // A separate page cannot read this tab's memory-only fallback. Persist the
     // same validated tape without changing its identity or retention deadline.
     const stored=await replayLibrary.save(tape);
-    if(token!==epoch)return;
+    if(token!==epoch||request!==retainedReplayRequest)return;
     if(!stored.durable){
       unavailable("The recording could not be retained for Motion Lab. Return to the result to check whether its local replay is still available.");
       return;
