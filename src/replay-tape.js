@@ -7,6 +7,11 @@ const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const integer=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x);
 const clone=x=>JSON.parse(JSON.stringify(x));
+// IndexedDB and structuredClone preserve holes that array predicates skip.
+function everyOwnSlot(values,predicate){
+  for(let i=0;i<values.length;i++)if(!Object.hasOwn(values,i)||!predicate(values[i]))return false;
+  return true;
+}
 function canonical(x){
   if(Array.isArray(x))return x.map(v=>v===undefined?null:canonical(v));
   if(object(x))return Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>[k,canonical(x[k])]));
@@ -91,7 +96,7 @@ function validModernCommand(command){
 }
 export function validateReplayTape(tape,maxRules=Number.MAX_SAFE_INTEGER){
   if(!object(tape)||!integer(tape.v,1,maxRules)||!object(tape.options)||!Array.isArray(tape.options.ids)||
-    tape.options.ids.length<2||tape.options.ids.length>4||tape.options.ids.some(id=>typeof id!=='string'||!id.length||id.length>96)||
+    tape.options.ids.length<2||tape.options.ids.length>4||!everyOwnSlot(tape.options.ids,id=>typeof id==='string'&&id.length>0&&id.length<=96)||
     !Array.isArray(tape.changes)||tape.changes.length>MAX_REPLAY_TICKS)throw Error('Invalid replay header');
   const modern=tape.schema===1&&tape.kind==='command-replay',retained=tape.schema===1;
   if(tape.schema!==undefined&&(!retained||!['command-replay','legacy-replay'].includes(tape.kind)))throw Error('Unsupported replay format');
@@ -99,7 +104,7 @@ export function validateReplayTape(tape,maxRules=Number.MAX_SAFE_INTEGER){
     tape.expiresAt!==tape.createdAt+REPLAY_RETENTION_MS||!Array.isArray(tape.highlights)||tape.highlights.length>18))throw Error('Invalid replay retention');
   if(modern&&(!integer(tape.through,1,MAX_REPLAY_TICKS)||tape.options.rules!==tape.v||!integer(tape.options.seed,0,0xffffffff)||
     typeof tape.initial!=='string'||typeof tape.terminal!=='string'||!object(tape.result)||typeof tape.result.method!=='string'||
-    !integer(tape.result.tick,0,tape.through)||tape.highlights.some(m=>!validMark(m,tape.through))))throw Error('Invalid replay checkpoint');
+    !integer(tape.result.tick,0,tape.through)||!everyOwnSlot(tape.highlights,m=>validMark(m,tape.through))))throw Error('Invalid replay checkpoint');
   if(retained&&!modern&&tape.highlights.length)throw Error('Legacy highlights have no verified bound');
   let prior=-1;
   for(const row of tape.changes){
