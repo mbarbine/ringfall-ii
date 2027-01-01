@@ -19,21 +19,33 @@ export function createReplayRetentionScheduler(store, {
     nextAt = null;
     if (old !== null) clearTimer(old);
   }
-  function arm(at, delay) {
-    const token = generation;
-    timerConsumed = false;
+  function arm(at, delay, replace = false) {
+    const previousGeneration = generation, previous = timer;
+    const token = replace ? previousGeneration + 1 : previousGeneration;
+    let installed = false, consumed = false;
+    if (!replace) timerConsumed = false;
     const handle = setTimer(() => {
+      // Until registration succeeds, a new callback must not invalidate the fallback.
+      if (!installed) { consumed = true; return; }
       if (!running || token !== generation) return;
-      // A one-shot delivered during refresh cannot be serviced recursively.
       if (refreshing) { timerConsumed = true; return; }
       refresh();
     }, delay);
     if (handle === null || handle === undefined) throw Error('Timer not scheduled');
-    // A synchronous lifecycle hook may stop the scheduler before registration returns.
-    if (!running || token !== generation) { clearTimer(handle); return false; }
+    if (!running || previousGeneration !== generation) { clearTimer(handle); return false; }
+    if (consumed) {
+      if (!replace) timerConsumed = true;
+      clearTimer(handle);
+      throw Error('Timer consumed during registration');
+    }
+    if (replace) generation = token;
     timer = handle;
     nextAt = at === null ? null : at + delay;
-    if (timerConsumed) { disarm(); throw Error('Timer consumed during registration'); }
+    installed = true;
+    timerConsumed = false;
+    // Commit the replacement before retiring the previous timer. A failed
+    // registration leaves the previously scheduled callback live.
+    if (replace && previous !== null) clearTimer(previous);
     return true;
   }
   function reportFailure(code) {
@@ -120,7 +132,21 @@ export function createReplayRetentionScheduler(store, {
             retryDelay = Math.min(retryDelay, retryAt === undefined || knownDeadline <= retryAt ? 1000 : knownDeadline - retryAt);
           }
         }
-        if (running && arm(null, retryDelay) && retryAt !== undefined && retryAt < knownDeadline) {
+        let armed = false;
+        if (running) {
+          try { armed = arm(null, retryDelay); }
+          catch {
+            // No viable first retry exists. Attempt one bounded replacement,
+            // accounting for time spent in the failed registration.
+            if (!running) return false;
+            if (knownDeadline !== null) {
+              try { retryAt = readClock(); } catch { retryAt = undefined; }
+              retryDelay = Math.min(retryDelay, retryAt === undefined || knownDeadline <= retryAt ? 1000 : knownDeadline - retryAt);
+            }
+            if (running) armed = arm(null, retryDelay);
+          }
+        }
+        if (armed && retryAt !== undefined && retryAt < knownDeadline) {
           // Retry registration can consume the remaining retention window too.
           // Make at most one corrective registration; never replace an already
           // overdue wake with another full delay. Readiness remains false.
@@ -131,8 +157,15 @@ export function createReplayRetentionScheduler(store, {
             if (running) arm(null, 1);
           } else if (running && armedAt !== undefined && armedAt + retryDelay > knownDeadline &&
               armedAt + (armedAt - retryAt) + 1 <= knownDeadline) {
-            disarm();
-            if (running) arm(null, 1);
+            try { arm(null, 1, true); }
+            catch {
+              // If the fallback fired during the attempted replacement, it
+              // cannot service the retry; make one bounded recovery attempt.
+              if (running && timerConsumed) {
+                disarm();
+                if (running) arm(null, 1);
+              }
+            }
           }
         }
       } catch {
