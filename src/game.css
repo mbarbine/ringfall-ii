@@ -1790,3 +1790,40 @@ dialog p {
   #overlay.match-result #overlay-text {order:1}
   #game #overlay.match-result h2 {font-size:22px}
 }
+
+/* Extra corners share the existing two-column HUD and leave the mat visible. */
+#tag-field:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+}
+#tag-field > div {min-width:0}
+#fighters-hud:has(.fighter-ui:nth-child(5)) {
+  row-gap:5px;
+  align-items:start;
+}
+#fighters-hud:has(.fighter-ui:nth-child(5)) .fighter-ui h3 {
+  font-size:clamp(12px,1.4vw,16px);
+  margin:0 0 3px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#fighters-hud:has(.fighter-ui:nth-child(5)) .fighter-ui .fighter-stats {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+#fighters-hud:has(.fighter-ui:nth-child(5)) .your-seat h3 {color:var(--gold)}
+@media (max-width:750px),(pointer:coarse) {
+  #fighters-hud:has(.fighter-ui:nth-child(5)) .live-score {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+  #game:has(.fighter-ui:nth-child(5)) #match-calls {top:calc(var(--top) + 112px)}
+}

@@ -1,5 +1,6 @@
 // src/desk-navigation.js
 // Keep the first decision short while retaining every booking and recovery route.
+import {roomFormat} from "./room-formats.js";
 import {preservesIPv4Authority} from "./desk-launch-authority.js";
 const roomCode=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -85,7 +86,7 @@ export function installDeskNavigation({document,window,navigator,onHost,onJoin,o
   const open=()=>{
     if(disposed||panel.open)return;
     get("friends-status").textContent="";
-    get("friend-kind").value=roomKind()==="online-tag"?"online-tag":"online";
+    get("friend-kind").value=roomFormat(roomKind())?.kind??"online";
     refreshSelection();
     panel.showModal();
   };

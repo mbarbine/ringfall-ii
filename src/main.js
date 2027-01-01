@@ -178,6 +178,7 @@ import {createLocalReplayCapture,createLocalReplayPlayback} from "./local-replay
 import {HighlightDesk,makeHighlightClip} from "./highlight-desk.js";
 import {createReplayLibrary,indexedReplayStore} from "./replay-library.js";
 import {validateReplayTape,replayAvailable,replayDescriptor} from "./replay-tape.js";
+import {roomFormats,roomFormat,roomBySize} from "./room-formats.js";
 import {joinRoom,ladder} from "./rooms.js";
 import {directRoute} from "./direct-routes.js";
 import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
@@ -779,12 +780,15 @@ function option(select, val, label) {
 const customs = new Map();
 const selectedDesign = (key) => Object.hasOwn(royals,$(key).value)?royals[$(key).value]:customs.get($(key).value) ?? null;
 const selectedBase = (key) => selectedDesign(key)?.base ?? $(key).value;
+const seatFields=["player","opponent","partner","rival-partner","third-red","third-blue"];
 function fillRoster() {
   for (const [id, fallback] of [
     ["player", "king"],
     ["opponent", "queen"],
     ["partner", "sonny"],
     ["rival-partner", "mondo"],
+    ["third-red", "steve"],
+    ["third-blue", "nova"],
   ]) {
     const select = $(id),
       value = select.value || fallback;
@@ -848,7 +852,11 @@ function updateCard() {
   if (mode==="singles" || mode==="online")
     $("setup-message").textContent = $("format").value==="standard" ?
       "Opening 30s · No finishes. Above 50 HP, wrestlers can power out of pins and holds." : "";
-  if(mode==="online-tag")$("setup-message").textContent="Guests join as the opposing captain, your partner, then the opposing partner.";
+  const room=roomFormat(mode);
+  if(room?.mode==="tag")$("setup-message").textContent=
+    "You lead red. Guests alternate blue and red in join order. First pin or knockout wins.";
+  if(room?.mode==="royale")$("setup-message").textContent=
+    "Everyone fights for themselves. The last wrestler standing wins.";
   if(mode==="ranked")$("setup-message").textContent="FRWF Arena · Standard builds · Your rating belongs to this browser.";
   if(mode==="season")$("setup-message").textContent=seasonLine(readSeason(seasons[$("player").value]));
   if (mode === "circuit") {
@@ -887,11 +895,22 @@ function setMode(value) {
   if (value === "brawl" && venues[$("venue").value]?.ring)
     $("venue").value = "backstage";
   if (value === "walk") $("venue").value = "dome";
+  const room=roomFormat(mode);
+  const activeMode=room?(room.mode==="tag"?"online-tag":"online"):mode;
   document.querySelectorAll("[data-mode]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.mode === mode);
-    b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    b.classList.toggle("active", b.dataset.mode === activeMode);
+    b.setAttribute("aria-pressed", String(b.dataset.mode === activeMode));
   });
-  $("tag-field").hidden=!["tag","online-tag"].includes(mode);
+  $("room-size-field").hidden=!room;
+  if(room)$("room-size").value=mode;
+  const count=room?.size??(mode==="tag"?4:2);
+  $("tag-field").hidden=count<=2;
+  const labels=["Your partner","Opposing partner","Your second partner","Opposing second partner"];
+  seatFields.slice(2).forEach((field,i)=>{
+    const group=$(field).parentElement;
+    group.hidden=i+2>=count;
+    group.querySelector("label").textContent=room?.mode==="royale"?"Player "+(i+3):labels[i];
+  });
   $("format-field").hidden = !["singles", "online"].includes(mode);
   $("drill-field").hidden = mode !== "training";
   $("discipline-field").hidden=!["singles","brawl","tag","royale"].includes(mode);
@@ -916,7 +935,7 @@ function setMode(value) {
       ground: "Enter showground →",
       walk: "Walk the arena →",
       online:"Create private room →","online-tag":"Open four-player room →",ranked:"Find ranked match →",season:"Choose booking →",
-    }[mode] ?? "Enter the ring →";
+    }[mode] ?? (room?"Open "+room.size+"-player room →":"Enter the ring →");
 }
 function updatePlate() {
   const key =
@@ -1308,9 +1327,8 @@ function leave() {
   updateCard();
 }
 function cardCast(value = mode) {
-  const ids = [selectedBase("player"), selectedBase("opponent")];
-  if (value === "tag")
-    ids.push(selectedBase("partner"), selectedBase("rival-partner"));
+  const fields=seatFields.slice(0,roomFormat(value)?.size??(value==="tag"?4:2));
+  const ids=fields.map(selectedBase);
   if (value === "royale")
     ids.push(
       ...roster
@@ -1318,26 +1336,17 @@ function cardCast(value = mode) {
         .slice(0, 2)
         .map((f) => f.id),
     );
-  return {
-    ids,
-    designs: [
-      selectedDesign("player"),
-      selectedDesign("opponent"),
-      ...(value === "tag"
-        ? [selectedDesign("partner"), selectedDesign("rival-partner")]
-        : []),
-    ],
-  };
+  return {ids,designs:fields.map(selectedDesign)};
 }
 function prefetchDesk() {
-  if(deskPrefetch&&screen==="desk")deskPrefetch.request(cardCast(mode==="online-tag"?"tag":mode));
+  if(deskPrefetch&&screen==="desk")deskPrefetch.request(cardCast());
 }
 function card(value = mode) {
   return {
     ...cardCast(value),
     format: value === "brawl" ? "brawl" : $("format").value,
     venue: value === "walk" ? "dome" : $("venue").value,
-    mode: value === "brawl" ? "singles" : value,
+    mode: value === "brawl" ? "singles" : roomFormat(value)?.mode??value,
     ...(!["training","ground"].includes(value)?{adrenaline:{...settings.adrenaline}}:{}),
     ...(["singles","training","brawl"].includes(value)&&settings.movementTuning?{movementTuning:{...settings.movementTuning}}:{}),
     ...($("discipline").value!==""?{discipline:Number($("discipline").value)}:{}),
@@ -1362,7 +1371,7 @@ function hud(m) {
     box.querySelector(".hud-tag").textContent =
       f.slot === seat
         ? "PLAYER " + (seat + 1)
-        : m.options.mode === "online"
+        : ws || m.options.mode === "online"
           ? "PLAYER " + (f.slot + 1)
           : rivalNames[f.cornerStyle]??"CPU " + f.slot;
     if (m.options.mode === "tag")
@@ -2524,7 +2533,7 @@ function finish() {
                 .map(displayName)
                 .join(" & ") + " win"
             : displayName(w) + " wins"
-          : "Time expired";
+          : m.result.method==="No contest"?"A player left":"Time expired";
   const actions = [];
   let resultKicker = replayed ? "REPLAY · FINAL" : m.result.method;
   let scoreNote="";
@@ -3499,7 +3508,7 @@ async function online(existing,pass){
     let code=existing,host=pass;
     if(!code){
       const response=await fetch("/api/rooms",{method:"POST",headers:{"Content-Type":"application/json","x-ringfall-rules":String(currentRules)},
-        body:JSON.stringify(card(mode==="online-tag"?"tag":"online"))});
+        body:JSON.stringify(card(mode))});
       const booking=await response.json().catch(()=>null);
       if(response.status!==201)throw Error(typeof booking?.error==="string"?booking.error:
         "Could not open a private room on the game server.");
@@ -3508,10 +3517,11 @@ async function online(existing,pass){
     if(token!==epoch)return;
     const join=new URL(location.origin+location.pathname);
     join.searchParams.set("room",code);
-    const lobby=(count,total)=>overlay(ranked?"Ranked singles":total===4?"Online Tag · "+count+"/4 joined":"Private room",
-      total===4?"Waiting for teams":"Waiting for opponent",ranked?"Both wrestlers must connect within 30 seconds.":join.href,
+    const roomName=total=>ranked?"Ranked singles":total===4?"Online Tag":total===2?"Private room":roomBySize(total)?.label;
+    const lobby=(count,total)=>overlay(roomName(total)+(total>2?" · "+count+"/"+total+" joined":""),
+      total===2?"Waiting for opponent":roomBySize(total)?.mode==="tag"?"Waiting for teams":"Waiting for players",ranked?"Both wrestlers must connect within 30 seconds.":join.href,
       [...(ranked?[]:[["Copy invite",async()=>{try{await navigator.clipboard.writeText(join.href);$("overlay-kicker").textContent="Invite copied";}catch{$("overlay-text").textContent=join.href;}}]]),["Match desk",leave]]);
-    lobby(1,2);
+    lobby(1,existing?2:roomFormat(mode).size);
     function reconnect(){
       paused=true;suspendCombatLiveness();roomPresentation.reset();input.clear();
       syncFrameCapture();
@@ -3584,7 +3594,7 @@ async function online(existing,pass){
         pwa?.refresh();
         optionalFeedback.reset();
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
-        overlay(ranked?"Ranked singles":capacity===4?"Online Tag":"Private room",
+        overlay(roomName(capacity),
           "Preparing the match","Players connected. Loading the arena and wrestlers. Controls activate when the arena is ready.",
           [["Leave match",leave]]);
         const current=()=>token===epoch&&generation===loading&&!active;
@@ -3667,6 +3677,10 @@ async function openArchive() {
 Object.entries(venues).forEach(([id, v]) => option($("venue"), id, v.name));
 disciplines.forEach((name,i)=>option($("discipline"),String(i),name));
 Object.entries(drills).forEach(([id, d]) => option($("drill"), id, d.title));
+for(const {kind,label,size} of roomFormats){
+  for(const id of ["friend-kind","room-size"])option($(id),kind,label+" · "+size+" players");
+}
+$("room-size").onchange=()=>setMode($("room-size").value);
 fillRoster();
 $("drill").value="timing";
 const requestedDrill = new URLSearchParams(location.search).get("drill");
@@ -3676,7 +3690,7 @@ const requestedFormat = new URLSearchParams(location.search).get("format");
 if ([...$("format").options].some(o=>o.value === requestedFormat)) $("format").value = requestedFormat;
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 setMode(
-  modeButtons.some((button) => button.dataset.mode === requestedMode)
+  roomFormat(requestedMode) || modeButtons.some((button) => button.dataset.mode === requestedMode)
     ? requestedMode
     : "singles",
 );
@@ -3689,7 +3703,7 @@ $("player").onchange = $("opponent").onchange = () => {
   updateCard();
   updatePlate();
 };
-$("partner").onchange = $("rival-partner").onchange = prefetchDesk;
+for(const id of seatFields.slice(2))$(id).onchange=prefetchDesk;
 $("format").onchange = updateCard;
 $("venue").onchange = () => {
   updatePlate();
@@ -3736,15 +3750,17 @@ const deskNavigation=installDeskNavigation({
   roomKind:()=>mode,
   describeSelection:kind=>{
     const name=id=>$(id).selectedOptions[0]?.textContent??"";
-    return (kind==="online-tag"?name("player")+" + "+name("partner")+" vs "+name("opponent")+" + "+name("rival-partner"):
-      name("player")+" vs "+name("opponent"))+" · "+(venues[$("venue").value]?.name??"");
+    const room=roomFormat(kind),names=seatFields.slice(0,room.size).map(name);
+    const side=corner=>names.filter((_,i)=>i%2===corner).join(" + ");
+    const cast=room.mode==="tag"?side(0)+" vs "+side(1):names.join(" vs ");
+    return cast+" · "+(venues[$("venue").value]?.name??"");
   },
-  onRoomKind:kind=>deskPrefetch?.request(cardCast(kind==="online-tag"?"tag":"online")),
+  onRoomKind:kind=>deskPrefetch?.request(cardCast(kind)),
   onCustomize:kind=>setMode(kind),
   onHost:kind=>{setMode(kind);void online();},
   onJoin:code=>{void online(code);},
 });
-if(modeButtons.some(button=>button.dataset.mode===requestedMode)||Object.hasOwn(drills,requestedDrill)||
+if(roomFormat(requestedMode)||modeButtons.some(button=>button.dataset.mode===requestedMode)||Object.hasOwn(drills,requestedDrill)||
   [...$("format").options].some(option=>option.value===requestedFormat))deskNavigation.reveal("custom-match");
 
 // A featured booking supplies only normal singles options. Player one
@@ -3773,7 +3789,7 @@ async function loadFeatured(retry=true) {
 }
 loadFeatured().catch(()=>{});
 $("start").onclick = () =>
-  mode==="season"?runSeason():mode==="ranked"?rankedMatch():["online","online-tag"].includes(mode)
+  mode==="season"?runSeason():mode==="ranked"?rankedMatch():roomFormat(mode)
     ? online()
     : mode === "gauntlet"
       ? runGauntlet()

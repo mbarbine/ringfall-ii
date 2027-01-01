@@ -119,10 +119,10 @@
             <span>Walk the arena</span
             ><small>Stroll the floor and ringside · start the match at the ring</small></button
           ><button data-mode="season"><span>Rivalry season</span><small>Choose opponents · win the belt</small></button>
-          <button data-mode="online-tag"><span>Online Tag</span><small>Four players · two teams</small></button>
+          <button data-mode="online-tag"><span>Online Tag</span><small>2 vs 2 or 3 vs 3</small></button>
           <button data-mode="ranked"><span>Ranked singles</span><small>Find a live opponent</small></button>
           <button data-mode="online">
-            <span>Private room</span><small>Invite a second player</small>
+            <span>Private room</span><small>Invite up to five friends</small>
           </button>
         </div>
         <div class="card-grid">
@@ -146,11 +146,15 @@
           <div class="card-options">
             <label for="venue">Venue</label
             ><select id="venue"></select>
+            <div id="room-size-field" hidden>
+              <label for="room-size">Private room size</label>
+              <select id="room-size"></select>
+            </div>
             <div id="tag-field" hidden>
-              <label for="partner">Your partner</label
-              ><select id="partner"></select>
-              <label for="rival-partner">Opposing partner</label
-              ><select id="rival-partner"></select>
+              <div><label for="partner">Your partner</label><select id="partner"></select></div>
+              <div><label for="rival-partner">Opposing partner</label><select id="rival-partner"></select></div>
+              <div hidden><label for="third-red">Your second partner</label><select id="third-red"></select></div>
+              <div hidden><label for="third-blue">Opposing second partner</label><select id="third-blue"></select></div>
             </div>
             <div id="format-field">
               <label for="format">Match rules</label
@@ -229,7 +233,7 @@
       <p id="friends-description">Create a private room and send the invite, or join a friend’s room.</p>
       <form id="friend-host-form">
         <label for="friend-kind">Room size</label>
-        <select id="friend-kind"><option value="online">One on one · 2 players</option><option value="online-tag">Tornado Tag · 4 players</option></select>
+        <select id="friend-kind"></select>
         <p id="friends-selection"></p>
         <button type="submit" class="primary" id="friend-host">Create room <b aria-hidden="true">→</b></button>
         <button type="button" id="friend-customize">Choose wrestlers &amp; match options</button>
