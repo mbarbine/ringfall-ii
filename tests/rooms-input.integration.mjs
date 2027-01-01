@@ -160,7 +160,7 @@ async function connect(code,host,name,onStart) {
     owner.transport=joinRoom({code,host,onMessage,onLost:retrying=>{
       const client=owner.current;
       client.events.push({type:'client-connection-lost',retrying,at:Date.now(),cleanup:cleaning});
-      if(!cleaning&&(!client.expectedClose||!retrying))client.failure=Error(name+' could not retain its expected connection');
+      if(!cleaning&&client.expectedClose!==(retrying?'resume':'finish'))client.failure=Error(name+' could not retain its expected connection');
     }});
   } finally {openingOwner=null;}
   await until(()=>owner.transport.readyState===NetworkWebSocket.OPEN,name+' socket admission');
@@ -218,7 +218,21 @@ async function checkPrivateRooms(){
     await Promise.all(seats.map((c,i)=>started(c,1,action(i))));
     await until(()=>seats.every(c=>c.latest.players.every(f=>f.inputReceipts.some(r=>
       r.pressId===1&&r.status==='started'))),'all projected attacks');
-    if(size!==6)continue;
+    if(size!==6){
+      // End smaller bookings explicitly. No background rooms should compete
+      // for the clock during a long six-player run.
+      for(const c of seats)c.expectedClose='finish';
+      seats.at(-1).owner.transport.close();
+      await until(()=>seats.every(c=>c.closed),'private room close');
+      const expected=mode==='royale'?{method:'No contest',winner:null}:{method:'Forfeit',winner:2,team:0};
+      for(const c of seats.slice(0,-1)){
+        assert.equal(c.latest.phase,'result');
+        assert.deepEqual(c.latest.result,{...expected,tick:c.latest.tick});
+        assert.equal(c.owner.attempts,1);
+      }
+      receipt.checks.push({name:size+' players agree on '+expected.method,status:'passed'});
+      continue;
+    }
     const rejected=await new Promise((resolve,reject)=>{
       const extra=new NetworkWebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code+
         '?v=4&maxPlayers=6&rules='+currentRules,{origin,handshakeTimeout:5000});
@@ -229,7 +243,7 @@ async function checkPrivateRooms(){
     assert.equal(rejected,403);
     await until(()=>seats.every(c=>c.latest.players.every(f=>f.mode==='ready')),'first recovery');
     const last=seats[5],first=seats[0];
-    last.expectedClose=true;
+    last.expectedClose='resume';
     last.socket.close(4001,'Fixture interruption');
     await until(()=>first.events.some(e=>e.type==='connection'&&e.waiting===1),'sixth seat pause');
     const tick=first.latest.tick;
@@ -238,7 +252,7 @@ async function checkPrivateRooms(){
     await until(()=>replacement.starts===1 && seats.slice(0,5).every(c=>
       c.events.some(e=>e.type==='connection'&&e.waiting===0)),'replacement start');
     assert.equal(replacement.seat,5);
-    assert.notEqual(replacement.ticket,last.ticket);
+    assert.ok(replacement.ticket!==last.ticket,'Recovered guest must receive a new ticket');
     // Disconnect can fall between two four-tick broadcasts. The resume
     // snapshot carries the exact frozen tick to all six viewers.
     const frozen=replacement.startSnapshots[0].tick;
@@ -249,8 +263,40 @@ async function checkPrivateRooms(){
     for(const [i,c] of seats.entries())send(c,{act:action(i),pressId:i===5?1:2});
     await Promise.all(seats.map((c,i)=>started(c,i===5?1:2,action(i))));
     receipt.checks.push({name:'six players, overflow refusal and seat six resume',status:'passed',tick});
+    await until(()=>seats.every(c=>c.latest.players.every(f=>f.mode==='ready')),'second recovery');
+    await recoverPair(seats,action);
     if(process.env.FRWF_ROOM_TRIOS_SOAK==='1')await triosRematch(seats);
   }
+}
+
+async function recoverPair(seats,action){
+  const observer=seats[1],offset=observer.events.length;
+  const interrupted=[seats[0],seats[3]];
+  for(const c of interrupted){
+    c.expectedClose='resume';
+    c.socket.close(4001,'Two simultaneous interruptions');
+  }
+  const waits=()=>observer.events.slice(offset).filter(e=>e.type==='connection').map(e=>e.waiting);
+  await until(()=>waits().includes(2),'simultaneous host and guest pause');
+  await until(()=>waits().includes(0),'both seats recovered');
+  assert.deepEqual(waits(),[1,2,1,0]);
+  for(const prior of interrupted){
+    const fresh=prior.owner.current;
+    await until(()=>fresh!==prior&&fresh.starts===1,'restored slot '+prior.seat);
+    assert.equal(fresh.seat,prior.seat);
+    assert.ok(fresh.ticket!==prior.ticket,'Recovery must rotate both tickets');
+    assert.equal(fresh.startSnapshots[0].resumed,true);
+    assert.equal(fresh.startSnapshots[0].ownReceiptCount,0);
+    seats[prior.seat]=fresh;
+  }
+  assert.equal(seats[0].startSnapshots[0].tick,seats[3].startSnapshots[0].tick);
+  const press=i=>i===0||i===3?1:i===5?2:3;
+  for(const [i,c] of seats.entries()){
+    assert.equal(c.starts,1);
+    send(c,{act:action(i),pressId:press(i)});
+  }
+  await Promise.all(seats.map((c,i)=>started(c,press(i),action(i))));
+  receipt.checks.push({name:'simultaneous host and guest recovery',status:'passed',waiting:waits()});
 }
 
 async function triosRematch(seats){
@@ -352,7 +398,7 @@ try {
   const hostFirst=host.decisions.find(row=>row.pressId===1&&row.status==='started');
   const hostSeqBeforeResume=host.lastSentSeq,oldGuestTicket=guest.ticket;
   assert.ok(typeof oldGuestTicket==='string'&&oldGuestTicket.length>0,'Guest must receive a resume ticket');
-  guest.expectedClose=true;guest.socket.close(4001,'Fixture connection interruption');
+  guest.expectedClose='resume';guest.socket.close(4001,'Fixture connection interruption');
   await until(()=>host.events.some(event=>event.type==='connection'&&event.waiting===1),'guest interruption');
   // Exercise the production client's 750 ms retry and ticket handoff, not a fixture reconnect.
   const resumed=await until(()=>guest.owner.current!==guest&&guest.owner.current,'replacement guest socket');

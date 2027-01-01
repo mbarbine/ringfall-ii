@@ -4,7 +4,7 @@ import test from 'node:test';
 import {RingRoom} from '../edge/worker.js';
 import {createMatch,nearest,partnerSpot,step} from '../src/simulation.js';
 import {contextualChoice} from '../src/context-command.js';
-import {packFrame,roomSampleProjector} from '../src/broadcast.js';
+import {packFrame,publicFrame,readFrame,roomSampleProjector} from '../src/broadcast.js';
 import {sparseRoomRows} from '../src/room-rows.js';
 import {roomFormats} from '../src/room-formats.js';
 
@@ -101,3 +101,69 @@ for(let owner=0;owner<6;owner++)for(let distance of [2,4]){
     for(const f of [a,b,c])assert.equal(f.mode,'ready');
   });
 }
+
+function occupiedRoom({size,mode},storage={}){
+  const room=new RingRoom({waitUntil(){},storage:{
+    async delete(){},async deleteAlarm(){},...storage
+  }},{});
+  room.card={ids:ids.slice(0,size),mode,rules:39};
+  const peers=room.card.ids.map((_,slot)=>{
+    const peer={messages:[],send(s){this.messages.push(JSON.parse(s));},close(){this.closed=true;}};
+    room.clients.set(slot,peer);
+    room.seats.set(slot,String(slot));
+    room.compact.add(slot);
+    room.recovery.add(slot);
+    room.sparse.add(slot);
+    return peer;
+  });
+  return {room,peers};
+}
+
+for(const format of roomFormats)for(let i=0;i<format.size;i++)
+  test(format.size+' seats: leaving slot '+i+' settles every remaining viewer exactly once',()=>{
+    const {room,peers}=occupiedRoom(format);
+    room.match=createMatch({...room.card,seed:11});
+    const initial=peers.map((_,slot)=>publicFrame(room.match,slot));
+    room.leave(i,peers[i],false);
+    room.leave(i,peers[i],true);
+    assert.equal(room.closed,true);
+    assert.equal(room.missing.size,0);
+    for(const [slot,p] of peers.entries()){
+      if(slot===i)continue;
+      assert.equal(p.closed,true);
+      assert.equal(p.messages.length,1);
+      const frame=readFrame(initial[slot],p.messages[0].frame);
+      assert.equal(frame.viewer,slot);
+      assert.equal(frame.phase,'result');
+      if(format.mode==='royale'){
+        assert.equal(frame.result.method,'No contest');
+        assert.equal(frame.result.winner,null);
+      }else{
+        assert.equal(frame.result.method,'Forfeit');
+        assert.equal(frame.result.winner,i^1);
+        if(format.mode==='tag')assert.equal(frame.result.team,1-i%2);
+      }
+    }
+  });
+
+test('a departure while storing the start never boots a five-seat trios match or rearms its alarm',async()=>{
+  const saving=Promise.withResolvers(),writes=[];
+  const {room,peers}=occupiedRoom(roomFormats.at(-1),{
+    put(){writes.push('save');return saving.promise;},
+    async setAlarm(){writes.push('schedule');},
+    async deleteAlarm(){writes.push('cancel');}
+  });
+  const starting=room.start();
+  assert.deepEqual(writes,['save']);
+  room.leave(5,peers[5],true);
+  saving.resolve();
+  await starting;
+  assert.equal(room.closed,true);
+  assert.equal(room.tickTimer,null);
+  assert.ok(!room.match);
+  assert.deepEqual(writes,['save','cancel']);
+  for(const p of peers.slice(0,5)){
+    assert.equal(p.closed,true);
+    assert.deepEqual(p.messages,[]);
+  }
+});

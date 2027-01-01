@@ -378,7 +378,11 @@ export class RingRoom {
         const renewed=await admission(this.env,{action:"renew",room:card.admission,expires:card.expires});
         if(!renewed.ok)throw Error("Room admission expired");
       }
+      // A player can leave while admission or the durable write is pending.
+      // Never recreate a closed booking or schedule work after its cleanup.
+      if(this.closed)return;
       await this.ctx.storage.put("card",card);
+      if(this.closed)return;
       await this.ctx.storage.setAlarm(card.expires);
       if(this.closed)return;
       clearInterval(this.tickTimer);
