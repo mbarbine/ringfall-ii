@@ -12,7 +12,7 @@ export function parseRoomInvite(value,origin) {
     // Require the written authority and route to identify the same invitation before normalization.
     const address=text.split(/[?#]/,1)[0];
     const explicit=address.match(/^https?:\/\/([^/]+)(\/.*)?$/i);
-    if(!explicit||address.includes("\\")||explicit[1].includes("@")||
+    if(!explicit||address.includes("\\")||/[@%]|[^\x00-\x7f]/u.test(explicit[1])||explicit[1].endsWith(":")||
       !["","/","/index.html"].includes(explicit[2]??""))return null;
     const url=new URL(text);
     if(!["http:","https:"].includes(url.protocol)||url.origin!==origin||url.username||url.password)return null;
