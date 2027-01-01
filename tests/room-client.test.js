@@ -37,8 +37,8 @@ function transportFixture(t) {
 
 function liveStream(t,slot,count=2){
   const {sockets,timers}=transportFixture(t);
-  const ids=['holly_claw','dale','atlas','nova'].slice(0,count);
-  const card={rules:currentRules,mode:count===2?'online':'tag',ids,seed:17};
+  const ids=['holly_claw','dale','atlas','nova','steve','sonny'].slice(0,count);
+  const card={rules:currentRules,mode:count===2?'online':count%2?'royale':'tag',ids,seed:17};
   const match=createMatch(card),messages=[],lost=[];
   let latest;
   const room=joinRoom({code:'fixture',onLost:retrying=>lost.push(retrying),onMessage:m=>{
@@ -62,7 +62,7 @@ function liveStream(t,slot,count=2){
   original.open();admit(original);original.receive({type:'start',match:snapshot()});
   return {room,original,sockets,timers,admit,snapshot,advance,match,messages,lost,latest:()=>latest};
 }
-for(const count of [2,4])for(let slot=0;slot<count;slot++) {
+for(const count of [2,3,4,5,6])for(let slot=0;slot<count;slot++) {
   test(`${count} seats/${slot}: late, duplicate and foreign samples cannot roll back a live bout`,t=>{
     const f=liveStream(t,slot,count),wire=f.original,opening=f.snapshot();
     const first=f.advance(),second=f.advance();

@@ -1,3 +1,5 @@
+import {tagOpportunity} from "./tag-team.js";
+import {maxRoomPlayers} from "./room-formats.js";
 import {jumpFrom} from "./free-climb.js";
 import {initializeAdrenaline,advanceAdrenaline,settleAdrenaline,resetAdrenalineReserve} from "./adrenaline.js";
 import {aiming} from "./support-map.js";
@@ -218,12 +220,12 @@ export function createMatch(options = {}) {
   ].includes(options.mode)
     ? options.mode
     : "singles";
-  const ids = (options.ids ?? ["chad", "dale", "mondo", "sonny"]).slice(
-    0,
-    ["royale", "tag"].includes(mode) ? 4 : 2,
-  );
+  const roster = options.ids ?? ["chad", "dale", "mondo", "sonny"];
+  const multi = mode==="royale" || mode==="tag";
+  const ids = multi ? roster.slice() : roster.slice(0,2);
   if (
-    (mode === "tag" && ids.length !== 4) ||
+    ids.length > maxRoomPlayers ||
+    (mode === "tag" && ids.length !== 4 && ids.length !== 6) ||
     ids.length < 2 ||
     ids.some((id) => !Object.hasOwn(fighters, id))
   )
@@ -1313,27 +1315,7 @@ export {canSlip,canCheckRush};
 export function partnerSpot(m, f) {
   const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.partnerSpot(m, f);
-  if (m.options.mode !== "tag" || f.mode !== "ready") return null;
-  const mate = m.players[(f.slot + 2) % 4];
-  if (!mate || mate.outside !== f.outside || mate.eliminated) return null;
-  if (
-    m.pin?.defender === mate.slot &&
-    dist(f, mate) < 1.9 &&
-    m.pin.age > 12 &&
-    f.stamina >= 9
-  )
-    return { kind: "save", mate };
-  const held = m.players[mate.target];
-  if (
-    mate.mode === "grip" &&
-    held?.mode === "held" &&
-    held.target === mate.slot &&
-    dist(f, held) < 1.75 &&
-    f.stamina >= 14 &&
-    mate.stamina >= 6
-  )
-    return { kind: "tandem", mate, held };
-  return null;
+  return tagOpportunity(m,f);
 }
 function tagAction(m, f, spot) {
   const { mate, held } = spot;
@@ -3313,8 +3295,8 @@ function advance(m, f, p, input, human=false) {
   if (m.phase !== "live") return;
   if (f.mode === "assist") {
     const victim = m.players[f.target],
-      carrier = m.players[(f.slot + 2) % 4];
-    if (carrier.mode !== "throw" || victim.mode !== "thrown") {
+      carrier = m.players[victim?.target];
+    if (carrier?.mode !== "throw" || carrier.target!==f.target || victim.mode !== "thrown") {
       ready(f);
       return;
     }
@@ -3412,10 +3394,9 @@ function advance(m, f, p, input, human=false) {
         }
         const base=moves[f.action]??moves.slam;
         const move=r?.lane?{...base,damage:base.damage+(r.lane==="drive"?6:4)}:base;
-        const assist = m.options.mode === "tag" && m.players[(f.slot + 2) % 4];
-        const tandem =
-          assist?.mode === "assist" && assist.target === victim.slot;
-        if (tandem) {
+        const assist = m.options.mode === "tag" && m.players.find(p=>
+          p.mode==="assist" && p.target===victim.slot && p.slot%2===f.slot%2);
+        if (assist) {
           victim.hp = Math.max(0, victim.hp - 7);
           assist.hype = Math.min(100, assist.hype + 12);
           assist.hits++;
@@ -3450,7 +3431,7 @@ function advance(m, f, p, input, human=false) {
           finish.label="Inside three · "+finish.label;
           finish.inside=4;
         }
-        if (tandem) emit(m, "team-finish", f, victim, "Tandem powerbomb lands");
+        if (assist) emit(m, "team-finish", f, victim, "Tandem powerbomb lands");
         if(f.rear&&f.action==="german_suplex")qualify(m,f,"rear-throw");
         knockdown(m, victim, 2.8, true);
         if(f.insideFinish)qualify(m,f,"inside-finish");
@@ -3873,7 +3854,8 @@ function decide(m, f) {
     return { act: random(m) < chance ? "action" : null };
   }
   if (m.options.mode === "tag" && f.mode === "ready") {
-    const mate = m.players[(f.slot + 2) % 4];
+    const mate = m.players.find(p=>p.slot!==f.slot && p.slot%2===f.slot%2 && p.mode==="covered") ??
+      m.players.find(p=>p.slot!==f.slot && p.slot%2===f.slot%2 && p.mode==="grip");
     const job =
       mate?.mode === "covered"
         ? mate
@@ -4852,8 +4834,9 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   if(m.race)scoreCard(m,end,contactZone);
   if (m.phase === "live" && m.options.format !== "brawl" && m.tick >= m.limit) {
     if (m.options.mode === "tag") {
-      const health = m.players.map((p) => p.hp),
-        margin = health[0] + health[2] - health[1] - health[3];
+      const totals = [0,0];
+      for(const player of m.players)totals[player.slot%2]+=player.hp;
+      const margin = totals[0]-totals[1];
       end(
         m,
         margin === 0 ? null : m.players[margin > 0 ? 0 : 1],

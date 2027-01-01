@@ -1,3 +1,4 @@
+import {maxRoomPlayers,roomBySize} from "./room-formats.js";
 // Tickets remain scoped to the tab that joined the match.
 import {currentRules} from "./league.js";
 import {validRoomPose} from "./broadcast.js";
@@ -14,14 +15,14 @@ function roomStream() {
       if(message.type==="seat"){
         const {slot,ticket}=message;
         const size=message.capacity??capacity;
-        if(seated || started || !Number.isInteger(slot) || slot<0 || slot>3 ||
+        if(seated || started || !Number.isInteger(slot) || slot<0 || slot>=maxRoomPlayers ||
            (seat!==undefined && seat!==slot) || typeof ticket!=="string" || !ticket ||
-           (size!==undefined && (![2,4].includes(size) || slot>=size || capacity!==undefined && size!==capacity)))return false;
+           (size!==undefined && (!roomBySize(size) || slot>=size || capacity!==undefined && size!==capacity)))return false;
         seat=slot;capacity=size;seated=true;return true;
       }
       if(message.type==="lobby")return seated&&!started&&!resume;
       if(message.type==="connection")return started&&!ended&&Number.isSafeInteger(message.waiting)&&
-        message.waiting>=0&&message.waiting<(capacity??4);
+        message.waiting>=0&&message.waiting<(capacity??maxRoomPlayers);
       const full=message.type==="start" || message.type==="frame";
       if(!full && message.type!=="sample")return true;
       const start=message.type==="start",value=full?message.match:message.frame;
@@ -40,7 +41,7 @@ function roomStream() {
         const events=full?value.events:value.e;
         if(!seated || value.viewer!==seat || !Number.isSafeInteger(t) || t<0 ||
            !Array.isArray(players) || (capacity!==undefined && players.length!==capacity) ||
-           ![2,4].includes(players.length) || seat>=players.length ||
+           !roomBySize(players.length) || seat>=players.length ||
            !players.every((f,i)=>validRoomPose(f,full,i,t)))return false;
         if(!Array.isArray(events)||events.length>24||!events.every((e,i)=>Number.isSafeInteger(e?.t)&&e.t>=0&&e.t<=t&&
            Number.isSafeInteger(e.n)&&e.n>0&&(!i||events[i-1].n<e.n)&&typeof e.type==="string"))return false;
@@ -114,6 +115,7 @@ export function joinRoom({code,host,onMessage,onLost}){
     // Ask for two overlapping intervals. Older servers ignore the option.
     url.searchParams.set("history","3");
     url.searchParams.set("rows","1");
+    url.searchParams.set("maxPlayers",String(maxRoomPlayers));
     if(resume)url.searchParams.set("resume",ticket);
     else if(host)url.searchParams.set("host",host);
     // A match-start callback must never rewind packets already on this socket.

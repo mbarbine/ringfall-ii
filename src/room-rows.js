@@ -1,3 +1,4 @@
+import {roomBySize} from "./room-formats.js";
 // Optional live transport encoding. Public projection and recorded frames
 // keep their positional rows. Three 31-bit masks cover the 91-field ground
 // pose and its two optional traversal fields. A missing position reconstructs
@@ -84,7 +85,7 @@ function dense(row){
 
 export function expandRoomRows(frame){
   if(!frame||!Object.hasOwn(frame,"sparse"))return frame;
-  if(frame.sparse!==1||!Array.isArray(frame.p)||![2,4].includes(frame.p.length))return null;
+  if(frame.sparse!==1||!Array.isArray(frame.p)||!roomBySize(frame.p.length))return null;
   const {sparse,p,...rest}=frame;
   const rows=p.map(dense);
   return rows.every(Boolean)?{...rest,p:rows}:null;

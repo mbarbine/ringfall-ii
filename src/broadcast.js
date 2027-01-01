@@ -1,5 +1,5 @@
 import {createHistoryCache} from "./replay-history-cache.js";
-import {expandRoomRows} from "./room-rows.js";
+import {expandRoomRows,sparseRoomRows} from "./room-rows.js";
 // All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
 import * as rules30 from "./legacy/rules30/src/broadcast.js";
 import * as rules31 from "./legacy/rules31/src/broadcast.js";
@@ -284,6 +284,28 @@ export function publicFrame(m,viewer) {
   return visible;
 }
 
+function packPlayer(f,version,sinceTick,viewer,sentHistory) {
+  const keys=f.climb||f.dropHeight!=null?fields:groundFields;
+  return keys.map(k=>version>=39?frameField(f,k,sinceTick,viewer,sentHistory):
+    k==="commit" && f.commit?true:f[k]);
+}
+
+// One synchronous broadcast, one delta boundary. Only spectator-safe rows are
+// shared. Reproject the owner's row for each recipient, including sparse tuples.
+export function roomSampleProjector(m,from) {
+  const shared=packFrame(m,from.event,from.objects,from.marks,from.tick,null,from.history);
+  let sparse;
+  return (slot,compact)=>{
+    const viewer=frameViewer(m,slot);
+    const frame=compact?(sparse??=sparseRoomRows(shared)):shared;
+    if(viewer===null)return frame;
+    const p=frame.p.slice();
+    const own=packPlayer(m.players[viewer],m.version,from.tick,viewer,from.history);
+    p[viewer]=frame.sparse?sparseRoomRows({p:[own]}).p[0]:own;
+    return {...frame,viewer,p};
+  };
+}
+
 export function packFrame(m, since = 0, previousObjects, previousMarks, sinceTick, viewer, sentHistory) {
   if (m.version === 30) return rules30.packFrame(m, since, previousObjects, previousMarks, sinceTick);
   if (m.version === 31) return rules31.packFrame(m, since, previousObjects, previousMarks, sinceTick);
@@ -304,8 +326,7 @@ export function packFrame(m, since = 0, previousObjects, previousMarks, sinceTic
     marks: previousMarks === m.marks ? undefined : m.marks,
     // The HUD only needs to know a release is booked. Keep the actual
     // buffered direction and modifiers on the authority.
-    p: m.players.map((f) => (f.climb||f.dropHeight!=null?fields:groundFields).map((k) => m.version>=39?frameField(f,k,sinceTick,viewer,sentHistory):
-      k==="commit" && f.commit?true:f[k])),
+    p: m.players.map(f=>packPlayer(f,m.version,sinceTick,viewer,sentHistory)),
     houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),
     pin: m.pin,

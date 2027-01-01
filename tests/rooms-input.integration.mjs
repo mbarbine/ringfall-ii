@@ -109,8 +109,8 @@ async function connect(code,host,name,onStart) {
   const onMessage=packet=>{
     const client=owner.current;
     try {
-      if(['seat','start','lobby','connection','error','input'].includes(packet.type)) {
-        client.events.push({type:packet.type,at:Date.now(),slot:packet.slot,waiting:packet.waiting,
+      if(['seat','start','lobby','connection','error','input','votes'].includes(packet.type)) {
+        client.events.push({type:packet.type,at:Date.now(),slot:packet.slot,waiting:packet.waiting,count:packet.count,total:packet.total,
           resumed:packet.resumed,status:packet.status,reason:packet.reason});
         if(client.events.length>80)client.events.shift();
       }
@@ -181,6 +181,102 @@ async function started(client,pressId,act) {
     sentSeq:sent.seq,sentAt:sent.sentAt,observedAt:decision.observedAt,
     sendToObservedDecisionMs:decision.observedAt-sent.sentAt,tick:decision.tick,status:decision.status});
   return decision;
+}
+
+// Exercise all non-singles cards through the production sender, decoder and
+// local Durable Object. Leave the five-minute rematch available as a separate soak.
+async function checkPrivateRooms(){
+  const roster=['chad','dale','sonny','mondo','steve','nova'];
+  const book=(mode,ids)=>fetch(origin+'/api/rooms',{method:'POST',headers:{origin,
+    'content-type':'application/json','x-ringfall-rules':String(currentRules)},
+    body:JSON.stringify({ids,mode,venue:'dome'})});
+  for(const [mode,ids] of [['tag',roster.slice(0,5)],['tag',[...roster,'gil']],['online',roster]])
+    assert.equal((await book(mode,ids)).status,400);
+  for(const size of [3,4,5,6]){
+    const mode=size%2?'royale':'tag',ids=roster.slice(0,size);
+    const response=await book(mode,ids);
+    assert.equal(response.status,201);
+    const {code,host}=await response.json(),seats=[];
+    const action=i=>i%2?'kick':'punch';
+    for(let i=0;i<size;i++){
+      const player=await connect(code,i?undefined:host,size+'p seat '+i);
+      await until(()=>player.seat===i,'assigned seat '+i);
+      seats.push(player);
+      if(i<size-1){
+        await until(()=>seats[0].events.some(e=>e.type==='lobby'&&e.count===i+1&&e.total===size),'lobby count');
+        assert.equal(seats[0].starts,0);
+      }
+      if(i===0)send(player,{neutral:true});
+    }
+    await until(()=>seats.every(c=>c.starts===1),'all starts');
+    for(const [i,c] of seats.entries()){
+      assert.deepEqual(c.latest.options.ids,ids);
+      assert.equal(c.latest.options.mode,mode);
+      assert.equal(c.latest.players.length,size);
+      send(c,{act:action(i),pressId:1});
+    }
+    await Promise.all(seats.map((c,i)=>started(c,1,action(i))));
+    await until(()=>seats.every(c=>c.latest.players.every(f=>f.inputReceipts.some(r=>
+      r.pressId===1&&r.status==='started'))),'all projected attacks');
+    if(size!==6)continue;
+    const rejected=await new Promise((resolve,reject)=>{
+      const extra=new NetworkWebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code+
+        '?v=4&maxPlayers=6&rules='+currentRules,{origin,handshakeTimeout:5000});
+      extra.on('unexpected-response',(_,r)=>{r.resume();resolve(r.statusCode);});
+      extra.on('open',()=>{extra.terminate();reject(Error('Seventh seat admitted'));});
+      extra.on('error',reject);
+    });
+    assert.equal(rejected,403);
+    await until(()=>seats.every(c=>c.latest.players.every(f=>f.mode==='ready')),'first recovery');
+    const last=seats[5],first=seats[0];
+    last.expectedClose=true;
+    last.socket.close(4001,'Fixture interruption');
+    await until(()=>first.events.some(e=>e.type==='connection'&&e.waiting===1),'sixth seat pause');
+    const tick=first.latest.tick;
+    await until(()=>first.events.some(e=>e.type==='connection'&&e.waiting===0),'sixth seat recovery');
+    const replacement=seats[5]=last.owner.current;
+    await until(()=>replacement.starts===1 && seats.slice(0,5).every(c=>
+      c.events.some(e=>e.type==='connection'&&e.waiting===0)),'replacement start');
+    assert.equal(replacement.seat,5);
+    assert.notEqual(replacement.ticket,last.ticket);
+    // Disconnect can fall between two four-tick broadcasts. The resume
+    // snapshot carries the exact frozen tick to all six viewers.
+    const frozen=replacement.startSnapshots[0].tick;
+    assert.ok(frozen>=tick&&frozen<tick+4);
+    for(const c of seats.slice(0,5))assert.ok(c.lastFrames.some(row=>row.type==='frame'&&row.tick===frozen));
+    assert.equal(replacement.startSnapshots[0].resumed,true);
+    assert.equal(first.starts,1);
+    for(const [i,c] of seats.entries())send(c,{act:action(i),pressId:i===5?1:2});
+    await Promise.all(seats.map((c,i)=>started(c,i===5?1:2,action(i))));
+    receipt.checks.push({name:'six players, overflow refusal and seat six resume',status:'passed',tick});
+    if(process.env.FRWF_ROOM_TRIOS_SOAK==='1')await triosRematch(seats);
+  }
+}
+
+async function triosRematch(seats){
+  const [host]=seats,limit=host.latest.limit;
+  assert.equal(limit,18000);
+  await until(()=>seats.every(c=>c.latest.phase==='result'),'five-minute team decision',365000);
+  for(const c of seats){
+    assert.equal(c.latest.tick,limit);
+    assert.equal(c.latest.result.method,'Team time decision');
+    assert.deepEqual(c.latest.result,host.latest.result);
+  }
+  const vote=c=>c.owner.transport.send(JSON.stringify({type:'rematch'}));
+  vote(host);
+  seats.slice(0,5).forEach(vote);
+  await until(()=>seats.every(c=>c.events.some(e=>e.type==='votes'&&e.count===5&&e.total===6)),'five unique votes');
+  assert.ok(seats.every(c=>c.starts===1));
+  vote(seats[5]);
+  await until(()=>seats.every(c=>c.starts===2&&c.latest.tick>=4),'unanimous rematch');
+  for(const c of seats){
+    assert.equal(c.startSnapshots[1].tick,0);
+    assert.equal(c.latest.phase,'live');
+    c.decisions=[];c.sent=[];
+    send(c,{act:'punch',pressId:1});
+  }
+  await Promise.all(seats.map(c=>started(c,1,'punch')));
+  receipt.checks.push({name:'six-player regulation and unanimous rematch',status:'passed',limit});
 }
 
 async function stopWorker() {
@@ -277,6 +373,7 @@ try {
       'Each physical edge must have one started receipt');
   receipt.checks.push({name:'guest resume preserves host ownership',status:'passed',hostStarts:host.starts,
     hostSeqBeforeResume,hostSeqAfterResume:host.lastSentSeq,guestResumed:true,guestTicketRotated:true});
+  await checkPrivateRooms();
   receipt.status='passed';
 } catch(error) {
   receipt.status='failed';receipt.errors.push(error.message);process.exitCode=1;

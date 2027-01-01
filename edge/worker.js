@@ -2,7 +2,8 @@ import {feedbackRoute} from "./replay-feedback.js";
 import {meshPolicy} from "../src/climb.js";
 import {equipmentPolicy} from "../src/held-combat.js";
 import {normalizeAdrenalineTuning} from "../src/adrenaline.js";
-// One fixed-step authority per match, including all four tag seats.
+// One fixed-step authority per match, with independent input for every seat.
+import {roomBySize,extendedRoom} from "../src/room-formats.js";
 export { FederationLadder } from "./ladder.js";
 import pkg from "../package.json" with { type: "json" };
 import {
@@ -16,7 +17,7 @@ export { CornerCoach } from "./corner.js";
 import { lessons } from "../src/corner.js";
 export { WrestlerRegistry } from "./creators.js";
 import { design } from "../src/creations.js";
-import { packFrame, publicFrame } from "../src/broadcast.js";
+import { packFrame, publicFrame, roomSampleProjector } from "../src/broadcast.js";
 import {sparseRoomRows} from "../src/room-rows.js";
 import { fighters, venues } from "../src/league.js";
 import { captureLimit, intentCaptureLimit, enqueuePress, inputReceipt, cancelPresses } from "../src/command-queue.js";
@@ -131,7 +132,7 @@ export default {
       const card=body.value;
       if (
         !Array.isArray(card?.ids) ||
-        card.ids.length !== (card.mode==="tag"?4:2) ||
+        roomBySize(card.ids.length)?.mode !== (card.mode??"online") ||
         card.ids.some((id) => typeof id!=="string"||!Object.hasOwn(fighters, id)) ||
         typeof card.venue!=="string"||!Object.hasOwn(venues, card.venue)
       )
@@ -148,7 +149,7 @@ export default {
       const created = await room.fetch("https://room/setup", {
         method: "POST",
         body: JSON.stringify({
-          host,mode:card.mode==="tag"?"tag":"online",admission:code,
+          host,mode:card.mode??"online",admission:code,
           venue: card.venue,
           ids: card.ids,
           format: card.format,
@@ -254,6 +255,11 @@ export class RingRoom {
     const clientRules=Number(url.searchParams.get("rules"));
     if(card.rules>=39 && clientRules!==currentRules)return upgradeRequired();
     if(protocol==="4" && clientRules!==currentRules)return upgradeRequired();
+    // Older v4 clients only decode two or four rows. Do not let one take
+    // a seat whose opening packet it would silently discard.
+    const capacity=Number(url.searchParams.get("maxPlayers"));
+    if(extendedRoom(card.ids.length) && (protocol!=="4" ||
+       !Number.isInteger(capacity) || capacity<card.ids.length))return upgradeRequired();
     let slot;
     if(resume)slot=[...this.seats.keys()].find(i=>this.missing.has(i)&&this.seats.get(i)===resume);
     else if(card.ranked)slot=card.passes.indexOf(token);
@@ -384,7 +390,7 @@ export class RingRoom {
       const adrenaline=rules===currentRules?normalizeAdrenalineTuning(card.adrenaline):null;
       this.match=createMatch({
         equipmentPolicy,traversal:meshPolicy,
-        mode:card.mode==="tag"?"tag":"online",
+        mode:card.mode==="tag" || card.mode==="royale" ? card.mode : "online",
         ids: card.ids,
         format: card.format,
         designs: card.designs,
@@ -477,8 +483,13 @@ export class RingRoom {
     const base={event:this.sentEvent,objects:this.sentObjects,marks:this.sentMarks,
       tick:this.sentTick,history:this.sentHistory};
     if(resumedSlot!=null||!this.recovery.size)this.bases.length=0;
+    const projections=scoped && this.compact.size>2 ? new Map() : null;
     const sample=slot=>{
       const from=scoped&&this.recovery.has(slot)&&this.bases.length?this.bases[0]:base;
+      if(projections){
+        if(!projections.has(from))projections.set(from,roomSampleProjector(this.match,from));
+        return JSON.stringify({type:"sample",frame:projections.get(from)(slot,this.sparse.has(slot))});
+      }
       const frame=packFrame(this.match,from.event,from.objects,from.marks,from.tick,slot,from.history);
       return JSON.stringify({type:"sample",frame:scoped&&this.sparse.has(slot)?sparseRoomRows(frame):frame});
     };
@@ -557,7 +568,10 @@ export class RingRoom {
   forfeit(slot){
     if(this.match&&!this.match.result){
       this.match.phase="result";
-      this.match.result={winner:slot^1,method:"Forfeit",tick:this.match.tick};
+      // An individual elimination match has no single opposing side.
+      this.match.result=this.card.mode==="royale"
+        ? {winner:null,method:"No contest",tick:this.match.tick}
+        : {winner:slot^1,method:"Forfeit",tick:this.match.tick};
       if(this.card.mode==="tag")this.match.result.team=(slot^1)%2;
       this.sendFrame();
     }
@@ -569,7 +583,8 @@ export class RingRoom {
     this.recovery.delete(slot);this.sparse.delete(slot);
     if(!this.match){
       this.seats.delete(slot);
-      if(this.card.ranked||slot===0)this.finish();
+      // Do not start an unowned seat if a guest leaves during the durable start.
+      if(this.starting||this.card.ranked||slot===0)this.finish();
       else this.broadcast({type:"lobby",count:this.clients.size,total:this.card.ids.length});
     }else if(recover&&this.match.phase==="live"){
       this.card.ids.forEach((_,i)=>this.clearControls(i,"connection-lost"));

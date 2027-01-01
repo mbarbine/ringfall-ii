@@ -1,4 +1,5 @@
 // src/context-command.js
+import {tagOpportunity} from "./tag-team.js";
 import {climbOffer,canPull} from "./climb.js";
 import {canTurnChair,equipped} from "./held-combat.js";
 import {ringside} from "./ringside-kit.js";
@@ -31,15 +32,6 @@ export function canContextCover(m,f,p) {
     gap(f,p)<1.85 && !!clearTarget(m,f,p) && (!usesLanes(m)||!!clearCover(m,f,p));
 }
 
-function partnerAction(m,f) {
-  if(m.options.mode!=="tag")return;
-  const mate=m.players[(f.slot+2)%4],held=m.players[mate?.target];
-  if(!mate || mate.outside!==f.outside || mate.eliminated)return;
-  if(m.pin?.defender===mate.slot && gap(f,mate)<1.9 && m.pin.age>12 && f.stamina>=9)return "Save";
-  if(mate.mode==="grip" && held?.mode==="held" && held.target===mate.slot &&
-      gap(f,held)<1.75 && f.stamina>=14 && mate.stamina>=6)return "Assist";
-}
-
 // Every device asks the same question on the simulation tick. The UI uses
 // this choice for its caption but always sends the original primary command.
 export function contextualChoice(m,f,p,input) {
@@ -62,6 +54,7 @@ export function contextualChoice(m,f,p,input) {
   }
   if(m.pin?.defender===f.slot)return choice("action","Kick out",true);
   if(m.standCount?.defender===f.slot)return choice("action","Get up",true);
+  if(m.pin && tagOpportunity(m,f)?.kind==="save")return choice("action","Save",true);
   if(m.lock || m.pin || m.standCount)return choice("action","Action");
   if(f.mode==="carried")return choice("grapple",canWriggle(Math.floor(f.age)+1)?"Slip":"Wait",canWriggle(Math.floor(f.age)+1));
   if(f.mode==="down")return choice("action","Get up",true);
@@ -76,8 +69,7 @@ export function contextualChoice(m,f,p,input) {
     return choice("action",!input.guard && f.hype>=75?"Finish":"Throw");
   }
   if(f.mode!=="ready")return choice("action","Action");
-  const partner=partnerAction(m,f);
-  if(partner)return choice("action",partner,true);
+  if(tagOpportunity(m,f))return choice("action","Assist",true);
   const distance=gap(f,p),v=venues[m.options.venue];
   const corner=v?.ring && !f.outside && Math.abs(f.x)>v.x-.65 && Math.abs(f.z)>v.z-.65;
   const climb=corner && input.x*Math.sign(f.x)<-.38 && input.z*Math.sign(f.z)<-.38;

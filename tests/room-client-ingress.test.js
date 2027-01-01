@@ -72,7 +72,7 @@ function fixture(t,count){
  };
  return {room,clients,owners,lost,drain,rematch,resume};
 }
-for(const count of [2,4])for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: client and ingress preserve rematch and reconnect ownership`,t=>{
+for(const count of [2,3,4,5,6])for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: client and ingress preserve rematch and reconnect ownership`,t=>{
  const {room,clients,owners,lost,drain,rematch,resume}=fixture(t,count);
  const client=clients[slot],other=(slot+1)%count;
  client.sendInput({act:'punch',pressId:1,x:-1});client.sendInput({act:'punch',pressId:1,x:1});
