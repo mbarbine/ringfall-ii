@@ -3390,7 +3390,7 @@ function drawFrame(roomSample=false) {
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
       const visual = !previous || match.phase!=="live" ? match :
-        ws ? roomPresentation.sample(previous,match,previous.tick+(now-netArrival)*.06,now) :
+        ws ? roomPresentation.sample(previous,match,previous.tick+(now-netArrival)*.06,now,roomSample) :
           sampleFrame(previous,match,previous.tick+credit/DT);
       const evidenceActive=gameplayEvidence&&!ws&&!replay&&visual.phase==="live";
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};

@@ -47,9 +47,10 @@ export function roomStrikeDue(a,b,seat,now,frameAt,submittedAt){
 }
 
 export function createRoomPresentation(){
-  let pending=null;
-  function reset(){pending=null;}
+  let pending=null,wakePacket=null,wakeFloor=null;
+  function reset(){pending=null;wakePacket=null;wakeFloor=null;}
   function receive(a,b,now){
+    wakePacket=null;wakeFloor=null;
     const seat=b?.viewer,f=b?.players?.[seat];
     if(!a||!b||a.version!==currentRules||b.version!==currentRules||b.phase!=="live"||
        !Number.isInteger(seat)||seat!==a.viewer||f?.slot!==seat||a.options?.seed!==b.options?.seed||
@@ -57,6 +58,7 @@ export function createRoomPresentation(){
       reset();return;
     }
     if(pending&&pending.b!==a)reset();
+    if(standing(f) && b.tick-a.tick<=interval)wakePacket=b;
     const event=b.events.findLast(e=>e.t>a.tick&&e.t<=b.tick&&(e.attacker===seat||e.defender===seat)&&
       (e.outcome==="hit"||e.outcome==="block"||e.outcome==="evade"));
     if(event){
@@ -71,7 +73,7 @@ export function createRoomPresentation(){
     const tick=!f.hit&&apex>a.tick&&apex<=b.tick?apex:beat;
     if(tick>a.tick&&tick<=b.tick)pending={a,b,now,tick,instance:f.actionInstance};
   }
-  function sample(a,b,t,now){
+  function select(a,b,t,now){
     if(pending){
       const {tick,event,instance}=pending;
       const desired=Math.min(b.tick,Math.max(a.tick,t));
@@ -90,6 +92,18 @@ export function createRoomPresentation(){
       }
     }
     return sampleFrame(a,b,t);
+  }
+  function sample(a,b,t,now,wake=false){
+    // At arrival the normal interpolation cursor still points at the old
+    // packet. A stalled display can use the confirmed strike beat now. Keep
+    // the following animation frame from stepping back behind that beat.
+    if(wake && wakePacket===b){
+      const pose=select(a,b,b.tick,now);
+      wakePacket=null;
+      wakeFloor={packet:b,tick:pose.tick};
+      return pose;
+    }
+    return select(a,b,wakeFloor?.packet===b?Math.max(t,wakeFloor.tick):t,now);
   }
   return {reset,receive,sample};
 }

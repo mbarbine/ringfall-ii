@@ -161,3 +161,53 @@ test("room miss preference ends at the packet interval and never hides a hit, bl
   }
   assert.equal(feedContact({...m,events:[mine,other,{t:15,type:"grip"}]},0),undefined);
 });
+
+for(const seat of [0,1,2,3,4,5])for(const act of ['punch','kick'])
+test('stalled trios seat '+seat+' wakes on a confirmed '+act+' beat and never rolls it back',()=>{
+  const ids=['chad','dale','sonny','mondo','gil','atlas'];
+  const m=createMatch({mode:'tag',ids,seed:37});
+  const a=wire(publicFrame(m,seat)),view=createRoomPresentation();
+  for(let i=0;i<4;i++)step(m,ids.map(()=>i?{}:{act,pressId:1}));
+  const b=readFrame(a,wire(packFrame(m,0,null,null,0,seat)));
+  const original=structuredClone([a,b]);
+  assert.ok(roomStrikeDue(a,b,seat,200,75,100));
+  view.receive(a,b,200);
+  // A socket-triggered draw happens just after receipt, before the
+  // normal interpolation cursor has moved one tick past the old packet.
+  const wake=view.sample(a,b,.01,200.1,true);
+  assert.equal(wake.players[seat].mode,'attack');
+  assert.equal(wake.players[seat].actionPressId,1);
+  assert.equal(wake.players[seat].age,1);
+  assert.equal(wake.tick,b.players[seat].actionStartedAt+1);
+  assert.equal(view.sample(a,b,.5,208).tick,wake.tick);
+  assert.equal(view.sample(a,b,3.5,259).tick,3.5);
+  view.reset();
+  assert.equal(view.sample(a,b,.5,260).tick,.5);
+  view.receive(a,b,300);
+  assert.equal(view.sample(a,b,.01,300.1).tick,.01);
+  assert.deepEqual([a,b],original);
+});
+
+for(const seat of [0,1])for(const outcome of ['hit','block'])
+test('a stalled display selects the confirmed '+outcome+' on its exact tick for seat '+seat,()=>{
+  const frames=packets(seat,'punch',outcome),view=createRoomPresentation();
+  const e=frames.at(-1).events.find(event=>event.attacker===seat&&event.outcome===outcome);
+  const i=frames.findIndex(frame=>frame.tick>=e.t),a=frames[i-1],b=frames[i];
+  assert.ok(roomStrikeDue(a,b,seat,200,50,100));
+  view.receive(a,b,200);
+  const pose=view.sample(a,b,a.tick+.01,200.1,true);
+  assert.equal(pose.tick,e.t);
+  assert.equal(pose.events.at(-1).n,e.n);
+  assert.equal(pose.players[seat].hit,true);
+  assert.equal(view.sample(a,b,a.tick+.25,205).tick,e.t);
+  view.reset();
+  assert.equal(view.sample(a,b,a.tick+.25,206,true).tick,a.tick+.25);
+});
+
+test('a gap or a different viewer cannot jump a fresh packet to the strike pose',()=>{
+  const [a,b,c]=packets(0,'kick','short'),view=createRoomPresentation();
+  for(const [prior,next] of [[a,c],[{...a,viewer:1},b]]){
+    view.receive(prior,next,20);
+    assert.equal(view.sample(prior,next,.5,21,true).tick,.5);
+  }
+});
