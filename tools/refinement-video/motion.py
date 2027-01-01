@@ -435,7 +435,9 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
             for pose,frame in zip((start[a],end[a]),frame_pairs[a]):
                 axis=_unit(pose[9]-pose[12],-frame[:,0])
                 angles.append(math.atan2(np.dot(axis,frame[:,2]),np.dot(axis,frame[:,0])))
-            delta=(angles[1]-angles[0]+math.pi)%(2*math.pi)-math.pi
+            difference=angles[1]-angles[0]
+            # atan2 preserves the sign of a half-turn when endpoints are reversed.
+            delta=math.atan2(math.sin(difference),math.cos(difference))
             angle=angles[0]+eased*delta
             hipaxis=basis[:,0]*math.cos(angle)+basis[:,2]*math.sin(angle)
             q[a,9]=q[a,0]+hipaxis*rig["hip_width_m"]/2
