@@ -171,6 +171,7 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
   while(true){
     if(!active())return null;
     checkRetention();checkSequence();
+    if(!active())return null;
     if(match.tick>=mark.start&&match.tick<=mark.end){
       const frame=snapshot(match);
       if(!active())return null;
@@ -191,6 +192,7 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
     // No frame or command crosses the original retention deadline, including
     // an expiration inside a snapshot callback or after a cooperative yield.
     checkRetention();checkSequence();
+    if(!active())return null;
     // Recheck the terminal checkpoint after callbacks and yields, not only
     // immediately after the last command. No skipped tick can certify a clip.
     if(nextTick===tape.through){verifyReplayStep(tape,match,nextTick-1);break;}
