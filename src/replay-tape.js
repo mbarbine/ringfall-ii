@@ -64,8 +64,12 @@ export function makeReplayTape({id,origin,changes,match,marks=[],now=Date.now()}
   const tape={schema:1,kind:'command-replay',id,v:match.version,createdAt:now,expiresAt:now+REPLAY_RETENTION_MS,
     options:clone(origin.options),initial:origin.initial,through,terminal:replayState(match),
     result:clone(resultSummary(match.result,through)),
-    changes:clone(changes),highlights:marks.slice(0,18).map(m=>({start:m.start,tick:m.tick,end:m.end,serial:m.serial,kind:m.kind,label:m.label}))};
+    changes:clone(changes),highlights:marks.slice(0,18).map(projectReplayHighlight)};
   return validateReplayTape(tape,match.version);
+}
+// Snapshot only the scalar metadata retained by a command tape.
+export function projectReplayHighlight(mark){
+  return {start:mark.start,tick:mark.tick,end:mark.end,serial:mark.serial,kind:mark.kind,label:mark.label};
 }
 // Attach optional metadata only after the command tape has pinned terminal authority.
 export function attachReplayHighlights(tape,marks){
@@ -74,7 +78,7 @@ export function attachReplayHighlights(tape,marks){
   try{
     for(const mark of marks.slice(0,18)){
       try{
-        const projected={start:mark.start,tick:mark.tick,end:mark.end,serial:mark.serial,kind:mark.kind,label:mark.label};
+        const projected=projectReplayHighlight(mark);
         if(validMark(projected,tape.through))highlights.push(projected);
       }catch{/* Ignore malformed optional metadata. */}
     }
