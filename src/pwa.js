@@ -502,13 +502,20 @@ export function createPwaController({
     if(!registration) {
       state.error="";state.message="Preparing offline setup…";scheduleRegistration();notify();return;
     }
-    state.error="";state.message="Checking for updates…";notify();
-    updateCheck=registration.update().then(()=>{
-      if(!disposed){if(registration.waiting)state.update="available";
-        state.message=registration.waiting?"An update is ready. Finish all open sessions before updating.":"Update check finished. A new build will appear here when it is ready.";}
-    }).catch(error=>{if(!disposed)state.error=`The update check failed: ${error.message}`;})
+    const checkedRegistration=registration;
+    state.error="";state.message="Checking for updates…";
+    // Reserve the check before publishing state; observers can reenter or start a session.
+    updateCheck=Promise.resolve().then(async()=>{
+      if(!safeIdle()||lease||maintenance||registration!==checkedRegistration) {
+        if(!disposed&&state.message==="Checking for updates…")state.message="Update check deferred. Return to the match desk to try again.";
+        return;
+      }
+      await checkedRegistration.update();
+      if(!disposed&&registration===checkedRegistration){if(checkedRegistration.waiting)state.update="available";
+        state.message=checkedRegistration.waiting?"An update is ready. Finish all open sessions before updating.":"Update check finished. A new build will appear here when it is ready.";}
+    }).catch(error=>{if(!disposed&&registration===checkedRegistration)state.error=`The update check failed: ${error.message}`;})
       .finally(()=>{updateCheck=null;notify();});
-    return updateCheck;
+    notify();return updateCheck;
   }
   async function activateUpdate() {
     if(!safeIdle()||lease||maintenance){setError("Finish the current session before updating FRWF2.");return;}
