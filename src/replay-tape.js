@@ -189,6 +189,8 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
     if(nextTick%sliceTicks===0)await yieldWork();
   }
   if(!event||!frames.length)throw Error('Replay highlight frames are missing');
+  // Check after the final authority comparison, before publishing private frames.
+  checkRetention();
   return {event,frames};
 }
 

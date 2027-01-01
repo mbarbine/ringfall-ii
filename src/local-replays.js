@@ -86,6 +86,8 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
       check();requireSequence(!closed&&awaiting&&priorTick===nextTick);
       try{
         const finished=verifyReplayStep(admitted,game,nextTick);
+        // Terminal authority verification may cross the original retention deadline.
+        if(finished)check();
         nextTick++;awaiting=false;closed=finished;return finished;
       }catch(error){closed=true;throw error;}
     },
