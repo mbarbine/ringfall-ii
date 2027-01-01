@@ -41,3 +41,40 @@ test('a non-primary down cannot steal an active pointer and explicit cancel stil
  assert.deepEqual(f.controls.sample(),{...neutral,guard:true});
  f.emit(f.win,'pointercancel',guard,1,{buttons:0});assert.deepEqual(f.controls.sample(),neutral);
 });
+
+for(const kind of ['mouse','pen']){
+ test(`${kind}: missing button evidence must not release a held modifier`,t=>{
+  const f=fixture(t),guard=f.button('KeyI');f.down(guard,1,{pointerType:kind});
+  for(const type of ['pointermove','pointerover'])for(const buttons of [undefined,null,NaN,-1,1.5,'0']){
+   f.emit(f.win,type,guard,1,{pointerType:kind,buttons});
+   assert.deepEqual(f.controls.sample(),{...neutral,guard:true});
+  }
+  f.emit(f.win,'pointerover',guard,1,{pointerType:kind,buttons:2});
+  assert.deepEqual(f.controls.sample(),neutral);
+ });
+ test(`${kind}: secondary down without primary retires a missed release`,t=>{
+  const f=fixture(t),guard=f.button('KeyI'),move=f.button('KeyD');
+  f.down(guard,1,{pointerType:kind});f.down(move,2);
+  f.down(null,1,{pointerType:kind,button:2,buttons:2});
+  f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,x:1,act:'kick',pressId:1});
+ });
+}
+for(const type of ['pointermove','pointerover','pointerdown'])test(`${type}: explicit same-ID device change retires stale modifier before the next edge`,t=>{
+ const f=fixture(t),guard=f.button('KeyI'),move=f.button('KeyD');
+ f.down(guard,1,{pointerType:'pen'});f.down(move,2);
+ f.emit(f.win,type,null,1,{pointerType:'mouse',button:2,buttons:3});
+ f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,x:1,act:'kick',pressId:1});
+});
+test('ten mixed keyboard edges do not inherit a stale modifier after same-ID device replacement',t=>{
+ const f=fixture(t),guard=f.button('KeyI');f.down(guard,1,{pointerType:'mouse'});
+ f.emit(f.win,'pointerover',null,1,{pointerType:'touch',button:-1,buttons:1});
+ for(let i=0;i<10;i++)f.key(i%2?'KeyK':'KeyE');
+ assert.deepEqual(Array.from({length:10},()=>f.controls.sample()),Array.from({length:10},(_,i)=>({...neutral,act:i%2?'kick':'action',pressId:i+1})));
+ assert.deepEqual(f.controls.sample(),neutral);assert.equal(f.controls.dropped,0);
+});
+test('unspecified device type and real secondary chord preserve the current modifier',t=>{
+ const f=fixture(t),guard=f.button('KeyI');f.down(guard,1,{pointerType:'pen'});
+ f.emit(f.win,'pointerover',null,1,{pointerType:'',buttons:1});
+ f.down(null,1,{pointerType:'pen',button:2,buttons:3});
+ f.key('KeyE');assert.deepEqual(f.controls.sample(),{...neutral,guard:true,act:'action',pressId:1});
+});
