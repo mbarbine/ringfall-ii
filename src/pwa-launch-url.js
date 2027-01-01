@@ -20,9 +20,9 @@ export function safeLaunchURL(value,origin) {
     // Do not let special-scheme parsing repair missing or surplus separators.
     if(/^[a-z][a-z0-9+.-]*:/i.test(address)&&!/^https?:\/\/[^/]/i.test(address))return null;
     if(address.startsWith("///"))return null;
-    // URL normalizes empty userinfo away; reject its syntax before parsing.
+    // Reject authority syntax that URL parsing silently decodes, maps or removes.
     const authority=address.match(/^(?:https?:)?\/\/([^/]*)/i)?.[1];
-    if(authority?.includes("@"))return null;
+    if(authority!==undefined&&(/[@%]|[^\x00-\x7f]/u.test(authority)||authority.endsWith(":")))return null;
     const url=new URL(value,origin);
     if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
     // URLSearchParams tolerates malformed escapes and replaces invalid UTF-8.
