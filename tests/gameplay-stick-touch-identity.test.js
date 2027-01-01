@@ -61,3 +61,20 @@ test('an already live coincident finger makes a changed contact ambiguous',()=>f
  const before={...f.binding.stick};f.end('touchend',[b],[a]);assert.deepEqual(f.binding.stick,before);
  f.end('touchend',[],[b]);f.neutral();
 }));
+
+test('an unrelated touchend revealing a missing identified owner retires without a flick',()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10,f.other);f.down();f.start([owner]);
+ f.end('touchend',[],[other]);f.neutral();assert.equal(f.captured(),null);assert.equal(f.flicks.filter(Boolean).length,0);
+ f.up();assert.equal(f.flicks.filter(Boolean).length,0);
+ f.down(8,10,50);f.start([f.touch(302,10)],[f.touch(302,10)],50);assert.ok(f.binding.stick.x<0);
+}));
+test('missing changedTouches is insufficient to authorize an identified-owner flick',()=>fixture(f=>{
+ const owner=f.touch(101);f.down();f.start([owner]);f.end('touchend',[],undefined);
+ f.neutral();assert.equal(f.captured(),null);assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('a target-only fallback does not flick when changedTouches explicitly identifies only other controls',()=>fixture(f=>{
+ f.down();f.end('touchend',[],[f.touch(205,10,f.other)]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('an explicit pad release still supports the uncorrelated quick-flick fallback',()=>fixture(f=>{
+ f.down();f.end('touchend',[],[f.touch(101)]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,1);
+}));

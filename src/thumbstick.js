@@ -133,8 +133,13 @@ export function bindStick(el, active, onAim, onFlick) {
   // Do not clear steering when the other thumb lets go of an action button.
   const endTouch = e => {
     if(retireUnavailable())return;
-    if (pointerType === "touch" && !Array.from(e.touches).some(touch => touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier))
-      reset(e.type==="touchend" && !e.defaultPrevented?e.timeStamp:undefined);
+    if(pointerType!=="touch" || !e.touches)return;
+    const ownsTouch=touch=>touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier;
+    if(Array.from(e.touches).some(ownsTouch))return;
+    // Absence proves retirement, not that this event ended the initiating contact.
+    // Keep the legacy target fallback when no identifier or change list is available.
+    const releasedOwner=e.changedTouches==null ? touchIdentifier===undefined : Array.from(e.changedTouches).some(ownsTouch);
+    reset(e.type==="touchend" && !e.defaultPrevented && releasedOwner?e.timeStamp:undefined);
   };
   for (const event of ["touchend","touchcancel"])
     window.addEventListener(event, endTouch, {capture:true,passive:true});
