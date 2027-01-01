@@ -189,11 +189,21 @@ export function arenaControls(root,active,onPress=null){
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
  // Release before descendants consume the event, including capture loss retargeted after removal.
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(window,event,releasePointer,{capture:true});
- // Touch compatibility events can outlive missing pointer releases. Clear only
- // touch owners when every touch has ended; never guess pointer/touch ID mapping.
+ // Touch compatibility events can outlive missing pointer releases. A completed
+ // target with no remaining touch can relinquish its holds without guessing IDs.
+ // Contacts sharing a target remain ambiguous until that target is empty.
  for(const event of ["touchend","touchcancel"])on(window,event,e=>{
-  if(!accepting()||e.touches?.length!==0)return;
-  for(const [id,owner] of touch)if(owner.pointerType==="touch")touch.delete(id);
+  if(!accepting()||!e.touches)return;
+  if(e.touches.length===0){
+   for(const [id,owner] of touch)if(owner.pointerType==="touch")touch.delete(id);
+   return;
+  }
+  if(!e.changedTouches)return;
+  const remaining=Array.from(e.touches);
+  if(remaining.some(contact=>typeof contact.target?.closest!=="function"))return;
+  const activeButtons=new Set(remaining.map(contact=>contact.target.closest("button[data-control]")));
+  const endedButtons=new Set(Array.from(e.changedTouches,contact=>contact.target?.closest?.("button[data-control]")));
+  for(const [id,owner] of touch)if(owner.pointerType==="touch"&&endedButtons.has(owner.button)&&!activeButtons.has(owner.button))touch.delete(id);
  },{capture:true,passive:true});
  // Mouse and pen may release the initiating contact outside the window.
  // Reentry can report the released button before any pointermove is delivered.
