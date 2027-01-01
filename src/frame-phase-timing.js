@@ -1,7 +1,8 @@
 // src/frame-phase-timing.js
 // Attribute bounded CPU/submission wall time without driving any game clock.
 const phases=['simulation','arena','hud'];
-const empty=()=>Object.fromEntries(phases.map(name=>[name,{ms:0,calls:0}]));
+// Each frame owns independent buckets, including the warm-up/reset path.
+const empty=()=>({simulation:{ms:0,calls:0},arena:{ms:0,calls:0},hud:{ms:0,calls:0}});
 
 export class FramePhaseSamples {
   #limit;
@@ -48,7 +49,8 @@ export class FramePhaseSamples {
     // unavailable counter and returned snapshots separate from cached data.
     if(!this.#summary){
       const values=this.#scratch??=new Float64Array(this.#limit);
-      this.#summary=Object.fromEntries(phases.map(name=>{
+      const summary={};
+      for(const name of phases){
         // Zero-duration buckets still count toward the percentile denominator,
         // but need no sort work. Keep positive durations in their original
         // ascending summation order so evidence remains exactly comparable.
@@ -59,16 +61,20 @@ export class FramePhaseSamples {
           calls+=phase.calls;
           if(phase.ms>0)values[count++]=phase.ms;
         }
-        if(count>1)values.subarray(0,count).sort();
+        if(count===values.length&&count>1)values.sort();
+        else if(count>1)values.subarray(0,count).sort();
         let sum=0;
         for(let i=0;i<count;i++)sum+=values[i];
         const rank=Math.ceil(frames*.95)-1-(frames-count);
-        return [name,{calls,meanMs:sum/frames,
-          p95Ms:rank<0?0:values[rank]}];
-      }));
+        summary[name]={calls,meanMs:sum/frames,
+          p95Ms:rank<0?0:values[rank]};
+      }
+      this.#summary=summary;
     }
-    return {frames,...(this.#unavailable?{unavailable:this.#unavailable}:{}),
-      phases:Object.fromEntries(phases.map(name=>[name,{...this.#summary[name]}]))};
+    // Build detached snapshots directly, without transient entry arrays.
+    const snapshot={};
+    for(const name of phases)snapshot[name]={...this.#summary[name]};
+    return {frames,...(this.#unavailable?{unavailable:this.#unavailable}:{}),phases:snapshot};
   }
 }
 
