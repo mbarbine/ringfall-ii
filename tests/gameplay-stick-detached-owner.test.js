@@ -86,12 +86,21 @@ for(const [oldKind,newKind] of [['touch','touch'],['touch','mouse'],['pen','touc
   if(newKind==='touch')assert.ok(f.flicks.at(-1)?.x<0);else assert.equal(f.flicks.at(-1),null);
  }));
 }
-test('an unrelated or nonprimary down cannot retire an attached touch owner',()=>fixture(f=>{
+test('unrelated touch and nonprimary mouse contacts cannot retire an attached touch owner',()=>fixture(f=>{
  f.fire('pointerdown');const before=f.aims();
  f.fire('pointerdown',{dest:f.other,id:2,kind:'touch'});
- f.fire('pointerdown',{dest:f.other,kind:'mouse',button:2,buttons:2});
+ // Distinct live devices must have distinct pointer IDs.
+ f.fire('pointerdown',{dest:f.other,id:3,kind:'mouse',button:2,buttons:2});
  assert.equal(f.aims(),before);assert.equal(f.binding.stick.run,true);
  f.fire('pointerup',{buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
+}));
+
+test('a nonprimary press on a reused pointer ID retires a missed touch release',()=>fixture(f=>{
+ f.fire('pointerdown');const before=f.aims();
+ f.fire('pointerdown',{dest:f.other,kind:'mouse',button:2,buttons:2});
+ f.clean();assert.equal(f.aims(),before+1);
+ f.fire('pointerup',{dest:f.other,kind:'mouse',buttons:0,stamp:40});
+ f.clean();assert.equal(f.aims(),before+1);
 }));
 
 // A live pad can temporarily lose input ownership (pause, help or overlay).

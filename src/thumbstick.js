@@ -22,6 +22,10 @@ export function bindStick(el, active, onAim, onFlick) {
   }
   const primaryReleased=(e,kind=pointerType)=> (kind==="mouse" || kind==="pen" ||
     (kind==="touch" && Number.isInteger(e.buttons))) && (e.buttons & 1)===0;
+  // A pointer ID can be reused after a missed release; explicit device
+  // identity changes cannot extend the previous steering lifetime.
+  const knownDevice=kind=>kind==="mouse" || kind==="pen" || kind==="touch";
+  const changedDevice=e=>knownDevice(pointerType) && knownDevice(e.pointerType) && pointerType!==e.pointerType;
   // Reject invalid geometry or coordinates before they can poison aim consumers.
   function position(e,rect){
     if(![rect.left,rect.top,rect.width,rect.height,e.clientX,e.clientY].every(Number.isFinite) ||
@@ -34,7 +38,7 @@ export function bindStick(el, active, onAim, onFlick) {
     if (e.pointerId !== pointer) return;
     // An explicit primary release can arrive as pointermove after a missed up.
     // Never keep steering after the initiating button or pen tip is lifted.
-    if (!attached() || !active() || primaryReleased(e)) {
+    if (!attached() || !active() || changedDevice(e) || primaryReleased(e)) {
       reset();
       return;
     }
@@ -101,14 +105,14 @@ export function bindStick(el, active, onAim, onFlick) {
   window.addEventListener("pointerover",e=>{
     if(retireUnavailable())return;
     if(pointer!=null && e.pointerId===pointer &&
-       primaryReleased(e)) reset();
+       (changedDevice(e) || primaryReleased(e))) reset();
   },true);
   // Pointer IDs identify active contacts, not their lifetime or device type.
   // A new primary down or an explicit primary-up sample for the owned ID
   // retires a missed release before another control records its modifiers.
   window.addEventListener("pointerdown",e=>{
     if(retireUnavailable())return;
-    if(pointer!=null && e.pointerId===pointer && ((e.button===0 && e.buttons===1) ||
+    if(pointer!=null && e.pointerId===pointer && (changedDevice(e) || (e.button===0 && e.buttons===1) ||
        (Number.isInteger(e.buttons) && e.buttons>=0 && primaryReleased(e,e.pointerType)))) reset();
   },true);
   const release = e => {
@@ -118,7 +122,7 @@ export function bindStick(el, active, onAim, onFlick) {
     // Ignore that notification if this pad still owns pending capture.
     if (e.type==="lostpointercapture" && el.hasPointerCapture(pointer)) return;
     // A consumed release still retires ownership, but cannot reserve a flick.
-    reset(e.type==="pointerup" && !e.defaultPrevented?e.timeStamp:undefined);
+    reset(e.type==="pointerup" && !e.defaultPrevented && !changedDevice(e)?e.timeStamp:undefined);
   };
   // Capture is best-effort. A disconnected pad may lose capture at document.
   // Observe the retargeted release before descendants can swallow it.

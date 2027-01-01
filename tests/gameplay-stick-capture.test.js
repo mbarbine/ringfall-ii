@@ -79,8 +79,16 @@ for(const kind of ['mouse','pen'])test(`${kind}: reentry after primary release c
 }));
 test('touch reentry never cancels a held thumb or manufactures a flick',()=>fixture(f=>{
  f.fire('pointerdown',{kind:'touch',x:99});const n=f.aims();
- f.fire('pointerover',{kind:'touch',buttons:0,stop:true});assert.equal(f.binding.stick.run,true);assert.equal(f.aims(),n);
+ // A held touch reports its primary button; zero is explicit release evidence.
+ f.fire('pointerover',{kind:'touch',buttons:1,stop:true});assert.equal(f.binding.stick.run,true);assert.equal(f.aims(),n);
  f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.ok(f.flicks.at(-1)?.x>0);
+}));
+
+test('touch reentry with explicit primary release retires stale steering without a flick',()=>fixture(f=>{
+ f.fire('pointerdown',{kind:'touch',x:99});const n=f.aims();
+ f.fire('pointerover',{kind:'touch',buttons:0,stop:true});assert.deepEqual(f.binding.stick,{x:0,z:0,run:false});
+ assert.equal(f.aims(),n+1);assert.equal(f.flicks.at(-1),null);
+ f.fire('pointerup',{kind:'touch',buttons:0,stamp:40});assert.equal(f.aims(),n+1);assert.equal(f.flicks.filter(Boolean).length,0);
 }));
 
 for(const kind of ['mouse','pen'])test(`${kind}: a fresh press after an unobserved release cannot steer an unrelated control`,()=>fixture(f=>{
