@@ -20,7 +20,12 @@ export const consentMessage = payload => Buffer.from('frwf2.local-replay-consent
 // No client-facing endpoint should expose the producer or its signing key.
 export async function produceLocalReplay(bytes, { revision, authority, telemetry, highlights, receipt, consentPublicKey, producerPrivateKey, consentStatus, now = Date.now }) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_REPLAY_BYTES || !hex(revision,40) || typeof consentStatus !== 'function') throw Error('Bounded tape and trusted live consent verifier required');
-  const snapshot = Buffer.from(bytes), tape = validateReplayTape(JSON.parse(snapshot.toString('utf8')), authority.currentRules);
+  const snapshot = Buffer.from(bytes);
+  // Signed raw bytes must decode without replacement or normalization.
+  let decoded;
+  try { decoded = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(snapshot); }
+  catch { throw Error('Invalid UTF-8 replay bytes'); }
+  const tape = validateReplayTape(JSON.parse(decoded), authority.currentRules);
   const started = now();
   let lastSeen = started;
   const monotonicNow = () => {
