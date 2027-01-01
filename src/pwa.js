@@ -621,11 +621,17 @@ export function createPwaController({
     if(firstLaunch){firstLaunch=false;if(launchIdentity(url,origin)===initialLaunch)return;}
     // A focus-existing launch must never replace an ongoing match or its saved state.
     if(!admitted||!safeIdle()||lease||maintenance){state.pendingLaunch=url;state.message=pendingLaunchMessage;notify();return;}
-    onLaunch(url);
+    dispatchLaunch(url);
+  }
+  function dispatchLaunch(url) {
+    const hadPending=state.pendingLaunch!==null;
+    clearPendingLaunch();
+    // Commit the selected navigation before publishing state to observers.
+    try {onLaunch(url);} finally {if(hadPending)notify();}
   }
   function openPendingLaunch() {
     if(!admitted||!safeIdle()||lease||maintenance||!state.pendingLaunch)return;
-    const url=state.pendingLaunch;clearPendingLaunch();notify();onLaunch(url);
+    dispatchLaunch(state.pendingLaunch);
   }
   function clearPendingLaunch(){
     state.pendingLaunch=null;
