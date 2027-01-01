@@ -55,7 +55,9 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   // matches are live. Close the old observation epoch before re-admission.
   const identity=authorityIdentity??match;
   if(observedAuthority!==identity){
-   if(observedAuthority!=null)setActivity(false,at,false);
+   // An anonymous diagnostic interval is also a different tick namespace.
+   // Close its service ages and in-flight stages before identifying a match.
+   if(observedAuthority!=null||active||opening)setActivity(false,at,false);
    for(const c of Object.values(channels))c.lastTick=null;
    observedAuthority=identity;
   }
