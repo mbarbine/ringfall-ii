@@ -51,7 +51,7 @@ export function clearLens(m,eye,focus,actors=null) {
     }
   }
   eye.y+=rise;
-  const air=m.players.some(p=>p && (p.flight || p.airFrom || p.mode==="thrown" ||
+  const air=m.players.some(p=>p && !p.eliminated && (p.flight || p.airFrom || p.mode==="thrown" ||
     p.mode==="down" && p.age<17));
   if(air) {
     eye.x+=(eye.x-focus.x)*.095;
