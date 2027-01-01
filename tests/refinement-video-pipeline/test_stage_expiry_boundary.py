@@ -521,6 +521,96 @@ class StageExpiryTests(unittest.TestCase):
         probe.assert_not_called()
         self.assertEqual(self.actions, ['video', 'motion', 'review'])
 
+    def test_source_drift_after_reference_validation_blocks_initialization(self):
+        def verify(*args, **kwargs):
+            manifest = integrity.verify_reference(*args, **kwargs)
+            self.source.write_bytes(b'changed source')
+            return manifest
+        with patch.object(run, 'verify_reference', verify), self.assertRaisesRegex(ValueError, 'reference evidence changed'):
+            self.execute()
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.actions, [])
+
+    def test_clip_drift_during_fingerprint_blocks_initialization(self):
+        def inspect(path, **kwargs):
+            if path == self.reference:
+                integrity.write_json(self.reference / 'clip.json', {'training_eligible': True})
+            return integrity.inventory(path, **kwargs)
+        with patch.object(run, 'inventory', inspect), self.assertRaisesRegex(ValueError, 'reference evidence changed'):
+            self.execute()
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.actions, [])
+
+    def test_reference_drift_during_stage_blocks_completion(self):
+        original = self.action
+        def action(path):
+            result = original(path)
+            if path.name == 'video':
+                integrity.write_json(self.reference / 'clip.json', {'training_eligible': True})
+            return result
+        with patch.object(self, 'action', action), self.assertRaisesRegex(ValueError, 'reference evidence changed'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertEqual(receipt['stages']['video']['status'], 'failed')
+        self.assertEqual(self.actions, ['video'])
+
+    def test_resume_reference_drift_during_probe_preserves_receipt(self):
+        before = self.interrupted_job()
+        def probe():
+            integrity.write_json(self.reference / 'clip.json', {'training_eligible': True})
+            return {'fixture': True}
+        with patch.object(run, 'tool_versions', probe), self.assertRaisesRegex(ValueError, 'reference evidence changed'):
+            self.execute(resume=True)
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+        self.assertEqual(self.actions, ['video'])
+        self.assertFalse((self.out / '.running').exists())
+
+    def test_baseline_drift_during_fingerprint_blocks_initialization(self):
+        def hash_input(path):
+            value = integrity.digest(path)
+            if path == self.baseline:
+                integrity.write_json(path, {'revision': 'b' * 40})
+            return value
+        with patch.object(run, 'digest', hash_input), self.assertRaisesRegex(ValueError, 'baseline evidence changed'):
+            self.execute()
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.actions, [])
+
+    def test_baseline_drift_during_initial_probe_blocks_initialization(self):
+        def probe():
+            integrity.write_json(self.baseline, {'revision': 'b' * 40})
+            return {'fixture': True}
+        with patch.object(run, 'tool_versions', probe), self.assertRaisesRegex(ValueError, 'baseline evidence changed'):
+            self.execute()
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.actions, [])
+
+    def test_baseline_drift_during_stage_blocks_completion(self):
+        original = self.action
+        def action(path):
+            result = original(path)
+            if path.name == 'motion':
+                integrity.write_json(self.baseline, {'revision': 'b' * 40})
+            return result
+        with patch.object(self, 'action', action), self.assertRaisesRegex(ValueError, 'baseline evidence changed'):
+            self.execute()
+        receipt = integrity.load_json(self.out / 'job.json')
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertEqual(receipt['stages']['motion']['status'], 'failed')
+        self.assertEqual(self.actions, ['video', 'motion'])
+
+    def test_resume_baseline_drift_during_probe_preserves_receipt(self):
+        before = self.interrupted_job()
+        def probe():
+            integrity.write_json(self.baseline, {'revision': 'b' * 40})
+            return {'fixture': True}
+        with patch.object(run, 'tool_versions', probe), self.assertRaisesRegex(ValueError, 'baseline evidence changed'):
+            self.execute(resume=True)
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+        self.assertEqual(self.actions, ['video'])
+        self.assertFalse((self.out / '.running').exists())
+
     def test_resume_recovers_valid_incomplete_tail(self):
         with patch.object(sys.modules['motion'], 'run_motion', side_effect=RuntimeError('fixture failure')):
             with self.assertRaisesRegex(RuntimeError, 'fixture failure'):
