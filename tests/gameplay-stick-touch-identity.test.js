@@ -18,9 +18,10 @@ function fixture(run){
   const down=(pointerId=7,clientX=99,timeStamp=10)=>fire('pointerdown',{pointerId,pointerType:'touch',clientX,clientY:50,button:0,buttons:1,timeStamp},pad);
   const start=(changedTouches,touches=changedTouches,timeStamp=10)=>fire('touchstart',{changedTouches,touches,timeStamp});
   const end=(type,touches,changedTouches,timeStamp=40)=>fire(type,{touches,changedTouches,timeStamp});
+  const move=(touches,changedTouches,timeStamp=35)=>fire('touchmove',{touches,changedTouches,timeStamp});
   const up=(pointerId=7,timeStamp=40)=>fire('pointerup',{pointerId,timeStamp});
   const neutral=()=>assert.deepEqual(binding.stick,{x:0,z:0,run:false});
-  return run({binding,touch,down,start,end,up,neutral,flicks,other,captured:()=>captured});
+  return run({binding,touch,down,start,end,move,up,neutral,flicks,other,captured:()=>captured});
  }finally{for(const [k,d] of saved)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
 }
 for(const type of ['touchend','touchcancel'])test(`${type}: fallback retires the owning finger even if another finger remains on the same pad`,()=>fixture(f=>{
@@ -60,4 +61,59 @@ test('an already live coincident finger makes a changed contact ambiguous',()=>f
  const a=f.touch(101),b=f.touch(205);f.down();f.start([a],[a,b]);
  const before={...f.binding.stick};f.end('touchend',[b],[a]);assert.deepEqual(f.binding.stick,before);
  f.end('touchend',[],[b]);f.neutral();
+}));
+
+test('an unrelated touchend revealing a missing identified owner retires without a flick',()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10,f.other);f.down();f.start([owner]);
+ f.end('touchend',[],[other]);f.neutral();assert.equal(f.captured(),null);assert.equal(f.flicks.filter(Boolean).length,0);
+ f.up();assert.equal(f.flicks.filter(Boolean).length,0);
+ f.down(8,10,50);f.start([f.touch(302,10)],[f.touch(302,10)],50);assert.ok(f.binding.stick.x<0);
+}));
+test('missing changedTouches is insufficient to authorize an identified-owner flick',()=>fixture(f=>{
+ const owner=f.touch(101);f.down();f.start([owner]);f.end('touchend',[],undefined);
+ f.neutral();assert.equal(f.captured(),null);assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('a target-only fallback does not flick when changedTouches explicitly identifies only other controls',()=>fixture(f=>{
+ f.down();f.end('touchend',[],[f.touch(205,10,f.other)]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('an explicit pad release still supports the uncorrelated quick-flick fallback',()=>fixture(f=>{
+ f.down();f.end('touchend',[],[f.touch(101)]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,1);
+}));
+
+for(const samePad of [false,true])test(`touchmove retires a missing identified owner while another finger moves (${samePad?'same pad':'other control'})`,()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10,samePad?owner.target:f.other);f.down();f.start([owner]);f.start([other],[owner,other],20);
+ f.move([other],[other]);f.neutral();assert.equal(f.captured(),null);assert.equal(f.flicks.filter(Boolean).length,0);
+ const count=f.flicks.length;f.up();assert.equal(f.flicks.length,count);
+ const fresh=f.touch(302,10);f.down(8,10,50);f.start([fresh],[other,fresh],50);assert.ok(f.binding.stick.x<0);
+}));
+test('touchmove preserves a live identified owner even while another finger moves',()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10,f.other);f.down();f.start([owner]);f.start([other],[owner,other],20);
+ const before={...f.binding.stick};f.move([owner,other],[other]);assert.deepEqual(f.binding.stick,before);assert.equal(f.captured(),7);
+ f.end('touchend',[other],[owner]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,1);
+}));
+test('touchmove without a correlated identity does not guess ownership',()=>fixture(f=>{
+ const other=f.touch(205,10,f.other);f.down();const before={...f.binding.stick};
+ f.move([other],[other]);assert.deepEqual(f.binding.stick,before);assert.equal(f.captured(),7);
+}));
+test('touchmove without a live list cannot establish that an identified owner ended',()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10,f.other);f.down();f.start([owner]);const before={...f.binding.stick};
+ f.move(undefined,[other]);assert.deepEqual(f.binding.stick,before);assert.equal(f.captured(),7);
+}));
+
+test('ambiguous simultaneous pad contacts cannot authorize a final compatibility flick',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205);f.down();f.start([a,b]);
+ f.end('touchend',[b],[a]);assert.equal(f.binding.stick.run,true);
+ f.end('touchend',[],[b]);f.neutral();assert.equal(f.captured(),null);assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('an uncorrelated second pad contact observed during movement cannot authorize a final compatibility flick',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205,10);f.down();f.move([a,b],[b]);
+ f.end('touchend',[b],[a]);f.end('touchend',[],[b]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('a partial release can itself establish ambiguous target-only ownership',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205,10);f.down();f.end('touchend',[b],[a]);
+ f.end('touchend',[],[b]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,0);
+}));
+test('the matching pointer release remains authoritative even after ambiguous compatibility evidence',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205);f.down();f.start([a,b]);f.up();f.neutral();assert.equal(f.flicks.filter(Boolean).length,1);
+ f.down(8,10,50);f.end('touchend',[],[f.touch(302,10)],70);f.neutral();assert.equal(f.flicks.filter(Boolean).length,2);
 }));
