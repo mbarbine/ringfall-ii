@@ -1,5 +1,6 @@
 // src/desk-navigation.js
 // Keep the first decision short while retaining every booking and recovery route.
+import {preservesIPv4Authority} from "./desk-launch-authority.js";
 const roomCode=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseRoomInvite(value,origin) {
@@ -15,6 +16,7 @@ export function parseRoomInvite(value,origin) {
     if(!explicit||address.includes("\\")||/[@%]|[^\x00-\x7f]/u.test(explicit[1])||explicit[1].endsWith(":")||
       !["","/","/index.html"].includes(explicit[2]??""))return null;
     const url=new URL(text);
+    if(!preservesIPv4Authority(explicit[1],url))return null;
     if(!["http:","https:"].includes(url.protocol)||url.origin!==origin||url.username||url.password)return null;
     if(!["/","/index.html"].includes(url.pathname)||url.searchParams.getAll("room").length!==1)return null;
     // Do not admit lossy query decoding; preserve legacy well-formed shortcut metadata.

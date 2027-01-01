@@ -1,5 +1,6 @@
 // src/pwa-launch-url.js
 // Admit unambiguous, same-origin app launch routes.
+import {preservesIPv4Authority} from "./desk-launch-authority.js";
 import {scenes} from "./film-scenes.js";
 const safeRootPaths=new Set(["/","/index.html"]);
 const controlCharacter=/\p{Cc}/u;
@@ -24,6 +25,7 @@ export function safeLaunchURL(value,origin) {
     const authority=address.match(/^(?:https?:)?\/\/([^/]*)/i)?.[1];
     if(authority!==undefined&&(/[@%]|[^\x00-\x7f]/u.test(authority)||authority.endsWith(":")))return null;
     const url=new URL(value,origin);
+    if(!preservesIPv4Authority(authority,url))return null;
     if(url.origin!==origin||!safeRootPaths.has(url.pathname)||url.username||url.password)return null;
     // URLSearchParams tolerates malformed escapes and replaces invalid UTF-8.
     // Require lossless query decoding before accepting launch arguments.
