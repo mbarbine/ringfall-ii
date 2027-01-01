@@ -75,7 +75,7 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
   };
   const check=()=>{if(expired())throw Error('Replay retention has expired');};
   check();verifyReplayStart(admitted,match);check();
-  let nextTick=0,awaiting=false,closed=false;
+  let nextTick=0,awaiting=false,closed=false,advancing=false;
   const requireSequence=valid=>{
     if(!valid){closed=true;throw Error('Replay authority sequence mismatch');}
   };
@@ -86,13 +86,17 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
       const command=cursor(tick);awaiting=true;return command;
     },
     advanced(game,priorTick){
-      check();requireSequence(!closed&&awaiting&&priorTick===nextTick);
+      check();requireSequence(!closed&&!advancing&&awaiting&&priorTick===nextTick);
+      advancing=true;
       try{
         const finished=verifyReplayStep(admitted,game,nextTick);
         // Every authority verification may cross the original retention deadline.
         check();
+        // A nested authority request may have been caught by a caller callback.
+        // Never publish progress or reopen a viewer retired by that request.
+        requireSequence(!closed);
         nextTick++;awaiting=false;closed=finished;return finished;
-      }catch(error){closed=true;throw error;}
+      }catch(error){closed=true;throw error;}finally{advancing=false;}
     },
   };
 }
