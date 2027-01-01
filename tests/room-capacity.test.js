@@ -78,3 +78,26 @@ test('per-broadcast reuse preserves every viewer projection and each delta bound
     for(const f of m.players)for(const row of [...f.inputReceipts,...f.actionTransitions])history.add(row);
   }
 });
+
+for(let owner=0;owner<6;owner++)for(let distance of [2,4]){
+  const helper=(owner+distance)%6;
+  test('team lift from slot '+owner+' credits only assisting slot '+helper,()=>{
+    const m=trios(),a=m.players[owner],b=m.players[owner^1],c=m.players[helper];
+    Object.assign(a,{x:-.3,z:0,angle:Math.PI/2});
+    Object.assign(b,{x:.3,z:0,angle:-Math.PI/2});
+    Object.assign(c,{x:0,z:1});
+    const press=(i,act)=>step(m,quiet.map((_,j)=>j===i?{act,pressId:1}:{}));
+    press(owner,'grapple');
+    press(helper,'action');
+    assert.equal(c.mode,'assist');
+    for(let t=0;t<60;t++)step(m,quiet);
+    assert.equal(b.mode,"down");
+    assert.equal(b.duration,168);
+    while(m.tick<220)step(m,quiet);
+    assert.equal(m.events.filter(e=>e.type==='team-finish').length,1);
+    assert.ok(b.hp<100);
+    assert.equal(c.hits,1);
+    assert.equal(m.players[(owner+6-distance)%6].hits,0);
+    for(const f of [a,b,c])assert.equal(f.mode,'ready');
+  });
+}
