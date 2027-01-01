@@ -18,7 +18,18 @@ export function impactAccent(m,f){
   let boundary=end-16,clock=events[boundary]?.t;
   // A sparse malformed boundary should not turn a rewind into a full scan.
   while(!authorityTick(clock)&&++boundary<end)clock=events[boundary]?.t;
-  if(boundary<end&&clock>tick){
+  // An entirely invalid live-tail window proves only that those slots cannot
+  // be contacts. Recover the last valid boundary without re-reading them.
+  if(boundary===end){
+   end-=16;
+   while(end>0){
+    clock=events[end-1]?.t;
+    if(authorityTick(clock))break;
+    end--;
+   }
+   boundary=end-1;
+  }
+  if(boundary>=0&&boundary<end&&clock>tick){
    let low=0,high=boundary;
    while(low<high){
     const mid=low+Math.floor((high-low)/2),limit=Math.min(high,mid+16);
