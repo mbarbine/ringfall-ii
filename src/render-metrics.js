@@ -1,6 +1,5 @@
 // src/render-metrics.js
 // Optional, bounded observation of the complete presentation, never a quality controller.
-const fields=['calls','triangles','points','lines'];
 const SAMPLE_EVERY=6,MAX_PENDING=2,MAX_AGE=120,WINDOW=60;
 
 export function createRenderMetrics(renderer){
@@ -70,7 +69,9 @@ export function createRenderMetrics(renderer){
       // Retain the renderer's monotonic pass counter and caller-owned accumulation mode.
       autoReset=info.autoReset;
       if(autoReset)info.reset();
-      before={frame:info.render.frame,...Object.fromEntries(fields.map(key=>[key,info.render[key]??0]))};
+      // Keep the per-frame counter snapshot free of intermediate entry arrays.
+      before={frame:info.render.frame,calls:info.render.calls??0,triangles:info.render.triangles??0,
+        points:info.render.points??0,lines:info.render.lines??0};
       info.autoReset=false;
       try{
         const valid=poll();
@@ -96,7 +97,8 @@ export function createRenderMetrics(renderer){
         }
       }catch{fail('unavailable');}
       latest=submitted?{renders:after-before.frame,
-        ...Object.fromEntries(fields.map(key=>[key,info.render[key]-before[key]]))}:null;
+        calls:info.render.calls-before.calls,triangles:info.render.triangles-before.triangles,
+        points:info.render.points-before.points,lines:info.render.lines-before.lines}:null;
       info.autoReset=autoReset;before=null;
     },
     snapshot(){
