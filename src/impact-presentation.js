@@ -59,14 +59,19 @@ export function selectImpactWash(events, tick, players) {
     // Valid receipt clocks are nondecreasing, so every earlier valid
     // receipt is also expired once this boundary is reached.
     if (age >= 32) break;
-    if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
-    // Nested contact receipts can reject an otherwise heavy landing envelope.
-    if (event.contact && (cueOutcome(event.contact) ||
-      event.contact.outcome === "evaded" || event.contact.outcome === "dodge")) continue;
+    // Strength is capped at one; an equal upper bound cannot replace the newest winner.
+    if (!Number.isFinite(age) || age < 0 ||
+      (wash && Math.min(1, (age + 1) / 5) * (1 - age / 32) ** 2 <= wash.amount) ||
+      event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
     // Chain finishes announce the lift, not contact. The resolved throw supplies the wash.
     if (event.type === "chain-slam") continue;
     const slam = slamTypes.has(event.type);
     const prop = event.type === "break" || event.type === "scenery-hit";
+    // A non-landing envelope without a hit cannot reach the strike classifier.
+    if (!slam && !prop && event.outcome !== "hit") continue;
+    // Nested contact receipts can reject an otherwise heavy landing envelope.
+    if (event.contact && (cueOutcome(event.contact) ||
+      event.contact.outcome === "evaded" || event.contact.outcome === "dodge")) continue;
     const impulse = clamp(finite(event.slamPower, finite(event.impulse, finite(event.deck?.[2], .75))), 0, 1.75);
     const strike = event.outcome === "hit" && (impulse >= .85 || event.flight || event.flurry ||
       event.wire || event.mountFinish || event.riposte || event.pressure === 3);
