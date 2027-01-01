@@ -4,6 +4,16 @@
 
 Follow the [implementation ledger](docs/renaissance/EXECUTION-LEDGER.md) and [R00–R13 checks](docs/renaissance/QUALIFICATION-MATRIX.md) alongside the original F00–F10 gates. The capture route uses fresh synthetic footage. Renderer, physical tracking and learned policy changes require independent qualification before any default changes.
 
+## Private multiplayer · January 1, 2027
+
+Source on main supports private rooms of two through six players. Ranked play stays one on one. The Worker owns the 60 Hz simulation clock. Room clients negotiate capacity before taking an extended seat, and each client keeps a separate view of command feedback.
+
+- Run `npm run test:rooms` for local Worker and WebSocket coverage. This includes a full room, seventh-player refusal, a sixth-seat reconnect and simultaneous host and guest recovery. Set `FRWF_ROOM_TRIOS_SOAK=1` to add a five-minute match, six unique rematch votes and a new attack from each seat.
+- Run `node tools/room-stress.mjs` for deterministic checks across all five venues and five room sizes. The January 1 run checked 65,799 ticks, 854 hits and 61,815 viewer updates. These checks cover simulation, data delivery and interpolation without rendering.
+- Run `node tools/room-broadcast-benchmark.mjs` to compare packet preparation and serialization against independent per-viewer projection. The benchmark verifies identical packets before reporting timings. It excludes connection latency and GPU work.
+
+**Qualification remains open.** Six local browser contexts sharing software graphics showed delayed touch delivery and missed attack frames. Verify input latency, visible motion and recovery on independent hardware, including a physical phone. Production deployment remains with the owner.
+
 ## Current state — December 29, 2026
 
 - **Production:** version `e29baa62` at 100% (deployment `cafdd238`, December 29, 2026, 17:59:47Z), deployed by Michael himself; Michael deploys FRWF2 himself, through his own route, outside the estate sequencing gate's deploy mechanics. Production source correspondence to `ea6db56d` is inferred from timing, not byte-proven.
