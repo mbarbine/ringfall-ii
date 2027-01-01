@@ -1,0 +1,42 @@
+// tests/refinement-replay-analysis-retention.test.js — Enforce original expiry across analysis callbacks.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { analyzeReplay } from '../tools/replay-analysis.mjs';
+import { makeReplayTape, captureReplayOrigin } from '../src/replay-tape.js';
+
+function fixture(on = {}) {
+  const revision = 'a'.repeat(40), createdAt = 10000;
+  const options = {ids:['chad','dale'],rules:39,seed:7};
+  const start = () => ({version:39,tick:0,serial:0,phase:'playing',options:{...options},
+    players:[0,1].map(slot=>({slot,id:options.ids[slot],x:0,z:0,hp:100,stamina:100})),events:[]});
+  const finish = game => {game.phase='result';game.result={winner:0,team:null,method:'Pinfall',tick:2};};
+  const final = start(); final.tick=2; finish(final);
+  const tape = makeReplayTape({id:'analysis-retention',origin:captureReplayOrigin(options,start()),changes:[],match:final,now:createdAt});
+  const raw = Buffer.from(JSON.stringify(tape));
+  let clock=createdAt+10, steps=0, observations=0;
+  const expire=()=>{clock=tape.expiresAt;};
+  const regress=()=>{clock=createdAt+1;};
+  const authority={currentRules:39,createMatch:start,step(game){steps++;game.tick++;if(game.tick===2)finish(game);on.step?.({steps,expire,regress});}};
+  const telemetry={createMatchTelemetry:()=>({}),observeMatch(){observations++;},finishMatchRecord(){on.finish?.({expire,regress});return {};}};
+  const highlights={HighlightDesk:class {rows=[{}];observe(){}},makeHighlightClip(){on.clip?.({expire,regress});return {};}};
+  const attestation={schema:1,scope:'replay-refinement',allHumanSeats:true,revision,tapeSha256:createHash('sha256').update(raw).digest('hex'),split:'holdout'};
+  return {run:()=>analyzeReplay(raw,{revision,authority,telemetry,highlights,attestation,now:()=>clock}),steps:()=>steps,observations:()=>observations,expiresAt:tape.expiresAt};
+}
+test('expiry inside first authority step stops further steps and telemetry',()=>{
+  const f=fixture({step:({steps,expire})=>{if(steps===1)expire();}});
+  assert.throws(f.run,/Replay expired/);assert.equal(f.steps(),1);assert.equal(f.observations(),0);
+});
+test('clock regression inside authority step fails closed',()=>{
+  const f=fixture({step:({regress})=>regress()});
+  assert.throws(f.run,/Replay clock regressed/);assert.equal(f.steps(),1);assert.equal(f.observations(),0);
+});
+test('expiry inside highlight projection blocks report publication',()=>{
+  const f=fixture({clip:({expire})=>expire()});assert.throws(f.run,/Replay expired/);
+});
+test('expiry inside telemetry finalization blocks report publication',()=>{
+  const f=fixture({finish:({expire})=>expire()});assert.throws(f.run,/Replay expired/);
+});
+test('valid clock and complete exact checkpoints preserve original expiry',()=>{
+  const f=fixture();const report=f.run();assert.equal(report.expiresAt,f.expiresAt);assert.equal(report.training.replayEvidence.expiresAt,f.expiresAt);assert.equal(report.promotionAuthorized,false);assert.equal(f.steps(),2);assert.equal(f.observations(),2);
+});

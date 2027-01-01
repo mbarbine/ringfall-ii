@@ -26,9 +26,22 @@ function consentValid(attestation, digest, revision) {
 }
 export function analyzeReplay(bytes, { revision, authority, telemetry, highlights, attestation = null, now = Date.now }) {
   if (!(bytes instanceof Uint8Array) || bytes.length > MAX_REPLAY_BYTES || !revisionId(revision)) throw Error('Invalid bounded replay input');
-  const tape = validateReplayTape(JSON.parse(Buffer.from(bytes).toString('utf8')), authority.currentRules);
-  if (tape.kind !== 'command-replay' || !fresh(tape, now())) throw Error('Replay is expired or has no recorded outcome');
-  const digest = hash(bytes), consent = consentValid(attestation, digest, revision);
+  const snapshot = Buffer.from(bytes);
+  // Bind decoding and provenance to one private byte snapshot.
+  let decoded;
+  try { decoded = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(snapshot); }
+  catch { throw Error('Invalid UTF-8 replay bytes'); }
+  const tape = validateReplayTape(JSON.parse(decoded), authority.currentRules);
+  if (tape.kind !== 'command-replay') throw Error('Replay is expired or has no recorded outcome');
+  let lastSeen = -1;
+  const checkRetention = () => {
+    const at = now();
+    if (!Number.isSafeInteger(at) || at < lastSeen) throw Error('Replay clock regressed or invalid');
+    if (!fresh(tape, at)) throw Error('Replay expired during analysis');
+    lastSeen = at;
+  };
+  checkRetention();
+  const digest = hash(snapshot), consent = consentValid(attestation, digest, revision);
   if (attestation !== null && !consent) throw Error('Consent attestation does not match replay and revision');
   const cursor = createReplayCursor(tape), game = authority.createMatch({ ...tape.options, rules: tape.v });
   if (game.tick !== 0 || game.version !== tape.v || game.result || JSON.stringify(game.options?.ids) !== JSON.stringify(tape.options.ids)) throw Error('Replay authority identity mismatch');
@@ -40,7 +53,9 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
   while (boundary === 'playing') {
     const tick = game.tick;
     if (tick >= tape.through) throw Error('Recorded replay did not finish');
+    checkRetention();
     authority.step(game, { 0: cursor(tick) });
+    checkRetention();
     if (game.tick !== tick + 1 || game.version !== tape.v || !game.players.every(p => [p.x, p.z, p.hp, p.stamina].every(Number.isFinite))) throw Error('Replay authority stalled or returned invalid state');
     const delta = game.events.filter(e => e.n > seen);
     for (const e of delta) {
@@ -49,20 +64,31 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
     }
     if (game.serial !== seen) throw Error('Replay event history is incomplete');
     if (record) telemetry.observeMatch(record, game);
+    checkRetention();
     if (delta.length || game.result) desk.observe(game.tick, delta, game.result);
+    checkRetention();
     boundary = verifyReplayStep(tape,game,tick) ? 'complete' : 'playing';
   }
-  if (boundary !== 'complete' || !fresh(tape, now())) throw Error('Replay expired before analysis completed');
-  const clips = desk.rows.map(mark => highlights.makeHighlightClip(mark, game.tick)).filter(Boolean);
+  if (boundary !== 'complete') throw Error('Replay did not complete');
+  checkRetention();
+  const clips = desk.rows.map(mark => {
+    checkRetention();
+    const clip = highlights.makeHighlightClip(mark, game.tick);
+    checkRetention();
+    return clip;
+  }).filter(Boolean);
   const report = { schema: 1, kind: 'frwf2.reconstructed-replay', revision, rules: tape.v, tapeSha256: digest,
     expiresAt: tape.expiresAt, endTick: game.tick, eventCount: seen, eventSha256: events.digest('hex'),
     boundary, clips, training: null, promotionAuthorized: false,
     sourceBoundary: 'Reconstructed local command tape; matching result is not proof of an authenticated original match or consent. Replay-derived rows require independently verified producer attestation.' };
   if (consent) {
+    checkRetention();
     const matchRecord = telemetry.finishMatchRecord(record, game, game.players.map(p => p.slot === 0 ? 'human' : 'cpu'));
+    checkRetention();
     report.training = { sampleId: hash(revision + ':' + digest), source: 'player', split: attestation.split, consent: true,
       context: trainingContext(attestation.context), record: matchRecord, replayEvidence: { revision, expiresAt: tape.expiresAt, tapeSha256: digest, origin: 'reconstructed-local' } };
   }
+  checkRetention();
   return report;
 }
 
