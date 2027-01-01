@@ -122,6 +122,11 @@ export class Input {
     for (const node of [tray,document.getElementById("rough"),document.getElementById("calls"),document.getElementById("stick"),document.querySelector(".buttons")].filter(Boolean))
       node.addEventListener("contextmenu",e=>e.preventDefault());
     this.touches = new Map();
+    // A trusted fresh down retires a stale hold before widgets can consume it.
+    // Only the existing bubble handler can admit an action or modifier.
+    window.addEventListener("keydown", e => {
+      if(active()&&e.isTrusted===true&&e.repeat===false)this.held.delete(e.code);
+    }, {capture:true});
     window.addEventListener("keydown", (e) => {
       if (!active() || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       // Native text editing owns its keystrokes; combat letters still work

@@ -113,3 +113,31 @@ test('clearing input requires a fresh physical press instead of a repeat rearmin
   f.down('KeyD');f.down('KeyK');
   assert.deepEqual(f.sample(),{...neutral,x:1,act:'kick',pressId:1});
 }));
+
+test('ten fresh trusted Action and Kick presses survive lost keyup with ordered dispatch receipts',()=>fixture(f=>{
+  const expected=Array.from({length:10},(_,i)=>i%2?'kick':'action');
+  for(let i=0;i<10;i++)f.down(i%2?'KeyK':'KeyE',{isTrusted:true,repeat:false});
+  assert.deepEqual(f.input.recentCaptures().map(x=>[x.pressId,x.act,x.status]),expected.map((act,i)=>[i+1,act,'captured']));
+  assert.deepEqual(expected.map(()=>f.sample()).map(x=>[x.pressId,x.act]),expected.map((act,i)=>[i+1,act]));
+  assert.deepEqual(f.sample(),neutral);
+  assert.deepEqual(f.input.recentCaptures().map(x=>[x.pressId,x.act,x.status]),expected.map((act,i)=>[i+1,act,'dispatched']));
+}));
+test('a fresh trusted down consumed by a widget retires stale movement and Run without capturing',()=>fixture(f=>{
+  f.down('KeyW',{isTrusted:true,repeat:false});f.down('ShiftLeft',{isTrusted:true,repeat:false});
+  assert.deepEqual(f.sample(),{...neutral,z:-1,run:true});
+  for(const code of ['KeyW','ShiftLeft'])f.down(code,{isTrusted:true,repeat:false,defaultPrevented:true});
+  assert.deepEqual(f.input.aim,neutral);assert.deepEqual(f.sample(),neutral);
+  assert.deepEqual(actions(f),[]);
+}));
+test('a trusted fresh down diverted to text editing retires stale Guard before a followup',()=>fixture(f=>{
+  f.down('KeyI',{isTrusted:true,repeat:false});f.sample();
+  assert.equal(f.down('KeyI',{isTrusted:true,repeat:false,target:{isContentEditable:true}}).defaultPrevented,false);
+  f.down('KeyK',{isTrusted:true,repeat:false});
+  assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});
+}));
+test('trusted autorepeat and untrusted duplicates cannot retire a held action',()=>fixture(f=>{
+  f.down('KeyE',{isTrusted:true,repeat:false});f.down('KeyE',{isTrusted:true,repeat:true});f.down('KeyE',{isTrusted:false,repeat:false});
+  assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:1});assert.deepEqual(f.sample(),neutral);
+  f.up('KeyE');f.down('KeyE',{isTrusted:true,repeat:false});
+  assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:2});
+}));
