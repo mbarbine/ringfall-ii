@@ -434,7 +434,7 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
 
 
 def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndarray, clip: dict, rigs: list[dict]) -> tuple[np.ndarray, np.ndarray, list[dict]]:
-    """Replace inherited generated linear XYZ blends that can collapse a limb through zero."""
+    """Refit only generated interiors between preserved source and authored anchors."""
     mask=np.array([_source_lineage(clip,float(t))["synthetic"] for t in times])
     result=poses.copy();result_lifts=lifts.copy();spans=[];i=0
     while i<len(mask):
@@ -445,20 +445,22 @@ def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndar
             i+=1
         end=i
         first=max(0,start-1)
-        anchors={first,end}
+        last=min(len(mask)-1,end+1)
+        anchors={first,last}
         for event in clip.get("events",[]):
             event_time=float(event["frame"])/float(clip["fps"])
             index=int(np.argmin(np.abs(times-event_time)))
-            if first<index<end:
+            if first<index<last:
                 anchors.add(index)
         anchors=sorted(anchors)
         for a,b in zip(anchors,anchors[1:]):
-            if b>a:
-                values,corrections=_transition(poses[a],poses[b],b-a,rigs,True)
-                result[a:b]=values
-                result_lifts[a:b]=corrections
+            if b>a+1:
+                # Both boundary poses and their original floor receipts are immutable.
+                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False)
+                result[a+1:b]=values
+                result_lifts[a+1:b]=corrections
         spans.append({"start_body_frame":start,"end_body_frame_exclusive":end+1,"phase_anchor_body_frames":anchors,
-                      "basis":"spherical interpolation of authored phase poses; replaces inherited synthetic XYZ blend"})
+                      "basis":"spherical interpolation between preserved source-linked and authored phase anchors; generated interiors only"})
         i+=1
     return result,result_lifts,spans
 
