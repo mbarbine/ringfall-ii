@@ -473,6 +473,54 @@ class StageExpiryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'stage dependency'):
             run.validate_job_receipt(receipt)
 
+    def interrupted_job(self):
+        with patch.object(sys.modules['motion'], 'run_motion', side_effect=RuntimeError('fixture failure')):
+            with self.assertRaisesRegex(RuntimeError, 'fixture failure'):
+                self.execute()
+        return (self.out / 'job.json').read_bytes()
+
+    def test_resume_rejects_changed_toolchain_before_reuse(self):
+        before = self.interrupted_job()
+        with patch.object(run, 'tool_versions', return_value={'fixture': 'changed'}), \
+                patch.object(run, 'verify_inventory', wraps=integrity.verify_inventory) as inspect, \
+                self.assertRaisesRegex(ValueError, 'toolchain'):
+            self.execute(resume=True)
+        inspect.assert_not_called()
+        self.assertEqual(self.actions, ['video'])
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+        self.assertFalse((self.out / '.running').exists())
+
+    def test_resume_rejects_missing_toolchain_before_reuse(self):
+        self.interrupted_job()
+        receipt = integrity.load_json(self.out / 'job.json')
+        del receipt['tools']
+        integrity.write_json(self.out / 'job.json', receipt)
+        before = (self.out / 'job.json').read_bytes()
+        with self.assertRaisesRegex(ValueError, 'toolchain'):
+            self.execute(resume=True)
+        self.assertEqual(self.actions, ['video'])
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+        self.assertFalse((self.out / '.running').exists())
+
+    def test_resume_tool_probe_expiry_preserves_receipt(self):
+        before = self.interrupted_job()
+        def probe():
+            self.assertTrue((self.out / '.running').exists())
+            self.now = self.deadline
+            return {'fixture': True}
+        with patch.object(run, 'tool_versions', probe), self.assertRaisesRegex(ValueError, 'expired'):
+            self.execute(resume=True)
+        self.assertEqual(self.actions, ['video'])
+        self.assertEqual((self.out / 'job.json').read_bytes(), before)
+        self.assertFalse((self.out / '.running').exists())
+
+    def test_completed_resume_does_not_probe_unused_toolchain(self):
+        self.execute()
+        with patch.object(run, 'tool_versions', side_effect=AssertionError('unneeded probe')) as probe:
+            self.execute(resume=True)
+        probe.assert_not_called()
+        self.assertEqual(self.actions, ['video', 'motion', 'review'])
+
     def test_resume_recovers_valid_incomplete_tail(self):
         with patch.object(sys.modules['motion'], 'run_motion', side_effect=RuntimeError('fixture failure')):
             with self.assertRaisesRegex(RuntimeError, 'fixture failure'):

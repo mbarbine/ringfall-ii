@@ -188,9 +188,18 @@ def pipeline(source: Path, reference: Path, baseline: Path, out: Path, *, resume
             if not resume or not path.is_file():
                 raise FileExistsError("Use a new output directory, or --resume for a matching job.")
             job = live_read(load_json, path)
-            validate_job_receipt(job, check_deadline=check_deadline)
+            expected_stages = validate_job_receipt(job, check_deadline=check_deadline)
             if job.get("input_fingerprint") != identity or job["inputs"] != inputs:
                 raise ValueError("Resume inputs, code, settings, or lifetime changed; start a new job.")
+            # A resumed execution must not combine stages from different recorded
+            # toolchains. Byte-only reuse does not require a new tool probe.
+            if any(job["stages"].get(name, {}).get("status") != "complete" for name in expected_stages):
+                recorded_tools = job.get("tools")
+                if not isinstance(recorded_tools, dict) or not recorded_tools:
+                    raise ValueError("Resume toolchain receipt is missing; start a new job.")
+                versions = live_read(tool_versions)
+                if fingerprint(recorded_tools) != fingerprint(versions):
+                    raise ValueError("Resume toolchain changed; start a new job.")
         else:
             if existing:
                 raise ValueError("Job directory changed during initialization; retry explicitly.")
