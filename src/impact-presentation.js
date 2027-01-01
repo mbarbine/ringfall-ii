@@ -24,10 +24,18 @@ export function selectImpactWash(events, tick, players) {
     boundary--;
     if (boundary > tailLimit) clock = events[boundary - 1]?.t;
   }
-  let seekFallback = boundary === tailLimit;
-  // Already examined invalid suffix slots cannot establish the prefix.
+  // A completely invalid probe still leaves a searchable ordered prefix.
+  // Recover its last valid clock once, without rescanning the excluded suffix.
+  if (boundary === tailLimit) {
+    while (boundary > 0) {
+      clock = events[boundary - 1]?.t;
+      if (authorityTick(clock)) break;
+      boundary--;
+    }
+  }
+  let seekFallback = false;
   end = boundary;
-  if (!seekFallback && clock > tick) {
+  if (boundary > 0 && clock > tick) {
     let low = 0, high = boundary;
     while (low < high) {
       const mid = low + Math.floor((high - low) / 2);
