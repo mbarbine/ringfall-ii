@@ -104,11 +104,12 @@ export function bindStick(el, active, onAim, onFlick) {
        primaryReleased(e)) reset();
   },true);
   // Pointer IDs identify active contacts, not their lifetime or device type.
-  // A new primary down for the owned ID proves the previous contact ended.
-  // Retire a missed release before another control records its modifiers.
+  // A new primary down or an explicit primary-up sample for the owned ID
+  // retires a missed release before another control records its modifiers.
   window.addEventListener("pointerdown",e=>{
     if(retireUnavailable())return;
-    if(pointer!=null && e.pointerId===pointer && e.button===0 && e.buttons===1) reset();
+    if(pointer!=null && e.pointerId===pointer && ((e.button===0 && e.buttons===1) ||
+       (Number.isInteger(e.buttons) && e.buttons>=0 && primaryReleased(e,e.pointerType)))) reset();
   },true);
   const release = e => {
     if(retireUnavailable())return;
