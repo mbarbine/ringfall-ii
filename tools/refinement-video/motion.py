@@ -414,7 +414,15 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
                 root_tangents: tuple[np.ndarray,np.ndarray] | None = None) -> tuple[np.ndarray,np.ndarray]:
     values,lifts=[],[]
     frame_pairs=[(_rig_frame(start[a]),_rig_frame(end[a])) for a in range(len(rigs))]
-    rotations=[Slerp([0,1],Rotation.from_matrix(np.asarray(pair))) for pair in frame_pairs]
+    rotations=[]
+    for pair in frame_pairs:
+        rotation=Rotation.from_matrix(np.asarray(pair))
+        # An exact torso half-turn has two equally short arcs. Order the
+        # endpoint matrices deterministically, then traverse that arc in either direction.
+        quaternions=rotation.as_quat()
+        reverse=(abs(float(np.dot(quaternions[0],quaternions[1])))<=1e-12
+                 and tuple(pair[0].flat)>tuple(pair[1].flat))
+        rotations.append((Slerp([0,1],rotation[::-1] if reverse else rotation),reverse))
     articulated_bones=[(1,2),(3,4),(4,5),(6,7),(7,8),(9,10),(10,11),(12,13),(13,14)]
     # Blend directions in their endpoint torso frames so a rigid body turn does not articulate the limbs.
     local_directions=[{(b,c):(first.T@(start[a,c]-start[a,b]),last.T@(end[a,c]-end[a,b]))
@@ -437,7 +445,8 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
             q[a,0]=start[a,0]*(1-eased)+end[a,0]*eased
             if root_tangents is not None:
                 q[a,0]+=first[a]*(u-6*u**3+8*u**4-3*u**5)+last[a]*(-4*u**3+7*u**4-3*u**5)
-            basis=rotations[a]([eased]).as_matrix()[0]
+            rotation,reverse=rotations[a]
+            basis=rotation([1-eased if reverse else eased]).as_matrix()[0]
             lengths={(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])}
             q[a,1]=q[a,0]+basis[:,1]*lengths[0,1]
             q[a,2]=q[a,1]+(basis@_slerp_vector(*local_directions[a][1,2],eased))*lengths[1,2]
