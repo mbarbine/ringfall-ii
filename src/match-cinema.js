@@ -12,16 +12,28 @@ const boundaryTolerance=1e-10;
 // Over-the-shoulder framing in ring space: behind and beside the featured
 // wrestler, looking past their shoulder at the opponent. Positions are
 // plain {x,z}; the caller maps the result onto its own camera rig.
-export function otsFrame(featured,opponent,{back=1.55,side=.62,height=1.52}={}){
-  const dx=opponent.x-featured.x,dz=opponent.z-featured.z;
+const finiteOr=(value,fallback)=>Number.isFinite(value)?value:fallback;
+
+export function otsFrame(featured,opponent,options={}){
+  const back=finiteOr(options?.back,1.55),side=finiteOr(options?.side,.62),height=finiteOr(options?.height,1.52);
+  // Recover missing coordinates from the other actor before using ring center.
+  // Never pass malformed position data into the host's persistent camera lerp.
+  const ax=finiteOr(featured?.x,finiteOr(opponent?.x,0)),az=finiteOr(featured?.z,finiteOr(opponent?.z,0));
+  const bx=finiteOr(opponent?.x,ax),bz=finiteOr(opponent?.z,az);
+  const dx=bx-ax,dz=bz-az;
   // Coincident actors have no sightline; use a stable ring axis rather
   // than placing the camera directly over their shared position.
   const len=Math.hypot(dx,dz),fx=len===0?1:dx/len,fz=len===0?0:dz/len;
   // Shoulder offset: perpendicular to the sight line, featured side.
-  const px=-fz,pz=fx;
+  const px=-fz,pz=fx,x=ax-fx*back+px*side,z=az-fz*back+pz*side;
+  // Extreme finite values can still overflow arithmetic. Use the authored
+  // neutral shot instead of publishing nonfinite camera coordinates.
+  if(!Number.isFinite(len)||!Number.isFinite(x)||!Number.isFinite(z)){
+    return {position:{x:-1.55,y:1.52,z:.62},target:{x:0,y:1.15,z:0},forward:{x:1,z:0}};
+  }
   return {
-    position:{x:featured.x-fx*back+px*side,y:height,z:featured.z-fz*back+pz*side},
-    target:{x:opponent.x,y:1.15,z:opponent.z},
+    position:{x,y:height,z},
+    target:{x:bx,y:1.15,z:bz},
     forward:{x:fx,z:fz}
   };
 }
