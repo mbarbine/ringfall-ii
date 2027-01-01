@@ -12,7 +12,7 @@ export const movementTapWindowMs=95;
 
 export function bindStick(el, active, onAim, onFlick) {
   let pointer, pointerType, bounds, startedAt, sampled;
-  let pendingTouch, touchIdentifier;
+  let pendingTouch, touchIdentifier, ambiguousPadContacts=false, observedPadContact=false;
   const stick = {x:0,z:0,run:false};
   const attached=()=>el.isConnected!==false;
   function retireUnavailable(){
@@ -45,6 +45,7 @@ export function bindStick(el, active, onAim, onFlick) {
     pointerType = undefined;
     bounds = undefined;
     pendingTouch = touchIdentifier = undefined;
+    ambiguousPadContacts=observedPadContact=false;
     if (previous != null) {
       try {
         if (el.hasPointerCapture(previous)) el.releasePointerCapture(previous);
@@ -109,6 +110,27 @@ export function bindStick(el, active, onAim, onFlick) {
   for (const event of ["pointercancel","pointerup","lostpointercapture"])
     window.addEventListener(event, release, true);
   el.addEventListener("lostpointercapture", release);
+  // Without a correlated ID, multiple contacts on the pad make the final
+  // compatibility release insufficient to prove the initiating touch ended.
+  function observePadContacts(live, ended=[]){
+    if(pointerType!=="touch" || touchIdentifier!==undefined || ambiguousPadContacts)return;
+    let count=0;
+    for(const list of [live,ended])for(const contact of Array.from(list??[])){
+      if(el.contains(contact.target) && ++count>1){ambiguousPadContacts=true;return;}
+    }
+  }
+  // Once a live pad contact has been observed, a complete later snapshot
+  // with no pad contacts proves target-only ownership is no longer live.
+  // Do not infer the initiating ID or synthesize a release flick.
+  function retireAbsentPad(live){
+    if(pointerType!=="touch" || touchIdentifier!==undefined || !Number.isInteger(live?.length) || live.length<0)return false;
+    const contacts=Array.from(live);
+    if(contacts.some(contact=>!contact?.target))return false;
+    if(contacts.some(contact=>el.contains(contact.target))){observedPadContact=true;return false;}
+    if(!observedPadContact)return false;
+    reset();
+    return true;
+  }
   // Pointer and Touch identifiers are different namespaces. Correlate only
   // an unambiguous initiating contact; otherwise retain the target fallback.
   window.addEventListener("touchstart",e=>{
@@ -118,6 +140,8 @@ export function bindStick(el, active, onAim, onFlick) {
     if(pointerType==="touch" && touchIdentifier!==undefined && e.touches && e.changedTouches &&
        (!Array.from(e.touches).some(t=>t.identifier===touchIdentifier) ||
         Array.from(e.changedTouches).some(t=>t.identifier===touchIdentifier))){reset();return;}
+    if(retireAbsentPad(e.touches))return;
+    observePadContacts(e.touches);
     if(!pendingTouch)return;
     const {target,x,y}=pendingTouch;
     pendingTouch=undefined;
@@ -129,12 +153,32 @@ export function bindStick(el, active, onAim, onFlick) {
     if(matches.length===1 && live.length===1 && Number.isInteger(matches[0].identifier) &&
        live[0].identifier===matches[0].identifier)touchIdentifier=matches[0].identifier;
   },{capture:true,passive:true});
+  // Continued activity on another finger can reveal an undelivered release.
+  // Only a correlated identity and a complete live-contact list prove absence.
+  window.addEventListener("touchmove",e=>{
+    if(retireUnavailable())return;
+    if(retireAbsentPad(e.touches))return;
+    observePadContacts(e.touches);
+    if(pointerType==="touch" && touchIdentifier!==undefined && e.touches &&
+       !Array.from(e.touches).some(t=>t.identifier===touchIdentifier))reset();
+  },{capture:true,passive:true});
   // Safari may end a touch without delivering the expected pointer release.
   // Do not clear steering when the other thumb lets go of an action button.
   const endTouch = e => {
     if(retireUnavailable())return;
-    if (pointerType === "touch" && !Array.from(e.touches).some(touch => touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier))
-      reset(e.type==="touchend" && !e.defaultPrevented?e.timeStamp:undefined);
+    if(pointerType!=="touch" || !e.touches)return;
+    observePadContacts(e.touches,e.changedTouches);
+    const ownsTouch=touch=>touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier;
+    if(Array.from(e.touches).some(ownsTouch)){
+      // A partial release can be our first observation of a live pad contact.
+      if(touchIdentifier===undefined)observedPadContact=true;
+      return;
+    }
+    // Absence proves retirement, not that this event ended the initiating contact.
+    // Keep the legacy target fallback when no identifier or change list is available.
+    const releasedOwner=e.changedTouches==null ? touchIdentifier===undefined : Array.from(e.changedTouches).some(ownsTouch);
+    reset(e.type==="touchend" && !e.defaultPrevented && releasedOwner &&
+      (touchIdentifier!==undefined || !ambiguousPadContacts)?e.timeStamp:undefined);
   };
   for (const event of ["touchend","touchcancel"])
     window.addEventListener(event, endTouch, {capture:true,passive:true});
