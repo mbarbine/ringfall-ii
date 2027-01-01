@@ -2955,21 +2955,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           continue;
         }
         if (ws) {
-          if (ws.readyState === 1) {
-            const c = sampleControls(match.players[seat],match.version),
-              packed = JSON.stringify(c);
-            if (c.act || c.neutral || packed !== lastInput || now - lastNet > 250) {
-              if(ws.sendInput(c)){
-                lastNet = now;
-                lastInput = packed;
-              }else{
-                // A failed send must not renew a held-control lease. Never
-                // replay a lost attack into a replacement ownership epoch.
-                if(c.neutral)pendingNeutral=true;
-                if(c.act)input.noteReservation(c,"rejected","connection");
-              }
-            }
-          }
+          sendRoomControls(now);
           break;
         }
         let cmd, capturedAt=null;
@@ -3093,6 +3079,21 @@ function takePendingNeutral(version) {
 }
 function sampleControls(player,version) {
   return takePendingNeutral(version)??runtimeBoundary.stage("input",()=>cleanInput({...input.sample(player,version),paced:settings.paced},version));
+}
+
+function sendRoomControls(now) {
+  if(ws.readyState!==1)return;
+  const command=sampleControls(match.players[seat],match.version);
+  const packed=JSON.stringify(command);
+  if(!command.act && !command.neutral && packed===lastInput && now-lastNet<=250)return;
+  if(ws.sendInput(command)){
+    lastNet=now;
+    lastInput=packed;
+  }else{
+    // Do not renew a failed lease or carry attacks over to a replacement seat.
+    if(command.neutral)pendingNeutral=true;
+    if(command.act)input.noteReservation(command,"rejected","connection");
+  }
 }
 
 function releaseRoomInput() {
@@ -3300,6 +3301,13 @@ function serviceInputWork() {
   runtimeBoundary.stage("input",()=>input.pollGamepad(true));
   if(!input.active() || !match || paused || graphicsLost())return;
   const now = performance.now();
+  // The room owns the tick. Dispatch a captured edge in its input task even
+  // when the last paint just spent the browser's fractional tick credit.
+  // A queued focus release still has priority over any new press.
+  if(ws && match.version===currentRules && input.pendingAction && !pendingNeutral){
+    sendRoomControls(now);
+    return;
+  }
   const pending=input.pendingAction||input.pendingMovement;
   // Let advancePlay account for fractional credit and the actual lesson
   // speed. A pending press can use the next due tick, never an early tick.
