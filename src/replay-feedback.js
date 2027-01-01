@@ -184,7 +184,12 @@ export function installReplayFeedback({current,freeze,draw,restore,measure,agent
         say("Capturing "+v.angle+" · F "+v.tick+"…");
         await new Promise(resolve=>requestAnimationFrame(resolve));
         if(!admit(s))return;
-        s.views.push(snapshot(draw(v.tick,angles.indexOf(v.angle)),v,s.meta.online?null:measure,s.meta.actors.length));
+        const arena=draw(v.tick,angles.indexOf(v.angle));
+        // Rendering and image encoding can cross the original retention deadline.
+        if(!admit(s))return;
+        const captured=snapshot(arena,v,s.meta.online?null:measure,s.meta.actors.length);
+        if(!admit(s))return;
+        s.views.push(captured);
       }
       say("Tap a view to save its JPG. Select what you saw.");
     }catch{
