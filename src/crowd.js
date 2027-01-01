@@ -3,7 +3,9 @@ import {diveProfile} from "./aerial-response.js";
 import {cueArrival,cueOutcome} from "./phase-maturity.js";
 import {crowdMood,crowdSupports} from "./crowd-personality.js";
 // Both clients read the same recent event stream, including when a replay winds back.
+// Only authored event IDs may contribute weight; inherited object keys are not cues.
 const weights = {
+  __proto__: null,
   "grip-contest":6, "gear-clang":7, "gear-stop":7,
   "fan-in":13, "fan-aid":18, "fan-out":29, "fan-ko":23,
   switch:9, pressure:12, squeeze:5, submission:36,
@@ -46,12 +48,15 @@ const weights = {
   escape: 19,
 };
 export function crowdHeat(events, tick) {
+  if (!Number.isFinite(tick)) return 0;
   let heat = 0,
     lastSlot = -1,
     lastKind = "",
     repeat = 0;
   for (const event of events) {
-    const age = tick - event.t;
+    const eventTick = event?.t;
+    if (!Number.isFinite(eventTick)) continue;
+    const age = tick - eventTick;
     // Expired and future events cannot contribute heat or repeat state.
     if (age < 0 || age > 600) continue;
     const outcome=observedOutcome(event),
@@ -79,7 +84,7 @@ export const crowdCall = (heat) =>
 
 const clamp=value=>Math.max(0,Math.min(1,value));
 const recoilKinds=new Set(["throw","signature","dive-hit","chain-slam","team-finish","corner-hit","spill","elimination"]);
-const extraCues={surface:17,clash:9,release:12,slip:6};
+const extraCues={__proto__:null,surface:17,clash:9,release:12,slip:6};
 const gearKinds=new Set(["gear-hit","gear-break","gear-clang","gear-stop","scenery-hit","break","pad-crash"]);
 const rallyKinds=new Set(["reversal","escape","rope-save","pin-save","fan-out"]);
 const setupKinds=new Set(["lift","hoist","grip","cover","charge","team-lift"]);
@@ -199,7 +204,11 @@ export function crowdAttention(m,out={}) {
     if(setup>out.anticipation)out.anticipation=setup;
     if(setup>score){focus=f;score=setup;}
   }
-  if(m.pin)out.anticipation=Math.max(out.anticipation,.45+.4*clamp(m.pin.age/180));
+  if(m.pin) {
+    // Match visibleTension: missing or nonfinite age is the initial cover.
+    const age=Number.isFinite(m.pin.age)?m.pin.age:0;
+    out.anticipation=Math.max(out.anticipation,.45+.4*clamp(age/180));
+  }
   if(modern) {
     const tension=out.tension=visibleTension(m);
     if(tension) {
@@ -241,6 +250,10 @@ export function crowdAttention(m,out={}) {
   return out;
 }
 
+// Only finite numeric cue fields can enter the perceived arrival clock.
+const validFanCue=cue=>cue && Number.isFinite(cue.t) && Number.isFinite(cue.x) &&
+  Number.isFinite(cue.z) && Number.isFinite(cue.power);
+
 // Individual sight-line delay and a short refractory period prevent every
 // punch from synchronizing the entire audience. A larger event can interrupt.
 export function fanResponse(frame,seat,phase,out={}) {
@@ -261,9 +274,11 @@ export function fanResponse(frame,seat,phase,out={}) {
     // instead of allocating and sorting a cue array for every spectator.
     arrived=0;
     for(let i=0;i<length;i++) {
-      const arrival=cueArrival(frame.cues[i],seat,habit);
+      const cue=frame.cues[i];
+      if(!validFanCue(cue))continue;
+      const arrival=cueArrival(cue,seat,habit);
       // A cue not yet heard cannot affect this seat’s refractory period.
-      if(frame.tick<arrival)continue;
+      if(!Number.isFinite(arrival)||frame.tick<arrival)continue;
       let j=arrived++;
       while(j>0 && (ordered.time[j-1]>arrival || ordered.time[j-1]===arrival && frame.cues[ordered.index[j-1]].n>frame.cues[i].n)) {
         ordered.index[j]=ordered.index[j-1];ordered.time[j]=ordered.time[j-1];j--;
@@ -273,8 +288,9 @@ export function fanResponse(frame,seat,phase,out={}) {
   }
   for(let i=0;i<arrived;i++) {
     const event=frame.cues[ordered?ordered.index[i]:length-1-i];
+    if(!modern && !validFanCue(event))continue;
     const arrival=ordered?ordered.time[i]:cueArrival(event,seat,habit);
-    if(!modern && frame.tick<arrival)continue;
+    if(!modern && (!Number.isFinite(arrival)||frame.tick<arrival))continue;
     if(arrival-lastAt<cooldown && event.power<=lastPower*1.35)continue;
     lastAt=arrival;lastPower=event.power;
     const age=(frame.tick-arrival)/60;
