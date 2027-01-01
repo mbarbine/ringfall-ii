@@ -552,6 +552,9 @@ export class Input {
     // A chord can end while the pause menu or a different tab has focus.
     if (modern ? !pad || buttons[5]?.pressed===false : !buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
+      // A closed gameplay gate retires physical keyboard ownership. Reopening
+      // it must not restore steering or modifiers from a previous input epoch.
+      if(modern)this.held.clear();
       this.moveCapture=this.touchFlick=this.padFlick=null;
       discardCaptures(this,"input-inactive");
       this.guardTap = 0;

@@ -14,10 +14,13 @@ function fixture(run){
       style:{setProperty(){},removeProperty(){}},
       classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)},
       setAttribute(){},setPointerCapture(){},
-      addEventListener(type,fn){const list=handlers.get(type)??[];list.push(fn);handlers.set(type,list);},
+      addEventListener(type,fn,options){const list=handlers.get(type)??[];list.push({fn,capture:options===true||options?.capture===true});handlers.set(type,list);},
       fire(type,fields={}){
-        const e={type,timeStamp:performance.now(),defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...fields};
-        for(const fn of handlers.get(type)??[])fn(e);return e;
+        const e={type,timeStamp:performance.now(),isTrusted:false,repeat:false,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...fields};
+        const list=handlers.get(type)??[];
+        for(const {fn,capture} of list)if(capture)fn(e);
+        if(!fields.stopped)for(const {fn,capture} of list)if(!capture)fn(e);
+        return e;
       },
       closest(selector){return selector==='[data-control]'&&el.dataset.control?el:null;}
     };
@@ -25,16 +28,16 @@ function fixture(run){
   }
   const win=node('window'),attack=node('punch'),guard=node('guard');
   attack.dataset.control='punch';guard.dataset.control='guard';
-  let target=null;
+  let target=null,active=true;
   try{
     Object.defineProperties(globalThis,{
       window:{configurable:true,value:win},
       document:{configurable:true,value:{getElementById:node,querySelector:node,addEventListener(){},elementFromPoint:()=>target,querySelectorAll:s=>s==='[data-control]'?[attack,guard]:[]}},
       navigator:{configurable:true,value:{getGamepads:()=>[]}},
     });
-    const input=new Input(()=>true,undefined,undefined,()=>39);
+    const input=new Input(()=>active,undefined,undefined,()=>39);
     input.resolveCall=act=>({...input.aim,act});
-    return run({input,win,attack,guard,down:(code,fields)=>win.fire('keydown',{code,...fields}),up:code=>win.fire('keyup',{code}),sample:()=>input.sample(null,39),target:value=>{target=value;}});
+    return run({input,win,attack,guard,down:(code,fields)=>win.fire('keydown',{code,...fields}),up:code=>win.fire('keyup',{code}),sample:()=>input.sample(null,39),target:value=>{target=value;},active:value=>{active=value;}});
   }finally{
     for(const [key,descriptor] of prior)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
   }
@@ -140,4 +143,42 @@ test('trusted autorepeat and untrusted duplicates cannot retire a held action',(
   assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:1});assert.deepEqual(f.sample(),neutral);
   f.up('KeyE');f.down('KeyE',{isTrusted:true,repeat:false});
   assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:2});
+}));
+
+// A descendant can stop the bubble handler without preventing default.
+test('a trusted fresh down stopped by a descendant retires the hold without admitting another attack',()=>fixture(f=>{
+  f.down('KeyE',{isTrusted:true,repeat:false});
+  assert.equal(f.down('KeyE',{isTrusted:true,repeat:false,stopped:true}).defaultPrevented,false);
+  assert.equal(f.input.held.has('KeyE'),false);
+  assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:1});
+  assert.deepEqual(f.sample(),neutral);
+  f.down('KeyE',{isTrusted:true,repeat:false});
+  assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:2});
+}));
+// An observed closed gameplay gate ends the old keyboard ownership epoch.
+test('an inactive timer poll retires keyboard steering, Run and Guard until a fresh physical press',()=>fixture(f=>{
+  f.down('KeyW',{isTrusted:true});f.down('ShiftLeft',{isTrusted:true});f.down('KeyI',{isTrusted:true});
+  assert.deepEqual(f.sample(),{...neutral,z:-1,run:true,guard:true});
+  f.active(false);f.input.pollGamepad(true);f.active(true);
+  assert.deepEqual(f.input.aim,neutral);
+  for(const code of ['KeyW','ShiftLeft','KeyI'])f.down(code,{isTrusted:true,repeat:true});
+  assert.deepEqual(f.sample(),neutral);
+  f.down('KeyK',{isTrusted:true});assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});
+  f.down('KeyW',{isTrusted:true});f.down('ShiftLeft',{isTrusted:true});f.down('KeyI',{isTrusted:true});
+  assert.deepEqual(f.sample(),{...neutral,z:-1,run:true,guard:true});
+}));
+test('an inactive sample cancels old action receipts and cannot reanimate stale keyboard modifiers',()=>fixture(f=>{
+  f.down('KeyD',{isTrusted:true});f.down('KeyI',{isTrusted:true});f.down('KeyE',{isTrusted:true});
+  assert.deepEqual(f.input.recentCaptures().map(x=>[x.pressId,x.status]),[[1,'captured']]);
+  f.active(false);assert.deepEqual(f.sample(),neutral);f.active(true);
+  assert.deepEqual(f.input.recentCaptures().map(x=>[x.pressId,x.status,x.reason]),[[1,'canceled','input-inactive']]);
+  f.down('KeyK',{isTrusted:true});assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:2});
+  assert.deepEqual(f.input.recentCaptures().map(x=>[x.pressId,x.status]),[[1,'canceled'],[2,'dispatched']]);
+}));
+test('active timer polls preserve admitted keyboard holds and ordered queued inputs',()=>fixture(f=>{
+  f.down('KeyD',{isTrusted:true});f.down('ShiftLeft',{isTrusted:true});
+  f.down('KeyE',{isTrusted:true});f.input.pollGamepad(true);f.down('KeyK',{isTrusted:true});f.input.pollGamepad(true);
+  assert.deepEqual(f.sample(),{...neutral,x:1,run:true,act:'action',pressId:1});
+  assert.deepEqual(f.sample(),{...neutral,x:1,run:true,act:'kick',pressId:2});
+  assert.deepEqual(f.sample(),{...neutral,x:1,run:true});
 }));
