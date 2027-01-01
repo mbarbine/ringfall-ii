@@ -66,6 +66,7 @@ export function createLocalReplayPlayback(tape,match,{now=Date.now}={}){
     if(checkingClock){unavailable=true;return true;}
     checkingClock=true;
     try{if(!replayAvailable(admitted,now()))unavailable=true;}
+    catch{unavailable=true;} // Without a valid clock, private playback cannot establish retention.
     finally{checkingClock=false;}
     return unavailable;
   };
