@@ -2,6 +2,13 @@
   "name": "frwf-ringfall-ii",
   "version": "0.5.3",
   "private": true,
+  "description": "FRWF Ringfall II. A ground-up wrestling game and training simulator built around the original FRWF roster, venues and artwork.",
+  "license": "Apache-2.0",
+  "homepage": "https://frwf2.ja1.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbarbine/ringfall-ii.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.19.0"
