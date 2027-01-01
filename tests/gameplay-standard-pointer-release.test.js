@@ -120,3 +120,61 @@ test('a new primary contact with a reused ID retires its previous hold before gu
  f.point('kick','pointerdown',{kind:'touch',id:2});
  assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});
 });
+
+// Match the thumbstick's lifetime boundary on the ordinary control buttons.
+// These DOM-event fixtures exercise dispatch, not rendered combat or physical devices.
+for(const [kind,code] of [['mouse','run'],['pen','guard']])test(`${kind}: a nonprimary down after missed primary release clears ${code} before the next attack`,t=>{
+ const f=fixture(t);f.point(code,'pointerdown',{kind});
+ const e=f.node('window').fire('pointerdown',{pointerId:1,pointerType:kind,button:2,buttons:2});
+ assert.equal(Boolean(e.defaultPrevented),false);
+ f.point('action','pointerdown',{id:2,kind:'touch'});
+ assert.deepEqual(f.sample(),{...neutral,act:'action',pressId:1});
+ assert.equal(f.input.touches.has(1),false);assert.equal(f.node(code).classList.contains('held'),false);
+ assert.deepEqual(f.sample(),neutral);
+});
+for(const type of ['pointermove','pointerover'])test(`${type}: a changed known device retires the old touch Guard before Kick`,t=>{
+ const f=fixture(t);f.point('guard','pointerdown',{kind:'touch'});
+ f.point('guard',type,{kind:'mouse',buttons:1});
+ f.point('kick','pointerdown',{id:2,kind:'touch'});
+ assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});
+ assert.equal(f.input.touches.has(1),false);assert.deepEqual(f.sample(),neutral);
+});
+test('a reused pointer ID with a different device and a held primary chord cannot strand Run',t=>{
+ const f=fixture(t);f.point('run','pointerdown',{kind:'touch'});
+ f.node('window').fire('pointerdown',{pointerId:1,pointerType:'pen',button:2,buttons:3});
+ f.point('kick','pointerdown',{id:2,kind:'touch'});
+ assert.deepEqual(f.sample(),{...neutral,act:'kick',pressId:1});assert.deepEqual(f.sample(),neutral);
+});
+test('a different-device pointerup is cancellation, never a Guard slide',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'touch'});
+ f.point('guard','pointerup',{kind:'mouse',buttons:0});
+ assert.deepEqual(f.input.recentCaptures(),[]);assert.deepEqual(f.sample(),neutral);
+ assert.equal(f.node('guard').classList.contains('held'),false);
+});
+test('a genuine secondary chord and an unrelated device preserve their own live modifiers',t=>{
+ const f=fixture(t);f.point('run','pointerdown',{kind:'mouse'});
+ f.node('window').fire('pointerdown',{pointerId:1,pointerType:'mouse',button:2,buttons:3});
+ f.point('run','pointerover',{id:2,kind:'pen',buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,run:true});
+ f.point('action','pointerdown',{id:3,kind:'touch'});
+ assert.deepEqual(f.sample(),{...neutral,run:true,act:'action',pressId:1});
+ f.point('run','pointerup',{kind:'mouse',buttons:0});assert.deepEqual(f.sample(),neutral);
+});
+test('unknown device type does not prove reuse and a genuine Guard slide still works',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'touch'});
+ f.point('guard','pointerover',{kind:'',buttons:1});
+ assert.equal(f.input.aim.guard,true);
+ f.point('guard','pointerup',{kind:'',buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,guard:true,act:'kick',pressId:1});assert.deepEqual(f.sample(),neutral);
+});
+test('ten alternating presses after nonprimary reentry retain unique IDs and no stale Guard',t=>{
+ const f=fixture(t);f.point('guard','pointerdown',{kind:'pen'});
+ f.node('window').fire('pointerdown',{pointerId:1,pointerType:'pen',button:2,buttons:2});
+ for(let i=0;i<10;i++){
+  const code=i%2?'kick':'action',id=i+2;
+  f.point(code,'pointerdown',{kind:'touch',id});f.point(code,'pointerup',{kind:'touch',id,buttons:0});
+ }
+ const expected=Array.from({length:10},(_,i)=>({...neutral,act:i%2?'kick':'action',pressId:i+1}));
+ assert.deepEqual(expected.map(()=>f.sample()),expected);assert.deepEqual(f.sample(),neutral);
+ assert.deepEqual(f.input.recentCaptures().map(({pressId,act,status})=>({pressId,act,status})),expected.map(({pressId,act})=>({pressId,act,status:'dispatched'})));
+});

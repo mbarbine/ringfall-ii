@@ -32,6 +32,13 @@ const controlAvailable=el=>!!el && el.isConnected!==false && !el.disabled &&
   !el.matches?.(":disabled") && el.dataset.resting===undefined;
 const touchOwner=({control,element})=>controlAvailable(element) &&
   (element.dataset.command || element.dataset.control)===control;
+// Pointer IDs are contact-scoped. A known device change or explicit primary
+// release retires stale modifiers before the next command captures them.
+const knownPointerDevice=kind=>kind==="mouse" || kind==="pen" || kind==="touch";
+const changedPointerDevice=(touch,e)=>knownPointerDevice(touch.pointerType) &&
+  knownPointerDevice(e.pointerType) && touch.pointerType!==e.pointerType;
+const primaryButtonReleased=e=>(e.pointerType==="mouse" || e.pointerType==="pen") &&
+  Number.isInteger(e.buttons) && e.buttons>=0 && (e.buttons & 1)===0;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
 const padAxesKnown=pad=>Number.isFinite(pad?.axes?.[0]) && Number.isFinite(pad?.axes?.[1]);
 const unavailablePad=Symbol("unavailable-pad");
@@ -214,7 +221,7 @@ export class Input {
       // A previous target can report capture loss after this button has
       // already acquired the pointer. Keep the new owner's hold.
       if(e.type==="lostpointercapture" && el.hasPointerCapture?.(e.pointerId))return;
-      const lifted=e.type==="pointerup" && touchOwner(touch);
+      const lifted=e.type==="pointerup" && touchOwner(touch) && !changedPointerDevice(touch,e);
       if (lifted && !e.defaultPrevented && k==="guard" && active()) {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
@@ -242,8 +249,9 @@ export class Input {
     // is released before another button. Cancel that hold without a Guard slide.
     for(const type of ["pointermove","pointerover"])window.addEventListener(type,e=>{
       // Capture may never have been established; a removed owner cannot keep steering.
-      if(this.touches.get(e.pointerId)?.element.isConnected===false ||
-          (e.pointerType==="mouse" || e.pointerType==="pen") && (e.buttons & 1)===0)release(e);
+      const touch=this.touches.get(e.pointerId);
+      if(touch && (touch.element.isConnected===false || changedPointerDevice(touch,e) ||
+          primaryButtonReleased(e)))release(e);
     },true);
     // A missing pointerup can leave a modifier owned by a dead contact.
     // Neither an unrelated touch ending nor a pen release ends the others.
@@ -253,8 +261,10 @@ export class Input {
         if(touch.pointerType==="touch")release({pointerId,type:"pointercancel"});
     },{capture:true,passive:true});
     window.addEventListener("pointerdown",e=>{
-      // A new primary down proves an earlier lifetime of this ID ended.
-      if(e.button===0 && e.buttons===1 && this.touches.has(e.pointerId))
+      // Retire a stale lifetime even if its next observed down is nonprimary.
+      const touch=this.touches.get(e.pointerId);
+      if(touch && (changedPointerDevice(touch,e) || (e.button===0 && e.buttons===1) ||
+          primaryButtonReleased(e)))
         release({pointerId:e.pointerId,type:"pointercancel"});
     },true);
     for (const el of document.querySelectorAll("[data-control]")) {
