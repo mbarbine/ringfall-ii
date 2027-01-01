@@ -26,9 +26,14 @@ function consentValid(attestation, digest, revision) {
 }
 export function analyzeReplay(bytes, { revision, authority, telemetry, highlights, attestation = null, now = Date.now }) {
   if (!(bytes instanceof Uint8Array) || bytes.length > MAX_REPLAY_BYTES || !revisionId(revision)) throw Error('Invalid bounded replay input');
-  const tape = validateReplayTape(JSON.parse(Buffer.from(bytes).toString('utf8')), authority.currentRules);
+  const snapshot = Buffer.from(bytes);
+  // Bind decoding and provenance to one private byte snapshot.
+  let decoded;
+  try { decoded = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(snapshot); }
+  catch { throw Error('Invalid UTF-8 replay bytes'); }
+  const tape = validateReplayTape(JSON.parse(decoded), authority.currentRules);
   if (tape.kind !== 'command-replay' || !fresh(tape, now())) throw Error('Replay is expired or has no recorded outcome');
-  const digest = hash(bytes), consent = consentValid(attestation, digest, revision);
+  const digest = hash(snapshot), consent = consentValid(attestation, digest, revision);
   if (attestation !== null && !consent) throw Error('Consent attestation does not match replay and revision');
   const cursor = createReplayCursor(tape), game = authority.createMatch({ ...tape.options, rules: tape.v });
   if (game.tick !== 0 || game.version !== tape.v || game.result || JSON.stringify(game.options?.ids) !== JSON.stringify(tape.options.ids)) throw Error('Replay authority identity mismatch');
