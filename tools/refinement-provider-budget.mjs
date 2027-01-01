@@ -18,15 +18,16 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
   }
   const allowed = new Set(providers);
   const policy = JSON.stringify({ ceilingMicros, maxInFlight, providers: [...allowed].sort() });
-  const tx = action => {
+  const tx = (action, initialize = false) => {
+    const checked = () => { if (!initialize) assertPolicy(); return action(); };
     // The scheduled bridge may own the enclosing immediate transaction.
     if (db.isTransaction === true) {
       db.exec('SAVEPOINT provider_budget');
-      try { const result = action(); db.exec('RELEASE provider_budget'); return result; }
+      try { const result = checked(); db.exec('RELEASE provider_budget'); return result; }
       catch (error) { db.exec('ROLLBACK TO provider_budget; RELEASE provider_budget'); throw error; }
     }
     db.exec('BEGIN IMMEDIATE');
-    try { const result = action(); db.exec('COMMIT'); return result; }
+    try { const result = checked(); db.exec('COMMIT'); return result; }
     catch (error) { db.exec('ROLLBACK'); throw error; }
   };
   db.exec(`PRAGMA busy_timeout=5000;
@@ -40,12 +41,21 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
     CREATE TABLE IF NOT EXISTS provider_budget_command (
       key TEXT PRIMARY KEY REFERENCES provider_budget_job(key), body TEXT NOT NULL
     ) STRICT;`);
+  const persistedPolicy = db.prepare('SELECT body FROM provider_budget_policy WHERE id=1');
+  function assertPolicy() {
+    if (persistedPolicy.get()?.body !== policy) throw Error('Persisted provider budget policy missing or differs');
+  }
   tx(() => {
-    db.prepare('INSERT OR IGNORE INTO provider_budget_policy VALUES(1,?)').run(policy);
-    if (db.prepare('SELECT body FROM provider_budget_policy WHERE id=1').get().body !== policy) {
-      throw Error('Persisted provider budget policy differs');
+    // Never adopt a replacement budget over existing reservation or command history.
+    if (!persistedPolicy.get()) {
+      if (db.prepare('SELECT 1 FROM provider_budget_job LIMIT 1').get() ||
+          db.prepare('SELECT 1 FROM provider_budget_command LIMIT 1').get()) {
+        throw Error('Persisted provider budget policy missing with existing history');
+      }
+      db.prepare('INSERT INTO provider_budget_policy VALUES(1,?)').run(policy);
     }
-  });
+    assertPolicy();
+  }, true);
   const byKey = db.prepare('SELECT * FROM provider_budget_job WHERE key=?');
   const prior = db.prepare('SELECT * FROM provider_budget_job WHERE plan=? AND start=? ORDER BY attempt DESC LIMIT 1');
   const token = db.prepare('SELECT key FROM provider_budget_job WHERE token=?');
@@ -53,6 +63,7 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
     coalesce(sum(actual),0) AS spent, coalesce(sum(CASE WHEN outcome IS NULL THEN 1 ELSE 0 END),0) AS inFlight,
     coalesce(sum(CASE WHEN actual > reserved THEN 1 ELSE 0 END),0) AS overruns FROM provider_budget_job`);
   function status() {
+    assertPolicy();
     const { reserved, spent, inFlight, overruns } = totals.get();
     const remainingMicros = Math.max(0, ceilingMicros - reserved - spent);
     return { ceilingMicros, maxInFlight, reservedMicros: reserved, spentMicros: spent, remainingMicros, inFlight,
@@ -104,6 +115,7 @@ export function createProviderBudget(db, { ceilingMicros, maxInFlight, providers
     },
     commandForToken(lease) {
       if (!tokenId(lease)) throw Error('Invalid lease identity');
+      assertPolicy();
       const row=db.prepare('SELECT c.body FROM provider_budget_command c JOIN provider_budget_job j ON j.key=c.key WHERE j.token=?').get(lease);
       return row ? JSON.parse(row.body) : null;
     },
