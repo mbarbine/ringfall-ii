@@ -3330,12 +3330,16 @@ function drawFrame(roomSample=false) {
   // Sample the same monotonic clock on the input and rendering paths.
   const now = performance.now();
   const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
-  const slowCard=(performanceRetry||settings.graphics==="performance") && screen==="game" &&
-    !paused && !intro && !celebration && !showing && !replay && !ws && !ground &&
+  const slowCard=(ws||performanceRetry||settings.graphics==="performance") && screen==="game" &&
+    !paused && !intro && !celebration && !showing && !replay && !ground &&
     match?.version===currentRules && match.phase==="live" && match.options.mode!=="training"
-    ?match:null;
-  // Leave frameAt untouched so the stalled-input policy stays in force.
-  if(slowFrames.defer(slowCard,now))return;
+    ?(ws??match):null;
+  // A room swaps its match object on every packet. Yield by connection after
+  // an expensive submission, keeping leases and confirmed strike paints live.
+  if(!roomSample && slowFrames.defer(slowCard,now)){
+    if(ws)advancePlay(now,false,true);
+    return;
+  }
   frameAt=now;
   if(screen==="game"&&intro){
     intro.time+=dt;
@@ -3400,7 +3404,7 @@ function drawFrame(roomSample=false) {
       runtimeBoundary.stage("render",()=>timing?drawArena(visual,dt,null,null,timing):drawArena(visual, dt));
       if(graphicsLost())return;
       if(ws)roomSubmittedAt=performance.now();
-      if(slowCard)slowFrames.submitted(slowCard,elapsed);
+      if(slowCard)slowFrames.submitted(slowCard,ws?Math.max(elapsed,(roomSubmittedAt-now)/1000):elapsed);
       if(combatLiveness && !replay && visual.phase==="live"){
         const done=performance.now();
         timing?.end(done,arena,match,visual);

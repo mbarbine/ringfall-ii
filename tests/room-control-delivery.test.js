@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {currentRules} from '../src/league.js';
 import {roomFormats} from '../src/room-formats.js';
+import {createSlowFrameYield} from '../src/opening-frame.js';
 
 const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 function handler(name){
@@ -67,4 +68,51 @@ test('a failed dispatch is rejected once and cannot replay after a reconnect',()
   f.service();f.publish(21);
   assert.deepEqual(f.rejected,[[edge,'rejected','connection']]);
   assert.deepEqual(f.sent,[{x:0,guard:false}]);
+});
+
+function roomPaintLoop(){
+  return new Function('slowFrames','currentRules',`
+    let now=0,cost=0,frameAt=0,roomSubmittedAt=0,lastHudAt=0,pendingImpact=null;
+    const screen='game',settings={graphics:'cinema'},performanceRetry=false,ground=null,
+      paused=false,intro=null,celebration=null,showing=null,replay=null,gameplayEvidence=null,
+      drawTiming=null,combatLiveness=null,visualAudit=null,netPrevious=null,eventsSeen=0,captionUntil=0;
+    const performance={now:()=>now},runtimeBoundary={stage:(stage,read)=>read()};
+    const graphicsLost=()=>false,frameStatsRequested=()=>false,frameStage=()=>{};
+    const paints=[],polls=[],advancePlay=at=>polls.push(at);
+    const drawArena=frame=>{paints.push(frame.tick);now+=cost;};
+    let ws={},match=null;
+    ${handler('drawFrame')}
+    return {paints,polls,rejoin(){ws={};},draw(at,tick,ms=0,wake=false){
+      match={version:currentRules,phase:'live',options:{mode:'tag'},events:[],tick};
+      now=at;cost=ms;
+      drawFrame(wake);
+    }};
+  `)(createSlowFrameYield(),currentRules);
+}
+
+test('a slow room paint yields across fresh packets without starving controls or wake paints',()=>{
+  const loop=roomPaintLoop();
+  loop.draw(10,4,300);
+  loop.draw(315,8);
+  loop.draw(345,12);
+  assert.deepEqual(loop.paints,[4]);
+  assert.deepEqual(loop.polls,[10,315,345]);
+  loop.draw(349,16,0,true);
+  assert.deepEqual(loop.paints,[4,16]);
+  assert.equal(loop.polls.length,3);
+  loop.rejoin();
+  loop.draw(350,20);
+  assert.deepEqual(loop.paints,[4,16,20]);
+});
+
+test('a regular display does not drop a room paint and an overloaded one resumes at the latest tick',()=>{
+  const loop=roomPaintLoop();
+  loop.draw(10,4,8);
+  loop.draw(26,4,8);
+  loop.draw(42,8,300);
+  loop.draw(350,24);
+  loop.draw(394,28);
+  loop.draw(395,32);
+  assert.deepEqual(loop.paints,[4,4,8,32]);
+  assert.deepEqual(loop.polls,[10,26,42,350,394,395]);
 });
