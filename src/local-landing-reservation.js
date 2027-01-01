@@ -33,6 +33,9 @@ function defer(cmd){
 
 export function releaseLocalLandingCall(m,f,p,cmd,note){
   const entry=reservations.get(m);
+  // A retry is not a fresh action, even on the cancellation or release tick.
+  // Keep continuous controls and compare press IDs only within the same seat.
+  if(entry?.owner===f.slot&&cmd.act&&Number.isSafeInteger(cmd.pressId)&&cmd.pressId<=entry.command.pressId)cmd=defer(cmd);
   if(cmd.guard||cmd.neutral||!eligible(m,f,p)){
     if(entry)close(m,'canceled',cmd.neutral?'ownership':cmd.guard?'defense':'unavailable');
     return cmd;
