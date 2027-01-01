@@ -384,13 +384,23 @@ def _slerp_vector(start: np.ndarray, end: np.ndarray, u: float) -> np.ndarray:
     dot=float(np.clip(np.dot(a,b),-1,1))
     if dot>.9995:
         return _unit((1-u)*a+u*b,a)
-    if dot < -1 + 1e-9:
-        # Pick a deterministic perpendicular route instead of normalizing a zero midpoint.
+    # The cross product retains the authored bend plane even near a half turn.
+    axis=np.cross(a,b)
+    sine=float(np.linalg.norm(axis))
+    if sine > 1e-12:
+        tangent=np.cross(axis/sine,a)
+        angle=math.atan2(sine,dot)
+    else:
+        # Exact antipodes have no unique plane; choose a sign-invariant tangent
+        # so the same arc is traversed when the endpoint order is reversed.
         basis=np.eye(3)[int(np.argmin(np.abs(a)))]
-        normal=_unit(np.cross(a,basis),np.array([0.,0.,1.]))
-        return a*math.cos(math.pi*u)+normal*math.sin(math.pi*u)
-    angle=math.acos(dot)
-    return _unit((math.sin((1-u)*angle)*a+math.sin(u*angle)*b)/math.sin(angle),a)
+        tangent=_unit(basis-np.dot(basis,a)*a,basis)
+        angle=math.pi
+    if u == 0:
+        return a
+    if u == 1:
+        return b
+    return _unit(a*math.cos(angle*u)+tangent*math.sin(angle*u),a)
 
 
 def _rig_frame(pose:np.ndarray)->np.ndarray:
@@ -404,6 +414,11 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
     values,lifts=[],[]
     frame_pairs=[(_rig_frame(start[a]),_rig_frame(end[a])) for a in range(len(rigs))]
     rotations=[Slerp([0,1],Rotation.from_matrix(np.asarray(pair))) for pair in frame_pairs]
+    articulated_bones=[(1,2),(3,4),(4,5),(6,7),(7,8),(9,10),(10,11),(12,13),(13,14)]
+    # Blend directions in their endpoint torso frames so a rigid body turn does not articulate the limbs.
+    local_directions=[{(b,c):(first.T@(start[a,c]-start[a,b]),last.T@(end[a,c]-end[a,b]))
+                       for b,c in articulated_bones}
+                      for a,(first,last) in enumerate(frame_pairs)]
     indices=range(count) if include_start else range(1,count)
     for j in indices:
         u=j/count;eased=6*u**5-15*u**4+10*u**3
@@ -413,7 +428,7 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
             basis=rotations[a]([eased]).as_matrix()[0]
             lengths={(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])}
             q[a,1]=q[a,0]+basis[:,1]*lengths[0,1]
-            q[a,2]=q[a,1]+_slerp_vector(start[a,2]-start[a,1],end[a,2]-end[a,1],eased)*lengths[1,2]
+            q[a,2]=q[a,1]+(basis@_slerp_vector(*local_directions[a][1,2],eased))*lengths[1,2]
             q[a,3]=q[a,1]-basis[:,0]*rig["shoulder_width_m"]/2
             q[a,6]=q[a,1]+basis[:,0]*rig["shoulder_width_m"]/2
             angles=[]
@@ -426,7 +441,7 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
             q[a,9]=q[a,0]+hipaxis*rig["hip_width_m"]/2
             q[a,12]=q[a,0]-hipaxis*rig["hip_width_m"]/2
             for b,c in [(3,4),(4,5),(6,7),(7,8),(9,10),(10,11),(12,13),(13,14)]:
-                q[a,c]=q[a,b]+_slerp_vector(start[a,c]-start[a,b],end[a,c]-end[a,b],eased)*lengths[b,c]
+                q[a,c]=q[a,b]+(basis@_slerp_vector(*local_directions[a][b,c],eased))*lengths[b,c]
             correction=max(0.,float(np.max(np.asarray(rig["joint_radii_m"])-q[a,:,1])))
             q[a,:,1]+=correction;lift.append(correction)
         values.append(q);lifts.append(lift)
@@ -434,7 +449,7 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
 
 
 def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndarray, clip: dict, rigs: list[dict]) -> tuple[np.ndarray, np.ndarray, list[dict]]:
-    """Replace inherited generated linear XYZ blends that can collapse a limb through zero."""
+    """Refit only generated interiors between preserved source and authored anchors."""
     mask=np.array([_source_lineage(clip,float(t))["synthetic"] for t in times])
     result=poses.copy();result_lifts=lifts.copy();spans=[];i=0
     while i<len(mask):
@@ -445,20 +460,22 @@ def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndar
             i+=1
         end=i
         first=max(0,start-1)
-        anchors={first,end}
+        last=min(len(mask)-1,end+1)
+        anchors={first,last}
         for event in clip.get("events",[]):
             event_time=float(event["frame"])/float(clip["fps"])
             index=int(np.argmin(np.abs(times-event_time)))
-            if first<index<end:
+            if first<index<last:
                 anchors.add(index)
         anchors=sorted(anchors)
         for a,b in zip(anchors,anchors[1:]):
-            if b>a:
-                values,corrections=_transition(poses[a],poses[b],b-a,rigs,True)
-                result[a:b]=values
-                result_lifts[a:b]=corrections
+            if b>a+1:
+                # Both boundary poses and their original floor receipts are immutable.
+                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False)
+                result[a+1:b]=values
+                result_lifts[a+1:b]=corrections
         spans.append({"start_body_frame":start,"end_body_frame_exclusive":end+1,"phase_anchor_body_frames":anchors,
-                      "basis":"spherical interpolation of authored phase poses; replaces inherited synthetic XYZ blend"})
+                      "basis":"spherical interpolation between preserved source-linked and authored phase anchors; generated interiors only"})
         i+=1
     return result,result_lifts,spans
 
