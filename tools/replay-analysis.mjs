@@ -1,7 +1,7 @@
 // tools/replay-analysis.mjs — Reconstruct a retained local replay, never promote a policy.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { openSync, closeSync, readFileSync, writeFileSync, statSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, readSync, writeFileSync, fstatSync, lstatSync, realpathSync, constants } from 'node:fs';
 import { resolve, dirname, basename, relative, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -38,7 +38,9 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
   let decoded;
   try { decoded = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(snapshot); }
   catch { throw Error('Invalid UTF-8 replay bytes'); }
-  const tape = validateReplayTape(JSON.parse(decoded), authority.currentRules);
+  let parsed;
+  try { parsed = JSON.parse(decoded); } catch { throw Error('Invalid private replay JSON'); }
+  const tape = validateReplayTape(parsed, authority.currentRules);
   if (tape.kind !== 'command-replay') throw Error('Replay is expired or has no recorded outcome');
   let lastSeen = -1;
   const checkRetention = () => {
@@ -117,9 +119,33 @@ export function analyzeReplay(bytes, { revision, authority, telemetry, highlight
 }
 
 function readBounded(file, limit) {
-  const fd = openSync(file, 'r');
-  try { const size = statSync(file).size; if (size > limit) throw Error('Input exceeds replay budget'); const bytes = readFileSync(fd); if (bytes.length > limit) throw Error('Input exceeds replay budget'); return bytes; }
-  finally { closeSync(fd); }
+  let fd;
+  try { fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+  catch { throw Error('Private bounded replay input required'); }
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size > limit || (info.mode & 0o077) !== 0 || info.nlink !== 1) throw Error('Private bounded replay input required');
+    const bytes = Buffer.allocUnsafe(limit + 1);
+    let size = 0;
+    while (size < bytes.length) {
+      const count = readSync(fd, bytes, size, bytes.length - size, null);
+      if (count === 0) break;
+      size += count;
+    }
+    if (size > limit) throw Error('Private bounded replay input required');
+    return bytes.subarray(0, size);
+  } finally { closeSync(fd); }
+}
+function privatePath(root, file) {
+  const path = resolve(file), parent = realpathSync(dirname(path)), target = resolve(parent, basename(path));
+  const info = lstatSync(parent);
+  if (!outside(root, target) || !info.isDirectory() || (info.mode & 0o077) !== 0) throw Error('Private external replay directory required');
+  return target;
+}
+function readAttestation(file) {
+  const bytes = readBounded(file, 8192);
+  try { return JSON.parse(new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(bytes)); }
+  catch { throw Error('Invalid private attestation JSON'); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { values } = parseArgs({ strict: true, options: { input: { type: 'string' }, output: { type: 'string' }, attestation: { type: 'string' } } });
@@ -127,14 +153,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', timeout: 10000, maxBuffer: 1024 * 1024 }).trim();
   const root = git('rev-parse', '--show-toplevel'), revision = git('rev-parse', 'HEAD');
   if (root !== realpathSync(process.cwd()) || git('status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none')) throw Error('Exact clean checkout required');
-  const input = realpathSync(values.input), output = joinOutput(values.output), attestationFile = values.attestation ? realpathSync(values.attestation) : null;
-  if (![input, output, ...(attestationFile ? [attestationFile] : [])].every(file => outside(root, file))) throw Error('Private replay data and report must be outside checkout');
+  const input = privatePath(root, values.input), output = privatePath(root, values.output), attestationFile = values.attestation ? privatePath(root, values.attestation) : null;
   const [authority, telemetry, highlights] = await Promise.all([import('../src/simulation.js'), import('../src/match-telemetry.js'), import('../src/highlight-desk.js')]);
-  const attestation = attestationFile ? JSON.parse(readBounded(attestationFile, 8192)) : null;
+  const attestation = attestationFile ? readAttestation(attestationFile) : null;
   const report = analyzeReplay(readBounded(input, MAX_REPLAY_BYTES), { revision, authority, telemetry, highlights, attestation });
   if (git('rev-parse', 'HEAD') !== revision || git('status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none')) throw Error('Checkout changed during replay');
-  if (Date.now() >= report.expiresAt) throw Error('Replay expired before report publication');
-  writeFileSync(output, JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  const publicationStarted = Date.now();
+  if (!Number.isSafeInteger(publicationStarted) || publicationStarted < 0) throw Error('Replay clock regressed or invalid before report publication');
+  if (publicationStarted >= report.expiresAt) throw Error('Replay expired before report publication');
+  const serialized = JSON.stringify(report, null, 2) + '\n';
+  const publicationAt = Date.now();
+  if (!Number.isSafeInteger(publicationAt) || publicationAt < publicationStarted) throw Error('Replay clock regressed or invalid before report publication');
+  if (publicationAt >= report.expiresAt) throw Error('Replay expired before report publication');
+  writeFileSync(output, serialized, { flag: 'wx', mode: 0o600 });
   console.log(JSON.stringify({ revision, endTick: report.endTick, clips: report.clips.length, trainingRow: report.training !== null, expiresAt: report.expiresAt, promotionAuthorized: false }));
 }
-function joinOutput(file) { const path = resolve(file); return resolve(realpathSync(dirname(path)), basename(path)); }
