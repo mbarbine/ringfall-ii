@@ -2,6 +2,10 @@
 // Optional, bounded observation of the complete presentation, never a quality controller.
 const SAMPLE_EVERY=6,MAX_PENDING=2,MAX_AGE=120,WINDOW=60;
 
+function validCounter(start,end){
+  return Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(end)&&end>=start;
+}
+
 export function createRenderMetrics(renderer){
   const info=renderer.info;
   let gl,extension=null,status='unavailable',closed=false,sequence=0,active=null;
@@ -70,8 +74,8 @@ export function createRenderMetrics(renderer){
       autoReset=info.autoReset;
       if(autoReset)info.reset();
       // Keep the per-frame counter snapshot free of intermediate entry arrays.
-      before={frame:info.render.frame,calls:info.render.calls??0,triangles:info.render.triangles??0,
-        points:info.render.points??0,lines:info.render.lines??0};
+      before={frame:info.render.frame,calls:info.render.calls,triangles:info.render.triangles,
+        points:info.render.points,lines:info.render.lines};
       info.autoReset=false;
       try{
         const valid=poll();
@@ -96,9 +100,17 @@ export function createRenderMetrics(renderer){
           active=null;
         }
       }catch{fail('unavailable');}
-      latest=submitted?{renders:after-before.frame,
-        calls:info.render.calls-before.calls,triangles:info.render.triangles-before.triangles,
-        points:info.render.points-before.points,lines:info.render.lines-before.lines}:null;
+      // A reset or invalid accumulator must not look like measured draw work.
+      // Keep actual GPU submission evidence independent of counter availability.
+      latest=null;
+      if(submitted){
+        const {calls,triangles,points,lines}=info.render;
+        if(validCounter(before.calls,calls)&&validCounter(before.triangles,triangles)&&
+           validCounter(before.points,points)&&validCounter(before.lines,lines)){
+          latest={renders:after-before.frame,calls:calls-before.calls,triangles:triangles-before.triangles,
+            points:points-before.points,lines:lines-before.lines};
+        }
+      }
       info.autoReset=autoReset;before=null;
     },
     snapshot(){
