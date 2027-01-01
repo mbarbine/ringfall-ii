@@ -23,20 +23,37 @@ export function exchangeCinema(m,live,phone=false,venue=null){
   // a rewind, then stop at the original 30-tick window's lower boundary.
   let latest,contactEvent;
   const events=m.events;
-  let end=events.length;
-  const newestIndex=end-1,newest=end?events[newestIndex]:null;
-  if(Number.isFinite(newest?.t)&&newest.t>tick){
-    let low=0,high=newestIndex;
+  let newestIndex=events.length-1,newest=newestIndex>=0?events[newestIndex]:null;
+  // Exclude invalid trailing clocks once. They cannot supply camera cues.
+  while(newestIndex>=0&&!Number.isFinite(newest?.t)){
+    newest=--newestIndex>=0?events[newestIndex]:null;
+  }
+  let end=newestIndex+1;
+  if(newest?.t>tick){
+    let low=0,high=newestIndex,eligibleEnd=0;
     while(low<high){
       const mid=low+Math.floor((high-low)/2);
-      const clock=events[mid]?.t;
-      // A missing clock cannot establish the rewind boundary. Retain the
-      // original end for a conservative reverse scan of finite receipts.
+      let clock=events[mid]?.t;
+      if(Number.isFinite(clock)){
+        if(clock<=tick)eligibleEnd=low=mid+1;
+        else high=mid;
+        continue;
+      }
+      let left=mid,right=mid,probe=mid;
+      // A nearest finite witness determines the ordered time boundary;
+      // every examined clock between the witness and midpoint is invalid.
+      while(!Number.isFinite(clock)&&(left>low||right+1<high)){
+        if(left>low){
+          probe=--left;clock=events[probe]?.t;
+          if(Number.isFinite(clock))break;
+        }
+        if(right+1<high){probe=++right;clock=events[probe]?.t;}
+      }
       if(!Number.isFinite(clock))break;
-      if(clock<=tick)low=mid+1;
-      else high=mid;
+      if(clock>tick)high=left;
+      else{eligibleEnd=probe+1;low=right+1;}
     }
-    if(low===high)end=low;
+    end=eligibleEnd;
   }
   for(let i=end-1;i>=0;i--){
     // Reuse the boundary probe on the live path instead of visiting the

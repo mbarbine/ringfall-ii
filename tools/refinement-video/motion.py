@@ -411,15 +411,37 @@ def _rig_frame(pose:np.ndarray)->np.ndarray:
 
 
 def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict], include_start: bool,
-                root_tangents: tuple[np.ndarray,np.ndarray] | None = None) -> tuple[np.ndarray,np.ndarray]:
+                root_tangents: tuple[np.ndarray,np.ndarray] | None = None,
+                angular_neighbors: tuple[np.ndarray | None,np.ndarray | None] | None = None) -> tuple[np.ndarray,np.ndarray]:
     values,lifts=[],[]
     frame_pairs=[(_rig_frame(start[a]),_rig_frame(end[a])) for a in range(len(rigs))]
-    rotations=[Slerp([0,1],Rotation.from_matrix(np.asarray(pair))) for pair in frame_pairs]
+    rotations=[]
+    for first,last in frame_pairs:
+        endpoints=Rotation.from_matrix(np.asarray((first,last)))
+        quaternions=endpoints.as_quat()
+        # Exact half-turns have two equally short arcs. Use a canonical endpoint
+        # order at the numerical tie, so reverse playback follows the same arc.
+        reverse=(abs(float(np.dot(quaternions[0],quaternions[1]))) <= 1e-12
+                 and tuple(first.ravel()) > tuple(last.ravel()))
+        rotations.append((Slerp([0,1],endpoints[::-1] if reverse else endpoints),reverse))
     articulated_bones=[(1,2),(3,4),(4,5),(6,7),(7,8),(9,10),(10,11),(12,13),(13,14)]
     # Blend directions in their endpoint torso frames so a rigid body turn does not articulate the limbs.
     local_directions=[{(b,c):(first.T@(start[a,c]-start[a,b]),last.T@(end[a,c]-end[a,b]))
                        for b,c in articulated_bones}
                       for a,(first,last) in enumerate(frame_pairs)]
+    # Rig geometry and endpoint hip angles are invariant across output ticks.
+    geometry=[({(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])},
+               rig["shoulder_width_m"]/2,rig["hip_width_m"]/2,np.asarray(rig["joint_radii_m"]))
+              for rig in rigs]
+    hip_arcs=[]
+    for a,frames in enumerate(frame_pairs):
+        angles=[]
+        for pose,frame in zip((start[a],end[a]),frames):
+            axis=_unit(pose[9]-pose[12],-frame[:,0])
+            angles.append(math.atan2(np.dot(axis,frame[:,2]),np.dot(axis,frame[:,0])))
+        difference=angles[1]-angles[0]
+        # Preserve the signed half-turn convention when endpoints are reversed.
+        hip_arcs.append((angles[0],math.atan2(math.sin(difference),math.cos(difference))))
     if root_tangents is not None:
         # Monotone quintic control points bound each axis to its anchor interval.
         delta=end[:,0]-start[:,0]
@@ -429,34 +451,48 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
         total=first+last
         factor=np.divide(limit,total,out=np.ones_like(limit),where=total>limit)
         first,last=first*factor*direction,last*factor*direction
+    angular_start=np.zeros(len(rigs));angular_end=np.zeros(len(rigs))
+    if angular_neighbors is not None:
+        # Match only the component of neighboring angular motion along the chosen shortest torso arc.
+        # The midpoint disambiguates which arc Slerp selected at a half turn.
+        previous,following=angular_neighbors
+        for a,(begin,finish) in enumerate(frame_pairs):
+            rotation,_=rotations[a]
+            arc=2*Rotation.from_matrix(begin.T@rotation([.5]).as_matrix()[0]).as_rotvec()
+            angle=float(np.linalg.norm(arc))
+            if angle<=1e-10:
+                continue
+            axis=arc/angle
+            before=(-Rotation.from_matrix(begin.T@_rig_frame(previous[a])).as_rotvec()
+                    if previous is not None else np.zeros(3))
+            after=(Rotation.from_matrix(finish.T@_rig_frame(following[a])).as_rotvec()
+                   if following is not None else np.zeros(3))
+            # Monotone quintic control points prevent reversing or overshooting the endpoint orientation.
+            v0,v1=np.clip(np.array([np.dot(before,axis),np.dot(after,axis)])*count/angle,0,2.5)
+            scale=2.5/(v0+v1) if v0+v1>2.5 else 1.
+            angular_start[a],angular_end[a]=v0*scale,v1*scale
     indices=range(count) if include_start else range(1,count)
     for j in indices:
         u=j/count;eased=6*u**5-15*u**4+10*u**3
         q=np.empty_like(start);lift=[]
-        for a,rig in enumerate(rigs):
+        for a,(lengths,shoulder_half,hip_half,radii) in enumerate(geometry):
             q[a,0]=start[a,0]*(1-eased)+end[a,0]*eased
             if root_tangents is not None:
                 q[a,0]+=first[a]*(u-6*u**3+8*u**4-3*u**5)+last[a]*(-4*u**3+7*u**4-3*u**5)
-            basis=rotations[a]([eased]).as_matrix()[0]
-            lengths={(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])}
+            rotation,reverse=rotations[a]
+            phase=float(np.clip(eased+angular_start[a]*(u-6*u**3+8*u**4-3*u**5)+angular_end[a]*(-4*u**3+7*u**4-3*u**5),0.,1.))
+            basis=rotation([1-phase if reverse else phase]).as_matrix()[0]
             q[a,1]=q[a,0]+basis[:,1]*lengths[0,1]
             q[a,2]=q[a,1]+(basis@_slerp_vector(*local_directions[a][1,2],eased))*lengths[1,2]
-            q[a,3]=q[a,1]-basis[:,0]*rig["shoulder_width_m"]/2
-            q[a,6]=q[a,1]+basis[:,0]*rig["shoulder_width_m"]/2
-            angles=[]
-            for pose,frame in zip((start[a],end[a]),frame_pairs[a]):
-                axis=_unit(pose[9]-pose[12],-frame[:,0])
-                angles.append(math.atan2(np.dot(axis,frame[:,2]),np.dot(axis,frame[:,0])))
-            difference=angles[1]-angles[0]
-            # atan2 preserves the sign of a half-turn when endpoints are reversed.
-            delta=math.atan2(math.sin(difference),math.cos(difference))
-            angle=angles[0]+eased*delta
+            q[a,3]=q[a,1]-basis[:,0]*shoulder_half
+            q[a,6]=q[a,1]+basis[:,0]*shoulder_half
+            angle=hip_arcs[a][0]+eased*hip_arcs[a][1]
             hipaxis=basis[:,0]*math.cos(angle)+basis[:,2]*math.sin(angle)
-            q[a,9]=q[a,0]+hipaxis*rig["hip_width_m"]/2
-            q[a,12]=q[a,0]-hipaxis*rig["hip_width_m"]/2
+            q[a,9]=q[a,0]+hipaxis*hip_half
+            q[a,12]=q[a,0]-hipaxis*hip_half
             for b,c in [(3,4),(4,5),(6,7),(7,8),(9,10),(10,11),(12,13),(13,14)]:
                 q[a,c]=q[a,b]+(basis@_slerp_vector(*local_directions[a][b,c],eased))*lengths[b,c]
-            correction=max(0.,float(np.max(np.asarray(rig["joint_radii_m"])-q[a,:,1])))
+            correction=max(0.,float(np.max(radii-q[a,:,1])))
             q[a,:,1]+=correction;lift.append(correction)
         values.append(q);lifts.append(lift)
     return np.asarray(values),np.asarray(lifts)
@@ -486,15 +522,15 @@ def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndar
             if b>a+1:
                 # Both boundary poses and their original floor receipts are immutable.
                 # Use only adjacent source-linked output ticks; authored events retain their existing timing.
-                incoming=(poses[a,:,0]-poses[a-1,:,0] if a>0 and not mask[a] and not mask[a-1]
-                       else np.zeros_like(poses[a,:,0]))
-                outgoing=(poses[b+1,:,0]-poses[b,:,0] if b+1<len(mask) and not mask[b] and not mask[b+1]
-                      else np.zeros_like(poses[b,:,0]))
-                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False,(incoming,outgoing))
+                previous=poses[a-1] if a>0 and not mask[a] and not mask[a-1] else None
+                following=poses[b+1] if b+1<len(mask) and not mask[b] and not mask[b+1] else None
+                incoming=(poses[a,:,0]-previous[:,0] if previous is not None else np.zeros_like(poses[a,:,0]))
+                outgoing=(following[:,0]-poses[b,:,0] if following is not None else np.zeros_like(poses[b,:,0]))
+                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False,(incoming,outgoing),(previous,following))
                 result[a+1:b]=values
                 result_lifts[a+1:b]=corrections
         spans.append({"start_body_frame":start,"end_body_frame_exclusive":end+1,"phase_anchor_body_frames":anchors,
-                      "basis":"spherical interpolation with bounded source-adjacent root tangents between preserved anchors; generated interiors only"})
+                      "basis":"spherical interpolation with bounded source-adjacent root and torso-arc tangents between preserved anchors; generated interiors only"})
         i+=1
     return result,result_lifts,spans
 

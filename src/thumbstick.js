@@ -98,7 +98,8 @@ export function bindStick(el, active, onAim, onFlick) {
     // Capture transfer notifies the previous target before the new target.
     // Ignore that notification if this pad still owns pending capture.
     if (e.type==="lostpointercapture" && el.hasPointerCapture(pointer)) return;
-    reset(e.type==="pointerup"?e.timeStamp:undefined);
+    // A consumed release still retires ownership, but cannot reserve a flick.
+    reset(e.type==="pointerup" && !e.defaultPrevented?e.timeStamp:undefined);
   };
   // Capture is best-effort. A disconnected pad may lose capture at document.
   // Observe the retargeted release before descendants can swallow it.
@@ -110,7 +111,7 @@ export function bindStick(el, active, onAim, onFlick) {
   const endTouch = e => {
     if(retireUnavailable())return;
     if (pointerType === "touch" && !Array.from(e.touches).some(touch => el.contains(touch.target)))
-      reset(e.type==="touchend"?e.timeStamp:undefined);
+      reset(e.type==="touchend" && !e.defaultPrevented?e.timeStamp:undefined);
   };
   for (const event of ["touchend","touchcancel"])
     window.addEventListener(event, endTouch, {capture:true,passive:true});
