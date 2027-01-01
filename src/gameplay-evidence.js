@@ -45,9 +45,15 @@ export function createGameplayEvidence(limit=600){
       owner:o.owner??null,uses:o.uses,brokenAt:o.brokenAt??null,braced:!!o.braced,
       pickupSlot:o.pickup?.slot??null,windupAt:o.windup?.at??null,
       airborne:!!o.flight,releasedAt:o.releasedAt??null}))};
-  impacts.observe(m.events??[]);
-  for(const e of m.events??[]){
-   if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;
+  const page=m.events??[];
+  // Timed contacts must belong to the sampled frame, without consuming a
+  // future serial in either collector. Untimed legacy records remain valid.
+  const admit=e=>e.t===undefined||(Number.isSafeInteger(e.t)&&e.t>=0&&Number.isSafeInteger(m.tick)&&m.tick>=0&&e.t<=m.tick);
+  impacts.observe(page,admit);
+  for(const e of page){
+   if(!Number.isSafeInteger(e?.n)||e.n<1)continue;
+   if(!admit(e)){issue('invalid-event-tick',{n:e.n,tick:e.t,authorityTick:m.tick});continue;}
+   if(e.n<=lastEvent)continue;
    lastEvent=e.n;
    // Detach the bounded event once, at admission. Nested contact geometry
    // and transfer/support records must not be rewritten by later authority.

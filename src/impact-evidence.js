@@ -14,7 +14,7 @@ export function createImpactEvidence(){
  let last,totals,priorDuplicates,originals;
  function reset(){last=0;totals=blank();priorDuplicates=new Set();originals=new Map();}
  reset();
- function observe(events=[]){
+ function observe(events=[],admit){
   const seen=new Set(),duplicates=new Set();
   for(const e of events){
    if(!Number.isSafeInteger(e?.n)||e.n<1)continue;
@@ -22,6 +22,9 @@ export function createImpactEvidence(){
    if(prior && !prior.changed && (fields.some((key,i)=>!Object.is(e[key],prior.values[i]))||stampChanged(e.contact,prior.stamp))){
     prior.changed=true;totals.mutations++;
    }
+   // Preserve mutation diagnostics for known serials, but admit only events
+   // eligible for this observation's authority clock into the ledger.
+   if(admit&&!admit(e))continue;
    if(seen.has(e.n)){
     if(!duplicates.has(e.n)&&!priorDuplicates.has(e.n))totals.duplicates++;
     duplicates.add(e.n);continue;
