@@ -410,7 +410,8 @@ def _rig_frame(pose:np.ndarray)->np.ndarray:
     return np.column_stack([x,y,z])
 
 
-def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict], include_start: bool) -> tuple[np.ndarray,np.ndarray]:
+def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict], include_start: bool,
+                root_tangents: tuple[np.ndarray,np.ndarray] | None = None) -> tuple[np.ndarray,np.ndarray]:
     values,lifts=[],[]
     frame_pairs=[(_rig_frame(start[a]),_rig_frame(end[a])) for a in range(len(rigs))]
     rotations=[Slerp([0,1],Rotation.from_matrix(np.asarray(pair))) for pair in frame_pairs]
@@ -419,12 +420,23 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
     local_directions=[{(b,c):(first.T@(start[a,c]-start[a,b]),last.T@(end[a,c]-end[a,b]))
                        for b,c in articulated_bones}
                       for a,(first,last) in enumerate(frame_pairs)]
+    if root_tangents is not None:
+        # Monotone quintic control points bound each axis to its anchor interval.
+        delta=end[:,0]-start[:,0]
+        direction=np.sign(delta)
+        limit=2.5*np.abs(delta)
+        first,last=(np.clip(tangent*count*direction,0,limit) for tangent in root_tangents)
+        total=first+last
+        factor=np.divide(limit,total,out=np.ones_like(limit),where=total>limit)
+        first,last=first*factor*direction,last*factor*direction
     indices=range(count) if include_start else range(1,count)
     for j in indices:
         u=j/count;eased=6*u**5-15*u**4+10*u**3
         q=np.empty_like(start);lift=[]
         for a,rig in enumerate(rigs):
             q[a,0]=start[a,0]*(1-eased)+end[a,0]*eased
+            if root_tangents is not None:
+                q[a,0]+=first[a]*(u-6*u**3+8*u**4-3*u**5)+last[a]*(-4*u**3+7*u**4-3*u**5)
             basis=rotations[a]([eased]).as_matrix()[0]
             lengths={(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])}
             q[a,1]=q[a,0]+basis[:,1]*lengths[0,1]
@@ -435,7 +447,9 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
             for pose,frame in zip((start[a],end[a]),frame_pairs[a]):
                 axis=_unit(pose[9]-pose[12],-frame[:,0])
                 angles.append(math.atan2(np.dot(axis,frame[:,2]),np.dot(axis,frame[:,0])))
-            delta=(angles[1]-angles[0]+math.pi)%(2*math.pi)-math.pi
+            difference=angles[1]-angles[0]
+            # atan2 preserves the sign of a half-turn when endpoints are reversed.
+            delta=math.atan2(math.sin(difference),math.cos(difference))
             angle=angles[0]+eased*delta
             hipaxis=basis[:,0]*math.cos(angle)+basis[:,2]*math.sin(angle)
             q[a,9]=q[a,0]+hipaxis*rig["hip_width_m"]/2
@@ -471,11 +485,16 @@ def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndar
         for a,b in zip(anchors,anchors[1:]):
             if b>a+1:
                 # Both boundary poses and their original floor receipts are immutable.
-                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False)
+                # Use only adjacent source-linked output ticks; authored events retain their existing timing.
+                incoming=(poses[a,:,0]-poses[a-1,:,0] if a>0 and not mask[a] and not mask[a-1]
+                       else np.zeros_like(poses[a,:,0]))
+                outgoing=(poses[b+1,:,0]-poses[b,:,0] if b+1<len(mask) and not mask[b] and not mask[b+1]
+                      else np.zeros_like(poses[b,:,0]))
+                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False,(incoming,outgoing))
                 result[a+1:b]=values
                 result_lifts[a+1:b]=corrections
         spans.append({"start_body_frame":start,"end_body_frame_exclusive":end+1,"phase_anchor_body_frames":anchors,
-                      "basis":"spherical interpolation between preserved source-linked and authored phase anchors; generated interiors only"})
+                      "basis":"spherical interpolation with bounded source-adjacent root tangents between preserved anchors; generated interiors only"})
         i+=1
     return result,result_lifts,spans
 
