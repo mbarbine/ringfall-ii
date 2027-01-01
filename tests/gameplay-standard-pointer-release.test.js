@@ -178,3 +178,40 @@ test('ten alternating presses after nonprimary reentry retain unique IDs and no 
  assert.deepEqual(expected.map(()=>f.sample()),expected);assert.deepEqual(f.sample(),neutral);
  assert.deepEqual(f.input.recentCaptures().map(({pressId,act,status})=>({pressId,act,status})),expected.map(({pressId,act})=>({pressId,act,status:'dispatched'})));
 });
+
+// A final secondary-button release after a missed primary-up is cancellation,
+// not the deliberate primary release required to book a Guard-slide attack.
+for(const [kind,button,buttons] of [['mouse',2,3],['mouse',1,5],['pen',2,3]])test(`${kind} button ${button}: final secondary release after a missed primary-up cannot book a Guard slide`,t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind});
+ f.point('guard','pointermove',{kind,button,buttons});
+ f.point('guard','pointerup',{kind,button,buttons:0});
+ assert.deepEqual(f.input.recentCaptures(),[]);assert.deepEqual(f.sample(),neutral);
+ assert.equal(f.input.touches.has(1),false);assert.equal(f.node('guard').classList.contains('held'),false);
+});
+test('a final secondary release with unspecified device type still cancels a known pen owner',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'pen'});
+ f.point('guard','pointerup',{kind:'',button:2,buttons:0});
+ assert.deepEqual(f.input.recentCaptures(),[]);assert.deepEqual(f.sample(),neutral);
+});
+test('a canceled secondary release preserves an already captured guarded Action without adding a Kick',t=>{
+ const f=fixture(t);f.point('guard','pointerdown',{kind:'pen'});
+ f.point('action','pointerdown',{kind:'touch',id:2});f.setHit('kick');
+ f.point('guard','pointerup',{kind:'pen',button:2,buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,guard:true,act:'action',pressId:1});assert.deepEqual(f.sample(),neutral);
+ assert.deepEqual(f.input.recentCaptures().map(({act,pressId,status})=>({act,pressId,status})),[{act:'action',pressId:1,status:'dispatched'}]);
+});
+test('secondary release cannot cancel an independent touch Guard or manufacture its attack',t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind:'mouse'});
+ f.point('guard','pointerdown',{kind:'touch',id:2});
+ f.point('guard','pointerup',{kind:'mouse',button:2,buttons:0});
+ assert.deepEqual(f.input.recentCaptures(),[]);assert.deepEqual(f.sample(),{...neutral,guard:true});
+ assert.equal(f.input.touches.has(2),true);assert.equal(f.node('guard').classList.contains('held'),true);
+ f.point('guard','pointerup',{kind:'touch',id:2,buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,guard:true,act:'kick',pressId:1});assert.deepEqual(f.sample(),neutral);
+});
+for(const kind of ['mouse','pen'])test(`${kind}: deliberate primary Guard release still books exactly one slide`,t=>{
+ const f=fixture(t);f.setHit('kick');f.point('guard','pointerdown',{kind});
+ f.point('guard','pointerup',{kind,button:0,buttons:0});
+ assert.deepEqual(f.sample(),{...neutral,guard:true,act:'kick',pressId:1});assert.deepEqual(f.sample(),neutral);
+ assert.equal(f.input.recentCaptures().length,1);
+});
