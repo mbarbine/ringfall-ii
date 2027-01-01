@@ -340,7 +340,16 @@ function saveLocalReplay(game){
 }
 async function watchRetainedReplay(id){
   if(!id)return;
-  const token=epoch,tape=await replayLibrary.get(id);
+  const token=epoch;
+  // The result button is available before its private recording has settled.
+  // Wait only for that recording; a failed write may still leave a fallback.
+  const ready=resultWrite?.id===id?resultWrite.ready:null;
+  if(ready){
+    try{await ready;}catch{/* Availability is decided by the subsequent read. */}
+    if(token!==epoch)return;
+  }
+  let tape;
+  try{tape=await replayLibrary.get(id);}catch{/* Show the ordinary unavailable state. */}
   if(token!==epoch)return;
   if(!tape){
     syncReplayButton();void refreshLastReplay();
