@@ -411,7 +411,8 @@ def _rig_frame(pose:np.ndarray)->np.ndarray:
 
 
 def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict], include_start: bool,
-                root_tangents: tuple[np.ndarray,np.ndarray] | None = None) -> tuple[np.ndarray,np.ndarray]:
+                root_tangents: tuple[np.ndarray,np.ndarray] | None = None,
+                angular_neighbors: tuple[np.ndarray | None,np.ndarray | None] | None = None) -> tuple[np.ndarray,np.ndarray]:
     values,lifts=[],[]
     frame_pairs=[(_rig_frame(start[a]),_rig_frame(end[a])) for a in range(len(rigs))]
     rotations=[Slerp([0,1],Rotation.from_matrix(np.asarray(pair))) for pair in frame_pairs]
@@ -429,6 +430,25 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
         total=first+last
         factor=np.divide(limit,total,out=np.ones_like(limit),where=total>limit)
         first,last=first*factor*direction,last*factor*direction
+    angular_start=np.zeros(len(rigs));angular_end=np.zeros(len(rigs))
+    if angular_neighbors is not None:
+        # Match only the component of neighboring angular motion along the chosen shortest torso arc.
+        # The midpoint disambiguates which arc Slerp selected at a half turn.
+        previous,following=angular_neighbors
+        for a,(begin,finish) in enumerate(frame_pairs):
+            arc=2*Rotation.from_matrix(begin.T@rotations[a]([.5]).as_matrix()[0]).as_rotvec()
+            angle=float(np.linalg.norm(arc))
+            if angle<=1e-10:
+                continue
+            axis=arc/angle
+            before=(-Rotation.from_matrix(begin.T@_rig_frame(previous[a])).as_rotvec()
+                    if previous is not None else np.zeros(3))
+            after=(Rotation.from_matrix(finish.T@_rig_frame(following[a])).as_rotvec()
+                   if following is not None else np.zeros(3))
+            # Monotone quintic control points prevent reversing or overshooting the endpoint orientation.
+            v0,v1=np.clip(np.array([np.dot(before,axis),np.dot(after,axis)])*count/angle,0,2.5)
+            scale=2.5/(v0+v1) if v0+v1>2.5 else 1.
+            angular_start[a],angular_end[a]=v0*scale,v1*scale
     indices=range(count) if include_start else range(1,count)
     for j in indices:
         u=j/count;eased=6*u**5-15*u**4+10*u**3
@@ -437,7 +457,8 @@ def _transition(start: np.ndarray, end: np.ndarray, count: int, rigs: list[dict]
             q[a,0]=start[a,0]*(1-eased)+end[a,0]*eased
             if root_tangents is not None:
                 q[a,0]+=first[a]*(u-6*u**3+8*u**4-3*u**5)+last[a]*(-4*u**3+7*u**4-3*u**5)
-            basis=rotations[a]([eased]).as_matrix()[0]
+            phase=eased+angular_start[a]*(u-6*u**3+8*u**4-3*u**5)+angular_end[a]*(-4*u**3+7*u**4-3*u**5)
+            basis=rotations[a]([float(np.clip(phase,0.,1.))]).as_matrix()[0]
             lengths={(b,c):length for (b,c),length in zip(BONES,rig["bone_lengths_m"])}
             q[a,1]=q[a,0]+basis[:,1]*lengths[0,1]
             q[a,2]=q[a,1]+(basis@_slerp_vector(*local_directions[a][1,2],eased))*lengths[1,2]
@@ -486,15 +507,15 @@ def _refit_synthetic_phases(poses: np.ndarray, lifts: np.ndarray, times: np.ndar
             if b>a+1:
                 # Both boundary poses and their original floor receipts are immutable.
                 # Use only adjacent source-linked output ticks; authored events retain their existing timing.
-                incoming=(poses[a,:,0]-poses[a-1,:,0] if a>0 and not mask[a] and not mask[a-1]
-                       else np.zeros_like(poses[a,:,0]))
-                outgoing=(poses[b+1,:,0]-poses[b,:,0] if b+1<len(mask) and not mask[b] and not mask[b+1]
-                      else np.zeros_like(poses[b,:,0]))
-                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False,(incoming,outgoing))
+                previous=poses[a-1] if a>0 and not mask[a] and not mask[a-1] else None
+                following=poses[b+1] if b+1<len(mask) and not mask[b] and not mask[b+1] else None
+                incoming=(poses[a,:,0]-previous[:,0] if previous is not None else np.zeros_like(poses[a,:,0]))
+                outgoing=(following[:,0]-poses[b,:,0] if following is not None else np.zeros_like(poses[b,:,0]))
+                values,corrections=_transition(poses[a],poses[b],b-a,rigs,False,(incoming,outgoing),(previous,following))
                 result[a+1:b]=values
                 result_lifts[a+1:b]=corrections
         spans.append({"start_body_frame":start,"end_body_frame_exclusive":end+1,"phase_anchor_body_frames":anchors,
-                      "basis":"spherical interpolation with bounded source-adjacent root tangents between preserved anchors; generated interiors only"})
+                      "basis":"spherical interpolation with bounded source-adjacent root and torso-arc tangents between preserved anchors; generated interiors only"})
         i+=1
     return result,result_lifts,spans
 
