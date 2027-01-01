@@ -171,7 +171,16 @@ export async function rebuildReplayClip({tape,match,mark,step,snapshot,active=()
   while(true){
     if(!active())return null;
     checkRetention();checkSequence();
-    if(match.tick>=mark.start&&match.tick<=mark.end)frames.push(snapshot(match));
+    if(match.tick>=mark.start&&match.tick<=mark.end){
+      const frame=snapshot(match);
+      if(!active())return null;
+      checkSequence();
+      // Snapshot builders may reuse scratch storage or share nested pose state.
+      // Retain the selected tick independently of later authority steps.
+      const captured=structuredClone(frame);
+      if(!object(captured)||captured.tick!==nextTick)throw Error('Replay highlight frame differs from the recorded tick');
+      frames.push(captured);
+    }
     if(!active())return null;
     if(match.tick===mark.tick){
       event=mark.serial===0&&match.result?{t:match.tick,n:0,type:'finish',label:match.result.method}:
