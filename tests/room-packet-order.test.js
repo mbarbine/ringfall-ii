@@ -3,6 +3,7 @@
 // room state. No native match, WebSocket server or rendering claim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {roomFormats} from '../src/room-formats.js';
 import {createRoomPacketOrder,createRoomPressIngress} from '../edge/room-press-ingress.js';
 import {inputReceipt,cancelPresses} from '../src/command-queue.js';
 
@@ -36,7 +37,7 @@ const variants=[
  ['neutral',{neutral:true,act:'grapple',pressId:900,guard:true}],
  ['movement',{x:-1,z:1,guard:true,run:true}],
 ];
-for(const count of [2,4])for(let slot=0;slot<count;slot++)for(const [label,raw] of variants)for(const offset of [0,-1])
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)for(const [label,raw] of variants)for(const offset of [0,-1])
  test(`${count} seats/${slot}: ${label} stale sequence ${offset} across rematch cannot claim a new physical namespace`,()=>{
   const {room,send,rematch,receivers}=fixture(count);
   assert.equal(send(slot,70,{act:'punch',pressId:1}),true);
@@ -54,7 +55,7 @@ for(const count of [2,4])for(let slot=0;slot<count;slot++)for(const [label,raw] 
   assert.equal(send(other,1,{act:'punch',pressId:1}),true);
   assert.equal(room.presses[other][0].command.pressId,1);
  });
-for(const count of [2,4])for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: repeated rematches retain monotonic packet order`,()=>{
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: repeated rematches retain monotonic packet order`,()=>{
  const {room,send,rematch}=fixture(count);
  for(let cycle=0;cycle<20;cycle++){
   const seq=cycle*2+1;

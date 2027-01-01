@@ -2,6 +2,7 @@
 // Actual ingress and command queue with staged room and scheduler states.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {roomFormats} from '../src/room-formats.js';
 import {createRoomPressIngress} from '../edge/room-press-ingress.js';
 import {commandFor,inputReceipt,cancelPresses,intentCaptureLimit} from '../src/command-queue.js';
 
@@ -32,7 +33,7 @@ function fixture(count){
  return {room,peers,send,drain,rows,receive,sequence};
 }
 const actions=['punch','kick','headbutt','grapple','slam','drag','fly','jump','dodge','action','corner','prop','throw','kung','smack'];
-for(const count of [2,4])for(let slot=0;slot<count;slot++)for(const act of actions)test(`${count} seats/${slot}: repeated ${act} cannot fill capture queue or close its original edge`,()=>{
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)for(const act of actions)test(`${count} seats/${slot}: repeated ${act} cannot fill capture queue or close its original edge`,()=>{
  const {room,peers,send,drain,rows}=fixture(count);
  const raw={act,pressId:1,x:-1,z:0,run:true,guard:true};send(slot,raw);
  for(let i=0;i<15;i++)send(slot,{...raw,x:1,guard:false,run:false});
@@ -48,7 +49,7 @@ for(const count of [2,4])for(let slot=0;slot<count;slot++)for(const act of actio
  send(slot,raw);assert.equal(room.presses[slot].length,0);assert.equal(rows(slot,1).length,1);
  for(let other=0;other<count;other++)if(other!==slot){send(other,{act:'punch',pressId:1});assert.equal(drain(other).pressId,1);}
 });
-for(const count of [2,4])for(let slot=0;slot<count;slot++)for(const reason of ['focus','lease','overflow','rematch','peer-replacement'])test(`${count} seats/${slot}: ${reason} preserves the intended physical namespace`,()=>{
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)for(const reason of ['focus','lease','overflow','rematch','peer-replacement'])test(`${count} seats/${slot}: ${reason} preserves the intended physical namespace`,()=>{
  const {room,peers,send,drain,rows,receive,sequence}=fixture(count);
  if(reason==='overflow'){
   for(let id=1;id<=intentCaptureLimit;id++)send(slot,{act:'punch',pressId:id});
@@ -78,7 +79,7 @@ for(const count of [2,4])for(let slot=0;slot<count;slot++)for(const reason of ['
   send(slot,{act:'kick',pressId:52});assert.equal(drain(slot).pressId,52);
  }
 });
-for(const count of [2,4])for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: stale press after bounded receipt eviction cannot create a second terminal`,()=>{
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: stale press after bounded receipt eviction cannot create a second terminal`,()=>{
  const {room,send,drain,rows}=fixture(count);
  for(let id=1;id<=20;id++){send(slot,{act:'punch',pressId:id});assert.equal(drain(slot).pressId,id);}
  assert.equal(rows(slot,1).length,0);const f=room.match.players[slot],seq=f.inputReceiptSeq;
@@ -86,13 +87,13 @@ for(const count of [2,4])for(let slot=0;slot<count;slot++)test(`${count} seats/$
  assert.equal(drain(slot).act,null);assert.equal(f.inputReceiptSeq,seq);
  send(slot,{act:'kick',pressId:21});assert.equal(drain(slot).pressId,21);assert.equal(f.inputReceiptSeq,seq+1);
 });
-for(const count of [2,4])for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: actionless control packets do not reserve an ID`,()=>{
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: actionless control packets do not reserve an ID`,()=>{
  const {room,send,drain}=fixture(count);
  send(slot,{pressId:900,x:1,guard:true});assert.equal(room.inputs[slot].x,1);
  send(slot,{act:'kick',pressId:0});assert.equal(drain(slot).pressId,0);
  send(slot,{act:'punch',pressId:1});assert.equal(drain(slot).pressId,1);
 });
-for(const count of [2,4])for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: older clients with no physical IDs retain normal capture order`,()=>{
+for(const {size:count} of roomFormats)for(let slot=0;slot<count;slot++)test(`${count} seats/${slot}: older clients with no physical IDs retain normal capture order`,()=>{
  const {room,send,drain}=fixture(count);
  send(slot,{act:'punch',x:-1});send(slot,{act:'kick',x:1});
  assert.equal(room.presses[slot].length,2);assert.equal(drain(slot).act,'punch');assert.equal(drain(slot).act,'kick');
