@@ -6,7 +6,6 @@ const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-
 const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
 const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
 const authorityTick = t => Number.isSafeInteger(t) && t >= 0;
-const seekProbeLimit = 16;
 
 export function selectImpactWash(events, tick, players) {
   // Only a finite recorded presentation clock can authorize a visual contact.
@@ -17,49 +16,40 @@ export function selectImpactWash(events, tick, players) {
   // applying the existing 64-event budget; live frames keep the fast path.
   let end = events.length;
   if (end === 0) return null;
-  let boundary = end, clock = events[boundary - 1]?.t;
-  const tailLimit = Math.max(0, end - seekProbeLimit);
-  // Sparse malformed tail receipts do not justify scanning the whole tape.
-  while (boundary > tailLimit && !authorityTick(clock)) {
-    boundary--;
-    if (boundary > tailLimit) clock = events[boundary - 1]?.t;
+  let clock = events[end - 1]?.t;
+  // Exclude malformed suffix slots once, preserving physical interior holes.
+  while (!authorityTick(clock)) {
+    if (--end === 0) return null;
+    clock = events[end - 1]?.t;
   }
-  // A completely invalid probe still leaves a searchable ordered prefix.
-  // Recover its last valid clock once, without rescanning the excluded suffix.
-  if (boundary === tailLimit) {
-    while (boundary > 0) {
-      clock = events[boundary - 1]?.t;
-      if (authorityTick(clock)) break;
-      boundary--;
-    }
-  }
-  let seekFallback = false;
-  end = boundary;
-  if (boundary > 0 && clock > tick) {
-    let low = 0, high = boundary;
+  if (clock > tick) {
+    let low = 0, high = end, eligibleEnd = 0;
     while (low < high) {
       const mid = low + Math.floor((high - low) / 2);
-      const limit = Math.min(high, mid + seekProbeLimit);
-      let probe = mid;
-      clock = events[probe]?.t;
-      while (!authorityTick(clock) && ++probe < limit) clock = events[probe]?.t;
-      if (probe === limit) {
-        // No valid receipt in the bounded window: retain the exact fallback.
-        if (limit < high) { seekFallback = true; break; }
-        high = mid;
-      } else if (clock <= tick) low = probe + 1;
-      else high = mid;
+      let left = mid, right = mid, probe = mid;
+      clock = events[mid]?.t;
+      // Find the nearest valid witness on either side. The examined invalid
+      // span is contiguous and can be excluded without shifting the physical
+      // end of the eligible prefix used by the contact budget.
+      while (!authorityTick(clock) && (left > low || right + 1 < high)) {
+        if (left > low) {
+          probe = --left;
+          clock = events[probe]?.t;
+          if (authorityTick(clock)) break;
+        }
+        if (right + 1 < high) {
+          probe = ++right;
+          clock = events[probe]?.t;
+        }
+      }
+      if (!authorityTick(clock)) break;
+      if (clock > tick) high = left;
+      else {
+        eligibleEnd = probe + 1;
+        low = right + 1;
+      }
     }
-    if (!seekFallback) end = low;
-  }
-  // An invalid boundary cannot establish an observed prefix. Find the last
-  // eligible integer receipt before applying the unchanged presentation budget.
-  if (seekFallback) {
-    while (end > 0) {
-      const clock = events[end - 1]?.t;
-      if (authorityTick(clock) && clock <= tick) break;
-      end--;
-    }
+    end = eligibleEnd;
   }
   // Overlapping recent contacts must not add flashes or reset the decay.
   for (let i = end - 1; i >= Math.max(0, end - 64); i--) {
