@@ -1,5 +1,20 @@
 # Contributing to Ringfall II
 
+## External contributors — start here
+
+Ringfall II is developed in the open, and contributions are welcome.
+
+1. Fork the repository and clone your fork.
+2. Install dependencies with `npm ci` (Node >= 22.19; Node 26 matches CI — see `.nvmrc`).
+3. Run the game locally with `npm run dev` (client) or `npm run dev:edge` (Worker, rooms and API).
+4. Make your change on a branch. During the current feature freeze, contributions are limited to fixes for reproducible defects — no new features.
+5. Run the tests that cover your change (see [testing](docs/TESTING.md)); the full suite is `npm test`.
+6. Open a pull request and complete the PR template in full: exact base/head, reproduction, before/after logs, and pass/fail/not-run results. No fabricated runs or serving claims.
+
+Two ground rules: never commit player data or provider credentials, and never force-push. Production deployment is the owner's own route — a merged PR is not a production deploy.
+
+The contract below governs the project's own delivery workflow; it applies to maintainers and regular contributors.
+
 ## Current contribution contract
 
 Full-scope implementation is authorized, not automatic release acceptance. Review [AI refinement](docs/AI-REFINEMENT-AND-SCHEDULING.md), [Cloudflare headroom](docs/CLOUDFLARE-HEADROOM.md), and [testing](docs/TESTING.md). Use exact-revision checkouts, private evidence and qualified fast-forward merges; retain concurrent work. Run the applicable scoped tests and complete runtime qualification before promotion. Never include player data or provider credentials in Git.
