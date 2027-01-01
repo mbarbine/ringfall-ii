@@ -1,0 +1,63 @@
+// tests/gameplay-stick-touch-identity.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bindStick} from '../src/thumbstick.js';
+
+function fixture(run){
+ const saved=new Map(['window','document'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const win=new EventTarget(),doc=new EventTarget(),pad=new EventTarget(),other={};
+ const flicks=[];let captured=null;
+ Object.assign(pad,{style:{setProperty(){},removeProperty(){}},classList:{add(){},remove(){},toggle(){}},
+  getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture:id=>{captured=id;},
+  hasPointerCapture:id=>captured===id,releasePointerCapture:()=>{captured=null;},contains:x=>x===pad});
+ try{
+  Object.defineProperties(globalThis,{window:{configurable:true,value:win},document:{configurable:true,value:doc}});
+  const binding=bindStick(pad,()=>true,()=>{},flick=>flicks.push(flick));
+  function fire(type,fields,target=win){const e=new Event(type,{cancelable:true});for(const [key,value] of Object.entries(fields))Object.defineProperty(e,key,{value});target.dispatchEvent(e);return e;}
+  const touch=(identifier,clientX=99,target=pad)=>({identifier,clientX,clientY:50,target});
+  const down=(pointerId=7,clientX=99,timeStamp=10)=>fire('pointerdown',{pointerId,pointerType:'touch',clientX,clientY:50,button:0,buttons:1,timeStamp},pad);
+  const start=(changedTouches,touches=changedTouches,timeStamp=10)=>fire('touchstart',{changedTouches,touches,timeStamp});
+  const end=(type,touches,changedTouches,timeStamp=40)=>fire(type,{touches,changedTouches,timeStamp});
+  const up=(pointerId=7,timeStamp=40)=>fire('pointerup',{pointerId,timeStamp});
+  const neutral=()=>assert.deepEqual(binding.stick,{x:0,z:0,run:false});
+  return run({binding,touch,down,start,end,up,neutral,flicks,other,captured:()=>captured});
+ }finally{for(const [k,d] of saved)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+}
+for(const type of ['touchend','touchcancel'])test(`${type}: fallback retires the owning finger even if another finger remains on the same pad`,()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10);
+ f.down();f.start([owner]);f.start([other],[owner,other]);assert.equal(f.binding.stick.run,true);
+ f.end(type,[other],[owner]);f.neutral();assert.equal(f.captured(),null);
+ if(type==='touchend')assert.ok(f.flicks.at(-1)?.x>0);else assert.equal(f.flicks.at(-1),null);
+ const count=f.flicks.length;f.up();assert.equal(f.flicks.length,count);
+}));
+test('another finger ending on the same pad preserves the initiating finger',()=>fixture(f=>{
+ const owner=f.touch(101),other=f.touch(205,10);f.down();f.start([owner]);f.start([other],[owner,other]);
+ const before={...f.binding.stick};f.end('touchend',[owner],[other]);assert.deepEqual(f.binding.stick,before);assert.equal(f.flicks.filter(Boolean).length,0);
+ f.end('touchend',[],[owner]);f.neutral();assert.equal(f.flicks.filter(Boolean).length,1);
+}));
+test('ambiguous simultaneous touch coordinates retain conservative target fallback',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205);f.down();f.start([a,b]);const before={...f.binding.stick};
+ f.end('touchend',[b],[a]);assert.deepEqual(f.binding.stick,before);
+ f.end('touchend',[],[b]);f.neutral();
+}));
+test('a new owner does not inherit the previous touch identifier',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205,10);f.down();f.start([a]);f.up();f.neutral();
+ f.down(8,10,50);f.start([b],[b],50);const before={...f.binding.stick};
+ f.end('touchend',[b],[a],60);assert.deepEqual(f.binding.stick,before);
+ f.end('touchend',[],[b],70);f.neutral();assert.ok(f.flicks.at(-1)?.x<0);
+}));
+test('without a matching touchstart, retain historical target-based fallback',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205,10);f.down();f.start([f.touch(302,10,f.other)]);f.start([b],[a,b]);
+ const before={...f.binding.stick};f.end('touchend',[a],[b]);assert.deepEqual(f.binding.stick,before);
+ f.end('touchend',[],[a]);f.neutral();
+}));
+test('a later coincident touchstart cannot establish identity',()=>fixture(f=>{
+ const a=f.touch(101,10),b=f.touch(205);f.down();f.start([b],[a,b],25);
+ const before={...f.binding.stick};f.end('touchend',[a],[b]);assert.deepEqual(f.binding.stick,before);
+ f.end('touchend',[],[a]);f.neutral();
+}));
+test('an already live coincident finger makes a changed contact ambiguous',()=>fixture(f=>{
+ const a=f.touch(101),b=f.touch(205);f.down();f.start([a],[a,b]);
+ const before={...f.binding.stick};f.end('touchend',[b],[a]);assert.deepEqual(f.binding.stick,before);
+ f.end('touchend',[],[b]);f.neutral();
+}));

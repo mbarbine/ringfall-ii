@@ -12,6 +12,7 @@ export const movementTapWindowMs=95;
 
 export function bindStick(el, active, onAim, onFlick) {
   let pointer, pointerType, bounds, startedAt, sampled;
+  let pendingTouch, touchIdentifier;
   const stick = {x:0,z:0,run:false};
   const attached=()=>el.isConnected!==false;
   function retireUnavailable(){
@@ -43,6 +44,7 @@ export function bindStick(el, active, onAim, onFlick) {
     pointer = undefined;
     pointerType = undefined;
     bounds = undefined;
+    pendingTouch = touchIdentifier = undefined;
     if (previous != null) {
       try {
         if (el.hasPointerCapture(previous)) el.releasePointerCapture(previous);
@@ -67,6 +69,7 @@ export function bindStick(el, active, onAim, onFlick) {
     catch (error) { if (error?.name === "NotFoundError") return; }
     pointer = e.pointerId;
     pointerType = e.pointerType;
+    if(pointerType==="touch")pendingTouch={target:e.target,x:e.clientX,y:e.clientY};
     startedAt=e.timeStamp;sampled=false;
     onFlick?.(null);
     el.classList.add("tracking");
@@ -76,7 +79,7 @@ export function bindStick(el, active, onAim, onFlick) {
   // This also covers outside drags when pointer capture is unavailable.
   window.addEventListener("pointermove",e=>{
     if(retireUnavailable())return;
-    if(pointer!=null && e.pointerId===pointer)move(e);
+    if(pointer!=null && e.pointerId===pointer){pendingTouch=undefined;move(e);}
   },true);
   // Reentry can report primary release before any movement arrives. Only
   // relinquish the matching mouse/pen hold; never synthesize steering or a flick.
@@ -106,11 +109,25 @@ export function bindStick(el, active, onAim, onFlick) {
   for (const event of ["pointercancel","pointerup","lostpointercapture"])
     window.addEventListener(event, release, true);
   el.addEventListener("lostpointercapture", release);
+  // Pointer and Touch identifiers are different namespaces. Correlate only
+  // an unambiguous initiating contact; otherwise retain the target fallback.
+  window.addEventListener("touchstart",e=>{
+    if(retireUnavailable() || !pendingTouch)return;
+    const {target,x,y}=pendingTouch;
+    pendingTouch=undefined;
+    // A later touch at the same coordinates is not proof of identity.
+    if(e.timeStamp!==startedAt)return;
+    const matchesContact=t=>t.target===target && t.clientX===x && t.clientY===y;
+    const matches=Array.from(e.changedTouches??[]).filter(matchesContact);
+    const live=Array.from(e.touches??[]).filter(matchesContact);
+    if(matches.length===1 && live.length===1 && Number.isInteger(matches[0].identifier) &&
+       live[0].identifier===matches[0].identifier)touchIdentifier=matches[0].identifier;
+  },{capture:true,passive:true});
   // Safari may end a touch without delivering the expected pointer release.
   // Do not clear steering when the other thumb lets go of an action button.
   const endTouch = e => {
     if(retireUnavailable())return;
-    if (pointerType === "touch" && !Array.from(e.touches).some(touch => el.contains(touch.target)))
+    if (pointerType === "touch" && !Array.from(e.touches).some(touch => touchIdentifier===undefined ? el.contains(touch.target) : touch.identifier===touchIdentifier))
       reset(e.type==="touchend" && !e.defaultPrevented?e.timeStamp:undefined);
   };
   for (const event of ["touchend","touchcancel"])
