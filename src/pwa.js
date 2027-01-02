@@ -524,7 +524,10 @@ export function createPwaController({
     const worker=registration.waiting;
     maintenance="activate";state.error="";notify();
     try {
+      // State observers can start play, dispose, or replace the waiting worker.
+      if(!safeIdle()||lease||registration?.waiting!==worker)return;
       const value=await request(worker,"FRWF_PWA_ACTIVATE");
+      if(disposed)return;
       if(value.ok===false){state.error=String(value.error||"Another FRWF2 window is still playing. Finish every open session, then try again.");}
       else commitUpdate(worker);
     } catch(error){if(!disposed)state.error=error.message;}
