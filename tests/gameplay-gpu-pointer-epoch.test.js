@@ -78,3 +78,43 @@ test('unspecified device type and real secondary chord preserve the current modi
  f.down(null,1,{pointerType:'pen',button:2,buttons:3});
  f.key('KeyE');assert.deepEqual(f.controls.sample(),{...neutral,guard:true,act:'action',pressId:1});
 });
+
+// Delayed loss from an old target is not a release of a replacement owner,
+// including when the replacement uses the global-release fallback.
+test('old target capture loss cannot clear the replacement Guard with unavailable capture',t=>{
+ const f=fixture(t),old=f.button('KeyW'),guard=f.button('KeyI'),move=f.button('KeyD');
+ f.down(old,1,{pointerType:'pen'});f.down(move,2);
+ guard.setPointerCapture=()=>{throw new DOMException('capture unavailable','InvalidStateError');};
+ f.captures.delete(1);f.down(guard,1,{pointerType:'pen'});
+ f.emit(f.win,'lostpointercapture',old,1,{pointerType:'pen'});
+ f.emit(f.root,'lostpointercapture',old,1,{pointerType:'pen'});
+ for(let i=0;i<10;i++)f.key(i%2?'KeyK':'KeyE');
+ assert.deepEqual(Array.from({length:10},()=>f.controls.sample()),Array.from({length:10},(_,i)=>({...neutral,x:1,guard:true,act:i%2?'kick':'action',pressId:i+1})));
+ f.emit(f.win,'pointerup',guard,1,{pointerType:'pen',buttons:0});
+ assert.deepEqual(f.controls.sample(),{...neutral,x:1});assert.equal(f.controls.dropped,0);
+});
+for(const target of ['owner','retargeted'])test(`${target}: actual capture loss without replacement capture cancels Guard`,t=>{
+ const f=fixture(t),guard=f.button('KeyI');f.down(guard,1,{pointerType:'pen'});f.captures.delete(1);
+ f.emit(f.win,'lostpointercapture',target==='owner'?guard:null,1,{pointerType:'pen'});
+ f.key('KeyK');assert.deepEqual(f.controls.sample(),{...neutral,act:'kick',pressId:1});
+ assert.deepEqual(f.controls.sample(),neutral);
+});
+
+// Reusing a button and pointer ID for another known device must not give
+// a delayed capture loss from the former device ownership of the new hold.
+for(const target of ['same-button','retargeted'])test(`${target}: old device capture loss preserves replacement Guard`,t=>{
+ const f=fixture(t),guard=f.button('KeyI'),move=f.button('KeyD');
+ f.down(guard,1,{pointerType:'pen'});f.down(move,2);
+ guard.setPointerCapture=()=>{throw new DOMException('capture unavailable','InvalidStateError');};
+ f.captures.delete(1);f.down(guard,1,{pointerType:'mouse'});
+ f.emit(f.win,'lostpointercapture',target==='same-button'?guard:null,1,{pointerType:'pen'});
+ for(let i=0;i<10;i++)f.key(i%2?'KeyK':'KeyE');
+ assert.deepEqual(Array.from({length:10},()=>f.controls.sample()),Array.from({length:10},(_,i)=>({...neutral,x:1,guard:true,act:i%2?'kick':'action',pressId:i+1})));
+ f.emit(f.win,'lostpointercapture',guard,1,{pointerType:'mouse'});
+ assert.deepEqual(f.controls.sample(),{...neutral,x:1});assert.equal(f.controls.dropped,0);
+});
+test('capture loss with unspecified device remains a conservative release',t=>{
+ const f=fixture(t),guard=f.button('KeyI');f.down(guard,1,{pointerType:'mouse'});f.captures.delete(1);
+ f.emit(f.win,'lostpointercapture',guard,1,{pointerType:''});
+ assert.deepEqual(f.controls.sample(),neutral);
+});

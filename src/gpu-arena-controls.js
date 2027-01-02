@@ -193,7 +193,16 @@ export function arenaControls(root,active,onPress=null){
   if(!accepting())return;
   const owner=touch.get(e.pointerId);
   // A delayed loss from an earlier target cannot revoke current capture.
-  if(e.type==="lostpointercapture"&&owner?.button.hasPointerCapture?.(e.pointerId))return;
+  if(e.type==="lostpointercapture"&&owner){
+   if(owner.button.hasPointerCapture?.(e.pointerId))return;
+   // Explicitly different known devices cannot own the replacement capture.
+   // Missing device metadata still requires the conservative target check.
+   if(knownPointerDevice(owner.pointerType)&&knownPointerDevice(e.pointerType)&&owner.pointerType!==e.pointerType)return;
+   const previous=e.target?.closest?.("button[data-control]");
+   // A known old target does not own the current fallback hold. Retargeted
+   // loss without an identifiable control still cancels conservatively.
+   if(previous&&previous!==owner.button)return;
+  }
   touch.delete(e.pointerId);
  };
  for(const event of ["pointerup","pointercancel","lostpointercapture"])on(root,event,releasePointer);
