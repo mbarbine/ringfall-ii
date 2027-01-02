@@ -22,7 +22,7 @@ function fittedTargets(actor){
 function fixtureRise(o,spec,eye,x,y,z,top){
   const dx=eye.x-x,dz=eye.z-z;
   const t=((o.x-x)*dx+(o.z-z)*dz)/(dx*dx+dz*dz||1);
-  if(t<.09 || t>1.06)return 0;
+  if(!Number.isFinite(t) || t<.09 || t>1.06)return 0;
   const gap=Math.hypot(x+t*dx-o.x,z+t*dz-o.z);
   const cover=Math.min(1,Math.max(0,(Math.max(spec.rx,spec.rz)+.42-gap)*3));
   return cover*Math.min(2.42,(top-y)/t+y-eye.y);
@@ -35,6 +35,7 @@ function fixtureRise(o,spec,eye,x,y,z,top){
 export function clearLens(m,eye,focus,actors=null) {
   let rise=0,posed=null;
   for(const o of m.objects??[]) {
+    if(!o || !Number.isFinite(o.x) || !Number.isFinite(o.z))continue;
     const spec=equipment[o.kind];
     if(!spec?.fixture || o.brokenAt!=null || o.owner!=null || o.flight)continue;
     const top=(spec.height??.86)+(o.outside?-.67:0)+.18;
@@ -51,7 +52,7 @@ export function clearLens(m,eye,focus,actors=null) {
     }
   }
   eye.y+=rise;
-  const air=m.players.some(p=>p && (p.flight || p.airFrom || p.mode==="thrown" ||
+  const air=m.players.some(p=>p && !p.eliminated && (p.flight || p.airFrom || p.mode==="thrown" ||
     p.mode==="down" && p.age<17));
   if(air) {
     eye.x+=(eye.x-focus.x)*.095;
