@@ -538,21 +538,26 @@ export function createPwaController({
   async function install() {
     if(disposed||state.install==="prompting"||state.installed)return;
     state.install="prompting";state.installMessage="";notify();
+    // Observers may dispose the controller or confirm installation synchronously.
+    if(disposed||state.installed)return;
     try {
       if(typeof nav.install==="function"&&!nativeInstallFailed) {
         await nav.install();
+        if(disposed||state.installed)return;
         state.install="requested";
         state.installMessage="The install request finished. Use your device’s app launcher when FRWF2 is available.";
       } else if(deferredInstall) {
         const prompt=deferredInstall;deferredInstall=null;state.capabilities.legacyInstall=false;
         await prompt.prompt();
         const choice=await prompt.userChoice;
+        if(disposed||state.installed)return;
         state.install=choice?.outcome==="accepted"?"requested":"dismissed";
         state.installMessage=choice?.outcome==="accepted"?"Installation requested. Your browser will finish setting up FRWF2.":"Installation was canceled. You can install later from this page or your browser menu.";
       } else {
         state.install="guidance";state.installMessage=installGuidance(nav);
       }
     } catch(error) {
+      if(disposed||state.installed)return;
       if(error?.name==="AbortError") {
         state.install="dismissed";state.installMessage="Installation was canceled. You can try again when you are ready.";
       } else {
@@ -560,7 +565,7 @@ export function createPwaController({
         state.install="guidance";
         state.installMessage=`The browser could not complete that install request. ${installGuidance(nav)}`;
       }
-    } finally {readInstalled();notify();}
+    } finally {if(!disposed){readInstalled();notify();}}
   }
 
   async function storageInfo({persist=false}={}) {
