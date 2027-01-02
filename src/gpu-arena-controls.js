@@ -129,7 +129,7 @@ export function arenaControls(root,active,onPress=null){
   // attacks. A later fresh edge must not become part of a deferred baseline.
   if(selected)observePad(selected);
   // An empty observation ends selection; a failed unrelated query does not.
-  else if(selected===null||lastPad?.index===e.gamepad?.index)resetPad();
+  else if(selected===null)resetPad();
  });
  on(window,"gamepaddisconnected",e=>{
   if(!accepting())return;
@@ -144,6 +144,7 @@ export function arenaControls(root,active,onPress=null){
   else if(selected===null)resetPad();
  });
  const knownPointerDevice=kind=>kind==="mouse"||kind==="pen"||kind==="touch";
+ const primaryChordStart=e=>(e.pointerType==="mouse"||e.pointerType==="pen")&&e.button===0&&Number.isSafeInteger(e.buttons)&&e.buttons>1&&(e.buttons&1)===1;
  const retireObservedPointer=e=>{
   const owner=touch.get(e.pointerId);
   if(!owner)return;
@@ -158,7 +159,7 @@ export function arenaControls(root,active,onPress=null){
   if(e.button===0&&e.buttons===1)touch.delete(e.pointerId);
   else retireObservedPointer(e);
  },{capture:true});
- on(root,"pointerdown",e=>{
+ const admitPointer=e=>{
   if(!accepting())return;
   const btn=e.target?.closest?.("button[data-control]");
   if(!btn||!ownsButton(btn)||e.defaultPrevented||(e.button!=null&&e.button!==0)||touch.has(e.pointerId))return;
@@ -180,6 +181,12 @@ export function arenaControls(root,active,onPress=null){
   }
   if(canHold&&ownsButton(btn))touch.set(e.pointerId,{code,button:btn,pointerType:e.pointerType});
   if(Object.hasOwn(actions,code))reserve(actions[code],captureAim());
+ };
+ on(root,"pointerdown",admitPointer);
+ // Mouse/pen report a primary press during an existing secondary-button
+ // chord as pointermove, not pointerdown. Do not admit hover or releases.
+ on(root,"pointermove",e=>{
+  if(primaryChordStart(e))admitPointer(e);
  });
  // Pointer input is captured on down. Only trusted non-pointer native activation
  // (keyboard or assistive technology) may reserve an additional action edge.
@@ -192,12 +199,12 @@ export function arenaControls(root,active,onPress=null){
  const releasePointer=e=>{
   if(!accepting())return;
   const owner=touch.get(e.pointerId);
+  // A terminal event from a distinguishable retired device cannot release
+  // a replacement owner. Unknown metadata still permits conservative release.
+  if(owner&&knownPointerDevice(owner.pointerType)&&knownPointerDevice(e.pointerType)&&owner.pointerType!==e.pointerType)return;
   // A delayed loss from an earlier target cannot revoke current capture.
   if(e.type==="lostpointercapture"&&owner){
    if(owner.button.hasPointerCapture?.(e.pointerId))return;
-   // Explicitly different known devices cannot own the replacement capture.
-   // Missing device metadata still requires the conservative target check.
-   if(knownPointerDevice(owner.pointerType)&&knownPointerDevice(e.pointerType)&&owner.pointerType!==e.pointerType)return;
    const previous=e.target?.closest?.("button[data-control]");
    // A known old target does not own the current fallback hold. Retargeted
    // loss without an identifiable control still cancels conservatively.
@@ -227,7 +234,12 @@ export function arenaControls(root,active,onPress=null){
  // Mouse and pen may release the initiating contact outside the window.
  // Reentry can report the released button before any pointermove is delivered.
  for(const event of ["pointermove","pointerover"])on(window,event,e=>{
-  if(touch.has(e.pointerId)&&accepting())retireObservedPointer(e);
+  if(!touch.has(e.pointerId)||!accepting())return;
+  // A trusted primary transition during a secondary chord starts a new
+  // physical lifetime even if the prior release and capture loss were missed.
+  // Retire the stale hold in capture phase, even if a widget consumes the down.
+  if(event==="pointermove"&&e.isTrusted===true&&primaryChordStart(e))touch.delete(e.pointerId);
+  else retireObservedPointer(e);
  },{capture:true});
  function poll(){
   const pad=readPad();
