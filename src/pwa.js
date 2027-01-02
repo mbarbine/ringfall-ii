@@ -569,20 +569,29 @@ export function createPwaController({
   }
 
   async function storageInfo({persist=false}={}) {
+    if(disposed)return snapshot();
     state.error="";
     try {
       // Persist is requested first so its user activation has not crossed another await.
-      if(persist&&typeof nav.storage?.persist==="function")state.persistent=await nav.storage.persist();
-      else if(typeof nav.storage?.persisted==="function")state.persistent=await nav.storage.persisted();
+      if(persist&&typeof nav.storage?.persist==="function") {
+        const persistent=await nav.storage.persist();
+        if(disposed)return snapshot();
+        state.persistent=persistent;
+      } else if(typeof nav.storage?.persisted==="function") {
+        const persistent=await nav.storage.persisted();
+        if(disposed)return snapshot();
+        state.persistent=persistent;
+      }
       if(typeof nav.storage?.estimate==="function") {
         const estimate=await nav.storage.estimate();
+        if(disposed)return snapshot();
         state.storage={usage:Number.isFinite(estimate.usage)?estimate.usage:null,
           quota:Number.isFinite(estimate.quota)?estimate.quota:null};
       }
       if(persist)state.message=state.persistent===true?"The browser granted persistent storage for this device. You can still remove site data in browser settings."
         :"Persistent storage was not granted. Your browser may remove downloaded files when device space is low.";
     } catch(error){if(!disposed)state.error=`Storage information is unavailable: ${error.message}`;}
-    notify();return snapshot();
+    if(!disposed)notify();return snapshot();
   }
 
   async function share() {
